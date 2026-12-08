@@ -1,27 +1,32 @@
-"""모델 로컬 좌표(m) ↔ 위경도 변환 — 모든 스크립트가 같은 변환을 쓰도록 한 곳에 둔다.
+"""모델 로컬 좌표(m) ↔ 위경도 변환과 계산 범위 — 모든 스크립트가 같은 값을 쓰도록 한 곳에 둔다.
 
-로컬 좌표: 염색산단 공장 좌표 평균을 원점(0, 0)으로, x = 동쪽, y = 북쪽(진북), 단위 m.
+계산 범위: 서구 전체(동서 5.9km, 남북 4.6km)와 서쪽 방천리 매립장까지 덮는 한 변 8km 정사각형.
+로컬 좌표: 범위 중심 CENTER 를 원점(0, 0)으로, x = 동쪽, y = 북쪽(진북), 단위 m.
 투영: 원점에 맞춘 횡메르카토르(GRS80 타원체, 축척 1) — pyproj 로 정식 계산한다.
 
 왜 EPSG:5186(한국 중부원점 TM)을 그대로 쓰지 않나
 - 5186 은 경도 127°를 기준으로 하므로 대구(128.55°E)에서는 격자 북쪽이 진북보다 약 0.9° 돌아가 있다.
 - 바람 방향은 진북 기준이라, 원점을 현장에 둔 투영을 쓰면 회전 없이 바로 맞는다.
-- 3km 범위에서 거리 오차는 mm 수준이다.
+- 8km 범위에서 거리 오차는 mm 수준이다.
 """
 from functools import lru_cache
 from pathlib import Path
 
 import numpy as np
-import pandas as pd
 from pyproj import Transformer
 
 ROOT = Path(__file__).resolve().parents[1]
 
+# 서구 경계(브이월드 LT_C_ADSIGG_INFO) 128.5163~128.5819°E, 35.8545~35.8957°N 와
+# 방천리 환경자원사업소(128.511°E)를 함께 덮도록 정한 중심.
+CENTER = (35.8751, 128.5460)
+L = 8000.0       # 계산 범위 한 변(m)
+RES = 20.0       # 계산 격자(m)
+OUT_RES = 40.0   # 화면용 격자(m)
 
-@lru_cache(maxsize=1)
+
 def center() -> tuple[float, float]:
-    f = pd.read_csv(ROOT / "data" / "processed" / "factories_geo.csv").dropna(subset=["lat", "lon"])
-    return round(float(f["lat"].mean()), 5), round(float(f["lon"].mean()), 5)
+    return CENTER
 
 
 @lru_cache(maxsize=4)
@@ -46,3 +51,28 @@ def geom_to_local(g):
     """shapely 도형(위경도) → 로컬 좌표 도형."""
     import shapely
     return shapely.transform(g, lambda c: np.c_[to_local(c[:, 0], c[:, 1])])
+
+
+def bbox_lonlat(pad: float = 200.0) -> tuple[float, float, float, float]:
+    """계산 범위(+여유 pad m)의 위경도 상자 (서, 남, 동, 북)."""
+    h = L / 2 + pad
+    lon, lat = to_lonlat(np.array([-h, h, h, -h]), np.array([-h, -h, h, h]))
+    return float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())
+
+
+def affine_for_browser() -> dict:
+    """브라우저에서 위경도 → 로컬 좌표를 바꿀 1차식 계수.
+
+    x = ax·dlon + bx·dlat, y = ay·dlon + by·dlat (dlon, dlat = 중심과의 차, 도).
+    범위 안 격자점에 최소제곱으로 맞추고, 정식 투영과의 최대 차이(m)도 함께 돌려준다.
+    """
+    lat0, lon0 = center()
+    g = np.linspace(-L / 2, L / 2, 41)
+    X, Y = np.meshgrid(g, g)
+    lon, lat = to_lonlat(X, Y)
+    A = np.c_[lon.ravel() - lon0, lat.ravel() - lat0]
+    cx, *_ = np.linalg.lstsq(A, X.ravel(), rcond=None)
+    cy, *_ = np.linalg.lstsq(A, Y.ravel(), rcond=None)
+    err = np.hypot(A @ cx - X.ravel(), A @ cy - Y.ravel()).max()
+    return {"lat0": lat0, "lon0": lon0, "ax": float(cx[0]), "bx": float(cx[1]),
+            "ay": float(cy[0]), "by": float(cy[1]), "maxErr": round(float(err), 2)}
