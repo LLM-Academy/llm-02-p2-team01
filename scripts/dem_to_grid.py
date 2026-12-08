@@ -1,4 +1,4 @@
-"""국토지리정보원 수치표고모델(DEM 5m) → 확산 모델 격자(15m, 3km × 3km).
+"""수치표고(국토지리정보원 DEM 또는 Copernicus 30m) → 확산 모델 격자(geo_local.py 의 범위·격자 크기).
 
 실행: .venv/bin/python scripts/dem_to_grid.py
 입력: data/raw/dem/ 아래 파일 전부 (하위 폴더 포함, zip은 미리 풀어 둘 것)
@@ -7,12 +7,12 @@
 결과: data/processed/dem_grid.npz  (odor_model_v1.py 의 terrain() 이 자동으로 읽음)
       output/dem_check.png         (눈으로 확인하는 그림)
 
-- 모델 중심은 염색산단 공장 좌표 평균(data/processed/factories_geo.csv)이다.
+- 모델 중심과 범위는 scripts/geo_local.py 에서 정한다(서구 전체를 덮는 8km 정사각형).
 - 좌표계는 파일에 적힌 것을 쓰고, 없으면 한국에서 쓰는 좌표계 후보 중 이 지역이 파일 범위 안에 들어오는 것을 고른다.
 - 데이터 라벨: 공개 데이터(국토지리정보원 수치표고모델, 또는 Copernicus GLO-30 DSM 30m).
 - Copernicus 는 지표면 높이(DSM)라 큰 건물·나무 높이가 일부 섞인다.
 """
-import math
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -22,15 +22,15 @@ from pyproj import Transformer
 ROOT = Path(__file__).resolve().parents[1]
 DEM_DIR = ROOT / "data" / "raw" / "dem"
 OUT = ROOT / "data" / "processed" / "dem_grid.npz"
-L, RES = 3000.0, 15.0
+sys.path.insert(0, str(ROOT / "scripts"))
+import geo_local as G  # noqa: E402  모델과 같은 현장 중심 투영
+
+L, RES = G.L, G.RES
 N = int(L / RES)
 CANDIDATES = [5186, 5187, 5185, 5188, 5179, 5174, 5176, 2097, 32652]  # 중부·동부·서부·동해 원점, UTM-K, 옛 Bessel, UTM52N
 
 
 def model_points():
-    import sys
-    sys.path.insert(0, str(ROOT / "scripts"))
-    import geo_local as G  # 모델과 같은 현장 중심 투영
     xs = (np.arange(N) + 0.5) * RES - L / 2
     X, Y = np.meshgrid(xs, xs)
     lon, lat = G.to_lonlat(X, Y)
@@ -85,7 +85,7 @@ def from_points(files, lon, lat, center):
     keep = (p[:, 0] > tx.min() - pad) & (p[:, 0] < tx.max() + pad) & (p[:, 1] > ty.min() - pad) & (p[:, 1] < ty.max() + pad)
     p = p[keep]
     if len(p) < 100:
-        raise SystemExit("받은 점 자료가 모델 범위(염색산단 주변 3km)를 거의 덮지 못합니다. 도엽을 확인해 주세요.")
+        raise SystemExit("받은 점 자료가 모델 범위를 거의 덮지 못합니다. 도엽을 확인해 주세요.")
     z = griddata(p[:, :2], p[:, 2], (tx, ty), method="linear")
     return z, [f"{len(files)}개 점 파일(EPSG:{crs}, {len(p):,}점)"]
 
@@ -125,7 +125,7 @@ def main() -> None:
     fig, ax = plt.subplots(figsize=(6, 5.4))
     im = ax.imshow(z, origin="lower", extent=[-L / 2, L / 2, -L / 2, L / 2], cmap="terrain")
     ax.contour(np.linspace(-L / 2, L / 2, N), np.linspace(-L / 2, L / 2, N), z, levels=12, colors="k", linewidths=.4)
-    ax.plot(0, 0, "r^", ms=9); ax.annotate("염색산단 중심", (0, 0), (60, 60), textcoords="offset points", color="r")
+    ax.plot(0, 0, "r^", ms=9); ax.annotate("범위 중심", (0, 0), (60, 60), textcoords="offset points", color="r")
     ax.set_xlabel("동쪽 (m)"); ax.set_ylabel("북쪽 (m)"); fig.colorbar(im, label="높이 (m)")
     try:  # 위치 대조용: 금호강 근사선(서구·북구 경계)과 산단 구역
         import sys
