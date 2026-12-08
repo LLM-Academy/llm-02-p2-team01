@@ -252,7 +252,14 @@ function riverDist(x, y) {
   (D.river || []).forEach(l => { for (let i = 1; i < l.length; i++) m = Math.min(m, segDist(x, y, l[i - 1], l[i])); });
   return m;
 }
-const isWater = (x, y) => (D.river && D.river.length) ? riverDist(x, y) < 70 : y > D.riverY + 40;
+function inRing(x, y, r) {  // 점이 다각형 안에 있는지(짝홀 규칙)
+  let c = false;
+  for (let i = 0, j = r.length - 1; i < r.length; j = i++)
+    if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
+  return c;
+}
+const isWater = (x, y) => (D.water && D.water.length) ? D.water.some(w => inRing(x, y, w.poly))
+  : (D.river && D.river.length) ? riverDist(x, y) < 70 : y > D.riverY + 40;
 const g = new THREE.PlaneGeometry(L, L, NG - 1, NG - 1);
 g.rotateX(-Math.PI / 2);
 const pos = g.attributes.position, colors = [];
@@ -369,13 +376,27 @@ D.zones.forEach(z => {
   const [lx, ly] = z.labelAt || [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2];
   zoneLabel[z.id] = addLabel("", lx, ly, 90, "zlabel", () => selectZone(z.id));
 });
-if (D.park) {
+if (D.parks && D.parks.length) {
+  // 산업단지 공식 경계: 염색산단은 진하게, 다른 산단은 옅게. 이름표는 단지별로 가장 큰 조각에 하나만.
+  const named = new Set();
+  [...D.parks].sort((a, b) => b.area - a.area).forEach(pk => {
+    const pp = pk.poly.map(([x, y]) => new THREE.Vector3(x, zAt(x, y) + 3, -y));
+    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pp),
+      new THREE.LineBasicMaterial({ color: pk.dye ? 0x6b6f76 : 0x9aa0a8, transparent: true, opacity: pk.dye ? 0.7 : 0.45 })));
+    if (!named.has(pk.name)) { named.add(pk.name); addLabel(pk.dye ? "염색산단 (산업 구역)" : pk.name, pk.labelAt[0], pk.labelAt[1], pk.dye ? 70 : 30, "plabel"); }
+  });
+} else if (D.park) {
   const cx = D.park.reduce((a, p) => a + p[0], 0) / D.park.length, cy = D.park.reduce((a, p) => a + p[1], 0) / D.park.length;
   addLabel("염색산단 (산업 구역)", cx, cy, 70, "plabel");
   const pp = D.park.map(([x, y]) => new THREE.Vector3(x, zAt(x, y) + 3, -y));
   scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pp), new THREE.LineBasicMaterial({ color: 0x6b6f76, transparent: true, opacity: 0.6 })));
 } else addLabel("염색산단 (산업 구역)", -450, 900, 70, "plabel");
-if (D.river && D.river.length) {
+if (D.water && D.water.length) {
+  const named = new Set();
+  [...D.water].sort((a, b) => b.area - a.area).forEach(w => {
+    if (!named.has(w.name)) { named.add(w.name); addLabel(w.name, w.labelAt[0], w.labelAt[1], 10, "plabel"); }
+  });
+} else if (D.river && D.river.length) {
   const l = D.river.reduce((a, b) => (b.length > a.length ? b : a)), m = l[Math.floor(l.length / 2)];
   addLabel("금호강", m[0], m[1], 10, "plabel");
 } else addLabel("금호강", -200, 1350, 10, "plabel");
