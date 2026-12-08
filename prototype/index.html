@@ -119,6 +119,12 @@
     <h1><span>숨길</span> 우리 동네 냄새 예보</h1>
     <p class="lead">바람과 건물, 땅 모양을 따져 냄새가 언제·어디로 흐를지 미리 알려 드려요.</p>
 
+    <div class="seg" id="viewSeg">
+      <button data-v="live" disabled>지금 · 예보</button>
+      <button data-v="past">지난 기록</button>
+    </div>
+    <p class="lead" id="liveNote" role="status" style="margin-top:6px">기상청 바람을 불러오고 있어요.</p>
+
     <div class="sec">우리 동네</div>
     <div class="chips" id="zoneChips"></div>
     <div class="loc">
@@ -235,8 +241,9 @@ function cellOf(x, y) {
   return r * NG + c;
 }
 const zAt = (x, y) => terr[cellOf(x, y)] * EXAG;
-const REPLAY = !!D.meta.replay, MODEWORD = REPLAY ? "실측 바람" : "예보";
-const hourLabel = i => { const t = D.timeline[i]; return t.obs ? t.obs.label : `${i >= 10 ? "내일" : "오늘"} ${t.hour}시`; };
+let REPLAY = !!D.meta.replay;
+const modeWord = i => D.timeline[i].kind === "fcst" || (!D.timeline[i].kind && !REPLAY) ? "예보" : "실측 바람";
+const hourLabel = i => { const t = D.timeline[i]; return t.label ? t.label : t.obs ? t.obs.label : `${i >= 10 ? "내일" : "오늘"} ${t.hour}시`; };
 if (REPLAY) {
   document.getElementById("dataTag").innerHTML = D.meta.realGeo
     ? (D.meta.realBuildings && D.meta.realTerrain ? "<b>시험판</b> · 바람·산단·시설 위치·동 경계·지형·건물은 공개 데이터 · 배출 세기와 건물 높이는 가정"
@@ -573,7 +580,7 @@ function update() {
   const zname = state.me ? `내 위치${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl === 2 || zl === 3);
-  document.getElementById("sWhen").textContent = `${zname} · ${state.mode === "forecast" ? hourLabel(state.idx) + " " + MODEWORD : "직접 바꾼 조건"}`;
+  document.getElementById("sWhen").textContent = `${zname} · ${state.mode === "forecast" ? hourLabel(state.idx) + " " + modeWord(state.idx) : "직접 바꾼 조건"}`;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
   // 냄새 원인 종류(동 단위, 예측): 10% 이상만 크게 보여 준다. 이름 없이 종류만.
@@ -584,9 +591,9 @@ function update() {
   const toName = DIRNAME[(dir + 180) % 360];
   document.getElementById("sWind").textContent =
     `${DIRNAME[dir]}풍 · ${SPEEDNAME[sp.toFixed(1)]}(${sp}m/s) · ${pe === "night" ? "밤" : "낮"} → 냄새가 ${toName}쪽으로 흘러요`;
-  const ob = state.mode === "forecast" && D.timeline[state.idx].obs;
-  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${sp}m/s</b>${ob ? ` <small>(실측 ${ob.ws}m/s)</small>` : ""}<br>${pe === "night" ? "밤 · 공기가 가라앉음" : "낮 · 공기가 잘 섞임"}`;
-  document.getElementById("modeTag").innerHTML = state.mode === "forecast" ? `<b>${hourLabel(state.idx)}</b> ${MODEWORD}` : "<b>직접 바꾼 조건</b>";
+  const cur = D.timeline[state.idx], ws = state.mode === "forecast" ? (cur.ws ?? cur.obs?.ws) : undefined;
+  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${sp}m/s</b>${ws !== undefined ? ` <small>(${cur.kind === "fcst" ? "예보" : "실측"} ${ws}m/s)</small>` : ""}<br>${pe === "night" ? "밤 · 공기가 가라앉음" : "낮 · 공기가 잘 섞임"}`;
+  document.getElementById("modeTag").innerHTML = state.mode === "forecast" ? `<b>${hourLabel(state.idx)}</b> ${modeWord(state.idx)}` : "<b>직접 바꾼 조건</b>";
   document.getElementById("slider").value = state.idx;
   renderSchedule();
   renderCustom(dir, sp, pe);
@@ -688,7 +695,42 @@ function loop(now) {
   controls.update(); stepParticles(dt); renderer.render(scene, camera); placeLabels();
   requestAnimationFrame(loop);
 }
+
+// ---------- 지금·예보 / 지난 기록 (scripts/live_server.py 로 열었을 때만 기상청 바람이 연결된다)
+const PAST = { timeline: D.timeline, replay: REPLAY, title: document.getElementById("tlTitle").textContent, back: document.getElementById("backBtn").textContent };
+const vs = document.getElementById("viewSeg"), note = document.getElementById("liveNote");
+let live = null, view = "past";
+function setView(v, idx = 0) {
+  view = v; stop();
+  D.timeline = v === "live" ? live.timeline : PAST.timeline;
+  REPLAY = v === "live" ? false : PAST.replay;
+  state.idx = idx;
+  document.getElementById("slider").max = D.timeline.length - 1;
+  document.getElementById("tlTitle").textContent = v === "live" ? `${D.timeline[0].label} ~ ${D.timeline.at(-1).label}` : PAST.title;
+  document.getElementById("backBtn").textContent = v === "live" ? "예보로 돌아가기" : PAST.back;
+  vs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  update();
+}
+vs.querySelectorAll("button").forEach(b => b.onclick = () => { state.mode = "forecast"; setView(b.dataset.v, b.dataset.v === "past" ? 6 : 0); });
+async function loadLive() {
+  try {
+    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const d = await r.json();
+    if (!d.timeline.length) throw new Error("바람 자료 없음");
+    const first = !live, label = view === "live" && state.idx ? D.timeline[state.idx].label : null;
+    live = d;
+    vs.querySelector('[data-v="live"]').disabled = false;
+    note.textContent = [d.obsAt && `${d.obsAt} 서구 관측소 바람`, d.fcstBase && `${d.fcstBase} 발표 기상청 예보`].filter(Boolean).join(" · ")
+      + (d.stale ? " · 새 자료를 못 받아 일부가 없거나 늦은 값이에요. 냄새가 느껴지면 창문을 닫아 주세요." : " · 10분마다 새로 받아요.");
+    if (first || (view === "live" && state.mode === "forecast" && !timer)) setView("live", Math.max(0, d.timeline.findIndex(t => t.label === label)));
+  } catch {
+    note.textContent = live ? note.textContent.replace(" · 10분마다 새로 받아요.", "") + " · 연결이 끊겨 마지막 값을 보여 주고 있어요."
+      : "기상청 바람이 연결되지 않아 지난 기록을 보여 주고 있어요.";
+  }
+}
 selectZone(state.zone);
+setView("past", state.idx);
+loadLive(); setInterval(loadLive, 600000);
 resize(); requestAnimationFrame(loop);
 </script>
 </body>
