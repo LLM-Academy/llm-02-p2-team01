@@ -2,7 +2,7 @@
 
 실행: .venv/bin/python scripts/fetch_aws.py [지점번호=846] [일수=31]
 결과: data/raw/aws_<지점>_<시작>_<끝>.csv (ASOS 파일과 같은 칸: tm, stnId, stnNm, ta, ws, wd)
-필요: .env 의 KMA_APIHUB_KEY ('방재기상관측(AWS 매분자료)' 활용신청 후)
+필요: .env 의 KMA_APIHUB_KEY 또는 KMA_AWS_KEY ('방재기상관측(AWS 매분자료)' 활용신청 후)
 
 - 매시 정각의 10분 평균 풍향·풍속(WD10, WS10)을 그 시각의 값으로 쓴다(ASOS 시간자료와 같은 정의).
 - AWS 풍향은 0 = 북, 360 = 무풍이다. ASOS 와 맞추려고 무풍은 0, 북은 360 으로 바꿔 저장한다.
@@ -31,9 +31,9 @@ NAMES = {"846": "대구서구"}
 
 def load_key() -> str:
     load_dotenv(ROOT / ".env")
-    key = os.getenv("KMA_APIHUB_KEY")
+    key = os.getenv("KMA_APIHUB_KEY") or os.getenv("KMA_AWS_KEY")
     if not key:
-        raise SystemExit(".env 에 KMA_APIHUB_KEY 가 없습니다.")
+        raise SystemExit(".env 에 KMA_APIHUB_KEY(또는 KMA_AWS_KEY)가 없습니다.")
     return key
 
 
