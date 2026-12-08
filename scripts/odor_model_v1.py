@@ -68,7 +68,12 @@ TIMELINE = [
 ]
 
 
-PARK = None     # 산단 구역(로컬 좌표 다각형). 실제 지리를 쓸 때만 채운다.
+PARK = None     # 염색산단 구역(로컬 좌표 다각형). 실제 지리를 쓸 때만 채운다.
+OTHER_PARKS = None  # 다른 산업단지(서대구·제3) — 배출원은 아니고 주거 구역에서만 뺀다
+WATER = None    # 하천 면(금호강·달서천·팔거천)
+PARKS_OUT, WATER_OUT = [], []  # 화면용 다각형
+PARK_SRC = ""
+ZONE_GEOMS = {}  # 동 id → 단순화하지 않은 원본 경계(계산용)
 RIVER = []      # 금호강 근사선 [[x, y], ...] 목록
 GEO_LABEL = "가상"
 TERRAIN_LABEL = "가상 샘플(시험용 가정값)"
@@ -82,43 +87,83 @@ def load_real_geo():
     - data/raw/boundary/emd_bbox.json   : 브이월드 법정동 경계(LT_C_ADEMD_INFO)
     로컬 좌표는 산단 중심을 원점으로 한 평면 근사(x=동쪽, y=북쪽, m)다. 3km 범위라 오차는 0.1% 안쪽이다.
     """
-    global CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL
+    global CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL, OTHER_PARKS, WATER, PARKS_OUT, WATER_OUT, PARK_SRC
     fp, bp = ROOT / "data" / "processed" / "factories_geo.csv", ROOT / "data" / "raw" / "boundary" / "emd_bbox.json"
     if not (fp.exists() and bp.exists()):
         return
     import pandas as pd
     import shapely.geometry as sg
-    from shapely import affinity
     from shapely.ops import unary_union
-    from sklearn.cluster import KMeans
+    import geo_local as G
 
     f = pd.read_csv(fp).dropna(subset=["lat", "lon"])
-    lat0, lon0 = float(f["lat"].mean()), float(f["lon"].mean())
-    kx, ky = 111320 * math.cos(math.radians(lat0)), 110540.0
-    to_local = lambda g: affinity.affine_transform(g, [kx, 0, 0, ky, -lon0 * kx, -lat0 * ky])
-    pts = np.c_[(f["lon"] - lon0) * kx, (f["lat"] - lat0) * ky]
+    lat0, lon0 = G.center()
+    to_local = G.geom_to_local  # 현장 중심 횡메르카토르(GRS80) 정식 투영
+    pts = np.c_[G.to_local(f["lon"], f["lat"])]
 
-    # 배출원: 공장 좌표를 8묶음으로 나누고, 묶음에 든 공장 수로 상대 강도를 정한다(가정: 공장마다 배출량 같음).
-    km = KMeans(n_clusters=8, n_init=10, random_state=0).fit(pts)
-    cnt = np.bincount(km.labels_)
-    SOURCES = [(round(float(x)), round(float(y)), round(max(0.3, c / cnt.max()), 2))
-               for (x, y), c in zip(km.cluster_centers_, cnt)]
+    # 배출원: 공장 155곳을 하나하나 배출원으로 둔다(가정: 공장마다 배출량 같음).
+    # 같은 주소에 공장이 여럿이면 같은 점에 여러 번 들어가 그만큼 세진다.
+    SOURCES = [(round(float(x), 1), round(float(y), 1), 1.0) for x, y in pts]
     PARK = sg.MultiPoint(pts.tolist()).convex_hull.buffer(70)
-
+    PARK_SRC = "공장 좌표 둘레 근사"
     dom = sg.box(-L / 2, -L / 2, L / 2, L / 2)
+
+    def rings(g, name, **extra):
+        out = []
+        for poly in getattr(g, "geoms", [g]):
+            if poly.geom_type == "Polygon" and poly.area > 2000:
+                lp = poly.representative_point()
+                out.append({"name": name, "poly": [[round(x), round(y)] for x, y in poly.simplify(8).exterior.coords],
+                            "labelAt": [round(lp.x), round(lp.y)], "area": round(poly.area), **extra})
+        return out
+
+    # 산업단지 공식 경계(브이월드 LT_C_DAMDAN): 염색산단 = 배출원 구역, 나머지 산단 = 주거 구역에서만 뺀다.
+    dp = ROOT / "data" / "raw" / "boundary" / "damdan_bbox.json"
+    PARKS_OUT = []
+    if dp.exists():
+        by = {}
+        for ft in json.loads(dp.read_text())["features"]:
+            by.setdefault(ft["properties"]["dan_name"], []).append(to_local(sg.shape(ft["geometry"])).buffer(0))
+        nice = {"대구염색": "염색산단", "서대구": "서대구산단", "대구3": "제3산단"}
+        for name, gs in by.items():
+            g = unary_union(gs).intersection(dom)
+            if g.is_empty:
+                continue
+            if "염색" in name:
+                PARK, PARK_SRC = g, "공식 경계(브이월드 산업단지)"
+            else:
+                OTHER_PARKS = g if OTHER_PARKS is None else OTHER_PARKS.union(g)
+            PARKS_OUT += rings(g, nice.get(name, name), dye="염색" in name)
+
+    # 하천 면(브이월드 LT_C_WKMSTRM): 금호강·달서천·팔거천
+    rp = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"
+    WATER_OUT = []
+    if rp.exists():
+        ws = []
+        for ft in json.loads(rp.read_text())["features"]:
+            g = to_local(sg.shape(ft["geometry"])).buffer(0).intersection(dom)
+            if not g.is_empty:
+                ws.append(g)
+                WATER_OUT += rings(g, ft["properties"]["riv_nm"])
+        WATER = unary_union(ws) if ws else None
+    not_home = unary_union([g for g in (PARK, OTHER_PARKS, WATER) if g is not None])
     seo, buk, zones = [], [], []
     for ft in json.loads(bp.read_text())["features"]:
         nm = ft["properties"]["full_nm"]
         g = to_local(sg.shape(ft["geometry"]))
         (seo if " 서구 " in nm else buk).append(g)
-        z = g.intersection(dom).difference(PARK)
+        z = g.intersection(dom).difference(not_home)
         if z.area < 0.25e6:
             continue
-        z = max(getattr(z, "geoms", [z]), key=lambda p: p.area).simplify(12)
+        z_full = max(getattr(z, "geoms", [z]), key=lambda p: p.area)
+        ZONE_GEOMS[ft["properties"]["emd_cd"]] = z_full  # 계산(동 판정)에는 원본 경계
+        z = z_full.simplify(4)                             # 화면에는 4m 단위로 줄인 경계
         gu, dong = nm.split()[1], nm.split()[-1]
-        lp = z.representative_point()
+        lp = z_full.representative_point()
         zones.append({"id": ft["properties"]["emd_cd"], "name": dong if gu == "서구" else f"{dong}({gu})",
                       "gu": gu, "poly": [[round(x), round(y)] for x, y in z.exterior.coords],
+                      # 구멍(동 안에 들어앉은 산단·하천)도 함께 저장해야 산단 안쪽이 주거 구역으로 잡히지 않는다
+                      "holes": [[[round(x), round(y)] for x, y in h.coords] for h in z.interiors if sg.Polygon(h).area > 2000],
                       "labelAt": [round(lp.x), round(lp.y)], "area": round(z.area / 1e6, 2)})
     zones.sort(key=lambda z: (z["gu"] != "서구", -z["area"]))
     ZONES = zones
@@ -137,16 +182,19 @@ def zone_mask(z, gx, gy):
     """동 구역 마스크: 실제 경계(poly) 또는 가상 사각형(rect)."""
     if "poly" in z:
         import shapely
-        return shapely.contains_xy(shapely.Polygon(z["poly"]), gx, gy)
+        g = ZONE_GEOMS.get(z["id"]) or shapely.Polygon(z["poly"], z.get("holes") or None)
+        return shapely.contains_xy(g, gx, gy)
     x0, y0, x1, y1 = z["rect"]
     return (gx >= x0) & (gx < x1) & (gy >= y0) & (gy < y1)
 
 
 def river_dist(gx, gy):
-    """금호강 근사선까지의 거리(m). 실제 지리가 없으면 None."""
+    """하천(실제 면이 있으면 그 면, 없으면 금호강 근사선)까지의 거리(m). 실제 지리가 없으면 None."""
+    import shapely
+    if WATER is not None:
+        return shapely.distance(WATER, shapely.points(gx.ravel(), gy.ravel())).reshape(gx.shape)
     if not RIVER:
         return None
-    import shapely
     ml = shapely.MultiLineString(RIVER)
     return shapely.distance(ml, shapely.points(gx.ravel(), gy.ravel())).reshape(gx.shape)
 
@@ -223,16 +271,14 @@ def build_city_real():
         return None
     import shapely
     import shapely.geometry as sg
-    from shapely import affinity
     from rasterio import features
     from rasterio.transform import from_origin
 
-    lat0, lon0 = CENTER_LATLON
-    kx, ky = 111320 * math.cos(math.radians(lat0)), 110540.0
+    import geo_local as G
     dom = sg.box(-L / 2, -L / 2, L / 2, L / 2)
     shapes, bldgs, n_floor = [], [], 0
     for ft in json.loads(fp.read_text())["features"]:
-        g = affinity.affine_transform(sg.shape(ft["geometry"]), [kx, 0, 0, ky, -lon0 * kx, -lat0 * ky])
+        g = G.geom_to_local(sg.shape(ft["geometry"]))
         if not g.is_valid:
             g = g.buffer(0)
         if g.is_empty or not g.intersects(dom) or g.area < 8:
@@ -241,7 +287,7 @@ def build_city_real():
         fl = int(float(ft["properties"].get("grnd_flr") or 0))
         n_floor += fl > 0
         c = g.centroid
-        in_park = PARK.contains(c)
+        in_park = PARK.contains(c) or (OTHER_PARKS is not None and OTHER_PARKS.contains(c))
         h = (max(fl, 1) * 5.0 if in_park else (fl if fl > 0 else 2) * 3.3)
         kind = "factory" if in_park else ("apartment" if fl >= 5 else "house")
         shapes.append((g, h))
@@ -257,7 +303,7 @@ def build_city_real():
     H = features.rasterize(shapes, out_shape=(N, N), transform=from_origin(-L / 2, L / 2, RES, RES),
                            fill=0, dtype="float32")[::-1].astype(float)  # 행 0 = 남쪽으로 뒤집기
     for sx, sy, _ in SOURCES:
-        H[(X - sx) ** 2 + (Y - sy) ** 2 < 35 ** 2] = 0
+        H[(X - sx) ** 2 + (Y - sy) ** 2 < 12 ** 2] = 0  # 배출원 칸만 비운다(공장이 155곳이라 넓게 비우면 산단 건물이 사라짐)
     BLDG_LABEL = (f"공개 데이터(국토교통부 GIS건물통합정보 {len(bldgs):,}동, 브이월드) · "
                   f"높이는 층수×층고 추정(층수 있는 건물 {n_floor / max(len(shapes), 1) * 100:.0f}%)")
     return H, bldgs
@@ -287,7 +333,7 @@ def build_city():
     if PARK is not None:
         # 실제 지리 모드: 위치(산단·강·동)는 실제, 건물 하나하나는 아직 가상이다(GIS건물통합정보로 바꿀 자리).
         import shapely
-        land = shapely.unary_union([shapely.Polygon(z["poly"]) for z in ZONES])
+        land = shapely.unary_union([shapely.Polygon(z["poly"], z.get("holes") or None) for z in ZONES])
         def near_river(x, y, m):
             return RIVER and shapely.distance(shapely.MultiLineString(RIVER), shapely.Point(x, y)) < m
         for cx in np.arange(-L / 2 + 60, L / 2 - 60, 105):
@@ -396,13 +442,14 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=6.0):
     steps = int(min(420, 2600 / (max(speed, 0.5) * dt) + 80))
     px = np.empty(0); py = np.empty(0); pm = np.empty(0)
     conc = np.zeros(N * N)
-    per_step = 22
+    per_step = 110  # 한 단계에 내보내는 입자 총수(배출원 수와 무관하게 계산량을 일정하게)
+    src = np.array(SOURCES, float)
+    w = src[:, 2] / src[:, 2].sum()
     for _ in range(steps):
-        nx_, ny_, nm_ = [px], [py], [pm]
-        for sx, sy, q in SOURCES:
-            n = max(1, int(per_step * q))
-            nx_.append(sx + rng.normal(0, 6, n)); ny_.append(sy + rng.normal(0, 6, n)); nm_.append(np.ones(n))
-        px, py, pm = np.concatenate(nx_), np.concatenate(ny_), np.concatenate(nm_)
+        pick = rng.choice(len(src), size=per_step, p=w)  # 배출 세기에 비례해 배출원을 고른다
+        px = np.concatenate([px, src[pick, 0] + rng.normal(0, 6, per_step)])
+        py = np.concatenate([py, src[pick, 1] + rng.normal(0, 6, per_step)])
+        pm = np.concatenate([pm, np.ones(per_step)])
 
         ix = np.clip(((px + L / 2) / RES).astype(int), 0, N - 1)
         iy = np.clip(((py + L / 2) / RES).astype(int), 0, N - 1)
@@ -503,9 +550,10 @@ def main():
         "meta": {
             "label": " · ".join(filter(None, [
                 f"바람: 공개 데이터(기상청 ASOS {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
-                "산단 위치: 공개 데이터(한국산업단지공단 등록공장 155곳 주소 → 브이월드 좌표, 8묶음)" if PARK is not None else "",
+                f"배출원: 공개 데이터(한국산업단지공단 등록공장 {len(SOURCES)}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
+                f"산단 구역: {PARK_SRC}" if PARK is not None else "",
                 "동 경계: 공개 데이터(브이월드 법정동 경계)" if PARK is not None else "",
-                "금호강: 서구·북구 경계로 근사" if PARK is not None else "",
+                ("하천: 공개 데이터(브이월드 하천 면)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
                 f"지형: {TERRAIN_LABEL}" if PARK is not None else "", f"건물: {BLDG_LABEL}" if PARK is not None else "건물·지형·배출원·동 경계: 가상 샘플"])),
             "realGeo": PARK is not None,
             "realTerrain": TERRAIN_LABEL.startswith("공개"),
@@ -521,7 +569,10 @@ def main():
         "terrain": [round(float(v), 1) for v in zdown.ravel()],
         "riverY": 1150,
         "river": RIVER,
-        "park": [[round(x), round(y)] for x, y in PARK.exterior.coords] if PARK is not None else None,
+        "park": ([[round(x), round(y)] for x, y in max(getattr(PARK, "geoms", [PARK]), key=lambda q: q.area).exterior.coords]
+                 if PARK is not None else None),
+        "parks": PARKS_OUT,
+        "water": WATER_OUT,
         "buildings": bldgs,
         "sources": [[x, y] for x, y, _ in SOURCES],
         "zones": ZONES,

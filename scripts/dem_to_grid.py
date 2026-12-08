@@ -28,12 +28,13 @@ CANDIDATES = [5186, 5187, 5185, 5188, 5179, 5174, 5176, 2097, 32652]  # 중부·
 
 
 def model_points():
-    f = pd.read_csv(ROOT / "data" / "processed" / "factories_geo.csv").dropna(subset=["lat", "lon"])
-    lat0, lon0 = float(f["lat"].mean()), float(f["lon"].mean())
+    import sys
+    sys.path.insert(0, str(ROOT / "scripts"))
+    import geo_local as G  # 모델과 같은 현장 중심 투영
     xs = (np.arange(N) + 0.5) * RES - L / 2
     X, Y = np.meshgrid(xs, xs)
-    kx, ky = 111320 * math.cos(math.radians(lat0)), 110540.0
-    return (round(lat0, 5), round(lon0, 5)), lon0 + X / kx, lat0 + Y / ky
+    lon, lat = G.to_lonlat(X, Y)
+    return G.center(), lon, lat
 
 
 def guess_crs(xmin, ymin, xmax, ymax, lat0, lon0):
@@ -132,8 +133,10 @@ def main() -> None:
         import odor_model_v1 as om
         for i, l in enumerate(om.RIVER):
             a = np.array(l); ax.plot(a[:, 0], a[:, 1], "b-", lw=2, label="금호강 근사선(구 경계)" if i == 0 else None)
-        if om.PARK is not None:
-            a = np.array(om.PARK.exterior.coords); ax.plot(a[:, 0], a[:, 1], "r--", lw=1.2, label="염색산단 구역")
+        for i, w in enumerate(om.WATER_OUT):
+            a = np.array(w["poly"]); ax.fill(a[:, 0], a[:, 1], fc="none", ec="c", lw=1.4, label="하천 면(브이월드)" if i == 0 else None)
+        for i, pk in enumerate(p for p in om.PARKS_OUT if p.get("dye")):
+            a = np.array(pk["poly"]); ax.plot(a[:, 0], a[:, 1], "r--", lw=1.2, label="염색산단 공식 경계" if i == 0 else None)
         ax.legend(loc="lower left", fontsize=8)
     except Exception as e:
         print(f"(대조선 생략: {e})")
