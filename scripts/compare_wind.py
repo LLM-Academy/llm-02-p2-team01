@@ -1,7 +1,8 @@
 """846(대구서구)과 143(대구) 관측소의 매시 정각 바람 비교.
 
 실행: .venv/bin/python scripts/compare_wind.py
-입력: data/raw/aws_846_*.csv (fetch_aws.py), data/raw/asos_143_*.csv (fetch_asos.py). 각각 마지막 파일을 쓴다.
+입력: data/raw/wind_year/aws_846_20251208_20261207.csv, data/raw/asos_143_20251207_20261206.csv (아래 FILES)
+      846 파일은 기상청 원본 풍향(0 = 북)이라, 확산 모델이 읽는 data/raw/aws_846_*.csv 와 섞이지 않게 따로 둔다.
 결과: 화면에 표
 
 - 두 관측소 값이 모두 있는 시각만 비교한다.
@@ -11,6 +12,7 @@ import csv
 from pathlib import Path
 
 RAW = Path(__file__).resolve().parents[1] / "data" / "raw"
+FILES = RAW / "wind_year" / "aws_846_20251208_20261207.csv", RAW / "asos_143_20251207_20261206.csv"
 NAMES = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"]
 
 
@@ -23,8 +25,7 @@ def sector(wd: float) -> str:
     return NAMES[int((wd + 22.5) % 360 // 45)]
 
 
-def load(pattern: str) -> dict[str, tuple[float, float]]:
-    path = sorted(RAW.glob(pattern))[-1]
+def load(path: Path) -> dict[str, tuple[float, float]]:
     with path.open(encoding="utf-8-sig") as f:
         return {"".join(c for c in r["tm"] if c.isdigit())[:10]: (float(r["wd"]), float(r["ws"]))
                 for r in csv.DictReader(f) if r["wd"] and r["ws"]}
@@ -47,7 +48,7 @@ def report(title: str, pairs: list) -> None:
 
 
 def main() -> None:
-    a, b = load("aws_846_*.csv"), load("asos_143_*.csv")
+    a, b = map(load, FILES)
     keys = sorted(a.keys() & b.keys())
     print(f"846 {len(a)}시간, 143 {len(b)}시간, 함께 있는 시간 {len(keys)} ({keys[0]} ~ {keys[-1]})")
     pick = lambda ok: [(a[k], b[k]) for k in keys if ok(int(k[4:6]), int(k[8:10]))]
