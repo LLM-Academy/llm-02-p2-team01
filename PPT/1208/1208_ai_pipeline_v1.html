@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>숨길 AI 파이프라인</title>
+<style>
+@page{size:1760px 1270px;margin:0}
+html,body{margin:0;background:#fff}
+svg{display:block;font-family:'Noto Sans KR','Malgun Gothic',sans-serif}
+.t{font-size:24px;font-weight:800;fill:#17324A} .n{font-size:19px;font-weight:700;fill:#17324A} .n.w{fill:#fff}
+.d{font-size:17px;fill:#444} .s{font-size:15px;fill:#555} .sw{font-size:15px;fill:#DCE8F1}
+.q{font-size:18px;font-weight:700;fill:#C4532D} .o{font-size:16px;font-weight:700;fill:#C4532D}
+.ln{fill:none;stroke:#17324A;stroke-width:2.5} .lo{fill:none;stroke:#C4532D;stroke-width:2.5} .ld{fill:none;stroke:#6B7780;stroke-width:2;stroke-dasharray:7 5}
+.ai{fill:#fff;stroke:#C4532D;stroke-width:2.5} .calc{fill:#fff;stroke:#17324A;stroke-width:2.5} .in{fill:#DCE8F1;stroke:#17324A;stroke-width:2.5}
+.di{fill:#FBE5DC;stroke:#C4532D;stroke-width:2.5} .db{fill:#F4F6F8;stroke:#6B7780;stroke-width:2.5} .dk{fill:#17324A}
+.fr{fill:none;stroke:#17324A;stroke-width:2.5} .gr{fill:none;stroke:#17324A;stroke-width:1.5;stroke-dasharray:6 5}
+</style></head><body>
+<svg xmlns="http://www.w3.org/2000/svg" width="1760" height="1270" viewBox="0 0 1760 1270">
+<defs><marker id="a" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#17324A"/></marker><marker id="b" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#C4532D"/></marker><marker id="c" markerWidth="9" markerHeight="9" refX="8" refY="4.5" orient="auto"><path d="M0,0 L9,4.5 L0,9 Z" fill="#6B7780"/></marker></defs>
+<text x="40" y="52" class="t" text-anchor="start" style="font-size:32px;font-weight:900">숨길 AI 파이프라인</text>
+<text x="40" y="84" class="d" text-anchor="start">v1 설계안 (2026.12.8) · 에이전트 3개 — 악취 예측 · 생활 코치 · 리포트</text>
+<rect x="30" y="108" width="1700" height="292" rx="20" class="fr"/>
+<text x="55" y="138" class="s" text-anchor="start" style="font-weight:700">예측 · 주민이 묻지 않아도 계속 돎</text>
+<rect x="55" y="170" width="210" height="60" rx="30.0" class="dk"/>
+<text x="160.0" y="207.0" class="n w" text-anchor="middle">정해진 시간마다</text>
+<path d="M265,200 H318" class="ln" marker-end="url(#a)"/>
+<path d="M55,280 V356 A105.0,18 0 0 0 265,356 V280" class="db"/><ellipse cx="160.0" cy="280" rx="105.0" ry="18" class="db"/>
+<text x="160.0" y="327.0" class="n" text-anchor="middle">바람 · 시설 자료</text>
+<text x="160.0" y="352.0" class="s" text-anchor="middle">기상청 · 사업장 · 지형</text>
+<path d="M265,318 H318" class="ld" marker-end="url(#c)"/>
+<rect x="320" y="150" width="870" height="204" rx="14" class="ai"/>
+<text x="342" y="190" class="t" text-anchor="start">🌬️ 악취 예측 에이전트</text>
+<text x="342" y="222" class="q" text-anchor="start">“언제 어디가 왜 위험할까”</text>
+<rect x="340" y="250" width="156" height="78" rx="8" class="calc"/>
+<text x="418" y="283" class="n" text-anchor="middle" style="font-size:16px">1 자료 확인</text>
+<text x="418" y="307" class="s" text-anchor="middle" style="font-size:13.5px">바람 · 예보 · 제보</text>
+<rect x="508" y="250" width="156" height="78" rx="8" class="calc"/>
+<text x="586" y="283" class="n" text-anchor="middle" style="font-size:16px">2 확산 계산</text>
+<text x="586" y="307" class="s" text-anchor="middle" style="font-size:13.5px">계산식</text>
+<rect x="676" y="250" width="156" height="78" rx="8" class="calc"/>
+<text x="754" y="283" class="n" text-anchor="middle" style="font-size:16px">3 위험도 1~5</text>
+<text x="754" y="307" class="s" text-anchor="middle" style="font-size:13.5px">동네별 · 시간대별</text>
+<rect x="844" y="250" width="156" height="78" rx="8" class="di"/>
+<text x="922" y="283" class="o" text-anchor="middle" style="font-size:16px">4 다른 이유 찾기</text>
+<text x="922" y="307" class="s" text-anchor="middle" style="font-size:13.5px">AI가 제보와 비교</text>
+<rect x="1012" y="250" width="156" height="78" rx="8" class="di"/>
+<text x="1090" y="283" class="o" text-anchor="middle" style="font-size:16px">5 쉬운 말 설명</text>
+<text x="1090" y="307" class="s" text-anchor="middle" style="font-size:13.5px">AI가 작성</text>
+<path d="M1190,252 H1288" class="ln" marker-end="url(#a)"/>
+<path d="M1290,188 V318 A160.0,18 0 0 0 1610,318 V188" class="db"/><ellipse cx="1450.0" cy="188" rx="160.0" ry="18" class="db"/>
+<text x="1450.0" y="252.0" class="n" text-anchor="middle">현재 · 미래 위험도</text>
+<text x="1450.0" y="277.0" class="s" text-anchor="middle">동네별 · 시간대별 1~5단계</text>
+<text x="1450.0" y="298.0" class="s" text-anchor="middle">+ 위험한 이유</text>
+<path d="M64,477 H250 L226,543 H40 Z" class="in"/>
+<text x="145.0" y="517.0" class="n" text-anchor="middle">주민 냄새 제보</text>
+<path d="M238,510 H288" class="ln" marker-end="url(#a)"/>
+<rect x="290" y="462" width="240" height="96" rx="0" class="calc"/>
+<text x="410.0" y="495.0" class="n" text-anchor="middle">중복 거르기</text>
+<text x="410.0" y="520.0" class="s" text-anchor="middle">같은 사람은 1명으로</text>
+<text x="410.0" y="541.0" class="s" text-anchor="middle">다른 냄새는 따로 저장</text>
+<path d="M530,510 H563" class="ln" marker-end="url(#a)"/>
+<path d="M565,510 L700,426 L835,510 L700,594 Z" class="di"/>
+<text x="700" y="492.0" class="q" text-anchor="middle">같은 동 30분 안</text>
+<text x="700" y="516.0" class="q" text-anchor="middle">서로 다른</text>
+<text x="700" y="540.0" class="q" text-anchor="middle">3명 이상?</text>
+<text x="866" y="498" class="o" text-anchor="middle">예</text>
+<path d="M835,510 H898" class="ln" marker-end="url(#a)"/>
+<rect x="900" y="465" width="260" height="90" rx="0" class="calc"/>
+<text x="1030.0" y="505.0" class="n" text-anchor="middle">위험도 고치기</text>
+<text x="1030.0" y="530.0" class="s" text-anchor="middle">그 동네의 현재 · 미래</text>
+<path d="M1160,510 H1370 V338" class="lo" marker-end="url(#b)"/>
+<text x="1180" y="500" class="o" text-anchor="start">고친 위험도</text>
+<path d="M1030,465 V356" class="lo" marker-end="url(#b)"/>
+<text x="1042" y="440" class="o" text-anchor="start">예측과 다른 이유 확인</text>
+<text x="714" y="622" class="o" text-anchor="start">아니오</text>
+<path d="M700,594 V678" class="ln" marker-end="url(#a)"/>
+<rect x="580" y="680" width="240" height="72" rx="0" class="calc"/>
+<text x="700.0" y="711.0" class="n" text-anchor="middle">제보만 표시</text>
+<text x="700.0" y="736.0" class="s" text-anchor="middle">구역 단위로</text>
+<path d="M820,716 H858" class="ln" marker-end="url(#a)"/>
+<path d="M1520,336 V596 H1130 V626" class="lo" marker-end="url(#b)"/>
+<text x="1505" y="586" class="o" text-anchor="end">현재 · 미래 위험도 → 함께 씀</text>
+<rect x="840" y="628" width="580" height="468" rx="16" class="gr"/>
+<rect x="860" y="648" width="540" height="108" class="calc"/>
+<text x="882" y="686" class="t" text-anchor="start">화면 기능</text>
+<text x="882" y="716" class="d" text-anchor="start">3D 지도 · 동별 보기 · 알림 · 의심 구역</text>
+<text x="882" y="741" class="s" text-anchor="start">AI 없이 계산값으로 표시, 의심 구역은 구청만</text>
+<rect x="860" y="774" width="540" height="148" rx="12" class="ai"/>
+<text x="882" y="814" class="t" text-anchor="start">🏠 생활 코치 에이전트</text>
+<text x="882" y="848" class="q" text-anchor="start">“우리 가족은 언제 창문을 열까”</text>
+<text x="882" y="876" class="d" text-anchor="start">문장 이해 → 위험도가 낮은 시간 찾기(계산)</text>
+<text x="882" y="901" class="d" text-anchor="start">환기 · 창문 · 외출 시간표 작성</text>
+<rect x="860" y="936" width="540" height="148" rx="12" class="ai"/>
+<text x="882" y="976" class="t" text-anchor="start">📝 리포트 에이전트</text>
+<text x="882" y="1010" class="q" text-anchor="start">“이번 달은 무엇이 달라졌을까”</text>
+<text x="882" y="1038" class="d" text-anchor="start">한 달 변화와 특징을 글로 작성</text>
+<text x="882" y="1063" class="d" text-anchor="start">구청 담당자는 보기만 함</text>
+<path d="M64,815 H250 L226,881 H40 Z" class="in"/>
+<text x="145.0" y="855.0" class="n" text-anchor="middle">가족 상황 문장</text>
+<path d="M238,848 H858" class="ln" marker-end="url(#a)"/>
+<text x="545" y="836" class="d" text-anchor="middle">“6살 천식 아이, 내일 아침 8시 등원”</text>
+<rect x="40" y="978" width="200" height="64" rx="32.0" class="dk"/>
+<text x="140.0" y="1017.0" class="n w" text-anchor="middle">매월 한 번</text>
+<path d="M240,1010 H578" class="ln" marker-end="url(#a)"/>
+<rect x="580" y="970" width="240" height="80" rx="0" class="calc"/>
+<text x="700.0" y="1005.0" class="n" text-anchor="middle">한 달 집계</text>
+<text x="700.0" y="1030.0" class="s" text-anchor="middle">예측 · 제보 건수와 비율</text>
+<path d="M820,1010 H858" class="ln" marker-end="url(#a)"/>
+<path d="M1400,702 H1448 V1010 H1400" class="ln"/>
+<path d="M1400,848 H1488" class="ln" marker-end="url(#a)"/>
+<rect x="1490" y="795" width="230" height="106" rx="0" class="calc"/>
+<text x="1605.0" y="833.0" class="n" text-anchor="middle">숫자 검증</text>
+<text x="1605.0" y="858.0" class="s" text-anchor="middle">AI 문장의 숫자가</text>
+<text x="1605.0" y="879.0" class="s" text-anchor="middle">계산값과 같은지 확인</text>
+<path d="M1570,901 V938" class="ln" marker-end="url(#a)"/>
+<rect x="1490" y="940" width="200" height="66" rx="33.0" class="dk"/>
+<text x="1590.0" y="968.0" class="n w" text-anchor="middle">주민 화면</text>
+<text x="1590.0" y="993.0" class="sw" text-anchor="middle">예보 · 시간표 · 알림</text>
+<path d="M1720,848 H1742 V1061 H1692" class="ln" marker-end="url(#a)"/>
+<rect x="1490" y="1028" width="200" height="66" rx="33.0" class="dk"/>
+<text x="1590.0" y="1056.0" class="n w" text-anchor="middle">관리자 화면</text>
+<text x="1590.0" y="1081.0" class="sw" text-anchor="middle">대시보드 · 리포트</text>
+<rect x="30" y="1128" width="1700" height="56" rx="12" class="dk"/>
+<text x="60" y="1163" class="o" text-anchor="start" style="font-size:18px;font-weight:800;fill:#F08A5D">원칙</text>
+<text x="120" y="1163" class="d" text-anchor="start" style="fill:#fff">숫자는 계산이 만들고, AI는 이유를 찾고 말로 풀어 줍니다 · 제보가 없어도 예측합니다 · 총괄 에이전트 없이 정해진 때에 코드가 부릅니다</text>
+<rect x="40" y="1212" width="64" height="28" rx="14" class="dk"/><text x="114" y="1232" class="s" text-anchor="start">시작 · 끝</text>
+<path d="M222,1212 H280 L270,1240 H212 Z" class="in"/><text x="290" y="1232" class="s" text-anchor="start">입력</text>
+<path d="M352,1226 L386,1212 L420,1226 L386,1240 Z" class="di"/><text x="430" y="1232" class="s" text-anchor="start">판단(규칙)</text>
+<rect x="530" y="1212" width="64" height="28" class="ai"/><text x="604" y="1232" class="s" text-anchor="start">AI 에이전트</text>
+<rect x="716" y="1212" width="64" height="28" class="di"/><text x="790" y="1232" class="s" text-anchor="start">AI가 하는 단계</text>
+<rect x="922" y="1212" width="64" height="28" class="calc"/><text x="996" y="1232" class="s" text-anchor="start">계산 · 화면</text>
+<path d="M1102,1217 V1236 A30,5 0 0 0 1162,1236 V1217" class="db"/><ellipse cx="1132" cy="1217" rx="30" ry="5" class="db"/><text x="1174" y="1232" class="s" text-anchor="start">데이터</text>
+<path d="M1250,1226 H1308" class="lo" marker-end="url(#b)"/>
+<text x="1320" y="1232" class="s" text-anchor="start">위험도 전달 · 수정</text>
+<path d="M1472,1226 H1530" class="ld" marker-end="url(#c)"/>
+<text x="1542" y="1232" class="s" text-anchor="start">데이터 참조</text>
+</svg>
+</body></html>
