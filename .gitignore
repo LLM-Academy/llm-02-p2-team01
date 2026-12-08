@@ -221,3 +221,13 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 로컬 작업 폴더 전용 (실전AX_1조)
+.DS_Store
+output/
+data/raw/
+node_modules/
+.codex-team/
+.claude/settings.local.json
+CLAUDE.local.md
+스킬폴더/
