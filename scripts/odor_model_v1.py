@@ -2,6 +2,7 @@
 
 실행: .venv/bin/python scripts/odor_model_v1.py              (최근 30일 중 바람이 가장 약했던 밤의 실측 바람)
       .venv/bin/python scripts/odor_model_v1.py 2026-12-03   (그 날 14시 ~ 다음 날 9시 실측 바람)
+      .venv/bin/python scripts/odor_model_v1.py --asos       (AWS 846 대신 ASOS 대구 143 바람)
       .venv/bin/python scripts/odor_model_v1.py --virtual    (예전 가상 예보)
 결과: prototype/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
 
@@ -15,7 +16,7 @@
 
 한계 (발표 때 그대로 말할 것)
 - CFD가 아니다. 결과는 농도가 아니라 상대 위험 단계(1~5)다.
-- 데이터 라벨: 바람은 공개 데이터(기상청 ASOS 대구 관측소 실측), 나머지는 가상 샘플(자체 생성).
+- 데이터 라벨: 바람은 공개 데이터(기상청 AWS 846 실측, 없으면 ASOS 대구 143), 나머지는 가상 샘플(자체 생성).
   건물 배치·지형·배출원·동 경계는 시험용 가정값이다.
   실측 바람은 8방위 × 3풍속(1·2.5·5m/s) 중 가장 가까운 값으로 맞춰 계산한다.
   GIS건물통합정보 · DEM · 사업장 목록 · 기상청 예보를 확보하면 build_city()/terrain()/TIMELINE 을 실제 값으로 바꾼다.
@@ -206,17 +207,25 @@ EMIT_NIGHT = [0.5, 1.5]
 WEEK = "월화수목금토일"
 
 
-def real_night(night: str | None = None):
-    """기상청 ASOS 대구 시간자료로 '실제 밤' 20시간(D일 14시 ~ D+1일 9시)을 만든다.
+def real_night(night: str | None = None, prefer_asos: bool = False):
+    """기상청 관측 시간자료로 '실제 밤' 20시간(D일 14시 ~ D+1일 9시)을 만든다.
+
+    바람 자료는 AWS 846 지점(data/raw/aws_846_*.csv, scripts/fetch_aws.py)을 먼저 쓰고,
+    없거나 prefer_asos 이면 ASOS 대구 143 지점(data/raw/asos_*.csv)을 쓴다.
+    두 파일은 칸과 풍향 규칙(0 = 정온, 360 = 북풍)이 같다.
 
     night 를 주지 않으면 최근 30일 중 밤(17~07시)에 바람이 1.5m/s보다 약했던 시간이 가장 많은 밤을 고른다.
     모델은 8방위 × 3풍속으로 미리 계산하므로 실측값을 가장 가까운 칸으로 맞춘다.
     정온(풍속 0.5m/s 미만 또는 풍향 0)은 풍향이 의미 없으므로 직전 풍향을 이어 쓴다.
-    ASOS 에서 풍향 0 은 정온, 360 은 북풍이다.
-    ASOS 파일이 없으면 None 을 돌려주고 가상 예보를 쓴다.
+    풍향 0 은 정온, 360 은 북풍이다.
+    관측 파일이 없으면 None 을 돌려주고 가상 예보를 쓴다.
     """
     import pandas as pd
-    files = sorted((ROOT / "data" / "raw").glob("asos_*.csv"))
+    raw_dir = ROOT / "data" / "raw"
+    files = [] if prefer_asos else sorted(raw_dir.glob("aws_846_*.csv"))
+    kind = "AWS"
+    if not files:
+        files, kind = sorted(raw_dir.glob("asos_*.csv")), "ASOS"
     if not files:
         return None
     df = pd.read_csv(files[-1])
@@ -229,16 +238,17 @@ def real_night(night: str | None = None):
         weak = ((h >= 17) | (h <= 7)) & (df["ws"] < 1.5)
         cand = [d for d in pd.date_range(df.index.max().normalize() - pd.Timedelta(days=30),
                                          df.index.max().normalize() - pd.Timedelta(days=1))]
+        full = [d for d in cand if len(df.loc[d + pd.Timedelta(hours=14): d + pd.Timedelta(hours=33)]) == 20]
         score = {d: int(weak[(df.index >= d + pd.Timedelta(hours=17)) & (df.index <= d + pd.Timedelta(hours=31))].sum())
-                 for d in cand}
+                 for d in (full or cand)}
         d0 = max(score, key=score.get)
     rows = df.loc[d0 + pd.Timedelta(hours=14): d0 + pd.Timedelta(hours=33)]
     if len(rows) < 20:
-        raise SystemExit(f"{d0:%Y-%m-%d} 밤의 ASOS 자료가 20시간보다 적습니다({len(rows)}시간).")
+        raise SystemExit(f"{d0:%Y-%m-%d} 밤의 {kind} 자료가 20시간보다 적습니다({len(rows)}시간).")
     tl, raw, prev = [], [], 315
     for tm, r in rows.iterrows():
         ws, wd = float(r["ws"]), float(r["wd"])
-        calm = ws < 0.5 or wd == 0  # ASOS: 정온이면 풍향 0, 북풍은 360
+        calm = ws < 0.5 or wd == 0  # 정온이면 풍향 0, 북풍은 360
         d = prev if calm else DIRS[int(((wd + 22.5) % 360) // 45)]
         s = min(SPEEDS, key=lambda v: abs(v - ws))
         prev = d
@@ -246,7 +256,8 @@ def real_night(night: str | None = None):
         raw.append({"ws": round(ws, 1), "wd": int(wd), "ta": None if pd.isna(r.get("ta")) else float(r["ta"]), "label": f"{tm.month}/{tm.day} {tm.hour}시"})
     d1 = d0 + pd.Timedelta(days=1)
     title = f"{d0.month}/{d0.day}({WEEK[d0.weekday()]}) 14시 ~ {d1.month}/{d1.day}({WEEK[d1.weekday()]}) 9시"
-    return tl, raw, title, str(r.get("stnNm", "대구"))
+    name = str(r.get("stnNm", "대구"))
+    return tl, raw, title, name if name.startswith(kind) else f"{kind} {name}"
 
 
 def period_of(hour: int) -> str:
@@ -496,14 +507,14 @@ def key(d, s, p, b, t):
 def main():
     t0 = time.time()
     import sys
-    got = None if "--virtual" in sys.argv else real_night(next((a for a in sys.argv[1:] if a[:2] == "20"), None))
+    got = None if "--virtual" in sys.argv else real_night(next((a for a in sys.argv[1:] if a[:2] == "20"), None), "--asos" in sys.argv)
     if got:
         timeline, obs, tl_title, stn = got
         replay = True
-        print(f"바람: 실측(기상청 ASOS {stn}) {tl_title}")
+        print(f"바람: 실측(기상청 {stn}) {tl_title}")
     else:
         timeline, obs, tl_title, stn, replay = TIMELINE, None, "오늘 14시 ~ 내일 9시", "", False
-        print("바람: 가상 예보 (ASOS 파일 없음 또는 --virtual)")
+        print("바람: 가상 예보 (관측 파일 없음 또는 --virtual)")
     H, bldgs = build_city()
     Z = terrain()
     print(f"지리: {GEO_LABEL} (중심 {CENTER_LATLON}) · 건물 {len(bldgs)}동({BLDG_LABEL[:6]}) · 배출원 {len(SOURCES)}곳 · 동 구역 {len(ZONES)}곳 · 지형 {TERRAIN_LABEL[:20]}")
@@ -549,7 +560,7 @@ def main():
     data = {
         "meta": {
             "label": " · ".join(filter(None, [
-                f"바람: 공개 데이터(기상청 ASOS {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
+                f"바람: 공개 데이터(기상청 {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
                 f"배출원: 공개 데이터(한국산업단지공단 등록공장 {len(SOURCES)}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
                 "동 경계: 공개 데이터(브이월드 법정동 경계)" if PARK is not None else "",
