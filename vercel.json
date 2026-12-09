@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "fastapi",
+  "regions": ["icn1"],
+  "functions": {
+    "backend/server.py": {
+      "excludeFiles": "{data,PPT,docs,mentoring,research,tests,supabase}/**"
+    }
+  }
+}
