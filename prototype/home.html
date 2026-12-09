@@ -24,10 +24,27 @@
   /* 상단바 */
   .top { height: 64px; background: var(--white); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 22px; padding: 0 32px; }
   .logo { font-weight: 800; font-size: 24px; letter-spacing: -.03em; color: var(--accent); }
+  .top { position: relative; }
   .place { display: flex; align-items: center; gap: 12px; }
-  .place select { border: 0; background: transparent; font-size: 20px; font-weight: 700; padding: 4px 2px; }
-  .place .home { border: 0; background: none; font-size: 20px; font-weight: 700; padding: 4px 0; }
-  .place .other { font-size: 15px; font-weight: 400; color: var(--sub); }
+  /* 동네 고르기: 진한 테두리 상자 + 위치 표시 */
+  .pick { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--white); font-size: 19px; font-weight: 800; white-space: nowrap; }
+  .pick:hover { background: var(--paper); }
+  .pick .pin { color: var(--accent); flex: none; }
+  .pick small { font-size: 15px; font-weight: 500; color: var(--sub); }
+  .chev { transition: transform .15s; }
+  .pick[aria-expanded="true"] .chev { transform: rotate(180deg); }
+  /* 펼친 목록: 서구·북구 하단 동을 한 판에, 동마다 지금 단계 */
+  .pop { position: absolute; top: 60px; width: 580px; background: var(--white); border: 1px solid var(--rule); border-radius: 12px; box-shadow: 0 14px 36px rgba(22,32,42,.16); padding: 18px 20px 14px; z-index: 30; }
+  .pop[hidden] { display: none; }
+  .pop h3 { margin: 0 0 6px; font-size: 14px; color: var(--sub); font-weight: 700; }
+  .pop .grid + h3 { margin-top: 14px; }
+  .pop .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+  .pop .grid button, .pop .homego { border: 0; background: none; border-radius: 8px; text-align: left; padding: 9px 10px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
+  .pop .grid button:hover, .pop .homego:hover { background: var(--paper); }
+  .pop .grid button b { font-size: 14px; }
+  .pop .grid button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 800; }
+  .pop .homego { width: 100%; margin-bottom: 10px; border: 1px solid var(--rule); justify-content: flex-start; }
+  .pop .foot { border-top: 1px solid var(--rule); margin: 10px 0 0; padding-top: 10px; font-size: 14px; color: var(--sub); }
   .sp { flex: 1; }
   .nav { border: 0; background: none; font-size: 16px; color: var(--sub); padding: 8px 4px; }
   .nav:hover { color: var(--ink); }
@@ -179,6 +196,7 @@
 <header class="top">
   <span class="logo">숨길</span>
   <div class="place" id="place"></div>
+  <div class="pop" id="pop" role="dialog" aria-label="동네 고르기" hidden></div>
   <span class="sp"></span>
   <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
 </header>
@@ -304,10 +322,10 @@ async function loadLive() {
 function render() {
   const n = S.timeline.length, l = lvl(S.zone, S.idx), t = S.timeline[S.idx];
   // 상단
-  const opts = zoneOpts(isHome() ? "" : S.zone);
-  $("place").innerHTML = S.logged
-    ? `<button class="home" data-act="home">우리 집 · ${HOME.addr}</button><select class="other" id="dong" aria-label="다른 동네 보기"><option value="">다른 동네 보기</option>${opts}</select>`
-    : `<select id="dong" aria-label="동네 고르기">${opts}</select>`;
+  $("place").innerHTML = `<button class="pick" id="pick" aria-haspopup="dialog" aria-expanded="${!$("pop").hidden}" aria-label="보고 있는 동네 ${zoneName(S.zone)}, 눌러서 바꾸기">
+    <svg class="pin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
+    ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
+    <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
     ? `<button class="nav" data-act="need" data-t="(시안) 내 냄새 기록으로 이동">내 냄새 기록</button><button class="nav" data-act="need" data-t="(시안) 알림 설정으로 이동">알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
@@ -371,6 +389,24 @@ function render() {
   bind();
   if (S.mode !== "fc") renderReport();
 }
+
+/* ---------- 동네 고르기 ---------- */
+function openPop() {
+  const pop = $("pop"), cell = id => { const l = lvl(id, S.idx);
+    return `<button data-z="${id}" aria-current="${id === S.zone}">${zoneName(id)}<b style="color:${T[l]}" aria-label="${l}단계">${l}</b></button>`; };
+  pop.innerHTML = (S.logged ? `<button class="homego" data-home>우리 집으로 · ${HOME.addr}</button>` : "")
+    + GRPS.map(([p, g]) => `<h3>${g}</h3><div class="grid">${D.zones.filter(z => z.id.startsWith(p)).map(z => cell(z.id)).join("")}</div>`).join("")
+    + `<p class="foot">숫자는 ${S.idx === nowIdx() ? "지금" : stamp(S.idx)} 단계예요(5단계 중, 예측).</p>`;
+  pop.style.left = ($("pick").getBoundingClientRect().left) + "px";
+  pop.hidden = false; $("pick").setAttribute("aria-expanded", "true");
+  pop.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { closePop(); S.grp = null; goZone(b.dataset.z); });
+  const h = pop.querySelector("[data-home]"); if (h) h.onclick = () => { closePop(); act("home"); };
+  (pop.querySelector('[aria-current="true"]') || pop.querySelector("button")).focus();
+}
+function closePop(back) { $("pop").hidden = true; const p = $("pick"); if (p) { p.setAttribute("aria-expanded", "false"); if (back) p.focus(); } }
+$("pop").addEventListener("click", e => e.stopPropagation());
+document.addEventListener("click", () => { if (!$("pop").hidden) closePop(); });
+addEventListener("keydown", e => { if (e.key === "Escape" && !$("pop").hidden) closePop(true); });
 
 /* ---------- 동네별 순위 ---------- */
 // 서구 9곳, 북구 하단 12곳이라 한 화면에 다 넣으면 줄이 좁아진다. 보고 있는 동이 속한 쪽부터 보여 주고 바꿀 수 있게 한다.
@@ -506,8 +542,7 @@ function renderDone() {
 
 function bind() {
   document.querySelectorAll("#bars button").forEach(b => b.onclick = () => { S.idx = +b.dataset.i; send({ type: "idx", idx: S.idx }); render(); });
-  const sel = $("dong");
-  sel.onchange = () => { if (sel.value) { S.grp = null; goZone(sel.value); } };
+  $("pick").onclick = e => { e.stopPropagation(); $("pop").hidden ? openPop() : closePop(); };
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act, b.dataset.t));
 }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
