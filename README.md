@@ -11,7 +11,7 @@
 
 L.L.M. Academy 실전 AX 프로젝트 · 데이터1팀 (llm-02-p2-team01) · 2026.12.7 ~ 12.19
 
-> 현재 기획 단계입니다. 아래 기능은 구현 예정이며, 기술 스택은 12/9 팀 회의에서 확정합니다.
+> 확산 모델과 3D 시제품이 있고, 로그인·제보·AI 에이전트는 구현 예정입니다. 스택은 FastAPI, HTML + JavaScript, Supabase이며 LLM은 아직 정하지 않았습니다.
 
 ## 주제 선정 이유
 
@@ -54,6 +54,55 @@ AI가 꼭 필요한 일만 에이전트가 맡고, 나머지는 일반 코드로
 
 12/10까지 민원·측정 데이터를 확보하지 못하면 실제 기상 기록을 바탕으로 만든 가상 데이터를 쓰고, 화면에 "가상"이라고 표시합니다. 배출량이 공개되지 않아 예측 결과는 실제 농도가 아닌 **상대 위험도(1~5단계)** 로 보여 줍니다.
 
+## 실행 방법
+
+Python 3.12 이상과 Git이 필요합니다. 명령은 저장소 맨 위 폴더에서 실행합니다.
+
+**1. 처음 한 번: 설치**
+
+Windows (PowerShell)
+
+```powershell
+python -m venv .venv
+.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+if (-not (Test-Path .env)) { Copy-Item .env.example .env }
+```
+
+Mac (터미널)
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+cp -n .env.example .env
+```
+
+설치는 컴퓨터에 따라 10분 넘게 걸릴 수 있습니다. `.env`를 열어 받은 키를 넣고, 이 파일은 커밋하지 않습니다.
+
+**2. 켤 때마다: 가상환경 켜기**
+
+- Windows: `.venv\Scripts\Activate.ps1`
+- Mac: `source .venv/bin/activate`
+
+**3. 실행** (Windows와 Mac이 같음)
+
+| 할 일 | 명령 | 필요한 키 |
+| --- | --- | --- |
+| 설치 확인 | `python -X utf8 scripts/check_env.py` | 없음 |
+| 3D 화면 보기 (과거 바람) | `python -m http.server 8765 --bind 127.0.0.1 --directory prototype` | 없음 |
+| 3D 화면 보기 (현재 바람과 예보) | `python -X utf8 scripts/live_server.py` | `KMA_AWS_KEY`, `DATA_GO_KR_KEY` |
+| 테스트 | `python -X utf8 -m unittest discover -s tests` | 없음 |
+
+3D 화면은 브라우저에서 http://localhost:8765 로 엽니다. 끌 때는 `Ctrl+C`를 누릅니다.
+
+**안 될 때**
+
+- Windows에서 "이 시스템에서 스크립트를 실행할 수 없으므로"가 나오면 `Set-ExecutionPolicy -Scope Process Bypass`를 실행한 뒤 가상환경을 다시 켭니다. 지금 연 창에만 적용됩니다.
+- Mac은 Apple 칩(M1 이상)이면 macOS 14 이상, Intel 칩이면 macOS 15 이상이 필요합니다. 더 낮은 버전에서는 `rasterio` 설치가 실패할 수 있습니다.
+- `requirements.txt`가 바뀌었을 때만 `python -m pip install -r requirements.txt`를 다시 실행합니다.
+- 8765 포트를 이미 쓰고 있다고 나오면 먼저 켠 서버를 끕니다.
+
 ## 시연 목표
 
 - 악취 예보 적중률 60% 이상
@@ -62,6 +111,7 @@ AI가 꼭 필요한 일만 에이전트가 맡고, 나머지는 일반 코드로
 
 ## 문서
 
+- [에이전트 설계](docs/07_에이전트_설계.md): AI 에이전트 3개의 흐름, 도구, 실패했을 때
 - [Git 컨벤션](git-convention.md): 브랜치, 커밋, PR 규칙
 - [AGENTS.md](AGENTS.md): AI 코딩 도구 공통 지침
 - [CLAUDE.md](CLAUDE.md): Claude Code 지침
