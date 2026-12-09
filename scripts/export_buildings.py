@@ -1,7 +1,7 @@
 """건물 바닥 모양 → 3D 지도에서 건물을 실제 모양대로 세울 화면용 자료(prototype/buildings.bin).
 
 실행: .venv/bin/python scripts/export_buildings.py     (원자료는 scripts/fetch_buildings.py 로 먼저 받는다)
-결과: prototype/buildings.bin
+결과: prototype/buildings.bin, prototype/bldnames.json(공동주택 단지 이름)
 
 확산 계산(odor_model_v1.py)과 따로 둔 까닭: 건물 모양만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
 건물 순서와 개수는 prototype/data.js 의 buildings(상자) 와 똑같이 맞춘다 — 높이·종류·위험 단계 색은 그쪽 값을 그대로 쓴다.
@@ -15,6 +15,10 @@
   (있을 때만) 꼬리표 b"INFO" 뒤에 건물마다 4바이트
             uint16  높이(0.1m). 0 = 건축물대장에 높이·층수가 없음(화면은 data.js 의 층수 추정값을 쓴다)
             uint8   용도 묶음 USE 의 번호, uint8 지붕 ROOF 의 번호 (0 = 모름)
+
+bldnames.json  { label, complexes: [[이름, x, y, 높이 m, 동 수], ...] }   공동주택(아파트·연립·다세대) 단지 이름.
+  이름이 같고 가까이(COMPLEX_M m 안) 모인 동을 한 단지로 묶어, 단지 가운데에 이름 하나만 쓰게 한다. 동 수가 많은 단지부터 적는다.
+  주민 화면에는 사업장 이름을 싣지 않으므로 가게·공장·사무실 같은 다른 용도의 이름은 넣지 않는다.
 안뜰(구멍)은 메우고, 여러 조각으로 나뉜 건물은 가장 큰 조각만 쓴다. SIMPLIFY m 안쪽 굴곡은 편다.
 
 건축물대장 잇기(꼬리표): 건물 모양에는 지번이 없어서 지번 경계(fetch_parcels.py)로 건물이 놓인 지번을 찾고,
@@ -26,6 +30,7 @@
 대장에 높이가 없고 층수만 있으면 층수 × FLOOR_M 로 추정한다(가정).
 """
 import json
+import math
 import struct
 import sys
 from collections import defaultdict
@@ -38,6 +43,7 @@ from shapely.geometry.polygon import orient
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "data" / "raw" / "buildings" / "bldginfo.geojson"
 OUT = ROOT / "prototype" / "buildings.bin"
+NAMES = ROOT / "prototype" / "bldnames.json"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 
@@ -80,6 +86,30 @@ def info_of(rec: dict) -> tuple[int, int, int]:
     return min(65535, round(h * 10)), use_code(rec.get("mainPurpsCdNm")), roof_code(rec.get("roofCdNm"))
 
 
+def name_of(rec: dict) -> str:
+    """공동주택의 건물(단지) 이름. 공동주택이 아니거나 이름이 없으면 빈 글자(사업장 이름을 싣지 않으려는 것)."""
+    return (rec.get("bldNm") or "").strip() if use_code(rec.get("mainPurpsCdNm")) == 2 else ""
+
+
+COMPLEX_M = 250.0  # 이름이 같은 동이 이 거리(m) 안에 있으면 한 단지로 본다
+
+
+def complexes(items: list[tuple[str, float, float, float]]) -> list[list]:
+    """[(이름, x, y, 높이 m), ...] 건물 목록 → 단지별 [이름, x, y, 높이, 동 수]. 자리는 동들의 가운데, 높이는 가장 높은 동."""
+    groups: list[dict] = []
+    by_name = defaultdict(list)
+    for name, x, y, h in items:
+        for g in by_name[name]:
+            if math.hypot(g["x"] / g["n"] - x, g["y"] / g["n"] - y) <= COMPLEX_M:
+                g["x"] += x; g["y"] += y; g["n"] += 1; g["h"] = max(g["h"], h)
+                break
+        else:
+            g = {"name": name, "x": x, "y": y, "h": h, "n": 1}
+            by_name[name].append(g); groups.append(g)
+    groups.sort(key=lambda g: (-g["n"], g["name"], g["x"]))
+    return [[g["name"], round(g["x"] / g["n"]), round(g["y"] / g["n"]), round(g["h"]), g["n"]] for g in groups]
+
+
 def match_records(areas: list[float], records: list[dict]) -> list[dict]:
     """한 지번 위 건물들(바닥 넓이 m²)에 대장을 하나씩 잇는다 — 건축면적이 가장 비슷한 대장.
 
@@ -97,8 +127,8 @@ def pnu_of(emd: str, rec: dict) -> str:
     return f"{emd}00{'2' if rec.get('platGbCd') == '1' else '1'}{(rec.get('bun') or '').zfill(4)}{(rec.get('ji') or '').zfill(4)}"
 
 
-def registry_info(fps: list) -> list[tuple[int, int, int]] | None:
-    """건물마다 (높이 0.1m, 용도, 지붕). 지번 경계나 대장 자료가 없으면 None."""
+def registry_records(fps: list) -> list[dict | None] | None:
+    """건물마다 이어진 대장 한 건(없으면 None). 지번 경계나 대장 자료가 없으면 None."""
     files = sorted(RGST.glob("*.json")) if RGST.exists() else []
     if not PARCELS.exists() or not files:
         return None
@@ -116,11 +146,11 @@ def registry_info(fps: list) -> list[tuple[int, int, int]] | None:
         if q not in seen:
             seen.add(q)
             on[parcels[t]["properties"]["pnu"]].append(q)
-    out = [(0, 0, 0)] * len(fps)
+    out: list[dict | None] = [None] * len(fps)
     for pnu, idxs in on.items():
         if pnu in reg:
             for i, rec in zip(idxs, match_records([fps[i].area for i in idxs], reg[pnu])):
-                out[i] = info_of(rec)
+                out[i] = rec
     return out
 
 
@@ -178,8 +208,15 @@ def main() -> None:
         raise SystemExit(f"{SRC.relative_to(ROOT)} 가 없습니다. 먼저 scripts/fetch_buildings.py 를 실행하세요.")
     fps = footprints(json.loads(SRC.read_text())["features"])
     rings = [ring(g) for g in fps]
-    info = registry_info(fps)
+    recs = registry_records(fps)
+    info = None if recs is None else [info_of(r) if r else (0, 0, 0) for r in recs]
     OUT.write_bytes(pack(rings, info))
+    if recs is not None:
+        named = [(n, g.centroid.x, g.centroid.y, info_of(r)[0] / 10) for g, r in zip(fps, recs) if r and (n := name_of(r))]
+        cx = complexes(named)
+        NAMES.write_text(json.dumps({"label": "공개 데이터(국토교통부 건축물대장 표제부) — 공동주택 단지 이름", "complexes": cx},
+                                    ensure_ascii=False, separators=(",", ":")))
+        print(f"  이름 있는 공동주택 {len(named):,}동 → 단지 {len(cx):,}곳 → {NAMES.relative_to(ROOT)} ({NAMES.stat().st_size / 1e3:.0f}KB)")
     if info is None:
         print("  건축물대장·지번 경계 자료가 없어 높이·용도·지붕은 넣지 않았어요(fetch_parcels.py, fetch_bldrgst.py).")
     else:

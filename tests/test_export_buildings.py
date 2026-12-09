@@ -86,6 +86,19 @@ class Registry(unittest.TestCase):
         self.assertEqual(data[18:22], b"INFO")
         self.assertEqual(struct.unpack_from("<HBB", data, 22), (125, 4, 3))
 
+    def test_only_apartment_names_are_kept(self):
+        self.assertEqual(B.name_of({"mainPurpsCdNm": "공동주택", "bldNm": " 가나아파트 ", "dongNm": "101동"}), "가나아파트")
+        self.assertEqual(B.name_of({"mainPurpsCdNm": "공장", "bldNm": "다라산업", "dongNm": ""}), "")  # 사업장 이름은 싣지 않는다
+        self.assertEqual(B.name_of({"mainPurpsCdNm": "공동주택", "bldNm": "", "dongNm": "가동"}), "")
+
+    def test_nearby_buildings_with_one_name_become_one_complex(self):
+        out = B.complexes([("가나아파트", 0, 0, 30), ("가나아파트", 100, 0, 45), ("가나아파트", 60, 90, 40), ("다라빌라", 50, 50, 9)])
+        self.assertEqual(out, [["가나아파트", 53, 30, 45, 3], ["다라빌라", 50, 50, 9, 1]])  # 자리는 가운데, 높이는 가장 높은 동, 동 많은 단지 먼저
+
+    def test_same_name_far_apart_stays_separate(self):
+        out = B.complexes([("평리주택", 0, 0, 9), ("평리주택", 2000, 0, 9)])
+        self.assertEqual([c[1] for c in out], [0, 2000])
+
 
 if __name__ == "__main__":
     unittest.main()
