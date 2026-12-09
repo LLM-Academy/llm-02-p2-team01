@@ -250,11 +250,13 @@ const fmt = ([a, b]) => `${hourOf(a)}시~${(hourOf(b) + 1) % 24}시`;
 /* 지도(iframe)와 주고받기 */
 // 지도(index.html?embed)에는 이찬영 님 지도와 같은 약속(sumgil-view / sumgil-ready)으로 시각과 동네만 알려 준다
 const map = $("map");
-function syncMap() {
+function syncMap(focus = false) {
   const t = S.timeline[S.idx]; let view = "past", idx = S.idx;
   if (S.live) { const hasNow = S.timeline[0].kind === "obs"; view = t.kind === "obs" ? "now" : "next"; idx = t.kind === "obs" ? 0 : S.idx - (hasNow ? 1 : 0); }
-  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone }, location.origin);
+  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, focus }, location.origin);
 }
+// 동을 고르면 왼쪽 예보를 그 동으로 바꾸고 지도 카메라도 그 동으로 옮긴다
+function goZone(id) { S.zone = id; syncMap(true); render(); }
 const send = () => syncMap();
 addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") { S.ready = true; syncMap(); } });
 map.addEventListener("load", () => setTimeout(syncMap, 500));
@@ -452,12 +454,12 @@ function renderDone() {
 function bind() {
   document.querySelectorAll("#bars button").forEach(b => b.onclick = () => { S.idx = +b.dataset.i; send({ type: "idx", idx: S.idx }); render(); });
   const sel = $("dong");
-  sel.onchange = () => { if (sel.value) { S.zone = sel.value; send({ type: "zone", id: S.zone }); render(); } };
+  sel.onchange = () => { if (sel.value) goZone(sel.value); };
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act, b.dataset.t));
 }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
 function act(a, t) {
-  if (a === "home") { S.zone = HOME.zone; send({ type: "home", zone: HOME.zone, x: HOME.x, y: HOME.y }); toast("우리 집으로 이동했어요"); render(); }
+  if (a === "home") { goZone(HOME.zone); toast("우리 집으로 이동했어요"); }
   else if (a === "login") setLogged(true);
   else if (a === "logout") setLogged(false);
   else if (a === "family") { S.family = true; toast("가족 상황에 맞춰 시간표를 바꿨어요"); render(); }
