@@ -1047,8 +1047,15 @@ if (EMBED) {
   document.body.classList.add("embed");
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
-    const { view: v, idx, zone } = e.data;
+    const { view: v, idx, zone, focus } = e.data;
     if (zone && D.zones.some(z => z.id === zone)) { state.zone = zone; clearMe(); }
+    // focus: 주민 첫 화면(home.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
+    const fz = focus && D.zones.find(z => z.id === zone);
+    if (fz) {
+      const [lx, ly] = fz.labelAt || [(fz.rect[0] + fz.rect[2]) / 2, (fz.rect[1] + fz.rect[3]) / 2], c = camState();
+      autoFit = false;
+      flyTo({ ...c, r: L * 0.3, target: new THREE.Vector3(lx, c.target.y, -ly) });  // 동 하나가 화면을 채울 만큼 가까이
+    }
     if (TL[v] && TL[v]().length) setView(v, idx || 0); else update();
   });
 }
