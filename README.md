@@ -92,6 +92,7 @@ cp -n .env.example .env
 | 설치 확인 | `python -X utf8 scripts/check_env.py` | 없음 |
 | 3D 화면 보기 (과거 바람) | `python -m http.server 8765 --bind 127.0.0.1 --directory prototype` | 없음 |
 | 3D 화면 보기 (현재 바람과 예보) | `python -X utf8 scripts/live_server.py` | `KMA_AWS_KEY`, `DATA_GO_KR_KEY` |
+| 배포와 같은 서버 (http://localhost:8000) | `python -X utf8 -m uvicorn backend.server:app --reload` | `KMA_AWS_KEY`, `DATA_GO_KR_KEY`, `SUPABASE_URL`, `SUPABASE_SECRET_KEY` |
 | 테스트 | `python -X utf8 -m unittest discover -s tests` | 없음 |
 
 3D 화면은 브라우저에서 http://localhost:8765 로 엽니다. 끌 때는 `Ctrl+C`를 누릅니다.

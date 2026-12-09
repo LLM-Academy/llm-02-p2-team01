@@ -1,0 +1,23 @@
+"""Supabase 연결. 비밀 키를 쓰므로 백엔드에서만 부른다.
+
+연결 확인: python -X utf8 backend/db.py
+"""
+import os
+from functools import lru_cache
+from pathlib import Path
+
+from dotenv import load_dotenv
+from supabase import Client, create_client
+
+
+@lru_cache
+def get_db() -> Client:
+    load_dotenv(Path(__file__).resolve().parents[1] / ".env")
+    miss = [k for k in ("SUPABASE_URL", "SUPABASE_SECRET_KEY") if not os.getenv(k)]
+    if miss:
+        raise RuntimeError(f".env 에 {', '.join(miss)} 가 없습니다.")
+    return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
+
+
+if __name__ == "__main__":
+    print(f"연결됨: 동네 {len(get_db().table('zones').select('id').execute().data)}곳 (21곳이면 정상)")
