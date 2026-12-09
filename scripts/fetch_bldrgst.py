@@ -1,4 +1,4 @@
-"""건축물대장 표제부(국토교통부 건축HUB) — 예보하는 동(서구 + 북구 아래쪽)의 건물 높이·층수·주용도·지붕.
+"""건축물대장 표제부(국토교통부 건축HUB) — 예보하는 동(서구 + 북구 아래쪽)의 건물 이름·높이·층수·주용도·지붕.
 
 실행: .venv/bin/python scripts/fetch_bldrgst.py
 결과: data/raw/bldrgst/<법정동코드 8자리>.json   동마다 한 파일(다 받은 동은 건너뛰어 이어 받기가 된다)
@@ -23,7 +23,7 @@ from dotenv import load_dotenv
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "raw" / "bldrgst"
 URL = "https://apis.data.go.kr/1613000/BldRgstHubService/getBrTitleInfo"
-KEEP = ("platGbCd", "bun", "ji", "regstrKindCdNm", "mainAtchGbCdNm", "dongNm", "mainPurpsCdNm", "heit", "grndFlrCnt",
+KEEP = ("platGbCd", "bun", "ji", "regstrKindCdNm", "mainAtchGbCdNm", "bldNm", "dongNm", "mainPurpsCdNm", "heit", "grndFlrCnt",
         "roofCdNm", "strctCdNm", "archArea", "totArea", "useAprDay")
 
 
@@ -58,7 +58,7 @@ def main() -> None:
     OUT.mkdir(parents=True, exist_ok=True)
     for emd, name in zone_codes():
         path = OUT / f"{emd}.json"
-        if path.exists():
+        if path.exists() and all(k in json.loads(path.read_text())["items"][0] for k in KEEP):  # 항목(KEEP)을 늘리면 다시 받는다
             print(f"  {name}: 이미 받음", flush=True)
             continue
         items, no, total = [], 1, None

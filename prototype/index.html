@@ -32,14 +32,20 @@
   .compass .n { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
   .compass .n span { position: absolute; transform: translate(-50%, -50%); font-size: 10px; font-weight: 700; color: var(--l5); }
   .compass svg { position: absolute; inset: 0; transition: transform .3s; }
-  .zlabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; cursor: pointer;
-    background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 700;
-    box-shadow: 0 2px 6px rgba(0,0,0,.12); display: flex; gap: 6px; align-items: center; user-select: none; }
-  .zlabel .dot { width: 10px; height: 10px; border-radius: 50%; }
-  .zlabel.sel { border-color: var(--ink); transform: translate(-50%, -100%) scale(1.08); z-index: 2; }
-  .zlabel small { font-weight: 500; color: var(--sub); }
-  .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 12px; color: #4a4f57; background: rgba(255,255,255,.8);
-    padding: 2px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+  /* 동네·강·산단 이름: 칩 대신 지도 위에 깔리는 반투명 글자(흰 테두리로 읽히게). 동 이름은 누르면 그 동을 고른다 */
+  .zlabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; cursor: pointer; padding: 2px 4px;
+    font-size: 14px; font-weight: 700; color: #3b424b; opacity: .72; display: flex; gap: 5px; align-items: center; user-select: none;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff, 0 0 4px #fff; }
+  .zlabel .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+  .zlabel.sel { opacity: 1; color: var(--ink); font-size: 16px; z-index: 2; }
+  .zlabel small { font-weight: 600; color: var(--sub); }
+  .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 600; color: #4f6f86; opacity: .75;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff; pointer-events: none; white-space: nowrap; }
+
+  /* 가까이 볼 때 뜨는 이름표: 길 이름(길 방향으로 눕힌다), 공동주택 이름, 누른 건물 정보 */
+  .nlabel { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; font-size: 11px; color: #6a7079; letter-spacing: -.2px; opacity: .8;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff; will-change: transform; }
+  .nlabel.apt { color: #7b5f43; font-weight: 600; }
 
   .panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 20px 18px 28px; }
   h1 { font-size: 22px; margin: 0; letter-spacing: -.5px; }
@@ -110,15 +116,14 @@
   .basekey i { border-radius: 4px; }
   /* 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 지도만 보인다 */
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
-  body.embed .panel, body.embed #dataTag, body.embed .base { display: none; }
+  body.embed .panel, body.embed #dataTag { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
-  body.embed .pin, body.embed .plabel { display: none !important; }  /* 작은 지도에서는 동 이름표만 남긴다 */
   body.embed .hud { transform: scale(0.78); transform-origin: bottom right; }
   @media (max-width: 820px) {
     .app { grid-template-columns: 1fr; grid-template-rows: 52vh auto; height: auto; }
     .stage { height: 52vh; }
     .panel { border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
-    .zlabel { font-size: 11px; padding: 3px 7px; }
+    .zlabel { font-size: 12px; } .zlabel.sel { font-size: 13px; }
     .pin { font-size: 10px; padding: 2px 7px 2px 3px; } .pin i { width: 15px; height: 15px; font-size: 9px; }
     .hud { bottom: 8px; right: 8px; padding: 6px 8px; }
     .base { left: 8px; bottom: 8px; } .base button { font-size: 11px; padding: 4px 9px; }
@@ -212,6 +217,7 @@
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
       건물 모양은 공개 데이터(국토교통부 GIS건물통합정보), 예보하는 동네의 건물 높이·용도·지붕은 공개 데이터(국토교통부 건축물대장)예요. 대장에 높이가 없으면 층수로 어림했어요.<br>
+      지도를 가까이 당기면 길 이름(브이월드 표준노드링크)과 공동주택 단지 이름(건축물대장)이 보여요. 가게·공장 같은 사업장 이름은 싣지 않아요.<br>
       <span id="baseSrc"></span>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
@@ -341,9 +347,12 @@ g.computeVertexNormals();
 const LY = window.SUMGIL_LAYERS || null;
 const show = { road: true, green: true };
 // 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면과 끼워 넣은 작은 지도는 2048(약 4m)
-const GS = innerWidth >= 820 && !new URLSearchParams(location.search).has("embed") && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
+const IS_EMBED = new URLSearchParams(location.search).has("embed");
+const GS = innerWidth >= 820 && !IS_EMBED && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
 const gcv = document.createElement("canvas"); gcv.width = gcv.height = GS;
 const gx = gcv.getContext("2d");
+// 그릴 범위: 그림(cv, x), 한 변 크기(px), 왼쪽 위 모서리의 지도 좌표(west, north), 한 변 길이(span m). FULL 은 계산 범위 전체.
+const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 // 색: 위험 단계 색(초록~빨강)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
@@ -351,13 +360,14 @@ const BASE_COL = { land: "#f3f1ea", water: "#d6ecf7", green: "#e2e8d6", greenDot
 // 도로 등급별 [색, 너비(m)] — 0 고속도로, 1 국도·큰길, 2 시내 길, 3 동네 길. ROAD_MAX 등급까지 그린다(지금은 전부).
 const ROAD_STYLE = [["#8f96a3", 26], ["#a4a9b3", 18], ["#c3c5c9", 8], ["#d2d2d0", 5]];
 const ROAD_MAX = 3;
+const ROAD_NEAR = ["#c9ced8", "#dadde3", "#f4f4f2", "#ffffff"], ROAD_EDGE = ["#7d8593", "#959ba6", "#b4b7bc", "#c2c3c2"];  // 가까이 볼 때 속 색과 테두리 색
 // 예보하는 곳: 계산 범위(8km 네모)는 그대로 다 보여 주고, 예보하는 동네(서구 + 북구 아래쪽 동)와 냄새가 나올 수 있는 곳(산업단지·시설)
 // 둘레에 굵은 경계선을 긋는다. 경계 밖은 땅을 조금 뿌옇게 해서 안쪽이 도드라지게 한다(밖도 계산은 하지만 동네 예보는 하지 않는 곳).
 // 면을 그림에 칠하고 굵은 둥근 선으로 한 번 더 둘러(EDGE m 만큼 넓힘) 틈을 메우고 모서리를 둥글게 한다.
-const EDGE = 90, FAC_R = 380, BORDER = 22;  // BORDER: 경계선 굵기(m)
-function areaCanvas(grow) {  // 예보하는 곳을 흰색으로 칠한 그림. grow(m)만큼 더 넓힌다
-  const cv = document.createElement("canvas"); cv.width = cv.height = GS;
-  const k = GS / L, mx = cv.getContext("2d"), X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
+const EDGE = 90, FAC_R = 380, BORDER = 22, BORDER_NEAR = 7;  // BORDER: 경계선 굵기(m), BORDER_NEAR: 가까이 볼 때 굵기(m)
+function areaCanvas(grow, V = FULL) {  // 예보하는 곳을 흰색으로 칠한 그림. grow(m)만큼 더 넓힌다
+  const cv = document.createElement("canvas"); cv.width = cv.height = V.size;
+  const k = V.size / V.span, mx = cv.getContext("2d"), X = x => (x - V.west) * k, Y = y => (V.north - y) * k;
   mx.fillStyle = mx.strokeStyle = "#fff"; mx.lineJoin = mx.lineCap = "round"; mx.lineWidth = (EDGE + grow) * 2 * k;
   const blob = ring => { mx.beginPath(); ring.forEach(([x, y], i) => i ? mx.lineTo(X(x), Y(y)) : mx.moveTo(X(x), Y(y))); mx.closePath(); mx.fill(); mx.stroke(); };
   D.zones.forEach(z => z.poly && blob(z.poly));
@@ -368,31 +378,32 @@ function areaCanvas(grow) {  // 예보하는 곳을 흰색으로 칠한 그림. 
 }
 const HAS_AREA = D.zones.some(z => z.poly);  // 동 경계가 없는 가상 지리에서는 경계선을 긋지 않는다
 const areaCv = HAS_AREA ? areaCanvas(0) : null;
-function tinted(src, color, cut) {  // src 모양을 color 로 칠하고 cut 모양만큼 도려낸 그림
-  const cv = document.createElement("canvas"); cv.width = cv.height = GS; const c = cv.getContext("2d");
-  if (src) c.drawImage(src, 0, 0); else { c.fillStyle = "#fff"; c.fillRect(0, 0, GS, GS); }
-  c.globalCompositeOperation = "source-in"; c.fillStyle = color; c.fillRect(0, 0, GS, GS);
+function tinted(src, color, cut, n = GS) {  // src 모양을 color 로 칠하고 cut 모양만큼 도려낸 그림(한 변 n px)
+  const cv = document.createElement("canvas"); cv.width = cv.height = n; const c = cv.getContext("2d");
+  if (src) c.drawImage(src, 0, 0); else { c.fillStyle = "#fff"; c.fillRect(0, 0, n, n); }
+  c.globalCompositeOperation = "source-in"; c.fillStyle = color; c.fillRect(0, 0, n, n);
   c.globalCompositeOperation = "destination-out"; c.drawImage(cut, 0, 0);
   return cv;
 }
-const borderCv = HAS_AREA ? tinted(areaCanvas(BORDER), "#1f2328", areaCv) : null;      // 경계선(안쪽 모양 바로 바깥의 띠)
-const veilCv = HAS_AREA ? tinted(null, "rgba(244,242,238,0.55)", areaCv) : null;        // 경계 밖을 덮는 옅은 막
-function dots(fill, dot, tile, r) {  // 점무늬(나무 기호처럼 보이게 엇갈린 점 두 개)
-  const k = GS / L, n = Math.max(6, Math.round(tile * k)), c = document.createElement("canvas"); c.width = c.height = n;
+const BORDER_COL = "#1f2328", VEIL_COL = "rgba(244,242,238,0.55)";
+const borderCv = HAS_AREA ? tinted(areaCanvas(BORDER), BORDER_COL, areaCv) : null;      // 경계선(안쪽 모양 바로 바깥의 띠)
+const veilCv = HAS_AREA ? tinted(null, VEIL_COL, areaCv) : null;                        // 경계 밖을 덮는 옅은 막
+function dots(fill, dot, tile, r, V) {  // 점무늬(나무 기호처럼 보이게 엇갈린 점 두 개)
+  const gx = V.x, k = V.size / V.span, n = Math.max(6, Math.round(tile * k)), c = document.createElement("canvas"); c.width = c.height = n;
   const x = c.getContext("2d"); x.fillStyle = fill; x.fillRect(0, 0, n, n); x.fillStyle = dot;
   [[0.25, 0.25], [0.75, 0.75]].forEach(([u, v]) => { x.beginPath(); x.arc(u * n, v * n, Math.max(1, r * k), 0, 7); x.fill(); });
   return gx.createPattern(c, "repeat");
 }
-function paintGround() {
-  const k = GS / L, X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;  // 지도 좌표(m) → 그림 좌표(위가 북쪽)
+function paintGround(V = FULL) {
+  const gx = V.x, GS = V.size, k = GS / V.span, X = x => (x - V.west) * k, Y = y => (V.north - y) * k;  // 지도 좌표(m) → 그림 좌표(위가 북쪽)
   const path = rings => {  // [x0, y0, x1, y1, ...] 고리 여러 개(첫째가 바깥, 나머지는 구멍)
     gx.beginPath();
     rings.forEach(r => { for (let i = 0; i < r.length; i += 2) i ? gx.lineTo(X(r[i]), Y(r[i + 1])) : gx.moveTo(X(r[i]), Y(r[i + 1])); gx.closePath(); });
   };
   gx.fillStyle = BASE_COL.land; gx.fillRect(0, 0, GS, GS);
   if (LY && show.green) {
-    gx.fillStyle = dots(BASE_COL.green, BASE_COL.greenDot, 44, 5); LY.green.forEach(p => { path(p); gx.fill("evenodd"); });
-    gx.fillStyle = dots(BASE_COL.park, BASE_COL.parkDot, 26, 4); LY.parks.forEach(p => { path(p); gx.fill("evenodd"); });
+    gx.fillStyle = dots(BASE_COL.green, BASE_COL.greenDot, 44, 5, V); LY.green.forEach(p => { path(p); gx.fill("evenodd"); });
+    gx.fillStyle = dots(BASE_COL.park, BASE_COL.parkDot, 26, 4, V); LY.parks.forEach(p => { path(p); gx.fill("evenodd"); });
   }
   gx.fillStyle = BASE_COL.water;
   if (D.water && D.water.length) D.water.forEach(w => { path([w.poly.flat()]); gx.fill(); });
@@ -402,21 +413,30 @@ function paintGround() {
   }
   if (LY && show.road) {
     gx.lineCap = gx.lineJoin = "round";
-    for (let cls = ROAD_MAX; cls >= 0; cls--) {  // 작은 길부터 그려 큰길이 위에 오게
-      const [col, w] = ROAD_STYLE[cls];
+    // 가까이 볼 때(한 점이 1.25m 보다 촘촘할 때)는 길마다 테두리를 먼저 그리고 속을 밝게 채워, 길 가장자리가 또렷하게 보이게 한다.
+    // 테두리를 모두 그린 뒤 속을 그리므로 교차로에서는 길이 서로 이어진다. 길 너비는 등급별로 정한 값이다(실제 폭 자료가 아니다).
+    const near = k >= 0.8, m = V.span * 0.02, inView = rd => {  // 그릴 범위 밖의 길은 건너뛴다
+      for (let i = 1; i < rd.length; i += 2) if (rd[i] > V.west - m - 400 && rd[i] < V.west + V.span + m + 400 && rd[i + 1] < V.north + m + 400 && rd[i + 1] > V.north - V.span - m - 400) return true;
+      return false;
+    };
+    const rds = V === FULL ? LY.roads : LY.roads.filter(inView);
+    const stroke = (cls, col, w) => {
       gx.strokeStyle = col; gx.lineWidth = Math.max(1.5, w * k); gx.beginPath();
-      LY.roads.forEach(rd => { if (rd[0] !== cls) return; for (let i = 1; i < rd.length; i += 2) i > 1 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
+      rds.forEach(rd => { if (rd[0] !== cls) return; for (let i = 1; i < rd.length; i += 2) i > 1 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
       gx.stroke();
-    }
+    };
+    if (near) for (let cls = ROAD_MAX; cls >= 0; cls--) stroke(cls, ROAD_EDGE[cls], ROAD_STYLE[cls][1] + 2 * Math.max(0.5, 1.2 / k));
+    for (let cls = ROAD_MAX; cls >= 0; cls--) stroke(cls, near ? ROAD_NEAR[cls] : ROAD_STYLE[cls][0], ROAD_STYLE[cls][1]);  // 작은 길부터 그려 큰길이 위에 오게
   }
-  if (HAS_AREA) { gx.drawImage(veilCv, 0, 0); gx.drawImage(borderCv, 0, 0); }  // 예보하는 곳 밖은 뿌옇게, 둘레에는 경계선
-  gtex.needsUpdate = true;
+  if (HAS_AREA && V === FULL) { gx.drawImage(veilCv, 0, 0); gx.drawImage(borderCv, 0, 0); }  // 예보하는 곳 밖은 뿌옇게, 둘레에는 경계선
+  else if (HAS_AREA) { const a = areaCanvas(0, V); gx.drawImage(tinted(null, VEIL_COL, a, GS), 0, 0); gx.drawImage(tinted(areaCanvas(BORDER_NEAR, V), BORDER_COL, a, GS), 0, 0); }  // 가까이에서는 경계선을 가늘게
+  if (V === FULL) gtex.needsUpdate = true;
 }
 paintGround();
 if (LY) {
   const bb = document.getElementById("baseBtns"); bb.hidden = false;
   bb.querySelectorAll("button").forEach(b => b.onclick = () => {
-    show[b.dataset.ly] = !show[b.dataset.ly]; b.setAttribute("aria-pressed", show[b.dataset.ly]); paintGround();
+    show[b.dataset.ly] = !show[b.dataset.ly]; b.setAttribute("aria-pressed", show[b.dataset.ly]); paintGround(); refreshDetail(true);
   });
   document.getElementById("baseSec").hidden = false;
   document.getElementById("baseKey").innerHTML = [[ROAD_STYLE[0][0], "고속도로"], [ROAD_STYLE[1][0], "큰길"], [BASE_COL.park, "공원"], [BASE_COL.green, "녹지지역"]]
@@ -426,6 +446,95 @@ if (LY) {
 }
 const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: gtex }));
 scene.add(terrainMesh);
+
+// 가까이 볼 때 선명한 바닥: 전체 바닥 그림은 한 점이 2~4m 라 가까이 가면 도로 가장자리가 흐려진다.
+// 그래서 보고 있는 곳 둘레(지형 DN칸, 약 1.2km)만 같은 자료로 더 촘촘하게(한 점 0.6~1.2m) 다시 그려 지형 위에 덧입힌다.
+// 꼭짓점·음영을 지형에서 그대로 가져와 이음매가 보이지 않고, 가장자리는 서서히 투명해진다. 새 자료를 받지 않는다.
+// 가까이 갈수록 조각을 작게 잡아(지형 DN_MIN~DN_MAX 칸, 약 0.3~1.2km) 같은 그림 크기로 더 촘촘히 그린다 — 가장 가까이에서 한 점 약 0.15~0.3m.
+const DN_MAX = 30, DN_MIN = 8, DS = GS === 4096 ? 2048 : 1024, DET_FAR = 1500;  // DET_FAR(m)보다 멀어지면 끈다
+let detail = null, dView = null, dCenter = null, DN = DN_MAX;
+if (LY) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = DS;
+  const dtex = new THREE.CanvasTexture(cv); dtex.colorSpace = THREE.SRGBColorSpace; dtex.anisotropy = gtex.anisotropy;
+  const n = (DN_MAX + 1) * (DN_MAX + 1), dg = new THREE.BufferGeometry();
+  ["position", "normal", "color"].forEach(k => dg.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * 3), 3)));
+  dg.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  dg.setIndex(new THREE.BufferAttribute(new Uint16Array(DN_MAX * DN_MAX * 6), 1));
+  detail = new THREE.Mesh(dg, new THREE.MeshLambertMaterial({ vertexColors: true, map: dtex, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  detail.renderOrder = 1; detail.visible = false; detail.frustumCulled = false; scene.add(detail);
+  dView = { cv, x: cv.getContext("2d"), size: DS, west: 0, north: 0, span: 0, tex: dtex };
+}
+const dnFor = r => Math.max(DN_MIN, Math.min(DN_MAX, 2 * Math.ceil(r * 1.7 / (L / (NG - 1)) / 2)));  // 카메라 거리 r 에 맞는 조각 칸 수(짝수)
+function placeDetail(tx, tz, r) {  // (tx, tz) 둘레의 지형 칸에 조각을 맞추고 그 범위를 다시 그린다
+  DN = dnFor(r);
+  const step = L / (NG - 1), clamp = v => Math.max(0, Math.min(NG - 1 - DN, v));
+  const c0 = clamp(Math.round((tx + L / 2) / step) - DN / 2), r0 = clamp(Math.round((tz + L / 2) / step) - DN / 2);
+  const a = detail.geometry.attributes, ix = detail.geometry.index.array;
+  for (let j = 0; j <= DN; j++) for (let i = 0; i <= DN; i++) {
+    const s = ((r0 + j) * NG + c0 + i) * 3, d = j * (DN + 1) + i;
+    ["position", "normal", "color"].forEach(k => { for (let q = 0; q < 3; q++) a[k].array[d * 3 + q] = g.attributes[k].array[s + q]; });
+    a.uv.array[d * 2] = i / DN; a.uv.array[d * 2 + 1] = 1 - j / DN;
+  }
+  let q = 0;
+  for (let j = 0; j < DN; j++) for (let i = 0; i < DN; i++) {  // 지형(PlaneGeometry)과 같은 삼각형 나눔
+    const p = j * (DN + 1) + i, b = p + DN + 1; ix.set([p, b, p + 1, b, b + 1, p + 1], q); q += 6;
+  }
+  detail.geometry.setDrawRange(0, q); detail.geometry.index.needsUpdate = true;
+  a.position.needsUpdate = a.normal.needsUpdate = a.color.needsUpdate = a.uv.needsUpdate = true;
+  dView.west = -L / 2 + c0 * step; dView.north = L / 2 - r0 * step; dView.span = DN * step;
+  paintGround(dView);
+  const x = dView.x, f = DS * 0.07; x.globalCompositeOperation = "destination-out";  // 가장자리를 서서히 투명하게
+  [[0, 0, f, 0, 0, 0, f, DS], [DS, 0, DS - f, 0, DS - f, 0, f, DS], [0, 0, 0, f, 0, 0, DS, f], [0, DS, 0, DS - f, 0, DS - f, DS, f]].forEach(([x0, y0, x1, y1, rx, ry, rw, rh]) => {
+    const gr = x.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = gr; x.fillRect(rx, ry, rw, rh);
+  });
+  x.globalCompositeOperation = "source-over";
+  dView.tex.needsUpdate = true; dCenter = [tx, tz, r]; detail.visible = true;
+}
+// 보는 곳(tx, tz)과 카메라 거리 r 에 맞춰 조각을 켜고 끄거나 옮긴다. force: 도로·녹지 단추를 눌러 다시 그려야 할 때
+function refreshDetail(force, tx = controls.target.x, tz = controls.target.z, r = camera.position.distanceTo(controls.target)) {
+  refreshNames(tx, tz, r);
+  if (!detail) return;
+  if (r > DET_FAR) { detail.visible = false; dCenter = null; return; }
+  // 다시 그릴 때: 조각 너비의 1/5 넘게 옮겼거나, 거리가 달라져 맞는 칸 수가 바뀌었을 때
+  const move = dCenter ? DN * (L / (NG - 1)) / 5 : 0;
+  if (force || !dCenter || Math.abs(tx - dCenter[0]) > move || Math.abs(tz - dCenter[1]) > move || dnFor(r) !== DN) placeDetail(tx, tz, r);
+}
+
+// 가까이 볼 때 이름표: 길 이름(layers.js 의 roadNames)과 공동주택 단지 이름(bldnames.json, 단지마다 하나). 카메라가 NAME_FAR(m) 안일 때만, 보는 곳 둘레 것만 띄운다.
+// 주민 화면에는 사업장 이름을 싣지 않으므로 가게·공장·사무실 이름은 자료에 없다(scripts/export_buildings.py 의 name_of).
+const NAME_FAR = 1700, NAME_MAX = 90, NAME_EVERY = 320;  // NAME_EVERY: 같은 길에서 이름을 다시 쓰는 간격(m)
+const roadPts = [];  // [x, y, 방향 dx, dy, 이름, 등급]
+((LY && LY.roadNames) || []).forEach(rd => {
+  const [name, cls] = rd; let acc = 0, next = NAME_EVERY / 2; const segs = [];
+  for (let i = 2; i + 3 < rd.length; i += 2) segs.push([rd[i], rd[i + 1], rd[i + 2], rd[i + 3]]);
+  const total = segs.reduce((t, [a, b, c, d]) => t + Math.hypot(c - a, d - b), 0);
+  if (total < NAME_EVERY) next = total / 2;
+  segs.forEach(([a, b, c, d]) => {
+    const len = Math.hypot(c - a, d - b);
+    while (len > 0 && next <= acc + len) { const t = (next - acc) / len; roadPts.push([a + (c - a) * t, b + (d - b) * t, (c - a) / len, (d - b) / len, name, cls]); next += NAME_EVERY; }
+    acc += len;
+  });
+});
+let aptPts = [];     // [x, y, 높이, 단지 이름, 동 수] — 건물 자료를 읽은 뒤 채운다
+const namePool = []; let nameSet = [];
+function refreshNames(tx, tz, r) {
+  nameSet = [];
+  if (r <= NAME_FAR) {
+    const R = Math.max(350, r * 1.4), cx = tx, cy = -tz, near = (x, y) => Math.abs(x - cx) < R && Math.abs(y - cy) < R;
+    const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6, dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + Math.hypot(q[0] - cx, q[1] - cy) / R }));
+    const ap = aptPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2] + 8, text: q[3], apt: true, rank: (q[4] >= 3 ? 0 : 0.35) + Math.hypot(q[0] - cx, q[1] - cy) / R }));  // 여러 동짜리 단지를 먼저
+    nameSet = rd.concat(ap).sort((a, b) => a.rank - b.rank).slice(0, NAME_MAX);
+  }
+  nameSet.forEach((n, i) => {
+    const el = namePool[i] || (namePool[i] = stage.appendChild(Object.assign(document.createElement("div"), { className: "nlabel" })));
+    el.textContent = n.text; el.classList.toggle("apt", n.apt); n.el = el;
+    n.v = new THREE.Vector3(n.x, zAt(n.x, n.y) + n.h, -n.y); n.w = n.text.length * 11 + 6;
+    if (!n.apt) n.v2 = new THREE.Vector3(n.x + n.dx * 30, n.v.y, -(n.y + n.dy * 30));
+  });
+  for (let i = nameSet.length; i < namePool.length; i++) namePool[i].style.display = "none";
+}
 
 // 냄새 단계 덮개
 const texData = new Uint8Array(NG * NG * 4);
@@ -463,7 +572,8 @@ const ROOF_COL = [null, null, new THREE.Color(0x8b807b), new THREE.Color(0x9da6a
 let fMesh = null, fRange = null, fRoof = null;  // i번째 건물의 꼭짓점: fRange[i] ~ fRoof[i] 벽, fRoof[i] ~ fRange[i + 1] 지붕
 let bWall = null, bRoof = null;                 // 건물마다 건축물대장에서 온 벽·지붕 색(없으면 null)
 async function loadFootprints() {
-  if (innerWidth < 820 || new URLSearchParams(location.search).has("embed")) return;
+  // 건물을 실제 모양으로 세우는 것은 넓은 화면에서만(끼워 넣은 작은 지도는 바깥 화면 너비로 본다). 좁은 화면은 상자 그대로 두고 대장 정보만 읽는다.
+  const wide = Math.max(innerWidth, IS_EMBED ? screen.width : 0) >= 820;
   let dv;
   try {
     const r = await fetch("buildings.bin?v=" + Date.now()); if (!r.ok) return;
@@ -476,6 +586,11 @@ async function loadFootprints() {
   for (let i = 0; i < NB; i++) { const n = dv.getUint16(o, true); o += 2 + n * 4; nv += n * 3; if (n >= 3) ni += n * 6 + (n - 2) * 3; }
   // 건축물대장 꼬리표: "INFO" + 건물마다 높이(0.1m)·용도·지붕
   const info = o + 4 + NB * 4 <= dv.byteLength && dv.getUint32(o, true) === 0x4f464e49 ? o + 4 : 0;
+  try {  // 공동주택 단지 이름(없어도 지도는 그대로 보인다): [이름, x, y, 높이 m, 동 수], 동 많은 단지부터
+    const r = await fetch("bldnames.json?v=" + Date.now());
+    if (r.ok) aptPts = ((await r.json()).complexes || []).map(([n, x, y, h, k]) => [x, y, h * 1.4, n, k]);
+  } catch { /* 이름 없이 진행 */ }
+  if (!wide) { refreshDetail(); return; }
   if (info) { bWall = new Array(NB).fill(null); bRoof = new Array(NB).fill(null); }
   const P = new Float32Array(nv * 3), C = new Uint8Array(nv * 3), I = new Uint32Array(ni);
   fRange = new Uint32Array(NB + 1); fRoof = new Uint32Array(NB);
@@ -514,7 +629,7 @@ async function loadFootprints() {
     document.getElementById("bldKey").innerHTML = [[USE_WALL[1], "주택"], [USE_WALL[3], "가게·사무실"], [USE_WALL[4], "공장·창고"], [USE_WALL[5], "학교·공공"], [ROOF_COL[2], "기와 지붕"], [ROOF_COL[3], "슬레이트 지붕"]]
       .map(([c, n]) => `<span><i style="background:#${c.getHexString()};border:1px solid var(--line)"></i>${n}</span>`).join("");
   }
-  update();
+  update(); refreshDetail();
 }
 function paintBuilding(i, c, rc) {  // i번째 건물 색 바꾸기(상자든 바닥 모양이든). c 벽, rc 지붕
   if (!fMesh) return bMesh.setColorAt(i, c);
@@ -684,6 +799,26 @@ function placeLabels() {
     el.style.display = vis ? "" : "none";
     el.style.left = `${x}px`; el.style.top = `${y}px`;
   });
+  // 가까이 볼 때 이름표: 먼저 놓인 이름표와 겹치거나 같은 이름이 가까이 있으면 숨긴다. 길 이름은 화면에서 길이 뻗은 방향으로 눕힌다.
+  const shown = [];
+  nameSet.forEach(n => {
+    v.copy(n.v).project(camera);
+    let vis = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, ang = 0;
+    const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+    if (vis && n.v2) {
+      v.copy(n.v2).project(camera);
+      ang = Math.atan2((1 - v.y) / 2 * h - y, (v.x + 1) / 2 * w - x);
+      if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;  // 글자가 뒤집히지 않게
+    }
+    if (vis) {
+      const bw = (n.w * Math.abs(Math.cos(ang)) + 14 * Math.abs(Math.sin(ang))) / 2 + 3, bh = (n.w * Math.abs(Math.sin(ang)) + 14 * Math.abs(Math.cos(ang))) / 2 + 3;
+      const box = [x - bw, y - bh, x + bw, y + bh];
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]) || shown.some(q => q[0] === n.text && Math.hypot(q[1] - x, q[2] - y) < 260)) vis = false;
+      else { placed.push(box); shown.push([n.text, x, y]); }
+    }
+    n.el.style.display = vis ? "" : "none";
+    if (vis) n.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${ang}rad)`;
+  });
   const az = THREE.MathUtils.radToDeg(controls.getAzimuthalAngle());
   const toB = (frameKey().dir + 180) % 360;
   document.getElementById("arrow").style.transform = `rotate(${toB + az}deg)`;
@@ -738,8 +873,9 @@ function setMe(x, y, how) {
   const z = zoneAt(x, y);
   state.meZone = z ? z.id : null;
   if (z) state.zone = z.id;
-  const dx = x - controls.target.x, dz = -y - controls.target.z;  // 그 위치가 화면 가운데 오도록 카메라를 옮긴다
-  controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+  // 그 위치로 부드럽게 날아가며 우리 동네가 크게 보이도록 당긴다. 이미 더 가까이 보고 있으면 거리는 그대로 둔다.
+  const cur = camState();
+  flyTo({ ...cur, r: Math.min(cur.r, ME_R), target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
   const [who, josa] = WHO[how];
   locMsg.textContent = (z ? `${z.name} 안의 ${who} 한 칸(${RES}m)의 예측을 보여 드려요.`
     : inSeogu(x, y) ? `${who}${josa} 서구 안의 산업단지·하천 구역이라 동 구역에 들지 않아요. 그 한 칸(${RES}m)의 예측만 보여 드려요.`
@@ -961,10 +1097,15 @@ function camState() {
   return { r: s.radius, phi: s.phi, theta: s.theta, target: controls.target.clone() };
 }
 const northUp = () => Math.abs(controls.getAzimuthalAngle()) < 0.02;  // 약 1도 안쪽이면 북쪽이 위
-function flyTo(to) { camAnim = { from: camState(), to, t0: performance.now() }; }
+// ME_R: 내 위치를 볼 때 카메라 거리(m). 화면 세로로 약 750m 가 보인다. FLY_MS: 날아가는 시간. '움직임 줄이기'를 켠 기기는 바로 옮긴다.
+const ME_R = 900, FLY_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 900;
+function flyTo(to, ms = 450) {
+  camAnim = { from: camState(), to, t0: performance.now(), ms };
+  refreshDetail(false, to.target.x, to.target.z, to.r);  // 도착할 곳의 선명한 바닥을 미리 그려 둔다
+}
 function stepCamera(now) {
   if (!camAnim) return;
-  const k = Math.min(1, (now - camAnim.t0) / 450), e = k * k * (3 - 2 * k), { from: a, to: b } = camAnim;
+  const k = Math.min(1, (now - camAnim.t0) / camAnim.ms), e = k * k * (3 - 2 * k), { from: a, to: b } = camAnim;
   let dth = b.theta - a.theta; dth = Math.atan2(Math.sin(dth), Math.cos(dth));  // 가까운 쪽으로 돈다
   controls.target.lerpVectors(a.target, b.target, e);
   camera.position.setFromSpherical(new THREE.Spherical(a.r + (b.r - a.r) * e, a.phi + (b.phi - a.phi) * e, a.theta + dth * e)).add(controls.target);
@@ -983,14 +1124,18 @@ compassBtn.onclick = () => {
   renderCompass();
 };
 controls.addEventListener("start", () => { camAnim = null; autoFit = false; });  // 손으로 돌리기 시작하면 자동 이동과 자동 맞춤을 멈춘다
-controls.addEventListener("end", renderCompass);
+controls.addEventListener("end", () => { renderCompass(); refreshDetail(); });
 
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const moving = !!camAnim;
   stepCamera(now); controls.update(); stepParticles(dt); renderer.render(scene, camera); placeLabels();
-  if (moving && !camAnim) renderCompass();
+  if (moving && !camAnim) { renderCompass(); refreshDetail(); }
+  if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
+    const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
+    pin.scale.setScalar(sc); meLabel.v.y = pin.position.y + 150 * sc;
+  }
   requestAnimationFrame(loop);
 }
 
