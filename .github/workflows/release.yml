@@ -1,0 +1,49 @@
+# 배포 버튼: Actions 탭 → "배포 (dev → main)" → Run workflow
+# - dev → main PR을 만들고 머지한다. 그러면 Vercel이 사이트를, Supabase가 새 마이그레이션을 반영한다
+# - dev에 새 작업이 없으면 아무것도 하지 않는다
+# - 조직 설정에서 Actions의 PR 만들기가 막혀 있으면 저장소 Secrets에 RELEASE_TOKEN(배포 담당자 개인 토큰)을 넣는다
+name: 배포 (dev → main)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+
+concurrency:
+  group: release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: dev → main PR 만들고 머지
+        env:
+          GH_TOKEN: ${{ secrets.RELEASE_TOKEN || secrets.GITHUB_TOKEN }}
+          REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          ahead=$(gh api "repos/$REPO/compare/main...dev" -q .ahead_by)
+          if [ "$ahead" -eq 0 ]; then
+            echo "dev에 새 작업이 없어서 배포하지 않아요"
+            exit 0
+          fi
+
+          day=$(TZ=Asia/Seoul date +%m/%d)
+          list=$(gh api "repos/$REPO/compare/main...dev" -q '.commits[].commit.message | split("\n")[0]' \
+                 | { grep -v "^Merge " || true; } | sed 's/^/- /')
+          body=$(printf '%s\n' "${day} 배포예요. dev의 커밋 ${ahead}개를 main에 반영해요." "" "$list")
+
+          num=$(gh pr list --repo "$REPO" --base main --head dev --state open --json number -q '.[0].number')
+          if [ -z "$num" ]; then
+            url=$(gh pr create --repo "$REPO" --base main --head dev --title "[release] ${day} 배포" --body "$body")
+            num=${url##*/}
+          fi
+
+          if ! gh pr merge "$num" --repo "$REPO" --merge; then
+            gh pr comment "$num" --repo "$REPO" --body "머지에 실패했어요 (충돌 또는 브랜치 규칙). 배포 담당자가 PR 화면에서 확인해 주세요."
+            exit 1
+          fi
+          echo "PR #$num 머지 완료"
