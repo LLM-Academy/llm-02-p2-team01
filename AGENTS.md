@@ -4,7 +4,7 @@
 
 ## 현재 상태
 
-확산 모델과 3D 시제품이 있다. 백엔드 API, DB, AI 에이전트는 아직 없다.
+확산 모델, 3D 시제품, 서버 뼈대와 DB 표 설계가 있다. 로그인·제보 API와 AI 에이전트는 아직 없다.
 
 | 구분 | 정한 것 (2026-12-09) |
 | --- | --- |
@@ -12,7 +12,7 @@
 | 프론트 | HTML + JavaScript, 3D는 Three.js. 빌드 도구를 쓰지 않는다 |
 | DB | Supabase (PostgreSQL). 비밀 키는 백엔드에서만 쓴다 |
 | LLM | **미정.** 임의로 정하지 말고 사용자에게 묻는다 |
-| 배포 서버 | **미정.** 12/14에 정한다 |
+| 배포 서버 | Vercel(무료). `main`에 머지하면 배포된다. 설정은 `vercel.json`, `pyproject.toml` |
 
 | 폴더 | 내용 |
 | --- | --- |
@@ -20,16 +20,17 @@
 | `scripts/` | 자료 수집, 확산 모델(`odor_model_v1.py`), 바람 연결 시험 서버(`live_server.py`) |
 | `tests/` | 계산 테스트 |
 | `data/` | 원본(`raw`, `rawdata`)과 정리한 자료(`processed`) |
-| `backend/` | FastAPI 코드를 둘 곳. 12/10에 만든다 |
+| `backend/` | FastAPI 서버(`server.py`), DB 연결(`db.py`) |
+| `supabase/` | DB 표를 만드는 SQL(`migrations`)과 DB 규칙 시험(`tests`) |
 
 설치와 실행은 [README의 실행 방법](README.md#실행-방법)을 따른다. 아래 명령은 가상환경을 켠 상태에서 저장소 맨 위 폴더에서 실행하며 Windows와 Mac이 같다.
 
 ```
 python -X utf8 -m unittest discover -s tests
-python -X utf8 scripts/live_server.py
+python -X utf8 -m uvicorn backend.server:app --reload
 ```
 
-- 패키지를 새로 쓰면 `requirements.txt`에 버전과 함께 적는다.
+- 패키지를 새로 쓰면 `requirements.txt`에 버전과 함께 적는다. 배포한 서버도 쓰는 패키지면 `pyproject.toml`에도 같은 버전으로 적는다.
 - 에이전트를 만들 때는 [에이전트 설계](docs/07_에이전트_설계.md)를 먼저 읽는다.
 
 ## 설계 원칙
@@ -110,10 +111,11 @@ python -X utf8 scripts/live_server.py
 
 **마이그레이션 규칙** (마이그레이션은 DB 표를 만들거나 바꾸는 SQL 파일이다)
 
-- DB는 팀이 하나를 같이 쓴다. 그래서 설치와 달리 **파일마다 한 번만, 백엔드 담당(이하영)이 적용한다.** 다른 팀원은 `git pull`만 하면 된다.
+- DB는 팀이 하나를 같이 쓴다. SQL은 **`main`에 머지될 때 Supabase가 GitHub에서 읽어 파일마다 한 번 자동으로 실행한다.** 팀원은 따로 할 일이 없다.
 - 표를 바꿀 때는 Supabase 화면에서 직접 고치지 않고 `supabase/migrations/날짜시각_설명.sql` 파일을 새로 만든다 (예: `20261210090000_create_reports.sql`). 이미 적용한 파일은 고치지 않는다.
-- 순서: SQL 작성 → PR에서 확인하고 머지 → Supabase SQL Editor에서 파일 이름 순서대로 실행 → 적용한 파일 이름을 팀에 알리기 → 백엔드 실행
-- AI 도구는 사용자에게 확인받기 전에 공용 DB에 SQL을 실행하지 않는다. 표나 칸을 지우는 SQL은 사라질 자료를 먼저 알린다.
+- 순서: SQL 작성 → `dev`로 PR, 확인하고 머지 → 배포 버튼(`dev` → `main`) → Supabase에서 적용됐는지 확인 → 팀에 알리기
+- 마이그레이션 파일을 SQL Editor에서 직접 실행하지 않는다. 실행 기록이 남지 않아 배포할 때 다시 실행되고 오류가 난다.
+- AI 도구는 사용자에게 확인받기 전에 공용 DB에 SQL을 실행하지 않고 배포 버튼도 누르지 않는다. 표나 칸을 지우는 SQL은 사라질 자료를 먼저 알린다.
 
 ## "올려줘"라고 하면: 커밋 → push → PR 양식까지
 
@@ -152,4 +154,8 @@ python -X utf8 scripts/live_server.py
 - 문서와 화면 문구는 한국어로 쓴다. 화면 문구는 쉬운 "~해요"체로 쓰고, 숫자에는 단위를, 통계에는 출처와 기준 연도를 붙인다.
 - 예측에 "무조건", "100%", "확실히", "보장" 같은 말을 쓰지 않는다. 경고에는 할 수 있는 행동을 하나 함께 알려 준다.
 
-자세한 Git 설명은 [git-convention.md](git-convention.md)에 있다. 그 문서의 jangbaguni 사이트 주소와 17:40 자동 배포는 이전 프로젝트 내용이므로 이 저장소에 적용하지 않는다. 배포 방식은 아직 정해지지 않았다.
+자세한 Git 설명은 [git-convention.md](git-convention.md)에 있다. 그 문서의 jangbaguni 사이트 주소와 17:40 자동 배포는 이전 프로젝트 내용이므로 이 저장소에 적용하지 않는다.
+
+## 배포
+
+배포 담당(이하영)이 GitHub **Actions → 배포 (dev → main) → Run workflow**를 누른다. `dev`가 `main`에 머지되면서 사이트(Vercel)와 DB(Supabase)에 반영된다. 자동 예약 배포는 없다.
