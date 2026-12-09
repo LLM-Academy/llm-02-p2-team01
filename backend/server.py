@@ -9,12 +9,14 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 
 from backend.db import get_db
+from backend.residents import router as residents
 from scripts import live_server as wind
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="숨길")
+app.include_router(residents)
 
 
 @app.get("/wind.json")
