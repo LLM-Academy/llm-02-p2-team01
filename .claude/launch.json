@@ -4,21 +4,7 @@
     {
       "name": "sumgil-prototype",
       "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": [
-        "-m",
-        "http.server",
-        "8765",
-        "--directory",
-        "prototype"
-      ],
-      "port": 8765
-    },
-    {
-      "name": "sumgil-live",
-      "runtimeExecutable": ".venv/bin/python",
-      "runtimeArgs": [
-        "scripts/live_server.py"
-      ],
+      "runtimeArgs": ["-m", "http.server", "8765", "--directory", "prototype"],
       "port": 8765
     }
   ]
