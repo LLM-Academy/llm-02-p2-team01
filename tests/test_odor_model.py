@@ -86,5 +86,27 @@ class SourceWeightTest(unittest.TestCase):
         self.assertGreater(c.sum(), 0)
 
 
+class ZoneTest(unittest.TestCase):
+    def setUp(self):
+        if M.PARK is None:
+            self.skipTest("실제 지리 자료 없음")
+
+    def test_seogu_first_then_lower_bukgu(self):
+        gus = [z["gu"] for z in M.ZONES]
+        self.assertEqual(gus.count("서구"), 9)            # 서구 법정동 전체
+        self.assertGreater(gus.count("북구"), 0)          # 북구 하단
+        self.assertEqual(set(gus), {"서구", "북구"})
+        self.assertEqual(gus, sorted(gus, key=M.ZONE_GU.index))  # 서구가 먼저 → 처음 보이는 동은 서구
+        self.assertEqual(M.ZONES[0]["name"], "비산동")
+
+    def test_only_dongs_mostly_inside_range(self):
+        for z in M.ZONES:
+            self.assertGreaterEqual(z["cover"], M.ZONE_MIN_COVER * 100, z["name"])
+        names = [z["name"] for z in M.ZONES]
+        self.assertEqual(len(names), len(set(names)))    # 화면에서 동 이름만으로 구분되어야 한다
+        for far in ("조야동", "서변동", "태전동"):          # 범위에 조금만 걸친 북구 동은 넣지 않는다
+            self.assertNotIn(far, names)
+
+
 if __name__ == "__main__":
     unittest.main()

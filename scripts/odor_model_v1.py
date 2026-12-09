@@ -97,6 +97,8 @@ WATER = None    # 하천 면(금호강·달서천·팔거천)
 PARKS_OUT, WATER_OUT = [], []  # 화면용 다각형
 PARK_SRC = ""
 ZONE_GEOMS = {}  # 동 id → 단순화하지 않은 원본 경계(계산용)
+ZONE_GU = ["서구", "북구"]  # 동 구역으로 보여 줄 구(앞에 있는 구가 화면에서 먼저 나온다)
+ZONE_MIN_COVER = 0.5         # 가정값: 동 넓이의 절반 이상이 계산 범위에 들어야 동 구역으로 둔다(북구 하단만 걸리게)
 RIVER = []      # 금호강 근사선 [[x, y], ...] 목록
 GEO_LABEL = "가상"
 TERRAIN_LABEL = "가상 샘플(시험용 가정값)"
@@ -200,7 +202,12 @@ def load_real_geo():
             seo.append(g)
         elif " 북구 " in nm:
             buk.append(g)
-        if " 서구 " not in nm:  # 동 구역(예보 대상)은 서구 법정동 전체. 다른 구는 계산 범위 안에 있어도 구역으로 두지 않는다
+        gu = nm.split()[1]
+        if gu not in ZONE_GU:  # 동 구역(예보 대상)은 서구 전체와 북구 하단. 다른 구는 계산 범위 안에 있어도 구역으로 두지 않는다
+            continue
+        g = g.buffer(0)
+        cover = g.intersection(dom).area / g.area
+        if cover < ZONE_MIN_COVER:  # 동의 절반도 계산 범위에 안 들어오면 그 동을 대표한다고 할 수 없어 뺀다
             continue
         z = g.intersection(dom).difference(not_home)
         if z.area < 0.03e6:
@@ -208,14 +215,13 @@ def load_real_geo():
         z_full = max(getattr(z, "geoms", [z]), key=lambda p: p.area)
         ZONE_GEOMS[ft["properties"]["emd_cd"]] = z_full  # 계산(동 판정)에는 원본 경계
         z = z_full.simplify(4)                             # 화면에는 4m 단위로 줄인 경계
-        gu, dong = nm.split()[1], nm.split()[-1]
         lp = z_full.representative_point()
-        zones.append({"id": ft["properties"]["emd_cd"], "name": dong if gu == "서구" else f"{dong}({gu})",
-                      "gu": gu, "poly": [[round(x), round(y)] for x, y in z.exterior.coords],
+        zones.append({"id": ft["properties"]["emd_cd"], "name": nm.split()[-1],
+                      "gu": gu, "cover": round(cover * 100), "poly": [[round(x), round(y)] for x, y in z.exterior.coords],
                       # 구멍(동 안에 들어앉은 산단·하천)도 함께 저장해야 산단 안쪽이 주거 구역으로 잡히지 않는다
                       "holes": [[[round(x), round(y)] for x, y in h.coords] for h in z.interiors if sg.Polygon(h).area > 2000],
                       "labelAt": [round(lp.x), round(lp.y)], "area": round(z.area / 1e6, 2)})
-    zones.sort(key=lambda z: -z["area"])
+    zones.sort(key=lambda z: (ZONE_GU.index(z["gu"]), -z["area"]))  # 서구 먼저(첫 구역이 처음 보이는 동), 구 안에서는 넓은 동부터
     ZONES = zones
     sp_ = ROOT / "data" / "raw" / "boundary" / "seogu_sigungu.json"  # 브이월드 시군구 경계(LT_C_ADSIGG_INFO)
     if sp_.exists():
@@ -653,7 +659,9 @@ def main():
                 ("산단 밖 배출원: 공개 데이터(브이월드 장소검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
                  ") · 서대구·제3산단은 산단 경계 안에 고르게 · 종류별 세기는 가정값") if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
-                "동 경계: 공개 데이터(브이월드 법정동 경계, 서구 전체)" if PARK is not None else "",
+                ("동 경계: 공개 데이터(브이월드 법정동 경계, " +
+                 " · ".join(f"{gu} {sum(1 for z in ZONES if z['gu'] == gu)}곳" for gu in ZONE_GU) +
+                 f", 동 넓이의 {ZONE_MIN_COVER:.0%} 이상이 계산 범위에 든 동만)") if PARK is not None else "",
                 ("하천: 공개 데이터(브이월드 하천 면)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
                 f"지형: {TERRAIN_LABEL}" if PARK is not None else "", f"건물: {BLDG_LABEL}" if PARK is not None else "건물·지형·배출원·동 경계: 가상 샘플"])),
             "realGeo": PARK is not None,
