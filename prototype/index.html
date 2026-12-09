@@ -196,6 +196,11 @@
     <div class="sec">지도 핀이 뜻하는 것 <small style="font-weight:400">(냄새가 나올 수 있는 곳, 종류만 표시)</small></div>
     <div class="pinkey" id="pinKey"></div>
 
+    <div id="bldSec" hidden>
+      <div class="sec">건물 색 <small style="font-weight:400">(건축물대장의 용도와 지붕, 예보하는 동네만)</small></div>
+      <div class="pinkey basekey" id="bldKey"></div>
+    </div>
+
     <div id="baseSec" hidden>
       <div class="sec">지도 바탕 <small style="font-weight:400">(지도 왼쪽 아래 단추로 켜고 꺼요)</small></div>
       <div class="pinkey basekey" id="baseKey"></div>
@@ -206,6 +211,7 @@
       건강 상태 진단이 아니라 창문·환기·외출 시간만 안내합니다.<br>
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
+      건물 모양은 공개 데이터(국토교통부 GIS건물통합정보), 예보하는 동네의 건물 높이·용도·지붕은 공개 데이터(국토교통부 건축물대장)예요. 대장에 높이가 없으면 층수로 어림했어요.<br>
       <span id="baseSrc"></span>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
@@ -445,6 +451,77 @@ bl.forEach(([x, y, w, d, h, k, a], i) => {
 });
 scene.add(bMesh);
 
+// 건물을 실제 바닥 모양대로 세우기: buildings.bin(scripts/export_buildings.py, 국토교통부 GIS건물통합정보의 바닥 모양)을 받으면
+// 위 상자 대신 바닥 모양을 위로 밀어 올린 덩어리로 바꾼다. 종류와 냄새 단계 색은 상자와 같은 값(data.js)을 쓴다.
+// 파일 끝에 건축물대장(국토교통부, 예보하는 동만) 꼬리표가 있으면 높이·용도·지붕도 반영한다:
+//   높이 = 대장의 높이(없으면 층수 × 3.3m 가정), 벽 색 = 용도 묶음, 지붕 색 = 지붕 종류. 대장이 없는 건물은 전처럼 층수 추정 높이와 기본 색.
+//   화면의 건물 모양만 바뀐다. 확산 계산은 그대로 data.js 의 높이를 쓴다.
+// 좁은 화면과 끼워 넣은 작은 지도는 가볍게 상자 그대로 둔다. 파일이 없거나 건물 수가 다르면 역시 상자로 둔다.
+// 색은 위험 단계 색과 헷갈리지 않게 모두 무채색에 가깝게 둔다. 번호는 export_buildings.py 의 USE·ROOF 와 같다.
+const USE_WALL = [null, BASE.house, BASE.apartment, new THREE.Color(0xe2e6ea), new THREE.Color(0xa7aeb8), new THREE.Color(0xece2d0)];  // 모름·단독주택·공동주택·가게·공장·학교
+const ROOF_COL = [null, null, new THREE.Color(0x8b807b), new THREE.Color(0x9da6ac)];  // 모름·콘크리트(벽과 같은 색)·기와·슬레이트
+let fMesh = null, fRange = null, fRoof = null;  // i번째 건물의 꼭짓점: fRange[i] ~ fRoof[i] 벽, fRoof[i] ~ fRange[i + 1] 지붕
+let bWall = null, bRoof = null;                 // 건물마다 건축물대장에서 온 벽·지붕 색(없으면 null)
+async function loadFootprints() {
+  if (innerWidth < 820 || new URLSearchParams(location.search).has("embed")) return;
+  let dv;
+  try {
+    const r = await fetch("buildings.bin?v=" + Date.now()); if (!r.ok) return;
+    dv = new DataView(await r.arrayBuffer());
+  } catch { return; }
+  const NB = bl.length;
+  if (dv.getUint32(0, true) !== NB) return;
+  const U = 4;  // 파일 좌표는 0.25m 칸
+  let o = 4, nv = 0, ni = 0;
+  for (let i = 0; i < NB; i++) { const n = dv.getUint16(o, true); o += 2 + n * 4; nv += n * 3; if (n >= 3) ni += n * 6 + (n - 2) * 3; }
+  // 건축물대장 꼬리표: "INFO" + 건물마다 높이(0.1m)·용도·지붕
+  const info = o + 4 + NB * 4 <= dv.byteLength && dv.getUint32(o, true) === 0x4f464e49 ? o + 4 : 0;
+  if (info) { bWall = new Array(NB).fill(null); bRoof = new Array(NB).fill(null); }
+  const P = new Float32Array(nv * 3), C = new Uint8Array(nv * 3), I = new Uint32Array(ni);
+  fRange = new Uint32Array(NB + 1); fRoof = new Uint32Array(NB);
+  let v = 0, q = 0; o = 4;
+  for (let i = 0; i < NB; i++) {
+    const n = dv.getUint16(o, true); o += 2;
+    let h = bl[i][4];
+    if (info) {
+      const hr = dv.getUint16(info + i * 4, true) / 10; if (hr > 0) h = hr;
+      bWall[i] = USE_WALL[dv.getUint8(info + i * 4 + 2)] || null; bRoof[i] = ROOF_COL[dv.getUint8(info + i * 4 + 3)] || null;
+    }
+    const z = zAt(bl[i][0], bl[i][1]), y0 = z - 4, y1 = z + h * 1.4, ring = [], top = v + n * 2;
+    fRange[i] = v; fRoof[i] = top;
+    for (let j = 0; j < n; j++, o += 4) {
+      const x = dv.getInt16(o, true) / U, y = dv.getInt16(o + 2, true) / U;
+      ring.push(new THREE.Vector2(x, y));
+      P.set([x, y0, -y, x, y1, -y], (v + j * 2) * 3);  // 벽: 꼭짓점마다 바닥·처마 한 쌍
+      P.set([x, y1, -y], (top + j) * 3);               // 지붕: 색을 따로 칠하려고 꼭짓점을 따로 둔다
+    }
+    if (n >= 3) {
+      for (let j = 0; j < n; j++) { const a = v + j * 2, b = v + ((j + 1) % n) * 2; I.set([a, b, a + 1, b, b + 1, a + 1], q); q += 6; }
+      for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) { I.set([top + t[0], top + t[1], top + t[2]], q); q += 3; }
+    }
+    v += n * 3;
+  }
+  fRange[NB] = v;
+  const fg = new THREE.BufferGeometry();
+  fg.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  fg.setAttribute("color", new THREE.BufferAttribute(C, 3, true));
+  fg.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
+  // 벽 꼭짓점을 이웃 벽이 함께 쓰므로 면마다 각진 음영(flatShading)으로 그린다
+  fMesh = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
+  scene.add(fMesh); bMesh.visible = false;
+  if (info) {
+    document.getElementById("bldSec").hidden = false;
+    document.getElementById("bldKey").innerHTML = [[USE_WALL[1], "주택"], [USE_WALL[3], "가게·사무실"], [USE_WALL[4], "공장·창고"], [USE_WALL[5], "학교·공공"], [ROOF_COL[2], "기와 지붕"], [ROOF_COL[3], "슬레이트 지붕"]]
+      .map(([c, n]) => `<span><i style="background:#${c.getHexString()};border:1px solid var(--line)"></i>${n}</span>`).join("");
+  }
+  update();
+}
+function paintBuilding(i, c, rc) {  // i번째 건물 색 바꾸기(상자든 바닥 모양이든). c 벽, rc 지붕
+  if (!fMesh) return bMesh.setColorAt(i, c);
+  const a = fMesh.geometry.attributes.color.array, mid = fRoof[i] * 3;
+  for (let k = fRange[i] * 3; k < mid; k += 3) { a[k] = c.r * 255; a[k + 1] = c.g * 255; a[k + 2] = c.b * 255; }
+  for (let k = mid, e = fRange[i + 1] * 3; k < e; k += 3) { a[k] = rc.r * 255; a[k + 1] = rc.g * 255; a[k + 2] = rc.b * 255; }
+}
 
 // 굴뚝(구역 표시용, 이름 없음)
 D.sources.forEach(([x, y]) => {
@@ -736,11 +813,12 @@ function update() {
   }
   tex.needsUpdate = true;
   bl.forEach(([x, y, , , , k], i) => {
-    const c = BASE[k].clone(); const l = f[cellOf(x, y)];
-    if (k !== "factory" && l >= 3) c.lerp(new THREE.Color(lvColor(l)), 0.25 + 0.12 * (l - 3));
-    bMesh.setColorAt(i, c);
+    const l = f[cellOf(x, y)], hot = k !== "factory" && l >= 3, tint = hot ? new THREE.Color(lvColor(l)) : null, amt = 0.25 + 0.12 * (l - 3);
+    const c = (k !== "factory" && fMesh && bWall && bWall[i] || BASE[k]).clone();  // 산업단지 안 건물은 전처럼 짙은 회색 if (hot) c.lerp(tint, amt);
+    let rc = c; if (fMesh && bRoof && bRoof[i]) { rc = bRoof[i].clone(); if (hot) rc.lerp(tint, amt); }
+    paintBuilding(i, c, rc);
   });
-  bMesh.instanceColor.needsUpdate = true;
+  if (fMesh) fMesh.geometry.attributes.color.needsUpdate = true; else bMesh.instanceColor.needsUpdate = true;
   const to = THREE.MathUtils.degToRad(dir + 180);
   wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
   buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
@@ -979,6 +1057,7 @@ selectZone(state.zone);
 setView("past", state.idx);
 if (!EMBED) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로
 loadLive(); setInterval(loadLive, 600000);
+loadFootprints();
 resize();  // 우리 집을 저장해 둔 사람은 집 근처가 바로 보이고, 아니면 동 구역 전체가 보이게 맞춰진다(fitZones)
 requestAnimationFrame(loop);
 </script>
