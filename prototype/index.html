@@ -350,7 +350,7 @@ const GLABEL = Object.fromEntries((D.meta.groups || []).map(g => [g.id, g.label]
   m.position.set(x, zAt(x, y) + (group === "landfill" ? 15 : group === "food" ? 20 : 7), -y); scene.add(m);
 });
 // 핀 글자: 산 = 산업단지, 수 = 하수·폐수 처리 시설, 매 = 매립장
-const PINCH = { dye: "산", industry: "산", water: "수", landfill: "매" };
+const PINCH = { dye: "산", industry: "산", water: "수", landfill: "매", food: "음" };
 const pinHtml = (gid, text) => `<i>${PINCH[gid] || "·"}</i>${text || ""}`;
 
 // 서구 경계
