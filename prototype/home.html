@@ -54,7 +54,9 @@
   .sec { padding: clamp(12px, 2.2vh, 26px) 0; border-top: 1px solid var(--rule); }
   .sec:first-child { padding-top: 0; border-top: 0; }
   .sec.last { margin-top: auto; padding-bottom: 0; }
-  .sec.grow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .sec { flex: none; }
+  /* 시간 막대 칸만 늘고 줄어든다. 로그인 후 가족 입력칸이 생겨도 막대가 아래 글자 위로 넘치지 않게 최소 높이를 지킨다 */
+  .sec.grow { flex: 1 1 0; display: flex; flex-direction: column; min-height: 150px; }
   .label { font-size: 16px; color: var(--sub); margin: 0; }
   .h { font-size: 18px; font-weight: 700; margin: 0; }
   .muted { font-size: 14px; color: var(--sub); margin: 0; }
@@ -72,8 +74,8 @@
   .rpdong { width: 100%; margin-top: 8px; border: 1px solid var(--rule); border-radius: 6px; padding: 9px 10px; font-size: 15px; background: var(--white); }
 
   /* 시간별 냄새 띠: 남는 세로 공간을 채운다 */
-  .band { position: relative; margin-top: 30px; flex: 1; display: flex; flex-direction: column; min-height: 0; }
-  .bars { position: relative; display: grid; gap: 4px; flex: 1; min-height: 70px; max-height: 240px; align-items: end; }
+  .band { position: relative; margin-top: 30px; flex: 1; display: flex; flex-direction: column; min-height: 96px; }
+  .bars { position: relative; display: grid; gap: 4px; flex: 1; min-height: 60px; max-height: 240px; align-items: end; }
   .bars button { border: 0; padding: 0; border-radius: 3px 3px 0 0; min-height: 8px; }
   .bars button:hover { filter: brightness(.92); }
   .bars button.past { opacity: .35; }
@@ -186,6 +188,14 @@
   @media (max-height: 820px) {
     .cta { min-height: 46px; padding: 11px; }
   }
+  /* 로그인 후에는 가족 입력칸과 제보 현황 줄이 더해져 위쪽을 조금 줄인다 */
+  body.logged .lvbig .n { font-size: clamp(64px, 11vh, 128px); }
+  body.logged .lvbig .w { font-size: clamp(24px, 3.4vh, 36px); }
+  body.logged .act { margin-top: clamp(6px, 1.4vh, 16px); }
+  body.logged .sec { padding: clamp(10px, 1.7vh, 22px) 0; }
+  body.logged .sec:first-child { padding-top: 0; }
+  body.logged .todo div { padding: clamp(5px, 1vh, 12px) 0; }
+  body.logged .famrow { margin-top: 6px; }
   @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
 </head>
@@ -561,7 +571,7 @@ $("mNo").onclick = () => $("modal").classList.remove("on");
 $("mYes").onclick = () => { $("modal").classList.remove("on"); setLogged(true); };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
 function setLogged(v) {
-  S.logged = v; S.family = false; S.alert = false; S.mode = "fc"; R = null; S.idx = nowIdx();
+  S.logged = v; document.body.classList.toggle("logged", v); S.family = false; S.alert = false; S.mode = "fc"; R = null; S.idx = nowIdx();
   document.querySelectorAll(".mock button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.l === "1") === v));
   if (v) act("home");
   else { S.zone = D.meta.defaultZone || D.zones[0].id; send({ type: "clearHome" }); send({ type: "zone", id: S.zone }); render(); }
