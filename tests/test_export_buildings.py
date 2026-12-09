@@ -1,0 +1,91 @@
+"""건물 바닥 모양 파일(prototype/buildings.bin) 만들기 도우미 테스트.
+
+실행: .venv/bin/python -m unittest discover -s tests
+원자료(data/raw/buildings/)가 없어도 도는 것만 둔다.
+"""
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+from shapely.geometry import MultiPolygon, Polygon
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+
+import export_buildings as B  # noqa: E402
+
+
+def signed_area(pts):
+    return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1])) / 2
+
+
+class Ring(unittest.TestCase):
+    def test_ring_is_counterclockwise_in_quarter_metres_without_closing_point(self):
+        clockwise = Polygon([(0, 0), (0, 10), (20, 10), (20, 0)])
+        r = B.ring(clockwise)
+        self.assertEqual(len(r), 4)
+        self.assertEqual(sorted(r), [(0, 0), (0, 40), (80, 0), (80, 40)])
+        self.assertGreater(signed_area(r), 0)
+
+    def test_courtyard_is_filled_and_largest_piece_wins(self):
+        donut = Polygon([(0, 0), (30, 0), (30, 30), (0, 30)], [[(10, 10), (20, 10), (20, 20), (10, 20)]])
+        small = Polygon([(100, 100), (104, 100), (104, 104), (100, 104)])
+        r = B.ring(MultiPolygon([small, donut]))
+        self.assertEqual(sorted(r), [(0, 0), (0, 120), (120, 0), (120, 120)])
+
+    def test_tiny_bumps_are_straightened(self):
+        bumpy = Polygon([(0, 0), (10, 0.2), (20, 0), (20, 10), (0, 10)])
+        self.assertEqual(len(B.ring(bumpy)), 4)
+
+
+class Pack(unittest.TestCase):
+    def test_pack_layout_matches_what_the_screen_reads(self):
+        data = B.pack([[(0, 0), (8, 0), (8, -4)], []])
+        self.assertEqual(struct.unpack_from("<I", data, 0)[0], 2)
+        self.assertEqual(struct.unpack_from("<H", data, 4)[0], 3)
+        self.assertEqual(struct.unpack_from("<6h", data, 6), (0, 0, 8, 0, 8, -4))
+        self.assertEqual(struct.unpack_from("<H", data, 18)[0], 0)  # 모양 없는 건물도 자리를 지킨다
+        self.assertEqual(len(data), 20)
+
+
+class Registry(unittest.TestCase):
+    def test_use_and_roof_names_map_to_codes(self):
+        self.assertEqual(B.use_code("단독주택"), 1)
+        self.assertEqual(B.use_code("공동주택"), 2)
+        self.assertEqual(B.use_code("제2종근린생활시설"), 3)
+        self.assertEqual(B.use_code("창고시설"), 4)
+        self.assertEqual(B.use_code("교육연구시설"), 5)
+        self.assertEqual(B.use_code(""), 0)
+        self.assertEqual(B.roof_code("(철근)콘크리트"), 1)
+        self.assertEqual(B.roof_code("기와"), 2)
+        self.assertEqual(B.roof_code("기타지붕"), 0)
+
+    def test_height_prefers_register_value_then_floors(self):
+        self.assertEqual(B.info_of({"heit": "12.5", "grndFlrCnt": "2", "mainPurpsCdNm": "공장", "roofCdNm": "슬레이트"}), (125, 4, 3))
+        self.assertEqual(B.info_of({"heit": "0", "grndFlrCnt": "3"})[0], 99)      # 3층 × 3.3m (가정)
+        self.assertEqual(B.info_of({"heit": "9999", "grndFlrCnt": "1"})[0], 33)   # 잘못 적힌 높이는 버린다
+        self.assertEqual(B.info_of({"heit": "", "grndFlrCnt": ""})[0], 0)
+
+    def test_buildings_on_one_parcel_take_the_record_with_closest_area(self):
+        big = {"archArea": "400", "heit": "20"}
+        small = {"archArea": "30", "heit": "3"}
+        self.assertEqual(B.match_records([35.0, 380.0], [big, small]), [small, big])
+
+    def test_without_areas_the_largest_record_is_used_for_all(self):
+        main = {"archArea": "0", "totArea": "900"}
+        shed = {"archArea": "", "totArea": "20"}
+        self.assertEqual(B.match_records([10.0, 50.0], [shed, main]), [main, main])
+
+    def test_pnu_is_built_from_dong_code_and_lot_number(self):
+        self.assertEqual(B.pnu_of("27170102", {"platGbCd": "0", "bun": "0002", "ji": "0001"}), "2717010200100020001")
+        self.assertEqual(B.pnu_of("27170102", {"platGbCd": "1", "bun": "12", "ji": ""}), "2717010200200120000")
+
+    def test_info_trailer_follows_the_rings(self):
+        data = B.pack([[(0, 0), (8, 0), (8, 8)]], [(125, 4, 3)])
+        self.assertEqual(data[18:22], b"INFO")
+        self.assertEqual(struct.unpack_from("<HBB", data, 22), (125, 4, 3))
+
+
+if __name__ == "__main__":
+    unittest.main()
