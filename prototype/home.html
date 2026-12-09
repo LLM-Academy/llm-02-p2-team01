@@ -81,6 +81,32 @@
 
   .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .pane[hidden] { display: none; }
+
+  /* 내 동네 / 동네별 순위 바꾸기: 밑줄 탭 두 개 */
+  .tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; background: #eef2f3; border-radius: 10px; padding: 4px; margin: -6px 0 clamp(14px, 2.4vh, 26px); flex: none; }
+  .tabs[hidden] { display: none; }
+  .tabs button { border: 0; background: none; border-radius: 7px; font-size: 16px; font-weight: 600; color: var(--sub); min-height: 44px; padding: 0 12px; white-space: nowrap; }
+  .tabs button:hover { color: var(--ink); }
+  .tabs button[aria-selected="true"] { background: var(--white); color: var(--accent); font-weight: 800; box-shadow: 0 1px 3px rgba(22,32,42,.12); }
+
+  /* 동네별 순위 */
+  .rk-top { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+  .rk-top h2 { margin: 0; font-size: clamp(20px, 2.8vh, 26px); letter-spacing: -.02em; }
+  .grp { display: flex; gap: 16px; }
+  .grp button { border: 0; background: none; font-size: 15px; color: var(--sub); padding: 6px 0; min-height: 36px; }
+  .grp button[aria-pressed="true"] { color: var(--ink); font-weight: 800; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 6px; }
+  .rk-list { list-style: none; margin: 10px 0 0; padding: 0; flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .rk-list li { flex: 1; max-height: 56px; min-height: 30px; border-top: 1px solid var(--rule); }
+  .rk-list li:first-child { border-top: 0; }
+  .rk-list button { width: 100%; height: 100%; border: 0; background: none; display: grid; grid-template-columns: 2em minmax(7em, 1fr) 30% 8.5em; align-items: center; gap: 12px; padding: 0 10px; text-align: left; font-size: 17px; }
+  .rk-list button:hover { background: var(--paper); }
+  .rk-list .no { color: var(--faint); font-size: 15px; }
+  .rk-list .nm { font-weight: 600; white-space: nowrap; }
+  .rk-list .nm small { font-size: 13px; font-weight: 700; color: var(--accent); margin-left: 8px; }
+  .rk-list .bar { height: 10px; border-radius: 0 3px 3px 0; }
+  .rk-list .lvw { font-weight: 800; text-align: right; white-space: nowrap; }
+  .rk-list li.me button { background: var(--accent-soft); }
+  .rk-list li.cur .nm { text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 5px; }
   #rp .sec { padding: 12px 0; }
   #rp .sec:first-child { padding-top: 0; }
   @media (max-height: 820px) { #rp .sec { padding: 8px 0; } .seg button { padding: 7px 9px; } .seg button[aria-pressed="true"] { padding: 6px 8px; } }
@@ -159,8 +185,10 @@
 
 <main class="body">
   <section class="left" aria-label="냄새 예보">
+   <div class="tabs" id="tabs" role="tablist" aria-label="보기 바꾸기"></div>
    <div class="pane" id="rp" hidden></div>
-   <div class="pane" id="fc">
+   <div class="pane" id="rk" role="tabpanel" hidden></div>
+   <div class="pane" id="fc" role="tabpanel">
     <div class="sec">
       <p class="label" id="when"></p>
       <div class="lvbig" id="lv"></div>
@@ -203,7 +231,7 @@ const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225:
 // 시연용 가상 집 (실제 주소 아님)
 const HOME = { zone: "27170102", x: 1880, y: 460, addr: "비산동 원대로 123" };
 
-const S = { logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
+const S = { tab: "me", grp: null, logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["잘 모르겠어요", "어떤 냄새인지 모르겠지만 불쾌해요"]];
@@ -334,9 +362,34 @@ function render() {
   if (S.logged && !gh) { gh = document.createElement("button"); gh.className = "overlay gohome"; gh.dataset.act = "home"; gh.textContent = "우리 집으로 돌아가기"; document.querySelector(".mapwrap").appendChild(gh); }
   if (!S.logged && gh) gh.remove();
 
-  $("fc").hidden = S.mode !== "fc"; $("rp").hidden = S.mode === "fc";
+  const fc = S.mode === "fc";
+  $("tabs").hidden = !fc;
+  $("tabs").innerHTML = `<button role="tab" data-tab="me" aria-selected="${S.tab === "me"}">내 동네 (${isHome() ? "우리 집" : zoneName(S.zone)})</button><button role="tab" data-tab="rank" aria-selected="${S.tab === "rank"}">동네별 순위·비교</button>`;
+  $("tabs").querySelectorAll("button").forEach(b => b.onclick = () => { S.tab = b.dataset.tab; render(); });
+  $("fc").hidden = !fc || S.tab !== "me"; $("rk").hidden = !fc || S.tab !== "rank"; $("rp").hidden = fc;
+  if (fc && S.tab === "rank") renderRank();
   bind();
   if (S.mode !== "fc") renderReport();
+}
+
+/* ---------- 동네별 순위 ---------- */
+// 서구 9곳, 북구 하단 12곳이라 한 화면에 다 넣으면 줄이 좁아진다. 보고 있는 동이 속한 쪽부터 보여 주고 바꿀 수 있게 한다.
+const GRPS = [["27170", "서구"], ["27230", "북구 하단"]];
+function renderRank() {
+  const grp = S.grp || S.zone.slice(0, 5);
+  const ni = nowIdx();
+  const list = D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, l: lvl(z.id, S.idx) }))
+    .sort((a, b) => b.l - a.l || a.z.name.localeCompare(b.z.name, "ko"));
+  $("rk").innerHTML = `
+    <div class="rk-top"><h2>${S.idx === ni ? "지금" : stamp(S.idx)} 동네별 냄새</h2>
+      <div class="grp">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g}</button>`).join("")}</div></div>
+    <p class="muted" style="margin-top:4px">짙은 순서예요. 냄새는 <span class="src">예측</span>이에요. 줄을 누르면 지도가 그 동으로 이동해요.</p>
+    <ol class="rk-list">${list.map(({ z, l }, i) => `<li class="${S.logged && z.id === HOME.zone ? "me" : ""} ${z.id === S.zone ? "cur" : ""}">
+      <button data-z="${z.id}" aria-label="${i + 1}위 ${z.name} ${l}단계 ${WORD[l]}"><span class="no num">${i + 1}</span><span class="nm">${z.name}${S.logged && z.id === HOME.zone ? "<small>우리 집</small>" : ""}</span>
+      <i class="bar" style="width:${l * 20}%;background:${F[l]}"></i><span class="lvw" style="color:${T[l]}">${l} ${WORD[l]}</span></button></li>`).join("")}</ol>
+    <p class="muted" style="margin-top:10px">시간별 예보에서 다른 시각을 고르면 그 시각 순위로 바뀌어요.</p>`;
+  $("rk").querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; renderRank(); });
+  $("rk").querySelectorAll("[data-z]").forEach(b => b.onclick = () => goZone(b.dataset.z));
 }
 
 /* ---------- 냄새 제보 ---------- */
@@ -454,7 +507,7 @@ function renderDone() {
 function bind() {
   document.querySelectorAll("#bars button").forEach(b => b.onclick = () => { S.idx = +b.dataset.i; send({ type: "idx", idx: S.idx }); render(); });
   const sel = $("dong");
-  sel.onchange = () => { if (sel.value) goZone(sel.value); };
+  sel.onchange = () => { if (sel.value) { S.grp = null; goZone(sel.value); } };
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act, b.dataset.t));
 }
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
