@@ -109,8 +109,9 @@
   /* 예보 페이지만 3D 지도가 주인공. 비교·상세에서는 3D를 숨기고(끄지 않아 돌아오면 바로 보임) 오른쪽에 작은 칸을 쌓는다 */
   /* 동네별 비교·동네 상세: 오른쪽 칸 없이 한 판. 요약 칸 → (거르기) → 표·시간표 */
   body[data-view="compare"] .body, body[data-view="detail"] .body { grid-template-columns: 1fr 0; }
-  body[data-view="compare"] .left, body[data-view="detail"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(20px, 2vw, 32px); }
-  #cmp, #dt { gap: clamp(10px, 1.6vh, 14px); }
+  body[data-view="compare"] .left, body[data-view="detail"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(24px, 5vw, 96px); }
+  /* 양쪽 여백: 내용 폭을 1320px까지로 묶고 가운데에 둔다 */
+  #cmp, #dt { gap: clamp(10px, 1.6vh, 14px); width: 100%; max-width: 1320px; margin: 0 auto; }
   /* 동네 상세 */
   .dhead { display: flex; align-items: flex-end; gap: 10px; flex: none; }
   .dhead h1 { margin: 0; font-size: clamp(24px, 3.2vh, 30px); letter-spacing: -.02em; line-height: 1.2; }
