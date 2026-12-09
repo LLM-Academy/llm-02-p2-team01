@@ -1,0 +1,482 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 우리 동네 냄새 예보 (주민 첫 화면 시안)</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+  :root {
+    --paper: #f6f8f7; --white: #fff; --ink: #16202a; --sub: #56626d; --faint: #8a949c; --rule: #dce3e3;
+    --accent: #1e5a7a; --accent-soft: #e8f0f3;
+    /* 위험도: 지도와 같은 채움색 / 흰 바탕 글자용 진한 색(대비 4.5:1 이상) */
+    --f1: #3fa66b; --f2: #9cc63f; --f3: #f0b72f; --f4: #ee7b30; --f5: #d6423f;
+    --t1: #2f7a4a; --t2: #5f7012; --t3: #8a6206; --t4: #b2501a; --t5: #b02f2b;
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; height: 100%; overflow: hidden; }
+  body { background: var(--paper); color: var(--ink); font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; font-size: 16px; line-height: 1.5; -webkit-font-smoothing: antialiased; }
+  button, select, input { font-family: inherit; color: inherit; }
+  button { cursor: pointer; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .num { font-variant-numeric: tabular-nums; }
+
+  /* 상단바 */
+  .top { height: 56px; background: var(--white); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 18px; padding: 0 28px; }
+  .logo { font-weight: 800; font-size: 21px; letter-spacing: -.03em; color: var(--accent); }
+  .place { display: flex; align-items: center; gap: 10px; }
+  .place select { border: 0; background: transparent; font-size: 17px; font-weight: 700; padding: 4px 2px; }
+  .place .home { border: 0; background: none; font-size: 17px; font-weight: 700; padding: 4px 0; }
+  .place .other { font-size: 14px; font-weight: 400; color: var(--sub); }
+  .sp { flex: 1; }
+  .nav { border: 0; background: none; font-size: 15px; color: var(--sub); padding: 8px 4px; }
+  .nav:hover { color: var(--ink); }
+  .nav.strong { color: var(--ink); font-weight: 600; }
+
+  /* 본문: 왼쪽 예보 / 오른쪽 3D 지도. 스크롤 없이 한 화면 */
+  .body { height: calc(100vh - 56px); display: grid; grid-template-columns: minmax(500px, 40%) 1fr; }
+  .left { background: var(--white); border-right: 1px solid var(--rule); padding: 26px 32px 22px; display: flex; flex-direction: column; min-height: 0; }
+  .sec { padding: 18px 0; border-top: 1px solid var(--rule); }
+  .sec:first-child { padding-top: 0; border-top: 0; }
+  .sec.last { margin-top: auto; padding-bottom: 0; }
+  .label { font-size: 14px; color: var(--sub); margin: 0; }
+  .h { font-size: 15px; font-weight: 700; margin: 0; }
+  .muted { font-size: 13px; color: var(--sub); margin: 0; }
+  .src { color: var(--faint); }
+  .rowb { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+
+  /* 지금 단계 */
+  .lvbig { display: flex; align-items: baseline; gap: 10px; margin-top: 6px; }
+  .lvbig .n { font-size: 76px; font-weight: 800; line-height: .9; letter-spacing: -.04em; }
+  .lvbig .w { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .lvbig .of { font-size: 14px; color: var(--faint); }
+  .act { font-size: 19px; font-weight: 700; line-height: 1.45; letter-spacing: -.01em; margin: 12px 0 4px; }
+  .next { font-size: 15px; color: var(--ink); font-weight: 600; margin: 0 0 6px; }
+  .rpdong { width: 100%; margin-top: 8px; border: 1px solid var(--rule); border-radius: 6px; padding: 9px 10px; font-size: 15px; background: var(--white); }
+
+  /* 시간별 냄새 띠 */
+  .band { position: relative; margin-top: 14px; }
+  .bars { display: grid; gap: 3px; height: 64px; align-items: end; }
+  .bars button { border: 0; padding: 0; border-radius: 2px 2px 0 0; min-height: 6px; }
+  .bars button:hover { filter: brightness(.92); }
+  .bars button.cur { box-shadow: 0 0 0 2px var(--ink); }
+  .axis { display: grid; gap: 3px; border-top: 1px solid var(--ink); padding-top: 5px; font-size: 12px; color: var(--sub); }
+
+  /* 오늘 할 일 */
+  .todo { margin: 6px 0 0; }
+  .todo div { display: grid; grid-template-columns: 8.5em 1fr; gap: 12px; padding: 8px 0; border-top: 1px solid var(--rule); }
+  .todo div:first-child { border-top: 0; }
+  .todo dt { color: var(--sub); font-size: 15px; }
+  .todo dd { margin: 0; font-size: 16px; font-weight: 700; }
+  .todo dd small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+  .famrow { display: flex; gap: 8px; margin-top: 8px; }
+  .famrow input { flex: 1; min-width: 0; border: 1px solid var(--rule); border-radius: 6px; padding: 9px 11px; font-size: 14px; }
+  .famrow button { border: 1px solid var(--accent); background: var(--white); color: var(--accent); border-radius: 6px; padding: 0 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
+
+  .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
+  .pane[hidden] { display: none; }
+  #rp .sec { padding: 12px 0; }
+  #rp .sec:first-child { padding-top: 0; }
+  @media (max-height: 820px) { #rp .sec { padding: 8px 0; } .seg button { padding: 7px 9px; } .seg button[aria-pressed="true"] { padding: 6px 8px; } }
+
+  /* 냄새 제보 */
+  .rp-head { display: flex; justify-content: space-between; align-items: baseline; }
+  .rp-head h2 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+  .q { font-size: 14px; font-weight: 700; margin: 0 0 8px; }
+  .q small { font-weight: 400; color: var(--sub); margin-left: 6px; }
+  .seg { display: grid; gap: 6px; }
+  .seg button { border: 1px solid var(--rule); background: var(--white); border-radius: 6px; padding: 9px 10px; font-size: 15px; text-align: left; line-height: 1.35; }
+  .seg button:hover { border-color: var(--faint); }
+  .seg button[aria-pressed="true"] { border: 2px solid var(--ink); padding: 8px 9px; font-weight: 700; }
+  .seg button small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); }
+  .seg.c3 { grid-template-columns: repeat(3, 1fr); } .seg.c2 { grid-template-columns: repeat(2, 1fr); } .seg.c4 { grid-template-columns: repeat(4, 1fr); }
+  .seg button.wide { grid-column: 1 / -1; }
+  .where { font-size: 15px; margin: 8px 0 0; }
+  .where b { font-weight: 700; }
+  .warn { color: var(--t5); }
+  .progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 10px 0 6px; }
+  .progress i { height: 8px; background: var(--rule); } .progress i.on { background: var(--accent); }
+  .compare { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 12px 0; }
+  .compare div { font-size: 14px; color: var(--sub); }
+  .compare b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .done-h { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; }
+
+  /* 버튼 */
+  .cta { width: 100%; border: 0; border-radius: 8px; padding: 14px 20px; font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; min-height: 50px; }
+  .cta:hover { background: #174a65; }
+  .text-btn { border: 0; background: none; color: var(--accent); font-size: 14px; font-weight: 600; padding: 6px 0; text-decoration: underline; text-underline-offset: 3px; }
+  .plain { border: 0; background: none; color: var(--sub); font-size: 13px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; }
+  .under { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+
+  /* 지도 */
+  .mapwrap { position: relative; min-height: 0; background: #e6edf1; }
+  .mapwrap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+  .overlay { position: absolute; z-index: 2; background: rgba(255,255,255,.94); border: 1px solid var(--rule); border-radius: 6px; padding: 8px 12px; font-size: 13px; }
+  .note { top: 14px; left: 14px; color: var(--sub); max-width: 60%; }
+  .scale { display: flex; align-items: center; gap: 8px; color: var(--sub); }
+  .scale .ramp { display: flex; } .scale .ramp i { width: 20px; height: 8px; }
+  .gohome { bottom: 14px; left: 14px; color: var(--ink); font-weight: 600; }
+  .gohome:hover { background: var(--white); border-color: var(--faint); }
+  .sub-btn { border: 1px solid var(--rule); background: var(--white); color: var(--ink); border-radius: 6px; padding: 0 14px; font-size: 14px; font-weight: 600; min-height: 40px; white-space: nowrap; }
+  .sub-btn:hover { border-color: var(--faint); }
+  .sub-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .btnrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
+  .btnrow .sub-btn { min-height: 50px; padding: 0 20px; font-size: 16px; }
+  .toast { position: absolute; z-index: 3; top: 60px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; font-size: 14px; border-radius: 6px; padding: 8px 14px; transition: opacity .4s; pointer-events: none; }
+
+  /* 로그인 필요 창 */
+  .modal { position: fixed; inset: 0; background: rgba(22,32,42,.4); display: none; place-items: center; z-index: 40; }
+  .modal.on { display: grid; }
+  .modal .box { width: 380px; background: var(--white); border-radius: 8px; padding: 28px; }
+  .modal h3 { margin: 0 0 6px; font-size: 19px; }
+
+  /* 시안 조작 (서비스 화면 아님) */
+  .mock { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 50; background: #1b232b; color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .mock button { border: 0; border-radius: 6px; padding: 5px 10px; font-size: 12px; background: #323c46; color: #fff; }
+  .mock button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; }
+
+  /* 낮은 화면에서도 스크롤 없이 */
+  @media (max-height: 820px) {
+    .left { padding: 18px 28px 16px; } .sec { padding: 12px 0; }
+    .lvbig .n { font-size: 60px; } .lvbig .w { font-size: 22px; } .act { font-size: 17px; margin: 8px 0 4px; }
+    .bars { height: 48px; } .todo div { padding: 6px 0; } .cta { min-height: 46px; padding: 11px; }
+  }
+  @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+</head>
+<body>
+
+<header class="top">
+  <span class="logo">숨길</span>
+  <div class="place" id="place"></div>
+  <span class="sp"></span>
+  <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
+</header>
+
+<main class="body">
+  <section class="left" aria-label="냄새 예보">
+   <div class="pane" id="rp" hidden></div>
+   <div class="pane" id="fc">
+    <div class="sec">
+      <p class="label" id="when"></p>
+      <div class="lvbig" id="lv"></div>
+      <p class="act" id="act"></p>
+      <p class="next" id="next"></p>
+      <p class="muted" id="why"></p>
+    </div>
+    <div class="sec">
+      <div class="rowb"><p class="h">시간별 예보 <span class="muted" style="font-weight:400">막대를 누르면 지도도 그 시각으로 바뀌어요</span></p><button class="sub-btn" data-act="now">현재 시각</button></div>
+      <div class="band"><div class="bars" id="bars"></div><div class="axis num" id="axis"></div></div>
+    </div>
+    <div class="sec" id="todoSec"></div>
+    <div class="sec last" id="actSec"></div>
+   </div>
+  </section>
+
+  <section class="mapwrap" aria-label="서구 3D 냄새 지도">
+    <iframe id="map" src="index.html?embed" title="서구 3D 냄새 예보 지도"></iframe>
+    <div class="overlay note" id="note"></div>    <div class="toast" id="toast" style="opacity:0" role="status"></div>
+  </section>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="box">
+  <h3 id="mTitle">로그인이 필요한 기능이에요</h3>
+  <p class="muted" id="mDesc">로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요.</p>
+  <div style="display:flex;gap:16px;margin-top:22px;align-items:center;justify-content:flex-end"><button class="plain" id="mNo">취소</button><button class="cta" style="width:auto" id="mYes">로그인 · 회원가입</button></div>
+</div></div>
+
+<div class="mock">시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
+
+<script src="data.js"></script>
+<script>
+const D = window.SUMGIL_DATA;
+const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
+const ACT = ["", "평소처럼 창문을 열고 환기하셔도 좋아요.", "환기는 괜찮아요. 냄새가 느껴지면 창문을 닫아 주세요.", "천식·비염이 있는 가족은 창문을 닫아 두세요.",
+  "창문을 닫고 공기청정기를 켜 두세요. 빨래는 실내에 두세요.", "환기와 바깥 활동을 이 시간 뒤로 미뤄 주세요."];
+const F = ["", "var(--f1)", "var(--f2)", "var(--f3)", "var(--f4)", "var(--f5)"];
+const T = ["", "var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
+const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
+// 시연용 가상 집 (실제 주소 아님)
+const HOME = { zone: "27170102", x: 1880, y: 460, addr: "비산동 원대로 123" };
+
+const S = { logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
+  mode: "fc", reports: [], reflected: null };
+// 제보 입력 상태
+const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["잘 모르겠어요", "어떤 냄새인지 모르겠지만 불쾌해요"]];
+const POWERS = [["약함", "신경 쓰면 느껴져요"], ["보통", "바로 느껴져요"], ["심함", "창문을 닫아도 느껴져요"]];
+const WHENS = [[0, "지금"], [10, "10분 전"], [30, "30분 전"], [60, "1시간 전"]];
+const OTHERS = { [HOME.zone]: 2 };  // 시연용: 최근 30분 안에 다른 주민이 제보한 수(가상)
+let R = null;
+
+const $ = id => document.getElementById(id);
+const zoneName = id => D.zones.find(z => z.id === id).name;
+const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
+const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
+  + (S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3 ? 1 : 0));
+const people = zid => (OTHERS[zid] || 0) + (S.reports.some(r => r.zone === zid && Date.now() - r.at < 1800e3) ? 1 : 0);
+const clock = m => { const d = new Date(Date.now() - m * 60e3); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
+const zoneAt = (x, y) => (D.zones.find(z => z.poly && inRing(x, y, z.poly) && !(z.holes || []).some(h => inRing(x, y, h))) || {}).id || null;
+const hourOf = i => S.timeline[i].hour;
+const stamp = i => { const t = S.timeline[i]; return t.kind === "obs" ? "지금" : t.label || (t.obs && t.obs.label) || `${t.hour}시`; };
+const zoneOpts = cur => [["27170", "서구"], ["27230", "북구 하단"]].map(([p, g]) => {
+  const zs = D.zones.filter(z => z.id.startsWith(p));
+  return zs.length ? `<optgroup label="${g}">${zs.map(z => `<option value="${z.id}" ${z.id === cur ? "selected" : ""}>${z.name}</option>`).join("")}</optgroup>` : "";
+}).join("");
+// 지금 본 시각 뒤로 단계가 처음 바뀌는 때
+function nextChange() {
+  const now = lvl(S.zone, S.idx);
+  for (let i = S.idx + 1; i < S.timeline.length; i++) {
+    const v = lvl(S.zone, i);
+    if (v !== now) return `${hourOf(i)}시쯤 ${v}단계 ${WORD[v]}으로 ${v > now ? "짙어져요" : "옅어져요"}`;
+  }
+  return "예보 끝까지 지금과 비슷해요";
+}
+const isHome = () => S.logged && S.zone === HOME.zone;
+// 현재 시각 칸: 기상청 바람이 있으면 실측(지금) 칸, 없으면 시험판의 기준 칸(6)
+const nowIdx = () => S.live ? Math.max(0, S.timeline.findIndex(t => t.kind === "obs")) : 6;
+function ranges(idxs) {
+  const out = []; let s = null, p = null;
+  idxs.forEach(i => { if (s === null) s = p = i; else if (i === p + 1) p = i; else { out.push([s, p]); s = p = i; } });
+  if (s !== null) out.push([s, p]);
+  return out;
+}
+const fmt = ([a, b]) => `${hourOf(a)}시~${(hourOf(b) + 1) % 24}시`;
+
+/* 지도(iframe)와 주고받기 */
+// 지도(index.html?embed)에는 이찬영 님 지도와 같은 약속(sumgil-view / sumgil-ready)으로 시각과 동네만 알려 준다
+const map = $("map");
+function syncMap() {
+  const t = S.timeline[S.idx]; let view = "past", idx = S.idx;
+  if (S.live) { const hasNow = S.timeline[0].kind === "obs"; view = t.kind === "obs" ? "now" : "next"; idx = t.kind === "obs" ? 0 : S.idx - (hasNow ? 1 : 0); }
+  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone }, location.origin);
+}
+const send = () => syncMap();
+addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") { S.ready = true; syncMap(); } });
+map.addEventListener("load", () => setTimeout(syncMap, 500));
+// 기상청 바람(wind.json)이 있으면 '지금 + 앞으로', 없으면 지난 밤 실측 바람으로 다시 본 기록
+async function loadLive() {
+  try {
+    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const d = await r.json();
+    if (!d.timeline.length) throw new Error();
+    const first = !S.live; S.live = true; S.timeline = d.timeline;
+    if (first) S.idx = 0;
+    S.idx = Math.min(S.idx, S.timeline.length - 1);
+  } catch { /* 지난 기록으로 보여 준다 */ }
+  render(); syncMap();
+}
+
+function render() {
+  const n = S.timeline.length, l = lvl(S.zone, S.idx), t = S.timeline[S.idx];
+  // 상단
+  const opts = zoneOpts(isHome() ? "" : S.zone);
+  $("place").innerHTML = S.logged
+    ? `<button class="home" data-act="home">우리 집 · ${HOME.addr}</button><select class="other" id="dong" aria-label="다른 동네 보기"><option value="">다른 동네 보기</option>${opts}</select>`
+    : `<select id="dong" aria-label="동네 고르기">${opts}</select>`;
+  $("nav").innerHTML = S.logged
+    ? `<button class="nav" data-act="need" data-t="(시안) 내 냄새 기록으로 이동">내 냄새 기록</button><button class="nav" data-act="need" data-t="(시안) 알림 설정으로 이동">알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    : `<button class="nav strong" data-act="login">로그인</button>`;
+
+  // 지금 단계
+  $("when").textContent = `${stamp(S.idx)}, ${isHome() ? "우리 집 주변" : zoneName(S.zone)}`;
+  $("lv").innerHTML = `<span class="n num" style="color:${T[l]}">${l}</span><span class="w" style="color:${T[l]}">${WORD[l]}</span><span class="of">5단계 중</span>`;
+  $("act").textContent = ACT[l];
+  $("next").textContent = nextChange();
+  const zs = (D.zoneSources[key(t)] || {})[S.zone];
+  const main = zs && l >= 2 ? zs.map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
+  const ws = t.ws ?? (t.obs && t.obs.ws);
+  $("why").innerHTML = (main.length ? `냄새는 주로 ${main[0][1]} 쪽에서 와요(${main.map(([v, nm]) => `${nm} ${v}%`).join(", ")}). ` : "")
+    + `${DIR[t.dir]}풍 초속 ${ws ?? t.speed}m <span class="src">${S.live ? "예보" : "실측"}</span>, 냄새는 <span class="src">예측</span>`
+    + (S.reflected && S.reflected.zone === S.zone ? `. <b style="color:var(--ink)">30분 안에 주민 3명이 제보해 앞으로 3시간 예보를 한 단계 올렸어요.</b> <span class="src">제보 반영</span>` : "");
+
+  // 시간별 띠
+  $("bars").style.gridTemplateColumns = $("axis").style.gridTemplateColumns = `repeat(${n}, 1fr)`;
+  $("bars").innerHTML = S.timeline.map((_, i) => { const v = lvl(S.zone, i);
+    return `<button data-i="${i}" class="${i === S.idx ? "cur" : ""}" style="height:${v * 20}%;background:${F[v]}" aria-label="${stamp(i)} ${v}단계 ${WORD[v]}" title="${stamp(i)} · ${v}단계 ${WORD[v]}"></button>`; }).join("");
+  $("axis").innerHTML = S.timeline.map((_, i) => `<span>${S.timeline[i].kind === "obs" ? "지금" : i % 3 === 0 ? hourOf(i) + "시" : ""}</span>`).join("");
+
+  // 오늘 할 일
+  const lv = S.timeline.map((_, i) => lvl(S.zone, i));
+  const bad = ranges(lv.map((v, i) => v >= 4 ? i : -1).filter(i => i >= 0));
+  const good = ranges(lv.map((v, i) => v <= 1 ? i : -1).filter(i => i >= 0));
+  const worst = lv.indexOf(Math.max(...lv));
+  const early = bad.length ? [Math.max(0, bad[0][0] - 1), bad[0][1]] : null;
+  const fam = isHome() && S.family;
+  $("todoSec").innerHTML = `<div class="rowb"><p class="h">${fam ? "우리 가족 시간표" : "이렇게 하세요"}</p>${fam ? `<p class="muted src">AI 생활 코치</p>` : ""}</div>
+    <dl class="todo">
+      <div><dt>창문 닫기</dt><dd>${bad.length ? (fam ? fmt(early) : bad.map(fmt).join(", ")) : "닫지 않아도 돼요"}${fam && bad.length ? "<small>천식이 있는 아이가 있어 1시간 일찍 닫아요</small>" : ""}</dd></div>
+      <div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).map(fmt).join(", ") : "오늘은 짧게만 해 주세요"}</dd></div>
+      <div><dt>${fam ? "내일 8시 등원" : "가장 짙은 때"}</dt><dd>${fam ? `${lvl(S.zone, n - 2)}단계 ${WORD[lvl(S.zone, n - 2)]}<small>마스크 없이 다녀와도 괜찮아요</small>` : `${hourOf(worst)}시, ${lv[worst]}단계 ${WORD[lv[worst]]}`}</dd></div>
+    </dl>
+    ${!S.logged ? ""
+      : isHome() && !S.family ? `<div class="famrow"><input id="fam" aria-label="가족 상황" value="6살 아이가 천식이 있고, 내일 아침 8시에 등원해요"><button data-act="family">가족에 맞추기</button></div>`
+      : isHome() ? `<div class="under"><span></span><button class="plain" data-act="familyEdit">가족 상황 바꾸기</button></div>` : ""}`;
+
+  // 제보·알림
+  const cnt = S.zone === HOME.zone ? 2 : 0;
+  $("actSec").innerHTML = `${S.logged ? `<p class="muted" style="margin-bottom:10px">${zoneName(S.zone)} 최근 30분 제보 <b class="num" style="color:var(--ink)">${cnt}/3명</b> <span class="src">가상</span>. ${cnt ? "1명 더 제보하면 예보에 반영돼요." : "3명이 모이면 예보에 반영돼요."}</p>` : ""}
+    <div class="btnrow"><button class="cta" data-act="report">냄새 제보하기</button><button class="sub-btn" data-act="alert" aria-pressed="${S.logged && S.alert}">${S.logged && S.alert ? "알림 받는 중" : "알림 받기"}</button></div>
+    <p class="muted" style="margin-top:8px">${S.logged ? (S.alert ? `${isHome() ? "우리 집 주변" : zoneName(S.zone)}에 짙음 이상이 예상되면 1시간 전에 알려 드려요.` : "짙음 이상이 예상되면 1시간 전에 알려 드려요.")
+      : "로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요."}</p>`;
+
+  // 지도 위 안내
+  $("note").innerHTML = `<div class="scale">거의 없음<span class="ramp">${[1,2,3,4,5].map(v => `<i style="background:${F[v]}"></i>`).join("")}</span>매우 짙음</div>
+    <div style="margin-top:4px">${S.live ? "기상청 예보 바람으로 계산한 예측이에요." : `시험판: ${D.meta.timelineTitle} 실측 바람으로 다시 보기`}</div>`;
+  let gh = document.querySelector(".gohome");
+  if (S.logged && !gh) { gh = document.createElement("button"); gh.className = "overlay gohome"; gh.dataset.act = "home"; gh.textContent = "우리 집으로 돌아가기"; document.querySelector(".mapwrap").appendChild(gh); }
+  if (!S.logged && gh) gh.remove();
+
+  $("fc").hidden = S.mode !== "fc"; $("rp").hidden = S.mode === "fc";
+  bind();
+  if (S.mode !== "fc") renderReport();
+}
+
+/* ---------- 냄새 제보 ---------- */
+function openReport() {
+  R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, power: null, picking: false, err: "", out: false };
+  S.mode = "rp"; send({ type: "reportPin", x: R.x, y: R.y }); render();
+}
+function closeReport() {
+  S.mode = "fc"; R = null;
+  if (S.logged) send({ type: "home", zone: S.zone === HOME.zone ? HOME.zone : S.zone, x: HOME.x, y: HOME.y });
+  if (S.zone !== HOME.zone) send({ type: "zone", id: S.zone });
+  render();
+}
+const segBtns = (list, cur, name, cls = "") => list.map(([v, t, s], i) =>
+  `<button type="button" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}" class="${cls && i === list.length - 1 ? cls : ""}">${t}${s ? `<small>${s}</small>` : ""}</button>`).join("");
+
+function renderReport() {
+  const el = $("rp");
+  if (S.mode === "done") return renderDone();
+  const dup = R.kind && S.reports.find(r => r.zone === R.zone && r.kind === R.kind && Date.now() - r.at < 1800e3);
+  const ok = R.zone && !R.out && R.kind && R.power && !R.picking && !dup;
+  const whereText = R.picking ? `<span class="warn">지도에서 냄새가 나는 곳을 한 번 눌러 주세요.</span>`
+    : R.err ? `<span class="warn">${R.err}</span>`
+    : `<b>${R.where === "home" ? `우리 집 · ${HOME.addr}` : `${zoneName(R.zone)} 안의 고른 위치`}</b> <span class="muted">(${zoneName(R.zone)})</span>`;
+  const n = people(R.zone || "") ;
+  el.innerHTML = `
+    <div class="sec"><div class="rp-head"><h2>냄새 제보하기</h2><button class="plain" data-r="close">닫기</button></div>
+      <p class="muted" style="margin-top:4px">같은 동에서 30분 안에 서로 다른 3명이 제보하면 그 동네 예보를 고쳐요.</p></div>
+    <div class="sec">
+      <p class="q">어디서 나나요?</p>
+      <div class="seg c3">${segBtns([["home", "우리 집"], ["gps", "지금 있는 곳"], ["map", "다른 동네"]], R.where, "w")}</div>
+      ${R.where === "map" ? `<select id="rpDong" class="rpdong" aria-label="냄새가 나는 동네">${R.zone ? "" : `<option value="">동네를 골라 주세요</option>`}${zoneOpts(R.zone)}</select>` : `<p class="where">${whereText}</p>`}
+    </div>
+    <div class="sec">
+      <p class="q">언제 맡았나요?</p>
+      <div class="seg c4">${segBtns(WHENS, R.when, "t")}</div>
+    </div>
+    <div class="sec">
+      <p class="q">어떤 냄새인가요? <small>하나만 골라 주세요. 다른 냄새도 나면 따로 제보해 주세요.</small></p>
+      <div class="seg c2">${segBtns(KINDS.map(([t, s]) => [t, t, s]), R.kind, "k", "wide")}</div>
+    </div>
+    <div class="sec">
+      <p class="q">얼마나 심한가요?</p>
+      <div class="seg c3">${segBtns(POWERS.map(([t, s]) => [t, t, s]), R.power, "p")}</div>
+    </div>
+    <div class="sec last">
+      ${dup ? `<p class="muted warn" style="margin-bottom:8px">30분 안에 같은 냄새를 이미 제보했어요. 30분 뒤에 다시 제보해 주세요.</p>`
+        : R.zone && !R.out ? `<p class="muted" style="margin-bottom:8px">${zoneName(R.zone)} 최근 30분 제보 <b class="num" style="color:var(--ink)">${n}/3명</b> <span class="src">가상</span>${n < 3 ? `. 이 제보로 ${n + (S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3) ? 0 : 1)}/3명이 돼요.` : ". 이미 예보에 반영됐어요."}</p>` : ""}
+      <button class="cta" data-r="submit" ${ok ? "" : "disabled style='background:#b9c6cd;cursor:default'"}>${clock(R.when)}에 맡은 냄새 제보하기</button>
+      <p class="muted" style="margin-top:8px">이름과 연락처는 구청에 보내지 않아요. 제보는 내 냄새 기록에도 저장돼요.</p>
+    </div>`;
+  el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => setWhere(b.dataset.w));
+  el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { R.when = +b.dataset.t; renderReport(); });
+  el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { R.kind = b.dataset.k; renderReport(); });
+  el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.power = b.dataset.p; renderReport(); });
+  const rd = $("rpDong");
+  if (rd) rd.onchange = () => { R.zone = rd.value || null; S.zone = R.zone || S.zone; syncMap(); renderReport(); };
+  el.querySelector("[data-r=close]").onclick = closeReport;
+  el.querySelector("[data-r=submit]").onclick = () => ok && submitReport();
+}
+function setWhere(w) {
+  R.where = w; R.err = ""; R.out = false; R.picking = false;
+  if (w === "home") { Object.assign(R, { x: HOME.x, y: HOME.y, zone: HOME.zone }); send({ type: "reportPin", x: R.x, y: R.y }); }
+  else if (w === "map") { R.zone = null; }
+  else {
+    R.zone = null;
+    if (!window.isSecureContext || !navigator.geolocation) { R.err = "이 주소에서는 위치 기능을 쓸 수 없어요. 지도에서 골라 주세요."; R.out = true; }
+    else {
+      R.err = "위치를 확인하고 있어요…";
+      navigator.geolocation.getCurrentPosition(p => {
+        const g = D.meta.geo, dl = p.coords.longitude - g.lon0, dp = p.coords.latitude - g.lat0;
+        const x = g.ax * dl + g.bx * dp, y = g.ay * dl + g.by * dp, z = zoneAt(x, y);
+        Object.assign(R, { x, y, zone: z, out: !z, err: z ? "" : "지금 있는 곳은 숨길 예보 범위 밖이에요. 지도에서 골라 주세요." });
+        if (z) send({ type: "reportPin", x, y });
+        renderReport();
+      }, () => { Object.assign(R, { err: "위치 권한이 없어요. 지도에서 골라 주세요.", out: true }); renderReport(); }, { timeout: 10000 });
+    }
+  }
+  renderReport();
+}
+function submitReport() {
+  const before = lvl(R.zone, S.idx), was = people(R.zone);
+  S.reports.push({ zone: R.zone, kind: R.kind, power: R.power, at: Date.now() - R.when * 60e3, time: clock(R.when) });
+  const now = people(R.zone);
+  if (now >= 3 && was < 3) S.reflected = { zone: R.zone, from: S.idx };
+  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was };
+  S.mode = "done"; render();
+}
+function renderDone() {
+  const r = S.reports.at(-1), x = R.result, el = $("rp");
+  el.innerHTML = `
+    <div class="sec">
+      <p class="done-h">제보했어요</p>
+      <p class="muted">${r.time} · ${zoneName(r.zone)} · ${r.kind} · ${r.power}</p>
+    </div>
+    <div class="sec">
+      <p class="q">${zoneName(r.zone)} 최근 30분 제보</p>
+      <div class="progress">${[0, 1, 2].map(i => `<i class="${i < Math.min(3, x.count) ? "on" : ""}"></i>`).join("")}</div>
+      <p class="muted"><b class="num" style="color:var(--ink)">${Math.min(3, x.count)}/3명</b> <span class="src">가상</span>${x.newPerson ? "" : " · 같은 분의 다른 냄새 제보는 1명으로 세요"}</p>
+      ${x.after > x.before ? `<div class="compare"><div>제보 전<b style="color:${T[x.before]}">${x.before} ${WORD[x.before]}</b></div><span class="muted">→</span><div>제보 반영 후<b style="color:${T[x.after]}">${x.after} ${WORD[x.after]}</b></div></div>
+        <p class="muted">앞으로 3시간 예보를 한 단계 올렸어요. 이 동네에 집을 등록한 주민에게 알림을 보냈어요.</p>`
+        : x.count >= 3 ? `<p class="muted" style="margin-top:8px">이미 예보에 반영된 동네예요. 제보는 예보를 계속 고치는 데 쓰여요.</p>`
+        : `<p class="muted" style="margin-top:8px">1명 더 제보하면 예보에 반영돼요. 아직 예보는 그대로예요.</p>`}
+    </div>
+    <div class="sec">
+      <p class="q">내 냄새 기록에 저장했어요</p>
+      <p class="muted">냄새가 반복되면 기록을 모아 구청에 낼 신고 자료로 만들 수 있어요. 같은 냄새가 계속 나면 30분 뒤에 다시 제보해 주세요.</p>
+      <button class="text-btn" data-r="mine">내 냄새 기록 보기</button>
+    </div>
+    <div class="sec last"><button class="cta" data-r="back">예보로 돌아가기</button></div>`;
+  el.querySelector("[data-r=back]").onclick = () => { S.zone = r.zone; closeReport(); };
+  el.querySelector("[data-r=mine]").onclick = () => alert("(시안) 내 냄새 기록으로 이동");
+}
+
+function bind() {
+  document.querySelectorAll("#bars button").forEach(b => b.onclick = () => { S.idx = +b.dataset.i; send({ type: "idx", idx: S.idx }); render(); });
+  const sel = $("dong");
+  sel.onchange = () => { if (sel.value) { S.zone = sel.value; send({ type: "zone", id: S.zone }); render(); } };
+  document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act, b.dataset.t));
+}
+function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
+function act(a, t) {
+  if (a === "home") { S.zone = HOME.zone; send({ type: "home", zone: HOME.zone, x: HOME.x, y: HOME.y }); toast("우리 집으로 이동했어요"); render(); }
+  else if (a === "login") setLogged(true);
+  else if (a === "logout") setLogged(false);
+  else if (a === "family") { S.family = true; toast("가족 상황에 맞춰 시간표를 바꿨어요"); render(); }
+  else if (a === "familyEdit") { S.family = false; render(); }
+  else if (a === "report") S.logged ? openReport() : modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
+  else if (a === "alert") {
+    if (!S.logged) return modal("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.");
+    S.alert = !S.alert; toast(S.alert ? "알림을 켰어요" : "알림을 껐어요"); render();
+  }
+  else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
+  else if (a === "need") S.logged ? alert(t) : modal(t);
+}
+function modal(desc) { $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
+$("mNo").onclick = () => $("modal").classList.remove("on");
+$("mYes").onclick = () => { $("modal").classList.remove("on"); setLogged(true); };
+addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
+function setLogged(v) {
+  S.logged = v; S.family = false; S.alert = false; S.mode = "fc"; R = null; S.idx = nowIdx();
+  document.querySelectorAll(".mock button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.l === "1") === v));
+  if (v) act("home");
+  else { S.zone = D.meta.defaultZone || D.zones[0].id; send({ type: "clearHome" }); send({ type: "zone", id: S.zone }); render(); }
+}
+document.querySelectorAll(".mock button").forEach(b => b.onclick = () => setLogged(b.dataset.l === "1"));
+render(); loadLive();
+</script>
+</body>
+</html>
