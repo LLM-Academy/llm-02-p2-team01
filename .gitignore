@@ -226,7 +226,7 @@ __marimo__/
 .DS_Store
 output/
 # 월별 대용량 xlsx(약 950MB)는 저장소에 올리지 않고 공유 드라이브에 둔다
-data/rawdata/20*/
+data/raw/odor_sensor/20*/
 node_modules/
 .codex-team/
 .claude/settings.local.json
