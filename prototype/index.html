@@ -100,9 +100,17 @@
   .pinkey span { display: flex; gap: 6px; align-items: center; }
   .pinkey i { background: #3d4650; color: #fff; }
   .foot { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 16px; }
+  /* 지도 바탕(도로, 공원·녹지) 켜고 끄기: 지도 왼쪽 아래 */
+  .base { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
+  .base button { border: 1px solid var(--line); background: rgba(255,255,255,.94); color: var(--sub); border-radius: 999px;
+    padding: 6px 12px; font-family: inherit; font-size: 13px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
+  .base button i { width: 12px; height: 12px; border-radius: 3px; flex: none; opacity: .35; }
+  .base button[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-color: #b9c0c7; }
+  .base button[aria-pressed="true"] i { opacity: 1; }
+  .basekey i { border-radius: 4px; }
   /* 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 지도만 보인다 */
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
-  body.embed .panel, body.embed #dataTag { display: none; }
+  body.embed .panel, body.embed #dataTag, body.embed .base { display: none; }
   body.embed .stage { height: 100vh; }
   body.embed .pin, body.embed .plabel { display: none !important; }  /* 작은 지도에서는 동 이름표만 남긴다 */
   body.embed .hud { transform: scale(0.78); transform-origin: bottom right; }
@@ -113,6 +121,7 @@
     .zlabel { font-size: 11px; padding: 3px 7px; }
     .pin { font-size: 10px; padding: 2px 7px 2px 3px; } .pin i { width: 15px; height: 15px; font-size: 9px; }
     .hud { bottom: 8px; right: 8px; padding: 6px 8px; }
+    .base { left: 8px; bottom: 8px; } .base button { font-size: 11px; padding: 4px 9px; }
     .tag { font-size: 11px; padding: 4px 9px; }
   }
 </style>
@@ -124,6 +133,10 @@
     <div class="banner">
       <div class="tag warn" id="dataTag"><b>시험판</b> · 건물·지형·동 위치·예보는 모두 가상 데이터</div>
       <div class="tag" id="modeTag"></div>
+    </div>
+    <div class="base" id="baseBtns" role="group" aria-label="지도 바탕" hidden>
+      <button data-ly="road" aria-pressed="true" title="누르면 도로를 켜고 꺼요"><i style="background:#8f96a3"></i>도로</button>
+      <button data-ly="green" aria-pressed="true" title="누르면 공원·녹지를 켜고 꺼요"><i style="background:#8fb087"></i>공원·녹지</button>
     </div>
     <div class="hud">
       <button class="compass" id="compassBtn" aria-pressed="false" title="누르면 북쪽이 위로 와요" aria-label="나침반. 누르면 북쪽이 위로 와요">
@@ -183,11 +196,17 @@
     <div class="sec">지도 핀이 뜻하는 것 <small style="font-weight:400">(냄새가 나올 수 있는 곳, 종류만 표시)</small></div>
     <div class="pinkey" id="pinKey"></div>
 
+    <div id="baseSec" hidden>
+      <div class="sec">지도 바탕 <small style="font-weight:400">(지도 왼쪽 아래 단추로 켜고 꺼요)</small></div>
+      <div class="pinkey basekey" id="baseKey"></div>
+    </div>
+
     <p class="foot">
       색은 냄새의 실제 농도가 아니라 동네끼리 비교한 <b>상대 단계</b>이며, 예측이라 실제와 다를 수 있어요.<br>
       건강 상태 진단이 아니라 창문·환기·외출 시간만 안내합니다.<br>
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
+      <span id="baseSrc"></span>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
   </aside>
@@ -195,6 +214,8 @@
 
 <!-- 모델을 다시 돌리면 data.js가 바뀌므로 브라우저 캐시를 피해 항상 새로 읽는다 -->
 <script>document.write('<script src="data.js?v=' + Date.now() + '"><\/script>');</script>
+<!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
+<script>document.write('<script src="layers.js?v=' + Date.now() + '"><\/script>');</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -303,14 +324,101 @@ for (let i = 0; i < pos.count; i++) {
   const r = Math.floor(i / NG), c = i % NG, gr = NG - 1 - r;
   const h = terr[gr * NG + c];
   pos.setY(i, h * EXAG);
-  const y = -pos.getZ(i);
-  const x = pos.getX(i);
-  if (isWater(x, y)) colors.push(0.62, 0.78, 0.86);
-  else { const s = Math.min(1.1, 0.86 + h / 900); colors.push(0.90 * s, 0.88 * s, 0.82 * s); }
+  const s = Math.min(1.1, 0.86 + h / 900);  // 높을수록 조금 밝게. 땅·물·녹지·도로 색은 아래 바닥 그림이 맡는다
+  colors.push(s, s, s);
 }
 g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
 g.computeVertexNormals();
-const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true }));
+
+// 바닥 그림: 땅·물·공원·녹지·도로를 그림 한 장에 그려 지형에 입힌다(지형 굴곡을 그대로 따라가고, 겹쳐 깜빡이지 않는다).
+// 도로·공원·녹지는 layers.js(브이월드 공개 데이터, scripts/export_layers.py)에서 온다. 파일이 없으면 땅과 물만 그린다.
+const LY = window.SUMGIL_LAYERS || null;
+const show = { road: true, green: true };
+// 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면과 끼워 넣은 작은 지도는 2048(약 4m)
+const GS = innerWidth >= 820 && !new URLSearchParams(location.search).has("embed") && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
+const gcv = document.createElement("canvas"); gcv.width = gcv.height = GS;
+const gx = gcv.getContext("2d");
+const gtex = new THREE.CanvasTexture(gcv);
+gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
+// 색: 위험 단계 색(초록~빨강)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
+const BASE_COL = { land: "#f3f1ea", water: "#d6ecf7", green: "#e2e8d6", greenDot: "#b3c2a2", park: "#a9c3a0", parkDot: "#86a57f" };
+// 도로 등급별 [색, 너비(m)] — 0 고속도로, 1 국도·큰길, 2 시내 길, 3 동네 길. ROAD_MAX 등급까지 그린다(지금은 전부).
+const ROAD_STYLE = [["#8f96a3", 26], ["#a4a9b3", 18], ["#c3c5c9", 8], ["#d2d2d0", 5]];
+const ROAD_MAX = 3;
+// 예보하는 곳: 계산 범위(8km 네모)는 그대로 다 보여 주고, 예보하는 동네(서구 + 북구 아래쪽 동)와 냄새가 나올 수 있는 곳(산업단지·시설)
+// 둘레에 굵은 경계선을 긋는다. 경계 밖은 땅을 조금 뿌옇게 해서 안쪽이 도드라지게 한다(밖도 계산은 하지만 동네 예보는 하지 않는 곳).
+// 면을 그림에 칠하고 굵은 둥근 선으로 한 번 더 둘러(EDGE m 만큼 넓힘) 틈을 메우고 모서리를 둥글게 한다.
+const EDGE = 90, FAC_R = 380, BORDER = 22;  // BORDER: 경계선 굵기(m)
+function areaCanvas(grow) {  // 예보하는 곳을 흰색으로 칠한 그림. grow(m)만큼 더 넓힌다
+  const cv = document.createElement("canvas"); cv.width = cv.height = GS;
+  const k = GS / L, mx = cv.getContext("2d"), X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
+  mx.fillStyle = mx.strokeStyle = "#fff"; mx.lineJoin = mx.lineCap = "round"; mx.lineWidth = (EDGE + grow) * 2 * k;
+  const blob = ring => { mx.beginPath(); ring.forEach(([x, y], i) => i ? mx.lineTo(X(x), Y(y)) : mx.moveTo(X(x), Y(y))); mx.closePath(); mx.fill(); mx.stroke(); };
+  D.zones.forEach(z => z.poly && blob(z.poly));
+  if (D.seogu) blob(D.seogu);
+  (D.parks || []).forEach(pk => (pk.dye || pk.src) && blob(pk.poly));
+  (D.facilities || []).forEach(({ x, y }) => { mx.beginPath(); mx.arc(X(x), Y(y), (FAC_R + grow) * k, 0, 7); mx.fill(); });
+  return cv;
+}
+const HAS_AREA = D.zones.some(z => z.poly);  // 동 경계가 없는 가상 지리에서는 경계선을 긋지 않는다
+const areaCv = HAS_AREA ? areaCanvas(0) : null;
+function tinted(src, color, cut) {  // src 모양을 color 로 칠하고 cut 모양만큼 도려낸 그림
+  const cv = document.createElement("canvas"); cv.width = cv.height = GS; const c = cv.getContext("2d");
+  if (src) c.drawImage(src, 0, 0); else { c.fillStyle = "#fff"; c.fillRect(0, 0, GS, GS); }
+  c.globalCompositeOperation = "source-in"; c.fillStyle = color; c.fillRect(0, 0, GS, GS);
+  c.globalCompositeOperation = "destination-out"; c.drawImage(cut, 0, 0);
+  return cv;
+}
+const borderCv = HAS_AREA ? tinted(areaCanvas(BORDER), "#1f2328", areaCv) : null;      // 경계선(안쪽 모양 바로 바깥의 띠)
+const veilCv = HAS_AREA ? tinted(null, "rgba(244,242,238,0.55)", areaCv) : null;        // 경계 밖을 덮는 옅은 막
+function dots(fill, dot, tile, r) {  // 점무늬(나무 기호처럼 보이게 엇갈린 점 두 개)
+  const k = GS / L, n = Math.max(6, Math.round(tile * k)), c = document.createElement("canvas"); c.width = c.height = n;
+  const x = c.getContext("2d"); x.fillStyle = fill; x.fillRect(0, 0, n, n); x.fillStyle = dot;
+  [[0.25, 0.25], [0.75, 0.75]].forEach(([u, v]) => { x.beginPath(); x.arc(u * n, v * n, Math.max(1, r * k), 0, 7); x.fill(); });
+  return gx.createPattern(c, "repeat");
+}
+function paintGround() {
+  const k = GS / L, X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;  // 지도 좌표(m) → 그림 좌표(위가 북쪽)
+  const path = rings => {  // [x0, y0, x1, y1, ...] 고리 여러 개(첫째가 바깥, 나머지는 구멍)
+    gx.beginPath();
+    rings.forEach(r => { for (let i = 0; i < r.length; i += 2) i ? gx.lineTo(X(r[i]), Y(r[i + 1])) : gx.moveTo(X(r[i]), Y(r[i + 1])); gx.closePath(); });
+  };
+  gx.fillStyle = BASE_COL.land; gx.fillRect(0, 0, GS, GS);
+  if (LY && show.green) {
+    gx.fillStyle = dots(BASE_COL.green, BASE_COL.greenDot, 44, 5); LY.green.forEach(p => { path(p); gx.fill("evenodd"); });
+    gx.fillStyle = dots(BASE_COL.park, BASE_COL.parkDot, 26, 4); LY.parks.forEach(p => { path(p); gx.fill("evenodd"); });
+  }
+  gx.fillStyle = BASE_COL.water;
+  if (D.water && D.water.length) D.water.forEach(w => { path([w.poly.flat()]); gx.fill(); });
+  else for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) {  // 하천 면 자료가 없을 때: 칸 단위로 칠한다
+    const x = (c + 0.5) * RES - L / 2, y = (r + 0.5) * RES - L / 2;
+    if (isWater(x, y)) gx.fillRect(X(x - RES / 2), Y(y + RES / 2), RES * k + 1, RES * k + 1);
+  }
+  if (LY && show.road) {
+    gx.lineCap = gx.lineJoin = "round";
+    for (let cls = ROAD_MAX; cls >= 0; cls--) {  // 작은 길부터 그려 큰길이 위에 오게
+      const [col, w] = ROAD_STYLE[cls];
+      gx.strokeStyle = col; gx.lineWidth = Math.max(1.5, w * k); gx.beginPath();
+      LY.roads.forEach(rd => { if (rd[0] !== cls) return; for (let i = 1; i < rd.length; i += 2) i > 1 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
+      gx.stroke();
+    }
+  }
+  if (HAS_AREA) { gx.drawImage(veilCv, 0, 0); gx.drawImage(borderCv, 0, 0); }  // 예보하는 곳 밖은 뿌옇게, 둘레에는 경계선
+  gtex.needsUpdate = true;
+}
+paintGround();
+if (LY) {
+  const bb = document.getElementById("baseBtns"); bb.hidden = false;
+  bb.querySelectorAll("button").forEach(b => b.onclick = () => {
+    show[b.dataset.ly] = !show[b.dataset.ly]; b.setAttribute("aria-pressed", show[b.dataset.ly]); paintGround();
+  });
+  document.getElementById("baseSec").hidden = false;
+  document.getElementById("baseKey").innerHTML = [[ROAD_STYLE[0][0], "고속도로"], [ROAD_STYLE[1][0], "큰길"], [BASE_COL.park, "공원"], [BASE_COL.green, "녹지지역"]]
+    .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("") +
+    (HAS_AREA ? `<span><i style="background:none;border:3px solid #1f2328"></i>굵은 선 안쪽이 예보하는 곳이에요</span>` : "");
+  document.getElementById("baseSrc").innerHTML = "도로·공원·녹지는 공개 데이터(브이월드)예요. 공원은 다 만들었거나 일부 만든 곳을 넣었고, 녹지지역은 도시계획으로 정한 구역이라 실제 숲·풀밭과 다를 수 있어요.<br>";
+}
+const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: gtex }));
 scene.add(terrainMesh);
 
 // 냄새 단계 덮개
@@ -336,6 +444,7 @@ bl.forEach(([x, y, w, d, h, k, a], i) => {
   bMesh.setMatrixAt(i, m4); bMesh.setColorAt(i, BASE[k]);
 });
 scene.add(bMesh);
+
 
 // 굴뚝(구역 표시용, 이름 없음)
 D.sources.forEach(([x, y]) => {
