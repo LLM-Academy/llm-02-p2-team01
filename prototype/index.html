@@ -108,6 +108,12 @@
   .base button[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-color: #b9c0c7; }
   .base button[aria-pressed="true"] i { opacity: 1; }
   .basekey i { border-radius: 4px; }
+  /* 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 지도만 보인다 */
+  body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
+  body.embed .panel, body.embed #dataTag, body.embed .base { display: none; }
+  body.embed .stage { height: 100vh; }
+  body.embed .pin, body.embed .plabel { display: none !important; }  /* 작은 지도에서는 동 이름표만 남긴다 */
+  body.embed .hud { transform: scale(0.78); transform-origin: bottom right; }
   @media (max-width: 820px) {
     .app { grid-template-columns: 1fr; grid-template-rows: 52vh auto; height: auto; }
     .stage { height: 52vh; }
@@ -328,8 +334,8 @@ g.computeVertexNormals();
 // 도로·공원·녹지는 layers.js(브이월드 공개 데이터, scripts/export_layers.py)에서 온다. 파일이 없으면 땅과 물만 그린다.
 const LY = window.SUMGIL_LAYERS || null;
 const show = { road: true, green: true };
-// 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면은 2048(약 4m)
-const GS = innerWidth >= 820 && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
+// 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면과 끼워 넣은 작은 지도는 2048(약 4m)
+const GS = innerWidth >= 820 && !new URLSearchParams(location.search).has("embed") && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
 const gcv = document.createElement("canvas"); gcv.width = gcv.height = GS;
 const gx = gcv.getContext("2d");
 const gtex = new THREE.CanvasTexture(gcv);
@@ -954,10 +960,24 @@ async function loadLive() {
   } catch {
     lost = true; renderNote();
   }
+  tellParent();  // 끼워 넣은 지도라면 준비가 끝났다고 알려, 바깥 화면이 보던 시점을 다시 보내게 한다
 }
+// 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
+// 두 화면이 같은 계산값을 보게 하려는 것이라 이 지도는 값을 새로 만들지 않는다.
+const EMBED = new URLSearchParams(location.search).has("embed");
+if (EMBED) {
+  document.body.classList.add("embed");
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
+    const { view: v, idx, zone } = e.data;
+    if (zone && D.zones.some(z => z.id === zone)) { state.zone = zone; clearMe(); }
+    if (TL[v] && TL[v]().length) setView(v, idx || 0); else update();
+  });
+}
+const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
 selectZone(state.zone);
 setView("past", state.idx);
-{ const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로
+if (!EMBED) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로
 loadLive(); setInterval(loadLive, 600000);
 resize();  // 우리 집을 저장해 둔 사람은 집 근처가 바로 보이고, 아니면 동 구역 전체가 보이게 맞춰진다(fitZones)
 requestAnimationFrame(loop);
