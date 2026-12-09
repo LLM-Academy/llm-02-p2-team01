@@ -41,10 +41,8 @@
   .pop .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
   .pop .grid button, .pop .homego { border: 0; background: none; border-radius: 8px; text-align: left; padding: 9px 10px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
   .pop .grid button:hover, .pop .homego:hover { background: var(--paper); }
-  .pop .grid button b { font-size: 14px; }
   .pop .grid button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 800; }
   .pop .homego { width: 100%; margin-bottom: 10px; border: 1px solid var(--rule); justify-content: flex-start; }
-  .pop .foot { border-top: 1px solid var(--rule); margin: 10px 0 0; padding-top: 10px; font-size: 14px; color: var(--sub); }
   .sp { flex: 1; }
   .nav { border: 0; background: none; font-size: 16px; color: var(--sub); padding: 8px 4px; }
   .nav:hover { color: var(--ink); }
@@ -392,11 +390,9 @@ function render() {
 
 /* ---------- 동네 고르기 ---------- */
 function openPop() {
-  const pop = $("pop"), cell = id => { const l = lvl(id, S.idx);
-    return `<button data-z="${id}" aria-current="${id === S.zone}">${zoneName(id)}<b style="color:${T[l]}" aria-label="${l}단계">${l}</b></button>`; };
+  const pop = $("pop"), cell = id => `<button data-z="${id}" aria-current="${id === S.zone}">${zoneName(id)}</button>`;
   pop.innerHTML = (S.logged ? `<button class="homego" data-home>우리 집으로 · ${HOME.addr}</button>` : "")
-    + GRPS.map(([p, g]) => `<h3>${g}</h3><div class="grid">${D.zones.filter(z => z.id.startsWith(p)).map(z => cell(z.id)).join("")}</div>`).join("")
-    + `<p class="foot">숫자는 ${S.idx === nowIdx() ? "지금" : stamp(S.idx)} 단계예요(5단계 중, 예측).</p>`;
+    + GRPS.map(([p, g]) => `<h3>${g}</h3><div class="grid">${D.zones.filter(z => z.id.startsWith(p)).map(z => cell(z.id)).join("")}</div>`).join("");
   pop.style.left = ($("pick").getBoundingClientRect().left) + "px";
   pop.hidden = false; $("pick").setAttribute("aria-expanded", "true");
   pop.querySelectorAll("[data-z]").forEach(b => b.onclick = () => { closePop(); S.grp = null; goZone(b.dataset.z); });
