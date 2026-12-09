@@ -4,9 +4,34 @@
 
 ## 현재 상태
 
-- 기획 단계이며 아직 코드가 없다.
-- 기술 스택(프레임워크·DB·LLM)은 2026-12-09 팀 회의에서 확정한다. 그 전에는 임의로 정하지 말고 사용자에게 묻는다.
-- 스택이 정해지면 이 절을 실행·테스트 명령과 폴더 구조로 바꾼다.
+확산 모델, 3D 시제품, 서버 뼈대와 DB 표 설계가 있다. 로그인·제보 API와 AI 에이전트는 아직 없다.
+
+| 구분 | 정한 것 (2026-12-09) |
+| --- | --- |
+| 백엔드 | Python 3.12 이상, FastAPI |
+| 프론트 | HTML + JavaScript, 3D는 Three.js. 빌드 도구를 쓰지 않는다 |
+| DB | Supabase (PostgreSQL). 비밀 키는 백엔드에서만 쓴다 |
+| LLM | **미정.** 임의로 정하지 말고 사용자에게 묻는다 |
+| 배포 서버 | Vercel(무료). `main`에 머지하면 배포된다. 설정은 `vercel.json`, `pyproject.toml` |
+
+| 폴더 | 내용 |
+| --- | --- |
+| `prototype/` | 3D 화면. `data.js`는 모델이 만든 파일이라 직접 고치지 않는다 |
+| `scripts/` | 자료 수집, 확산 모델(`odor_model_v1.py`), 바람 연결 시험 서버(`live_server.py`) |
+| `tests/` | 계산 테스트 |
+| `data/` | 원본(`raw`, `rawdata`)과 정리한 자료(`processed`) |
+| `backend/` | FastAPI 서버(`server.py`), DB 연결(`db.py`) |
+| `supabase/` | DB 표를 만드는 SQL(`migrations`)과 DB 규칙 시험(`tests`) |
+
+설치와 실행은 [README의 실행 방법](README.md#실행-방법)을 따른다. 아래 명령은 가상환경을 켠 상태에서 저장소 맨 위 폴더에서 실행하며 Windows와 Mac이 같다.
+
+```
+python -X utf8 -m unittest discover -s tests
+python -X utf8 -m uvicorn backend.server:app --reload
+```
+
+- 패키지를 새로 쓰면 `requirements.txt`에 버전과 함께 적는다. 배포한 서버도 쓰는 패키지면 `pyproject.toml`에도 같은 버전으로 적는다.
+- 에이전트를 만들 때는 [에이전트 설계](docs/07_에이전트_설계.md)를 먼저 읽는다.
 
 ## 설계 원칙
 
@@ -56,6 +81,42 @@
 - 기능 하나 = 브랜치 하나 = PR 하나.
 - 이름은 영어 소문자와 `-`로, 어떤 작업인지 알 수 있게 짓는다. `feat/work`, `feat/kim` 같은 이름은 쓰지 않는다.
 
+## 코드 작업 전 준비: 설치 → 키 → DB → 테스트 → 실행
+
+브랜치를 만든 뒤, 코드를 고치거나 실행하기 전에 **AI 도구가 아래 순서로 직접 확인하고 빠진 것만 한다.** 문서만 고칠 때는 건너뛴다.
+
+| 순서 | 확인할 것 | 안 되어 있으면 |
+| --- | --- | --- |
+| 1. 가상환경 | 저장소 맨 위에 `.venv`가 있는가 | Windows `python -m venv .venv`, Mac `python3 -m venv .venv` (Python 3.12 이상) |
+| 2. 패키지 | 아래 설치 명령을 실행한다. 이미 있으면 몇 초 만에 끝난다 | 같은 명령이 빠진 것만 설치한다. 처음에는 10분 넘게 걸릴 수 있다고 먼저 알린다 |
+| 3. 키 | `.env`가 있고 필요한 키가 "있음"인가. `scripts/check_env.py`로 본다 | `.env`가 없을 때만 `.env.example`을 복사한다. 키 값은 사용자가 직접 넣게 하고, 채팅이나 로그에 출력하지 않는다 |
+| 4. DB 마이그레이션 | `supabase/migrations/`에 아직 DB에 적용하지 않은 SQL이 있는가 | 아래 마이그레이션 규칙을 따른다. 폴더가 없으면 건너뛴다 |
+| 5. 테스트 | 테스트가 통과하는가 | 고치기 전부터 실패했다면 먼저 알린다 |
+| 6. 실행 | 서버가 켜지는가 | 오류 내용을 알리고 고친다 |
+
+```
+# Windows
+.venv\Scripts\python -m pip install -r requirements.txt
+.venv\Scripts\python -X utf8 scripts/check_env.py
+.venv\Scripts\python -X utf8 -m unittest discover -s tests
+
+# Mac
+.venv/bin/python -m pip install -r requirements.txt
+.venv/bin/python -X utf8 scripts/check_env.py
+.venv/bin/python -X utf8 -m unittest discover -s tests
+```
+
+- 패키지는 컴퓨터마다 설치하고, `.venv`는 커밋하지 않는다.
+- `git pull`로 `requirements.txt`가 바뀌면 2번을 다시 한다.
+
+**마이그레이션 규칙** (마이그레이션은 DB 표를 만들거나 바꾸는 SQL 파일이다)
+
+- DB는 팀이 하나를 같이 쓴다. SQL은 **`main`에 머지될 때 Supabase가 GitHub에서 읽어 파일마다 한 번 자동으로 실행한다.** 팀원은 따로 할 일이 없다.
+- 표를 바꿀 때는 Supabase 화면에서 직접 고치지 않고 `supabase/migrations/날짜시각_설명.sql` 파일을 새로 만든다 (예: `20261210090000_create_reports.sql`). 이미 적용한 파일은 고치지 않는다.
+- 순서: SQL 작성 → `dev`로 PR, 확인하고 머지 → 배포 버튼(`dev` → `main`) → Supabase에서 적용됐는지 확인 → 팀에 알리기
+- 마이그레이션 파일을 SQL Editor에서 직접 실행하지 않는다. 실행 기록이 남지 않아 배포할 때 다시 실행되고 오류가 난다.
+- AI 도구는 사용자에게 확인받기 전에 공용 DB에 SQL을 실행하지 않고 배포 버튼도 누르지 않는다. 표나 칸을 지우는 SQL은 사라질 자료를 먼저 알린다.
+
 ## "올려줘"라고 하면: 커밋 → push → PR 양식까지
 
 "올려줘", "푸시해줘", "커밋 푸시해줘", "다 했어"는 아래를 **한 번에 끝까지** 하라는 뜻이다. push만 하고 멈추지 않는다. 이런 요청이 없으면 커밋이나 push를 하지 않는다.
@@ -93,4 +154,8 @@
 - 문서와 화면 문구는 한국어로 쓴다. 화면 문구는 쉬운 "~해요"체로 쓰고, 숫자에는 단위를, 통계에는 출처와 기준 연도를 붙인다.
 - 예측에 "무조건", "100%", "확실히", "보장" 같은 말을 쓰지 않는다. 경고에는 할 수 있는 행동을 하나 함께 알려 준다.
 
-자세한 Git 설명은 [git-convention.md](git-convention.md)에 있다. 그 문서의 jangbaguni 사이트 주소와 17:40 자동 배포는 이전 프로젝트 내용이므로 이 저장소에 적용하지 않는다. 배포 방식은 아직 정해지지 않았다.
+자세한 Git 설명은 [git-convention.md](git-convention.md)에 있다. 그 문서의 jangbaguni 사이트 주소와 17:40 자동 배포는 이전 프로젝트 내용이므로 이 저장소에 적용하지 않는다.
+
+## 배포
+
+배포 담당(이하영)이 GitHub **Actions → 배포 (dev → main) → Run workflow**를 누른다. `dev`가 `main`에 머지되면서 사이트(Vercel)와 DB(Supabase)에 반영된다. 자동 예약 배포는 없다.

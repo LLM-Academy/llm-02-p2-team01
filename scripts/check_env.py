@@ -1,6 +1,6 @@
 """숨길 개발 환경 점검 스크립트.
 
-실행: .venv/bin/python scripts/check_env.py
+실행: python -X utf8 scripts/check_env.py  (가상환경을 켠 상태, Windows·Mac 같음)
 설치된 패키지와 .env에 넣은 API 키 존재 여부(값은 출력하지 않음)를 확인한다.
 """
 import importlib
@@ -15,23 +15,20 @@ PACKAGES = [
     ("pandas", "표 데이터 정제"),
     ("numpy", "수치 계산"),
     ("scipy", "확산 모델 수식"),
-    ("geopandas", "건물·산단 경계 shp 읽기"),
     ("shapely", "도형 연산"),
     ("pyproj", "좌표계 변환(EPSG:5186 ↔ 4326)"),
     ("folium", "2D 지도 미리보기"),
-    ("pydeck", "deck.gl 3D 미리보기"),
-    ("trimesh", "건물 외곽선 → 3D 메시(glTF)"),
     ("windrose", "바람장미 그림"),
-    ("sklearn", "제보 묶음(DBSCAN)·예측 모델"),
-    ("plotly", "인터랙티브 차트"),
-    ("streamlit", "빠른 시제품 화면"),
+    ("rasterio", "지형 파일 읽기, 건물 격자 만들기"),
+    ("matplotlib", "분석 그림"),
     ("fastapi", "백엔드 API"),
+    ("uvicorn", "백엔드 실행"),
+    ("supabase", "DB 연결"),
     ("requests", "공공 API 호출"),
     ("dotenv", ".env에서 키 읽기"),
-    ("anthropic", "Claude API(에이전트)"),
 ]
 
-KEYS = ["DATA_GO_KR_KEY", "VWORLD_KEY", "KMA_APIHUB_KEY", "ANTHROPIC_API_KEY"]
+KEYS = ["DATA_GO_KR_KEY", "VWORLD_KEY", "KMA_AWS_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY"]
 
 
 def main() -> None:
