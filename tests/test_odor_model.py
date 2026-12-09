@@ -50,6 +50,13 @@ class NightFactorTest(unittest.TestCase):
         ids = {g["id"]: g["night"] for g in M.GROUPS}
         self.assertFalse(ids["water"])
         self.assertFalse(ids["landfill"])
+        self.assertFalse(ids["food"])
+
+    def test_extra_sources_use_known_groups(self):
+        import pandas as pd
+        ex = pd.read_csv(M.ROOT / "data" / "processed" / "odor_sources_extra.csv")
+        self.assertTrue(set(ex["group"]) <= set(M.GI))
+        self.assertIn("food", set(ex["group"]))  # 상리 음식물 처리 시설(서구청 인터뷰에서 확인)
 
 
 class GeoTest(unittest.TestCase):

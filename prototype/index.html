@@ -145,7 +145,7 @@
     <div class="bar" id="bar"></div>
     <div class="hours" id="hours"></div>
     <div class="tips" id="tips"></div>
-    <div class="sec">산업단지 밤 배출 가정 <small style="font-weight:400">(조업 시간 확인 전 · 하수 처리 시설·매립장은 24시간 같다고 가정)</small></div>
+    <div class="sec">산업단지 밤 배출 가정 <small style="font-weight:400">(조업 시간 확인 전 · 하수·음식물 처리 시설과 매립장은 24시간 같다고 가정)</small></div>
     <div class="seg" id="emitSeg"></div>
 
     <div class="player">
@@ -336,13 +336,15 @@ D.sources.forEach(([x, y]) => {
   cap.position.set(x, zAt(x, y) + 52, -y); scene.add(cap);
 });
 
-// 산단 밖 악취원(시설 종류만 표시, 이름 없음): 하수·폐수 처리 시설 = 둥근 수조, 매립장 = 낮은 언덕
+// 산단 밖 악취원(시설 종류만 표시, 이름 없음): 하수·폐수 처리 시설 = 둥근 수조, 매립장 = 낮은 언덕, 음식물 처리 시설 = 높은 소화조
 const GLABEL = Object.fromEntries((D.meta.groups || []).map(g => [g.id, g.label]));
 (D.facilities || []).forEach(({ group, x, y }) => {
   const m = group === "landfill"
     ? new THREE.Mesh(new THREE.CylinderGeometry(160, 260, 30, 24), new THREE.MeshLambertMaterial({ color: 0xa89a7c }))
-    : new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 14, 24), new THREE.MeshLambertMaterial({ color: 0x7fa3b5 }));
-  m.position.set(x, zAt(x, y) + (group === "landfill" ? 15 : 7), -y); scene.add(m);
+    : group === "food"
+      ? new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 40, 20), new THREE.MeshLambertMaterial({ color: 0xb59a5a }))
+      : new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 14, 24), new THREE.MeshLambertMaterial({ color: 0x7fa3b5 }));
+  m.position.set(x, zAt(x, y) + (group === "landfill" ? 15 : group === "food" ? 20 : 7), -y); scene.add(m);
 });
 {
   const byG = {};

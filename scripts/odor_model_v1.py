@@ -8,7 +8,7 @@
 결과: prototype/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
 
 범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 서구 법정동 9곳.
-배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 서대구·제3산단(면 배출).
+배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구·제3산단(면 배출).
   종류별 세기는 가정값이고, 동네마다 냄새가 어느 종류에서 왔는지 비율(zoneSources)을 함께 저장한다.
 
 무엇을 반영하나
@@ -62,6 +62,7 @@ GROUPS = [
     {"id": "dye", "label": "염색산단", "night": True},
     {"id": "water", "label": "하수·폐수 처리 시설", "night": False},
     {"id": "landfill", "label": "매립장", "night": False},
+    {"id": "food", "label": "음식물 처리 시설", "night": False},
     {"id": "industry", "label": "다른 산업단지", "night": True},
 ]
 GI = {g["id"]: i for i, g in enumerate(GROUPS)}
@@ -108,7 +109,7 @@ def load_real_geo():
     입력
     - data/processed/factories_geo.csv       : geocode_factories.py 결과(염색산단 공장 좌표) — 필수
     - data/raw/boundary/emd_bbox.json         : 브이월드 법정동 경계(LT_C_ADEMD_INFO) — 필수
-    - data/processed/odor_sources_extra.csv   : 산단 밖 악취원(하수·폐수 처리 시설, 매립장) — 있으면 넣는다
+    - data/processed/odor_sources_extra.csv   : 산단 밖 악취원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설) — 있으면 넣는다
     - data/raw/boundary/damdan_bbox.json      : 산업단지 경계 — 서대구·제3산단은 면 배출원으로 넣는다
     로컬 좌표는 geo_local.py 의 범위 중심을 원점으로 한 횡메르카토르 투영(x=동쪽, y=북쪽, m)이다.
     """
@@ -128,7 +129,7 @@ def load_real_geo():
     # 같은 주소에 공장이 여럿이면 같은 점에 여러 번 들어가 그만큼 세진다.
     SOURCES = [(round(float(x), 1), round(float(y), 1), 1.0 / len(pts), GI["dye"]) for x, y in pts]
 
-    # 산단 밖 점 배출원(하수·폐수 처리 시설, 매립장): 위치는 브이월드 장소검색, 세기는 가정값.
+    # 산단 밖 점 배출원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설): 위치는 브이월드 장소·주소 검색, 세기는 가정값.
     # 시설 크기를 반영해 spread_m 반경 안에 점 9개로 나눠 둔다.
     FACILITIES = []
     ep = ROOT / "data" / "processed" / "odor_sources_extra.csv"
@@ -572,7 +573,7 @@ def rle(lv: np.ndarray) -> str:
 
 
 def night_factor(e: float) -> np.ndarray:
-    """밤 배출 배율 e 를 종류별로: 산업단지 종류만 e, 처리 시설·매립장은 24시간 같다고 본다(가정)."""
+    """밤 배출 배율 e 를 종류별로: 산업단지 종류만 e, 처리 시설(하수·폐수·음식물)·매립장은 24시간 같다고 본다(가정)."""
     return np.array([e if g["night"] else 1.0 for g in GROUPS], np.float32)
 
 
@@ -650,7 +651,7 @@ def main():
             "label": " · ".join(filter(None, [
                 f"바람: 공개 데이터(기상청 {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
                 f"염색산단 배출원: 공개 데이터(한국산업단지공단 등록공장 {n_by['dye']}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
-                ("산단 밖 배출원: 공개 데이터(브이월드 장소검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
+                ("산단 밖 배출원: 공개 데이터(브이월드 장소·주소 검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
                  ") · 서대구·제3산단은 산단 경계 안에 고르게 · 종류별 세기는 가정값") if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
                 "동 경계: 공개 데이터(브이월드 법정동 경계, 서구 전체)" if PARK is not None else "",
