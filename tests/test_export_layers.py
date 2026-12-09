@@ -33,6 +33,23 @@ class RoadClass(unittest.TestCase):
         self.assertEqual(E.road_class({}), 3)
 
 
+class RoadNames(unittest.TestCase):
+    def link(self, name, lon0, lon1, spd="40"):
+        return {"geometry": {"type": "LineString", "coordinates": [[lon0, E.G.CENTER[0]], [lon1, E.G.CENTER[0]]]},
+                "properties": {"road_name": name, "max_spd": spd, "rd_rank_h": "특별·광역시도"}}
+
+    def test_links_with_one_name_join_and_take_the_biggest_class(self):
+        out = E.road_names_out([self.link("가길", E.G.CENTER[1], E.G.CENTER[1] + 0.001), self.link("가길", E.G.CENTER[1] + 0.001, E.G.CENTER[1] + 0.002, "60")])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][:2], ["가길", 1])
+        self.assertEqual(len(out[0]), 2 + 4)  # 곧은 길이라 두 점만 남는다
+
+    def test_unnamed_and_too_short_roads_are_left_out(self):
+        out = E.road_names_out([self.link("", E.G.CENTER[1], E.G.CENTER[1] + 0.002), self.link("-", E.G.CENTER[1], E.G.CENTER[1] + 0.002),
+                                self.link("짧은길", E.G.CENTER[1], E.G.CENTER[1] + 0.0002)])
+        self.assertEqual(out, [])
+
+
 class Shapes(unittest.TestCase):
     def test_flat_rounds_to_metres_and_drops_repeated_points(self):
         self.assertEqual(E.flat([(0.2, 0.4), (0.4, 0.1), (10.6, -3.4)]), [0, 0, 11, -3])
