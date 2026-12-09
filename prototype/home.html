@@ -107,7 +107,33 @@
 
   /* 페이지마다 왼쪽(내용) / 오른쪽(지도) 비율만 바꾼다. 지도는 하나라 페이지를 바꿔도 다시 불러오지 않는다 */
   /* 예보 페이지만 3D 지도가 주인공. 비교·상세에서는 3D를 숨기고(끄지 않아 돌아오면 바로 보임) 오른쪽에 작은 칸을 쌓는다 */
-  body[data-view="compare"] .body, body[data-view="detail"] .body { grid-template-columns: 1fr minmax(340px, 27%); }
+  body[data-view="detail"] .body { grid-template-columns: 1fr minmax(340px, 27%); }
+  /* 동네별 비교: 오른쪽 칸 없이 한 판. 요약 칸 3개 → 거르기 → 표 */
+  body[data-view="compare"] .body { grid-template-columns: 1fr 0; }
+  body[data-view="compare"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(20px, 2vw, 32px); }
+  #cmp { gap: clamp(10px, 1.6vh, 14px); }
+  .row3 { display: grid; grid-template-columns: 1.2fr 1fr 1.25fr; gap: 14px; flex: none; }
+  .row3 .card { padding: clamp(12px, 2vh, 18px) 20px; }
+  .card .lbl3 { margin: 0; font-size: 15px; color: var(--sub); font-weight: 700; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .card .lbl3 small { font-size: 13px; font-weight: 500; color: var(--faint); }
+  .card .big em { font-style: normal; }
+  .kv { margin: 8px 0 0; font-size: 15px; line-height: 1.7; }
+  .kv b { font-weight: 800; }
+  .mmrow { display: grid; grid-template-columns: minmax(120px, 44%) 1fr; gap: 16px; align-items: center; }
+  .mmrow .mini { height: clamp(88px, 13vh, 130px); }
+  .mmrow .legend { margin-top: 8px; }
+  .mmrow .go3d { margin-top: 8px; min-height: 36px; }
+  .fbar { display: flex; align-items: center; gap: 22px; flex-wrap: wrap; padding: 10px 18px; flex: none; }
+  .fbar .fg { display: flex; align-items: center; gap: 10px; }
+  .fbar .fg > span { font-size: 14px; color: var(--sub); }
+  .segc { display: flex; background: #eef2f3; border-radius: 9px; padding: 3px; gap: 2px; }
+  .segc button { border: 0; background: none; border-radius: 7px; padding: 0 14px; height: 34px; font-size: 14px; font-weight: 600; color: var(--sub); }
+  .segc button:hover { color: var(--ink); }
+  .segc button[aria-pressed="true"] { background: var(--white); color: var(--accent); font-weight: 800; box-shadow: 0 1px 3px rgba(22,32,42,.12); }
+  .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
+  .chk input { width: 18px; height: 18px; accent-color: var(--accent); }
+  .tcard { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+  .tcard .empty { padding: 28px 20px; color: var(--sub); }
   body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
   .right { display: flex; flex-direction: column; min-height: 0; }
   .right .mapwrap { flex: 1; }
@@ -159,27 +185,33 @@
 
   /* 동네별 비교 표 */
   .cmp { width: 100%; border-collapse: collapse; }
-  .cmp-wrap { flex: 1; min-height: 0; display: flex; flex-direction: column; }
-  .cmp th { font-size: 13px; font-weight: 600; color: var(--sub); text-align: left; padding: 8px 10px; border-bottom: 1.5px solid var(--ink); white-space: nowrap; }
-  .cmp td { padding: 0 10px; height: clamp(38px, 6vh, 62px); border-bottom: 1px solid var(--rule); font-size: 16px; white-space: nowrap; }
+  .cmp th { text-align: left; font-size: 13px; font-weight: 700; color: var(--sub); padding: 10px 14px; background: #f3f6f6; border-bottom: 1px solid var(--rule); white-space: nowrap; }
+  .cmp th small { font-weight: 500; color: var(--faint); margin-left: 4px; }
+  .cmp td { padding: 0 14px; height: clamp(36px, 4.9vh, 52px); border-bottom: 1px solid var(--rule); font-size: 15px; white-space: nowrap; }
+  .cmp.many td { height: clamp(32px, 3.7vh, 46px); }
   .cmp tbody tr { cursor: pointer; }
   .cmp tbody tr:hover td { background: var(--paper); }
   .cmp tbody tr:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
   .cmp tr.me td { background: var(--accent-soft); }
-  .cmp tr.me:hover td { background: #dde9ee; }
-  .cmp .no { width: 2.4em; color: var(--faint); font-size: 15px; }
-  .cmp .nm { font-weight: 700; }
+  .cmp tr.me td:first-child { box-shadow: inset 4px 0 0 var(--accent); }
+  .cmp .nm { font-weight: 800; font-size: 16px; }
   .cmp .nm small { font-size: 13px; color: var(--accent); font-weight: 700; margin-left: 8px; }
-  .cmp .lvcell { display: flex; align-items: center; gap: 10px; }
-  .cmp .lvcell i { display: block; height: 10px; border-radius: 0 3px 3px 0; flex: none; }
-  .cmp .lvcell b { font-weight: 800; }
-  .cmp .trend { font-weight: 700; }
+  .cmp .lvcell { display: flex; align-items: center; gap: 10px; font-weight: 800; }
+  .cmp .lvcell i { width: 30px; height: 8px; border-radius: 4px; display: block; flex: none; }
+  .cmp .trend { font-weight: 600; }
+  .cmp .when b { font-weight: 800; }
   .cmp .sub { color: var(--sub); font-size: 14px; }
-  .strip { display: flex; gap: 2px; align-items: flex-end; height: 22px; }
-  .strip i { width: 6px; border-radius: 1px; }
-  .strip i.past { opacity: .35; }
-  .strip i.at { outline: 1.5px solid var(--ink); outline-offset: 1px; }
-  .cmp .go { color: var(--faint); text-align: right; width: 1.5em; }
+  .strip { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
+  .strip i { width: 7px; border-radius: 1px; }
+  .strip i.past { opacity: .3; }
+  .strip i.at { outline: 2px solid var(--ink); outline-offset: 1px; }
+  .stripx { position: relative; height: 13px; font-size: 11px; color: var(--faint); }
+  .stripx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
+  .bell { border: 1px solid var(--rule); background: var(--white); border-radius: 8px; height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--sub); }
+  .bell:hover { border-color: var(--faint); }
+  .bell[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  .cmp .go { color: var(--faint); text-align: right; width: 24px; }
+  .tfoot { padding: 9px 16px; font-size: 13px; color: var(--sub); border-top: 1px solid var(--rule); margin-top: auto; }
 
   /* 동네 상세 */
   .stats { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; margin-top: clamp(14px, 2.4vh, 26px); border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); flex: none; }
@@ -348,7 +380,7 @@ const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225:
 // 시연용 가상 집 (실제 주소 아님)
 const HOME = { zone: "27170102", x: 1880, y: 460, addr: "비산동 원대로 123" };
 
-const S = { view: "home", grp: null, sort: "now", alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
+const S = { view: "home", grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["잘 모르겠어요", "어떤 냄새인지 모르겠지만 불쾌해요"]];
@@ -484,7 +516,7 @@ function render() {
   $("ptabs").querySelectorAll("button").forEach(b => b.setAttribute("aria-current", b.dataset.view === v ? "page" : "false"));
   $("fc").hidden = !(v === "home" && fc); $("rp").hidden = !(v === "home" && !fc);
   $("cmp").hidden = v !== "compare"; $("dt").hidden = v !== "detail";
-  $("side").hidden = v === "home";
+  $("side").hidden = v !== "detail";
   if (v === "compare") renderCompare();
   if (v === "detail") renderDetail();
   bind();
@@ -550,7 +582,7 @@ function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclic
 const gotoView = v => { location.hash = v === "home" ? "" : v; };
 
 /* ---------- 작은 평면 지도: 동 경계에 기준 시각 단계 색을 칠한다(계산은 예보 값 그대로) ---------- */
-function miniMap(grp, sel) {
+function miniMap(grp, sel, bare = false) {
   const zs = D.zones.filter(z => z.poly && z.id.startsWith(grp));
   const pts = zs.flatMap(z => z.poly), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
@@ -561,9 +593,10 @@ function miniMap(grp, sel) {
   return `<svg class="mini" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${grpName(grp)} 동네별 단계 지도">
     ${order.map(z => { const l = lvl(z.id, S.idx);
       return `<path data-mz="${z.id}" class="${z.id === sel ? "sel" : z.id === home ? "home" : ""}" fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}" style="fill:${F[l]}"><title>${z.name} ${l}단계 ${WORD[l]}</title></path>`; }).join("")}
-    ${zs.filter(z => z.id === sel || z.id === home).map(lab).join("")}</svg>
-    <div class="legend">거의 없음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}매우 짙음<span style="margin-left:auto">예측</span></div>`;
+    ${zs.filter(z => z.id === sel || z.id === home).map(lab).join("")}</svg>${bare ? "" : `
+    <div class="legend">거의 없음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}매우 짙음<span style="margin-left:auto">예측</span></div>`}`;
 }
+const legendHtml = () => `<div class="legend">옅음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}짙음</div>`;
 function windCard() {
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   return `<div class="card"><h3>${at()} 바람과 퍼지는 방향 <span class="muted">${S.live ? "예보" : "실측"}</span></h3>
@@ -576,58 +609,83 @@ const to3d = () => { syncMap(true); gotoView("home"); };
 
 /* ---------- 동네별 비교 페이지 ---------- */
 // 서구 9곳, 북구 하단 12곳. 한 화면에 들도록 지역을 나눠 보여 준다.
-const SORTS = [["now", "지금 짙은 순"], ["peak", "앞으로 가장 짙은 순"], ["name", "이름 순"]];
+const SORTS = [["now", "지금 짙은 순"], ["peak", "앞으로 짙은 순"], ["name", "이름 순"]];
+// 냄새 짙은 시간(4단계 이상): "지금 ~ 7시", "2시 ~ 5시", "9시 넘어서도 계속", "없어요"
+function strongText(x) {
+  const n = x.lv.length, i0 = S.idx, from = i => i === x.ni ? "지금" : `${hourOf(i)}시`;
+  let a = x.l >= 4 ? i0 : x.lv.findIndex((v, i) => i > i0 && v >= 4);
+  if (a < 0) return "";
+  let e = a; while (e + 1 < n && x.lv[e + 1] >= 4) e++;
+  return e === n - 1 ? `${from(a)} ~ ${hourOf(e)}시 넘어서도 계속` : `${from(a)} ~ ${hh(e)}`;
+}
 function renderCompare() {
-  const grp = S.grp || grpOf(S.zone), n = S.timeline.length;
-  const rows = D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, x: info(z.id) }));
+  const grp = S.grp || grpOf(S.zone), n = S.timeline.length, j3 = Math.min(n - 1, S.idx + 3);
+  let rows = D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, x: info(z.id) }));
+  const total = rows.length, strongN = rows.filter(r => r.x.l >= 4).length, worse = rows.filter(r => r.x.d3 > 0).length;
+  const top = Math.max(...rows.map(r => r.x.l)), topNames = rows.filter(r => r.x.l === top).map(r => r.z.name);
+  const rk = ranked(grp), homeIn = S.logged && grp === grpOf(HOME.zone);
   rows.sort((a, b) => S.sort === "name" ? a.z.name.localeCompare(b.z.name, "ko")
-    : S.sort === "peak" ? b.x.lv[b.x.pk] - a.x.lv[a.x.pk] || b.x.l - a.x.l
-    : b.x.l - a.x.l || b.x.lv[b.x.j3] - a.x.lv[a.x.j3] || a.z.name.localeCompare(b.z.name, "ko"));
+    : S.sort === "peak" ? b.x.lv[b.x.pk] - a.x.lv[a.x.pk] || b.x.l - a.x.l || a.z.name.localeCompare(b.z.name, "ko")
+    : rk.findIndex(o => o.z.id === a.z.id) - rk.findIndex(o => o.z.id === b.z.id));
+  if (S.onlyStrong) rows = rows.filter(r => r.x.l >= 4 || (homeIn && r.z.id === HOME.zone));
+  if (homeIn) rows.sort((a, b) => (b.z.id === HOME.zone) - (a.z.id === HOME.zone));  // 우리 집은 맨 위에
+  const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
+  const tick = i => `${(i + .5) / n * 100}%`;
   $("cmp").innerHTML = `
-    <div class="phead"><div><h1>${at()} 동네별 냄새 비교</h1><p class="muted">냄새는 <span class="src">예측</span>이에요. 줄을 누르면 그 동네 상세로 가요.</p></div>${tstep()}</div>
-    <div class="filters">
-      <div class="fgroup" role="group" aria-label="지역"><span>지역</span>${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${D.zones.filter(z => z.id.startsWith(p)).length}곳</button>`).join("")}</div>
-      <div class="fgroup" role="group" aria-label="정렬"><span>정렬</span>${SORTS.map(([k, t]) => `<button data-sort="${k}" aria-pressed="${k === S.sort}">${t}</button>`).join("")}</div>
+    <div class="row3">
+      <div class="card"><p class="lbl3">${grpName(grp)} 한눈에 <small>${at()}, 예측</small></p>
+        <p class="big" style="margin:6px 0 0">${strongN ? `${total}곳 중 <em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요` : `${total}곳 모두 짙지 않아요`}</p>
+        <p class="kv">가장 짙은 곳 <b>${topNames.join(", ")}</b> (${top} ${WORD[top]})<br>3시간 안에 더 짙어지는 곳 <b>${worse ? `${worse}곳` : "없어요"}</b>
+        ${homeIn ? `<br>우리 집(${zoneName(HOME.zone)})은 <b>${total}곳 중 ${rankOf(HOME.zone).pos}번째</b>로 짙어요` : ""}</p></div>
+      <div class="card"><p class="lbl3">바람 <small>${at()} ${S.live ? "예보" : "실측"}</small></p>
+        <div class="wind" style="margin-top:10px"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="var(--accent-soft)"/><text x="26" y="10" text-anchor="middle" style="font-size:8px;font-weight:800;fill:var(--sub)">북</text>
+          <g transform="rotate(${to} 26 26)"><path d="M26 12 L33 26 H28 V40 H24 V26 H19 Z" fill="var(--accent)"/></g></svg>
+          <div><p class="big" style="margin:0;font-size:22px">${DIR[t.dir]}풍 초속 ${ws}m</p><p class="muted">냄새가 ${DIR[to]}쪽으로 퍼지는 바람이에요.${ws < 2 ? " 바람이 약해 냄새가 오래 머물 수 있어요." : ""}</p></div></div></div>
+      <div class="card"><div class="mmrow"><div id="miniBox">${miniMap(grp, S.zone, true)}</div>
+        <div><p class="lbl3">${grpName(grp)} 지도 <small>${at()}, 예측</small></p>${legendHtml()}<p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
     </div>
-    <div class="cmp-wrap"><table class="cmp">
-      <thead><tr><th>${S.sort === "name" ? "" : "순위"}</th><th>동네</th><th>${at()} 단계</th><th>3시간 뒤</th><th>하루 흐름</th><th>짙음 이상</th><th>주로 오는 쪽</th><th></th></tr></thead>
-      <tbody>${rows.map(({ z, x }, i) => { const me = S.logged && z.id === HOME.zone;
+    <div class="card fbar">
+      <div class="fg"><span>지역</span><div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${D.zones.filter(z => z.id.startsWith(p)).length}곳</button>`).join("")}</div></div>
+      <div class="fg"><span>정렬</span><div class="segc" role="group" aria-label="정렬">${SORTS.map(([k, tx]) => `<button data-sort="${k}" aria-pressed="${k === S.sort}">${tx}</button>`).join("")}</div></div>
+      <label class="chk"><input type="checkbox" id="onlyStrong" ${S.onlyStrong ? "checked" : ""}> 짙은 동네만 보기</label>
+      <span class="sp"></span>${tstep()}
+    </div>
+    <div class="card tcard"><table class="cmp ${rows.length > 9 ? "many" : ""}">
+      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hourOf(j3)}시</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th>알림</th><th></th></tr></thead>
+      <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, on = S.logged && S.alertZones.includes(z.id), st = strongText(x);
+        const tr = x.d3 > 0 ? ["var(--t5)", `↑ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 짙어져요`] : x.d3 < 0 ? ["var(--t1)", `↓ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 옅어져요`] : ["var(--sub)", "지금과 비슷해요"];
         return `<tr tabindex="0" data-z="${z.id}" class="${me ? "me" : ""}" aria-label="${z.name} ${x.l}단계 ${WORD[x.l]}, 상세 보기">
-        <td class="no num">${S.sort === "name" ? "" : i + 1}</td>
         <td class="nm">${z.name}${me ? "<small>우리 집</small>" : ""}</td>
-        <td><span class="lvcell"><i style="width:${x.l * 12}px;background:${F[x.l]}"></i><b style="color:${T[x.l]}">${x.l} ${WORD[x.l]}</b></span></td>
-        <td class="trend" style="color:${x.d3 > 0 ? "var(--t5)" : x.d3 < 0 ? "var(--t1)" : "var(--sub)"}">${trendText(x)}</td>
-        <td><span class="strip" aria-hidden="true">${x.lv.map((v, k) => `<i class="${k < x.ni ? "past" : ""} ${k === S.idx ? "at" : ""}" style="height:${v * 20}%;background:${F[v]}"></i>`).join("")}</span></td>
-        <td>${x.strong}</td>
-        <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} ${x.srcs[0][1]}%` : "—"}</td>
-        <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table></div>
-    <p class="muted" style="margin-top:10px">하루 흐름의 진한 칸이 앞으로예요. 테두리 칸이 기준 시각이에요. 주로 오는 쪽은 구역 단위 추정이에요.</p>`;
-  const el = $("cmp");
+        <td><span class="lvcell" style="color:${T[x.l]}"><i style="background:${F[x.l]}"></i>${x.l} ${WORD[x.l]}</span></td>
+        <td class="trend" style="color:${tr[0]}">${tr[1]}</td>
+        <td><span class="strip" aria-hidden="true">${x.lv.map((v, k) => `<i class="${k < x.ni ? "past" : ""} ${k === S.idx ? "at" : ""}" style="height:${v * 20}%;background:${F[v]}"></i>`).join("")}</span>
+          <div class="stripx" style="width:${n * 9 - 2}px" aria-hidden="true"><span style="left:3px;transform:none">${hourOf(0)}시</span><span style="left:${S.idx * 9 + 3}px">${hourOf(S.idx)}시</span><span style="right:0;transform:none">${hourOf(n - 1)}시</span></div></td>
+        <td class="when">${st ? `<b>${st}</b>` : `<span class="sub">없어요</span>`}</td>
+        <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
+        <td><button class="bell" data-bell="${z.id}" aria-pressed="${on}" aria-label="${z.name} 알림 ${on ? "끄기" : "받기"}">${on ? "받는 중" : "받기"}</button></td>
+        <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
+      ${rows.length ? "" : `<p class="empty">${at()}에 냄새 짙은 동네는 없어요. 체크를 풀면 모든 동네를 볼 수 있어요.</p>`}
+      <p class="tfoot">흐린 칸은 지난 시간, 테두리 칸이 기준 시각이에요. 어디서 오나는 바람과 거리로 본 구역 단위 추정이에요. 줄을 누르면 동네 상세로 가요.</p></div>`;
+  const el = $("cmp"), goDetail = id => { S.zone = id; syncMap(true); gotoView("detail"); };
   bindStep(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
   el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; render(); });
-  el.querySelectorAll("tr[data-z]").forEach(tr => {
-    const go = () => { S.zone = tr.dataset.z; syncMap(true); gotoView("detail"); };
-    tr.onclick = go; tr.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } };
+  $("onlyStrong").onchange = e => { S.onlyStrong = e.target.checked; render(); };
+  el.querySelector("[data-3d]").onclick = to3d;
+  bindMini(el, goDetail);
+  el.querySelectorAll("[data-bell]").forEach(b => b.onclick = e => {
+    e.stopPropagation(); const id = b.dataset.bell;
+    if (!S.logged) return modal(`로그인하면 ${zoneName(id)}에 냄새가 짙어지기 1시간 전에 알려 드려요.`);
+    const on = S.alertZones.includes(id);
+    S.alertZones = on ? S.alertZones.filter(z => z !== id) : [...S.alertZones, id];
+    toast(on ? `${zoneName(id)} 알림을 껐어요` : `${zoneName(id)} 알림을 켰어요`); render();
   });
-  // 오른쪽 아래 요약
-  const all = rows.map(r => ({ nm: r.z.name, l: r.x.l, id: r.z.id })), top = Math.max(...all.map(o => o.l)), low = Math.min(...all.map(o => o.l));
-  const strong = all.filter(o => o.l >= 4).length, mine = S.logged && grp === grpOf(HOME.zone) ? rankOf(HOME.zone) : null;
-  $("side").innerHTML = `<div class="card"><h3>${grpName(grp)} 지도 <span class="muted">${at()}</span></h3><div id="miniBox">${miniMap(grp, S.zone)}</div>
-      <button class="go3d" data-3d>3D 지도로 크게 보기</button></div>
-    ${windCard()}
-    <div class="card"><h3>한눈에 <span class="muted">${at()}, 예측</span></h3>
-      <p class="big">${all.length}곳 중 ${strong ? `${strong}곳이 짙음 이상` : "짙음 이상 없음"}</p>
-      <p>가장 짙은 곳 <b>${all.filter(o => o.l === top).map(o => o.nm).join(", ")}</b><br>가장 옅은 곳 <b>${all.filter(o => o.l === low).map(o => o.nm).join(", ")}</b></p>
-      ${mine ? `<p>우리 집(${zoneName(HOME.zone)})은 <b>${mine.total}곳 중 ${mine.pos}위</b>예요.</p>` : ""}</div>`;
-  const side = $("side"), goDetail = id => { S.zone = id; syncMap(true); gotoView("detail"); };
-  bindMini(side, goDetail);
-  side.querySelector("[data-3d]").onclick = to3d;
-  // 표의 줄에 마우스를 올리면 작은 지도에서 그 동을 강조한다
   el.querySelectorAll("tr[data-z]").forEach(tr => {
-    tr.onmouseenter = tr.onfocus = () => { $("miniBox").innerHTML = miniMap(grp, tr.dataset.z); bindMini($("miniBox"), goDetail); };
+    tr.onclick = () => goDetail(tr.dataset.z);
+    tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goDetail(tr.dataset.z); } };
+    tr.onmouseenter = tr.onfocus = () => { $("miniBox").innerHTML = miniMap(grp, tr.dataset.z, true); bindMini($("miniBox"), goDetail); };
   });
-  el.querySelector("tbody").onmouseleave = () => { $("miniBox").innerHTML = miniMap(grp, S.zone); bindMini($("miniBox"), goDetail); };
+  el.querySelector("tbody").onmouseleave = () => { $("miniBox").innerHTML = miniMap(grp, S.zone, true); bindMini($("miniBox"), goDetail); };
 }
 
 /* ---------- 동네 상세 페이지 ---------- */
