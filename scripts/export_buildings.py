@@ -16,7 +16,7 @@
             uint16  높이(0.1m). 0 = 건축물대장에 높이·층수가 없음(화면은 data.js 의 층수 추정값을 쓴다)
             uint8   용도 묶음 USE 의 번호, uint8 지붕 ROOF 의 번호 (0 = 모름)
 
-bldnames.json  { label, complexes: [[이름, x, y, 높이 m, 동 수], ...] }   공동주택(아파트·연립·다세대) 단지 이름.
+bldnames.json  { label, complexes: [[이름, x, y, 높이 m, 동 수], ...], places: [[이름, x, y, 높이 m, "school"|"hospital"], ...] }   공동주택(아파트·연립·다세대) 단지 이름.
   이름이 같고 가까이(COMPLEX_M m 안) 모인 동을 한 단지로 묶어, 단지 가운데에 이름 하나만 쓰게 한다. 동 수가 많은 단지부터 적는다.
   주민 화면에는 사업장 이름을 싣지 않으므로 가게·공장·사무실 같은 다른 용도의 이름은 넣지 않는다.
 안뜰(구멍)은 메우고, 여러 조각으로 나뉜 건물은 가장 큰 조각만 쓴다. SIMPLIFY m 안쪽 굴곡은 편다.
@@ -31,6 +31,7 @@ bldnames.json  { label, complexes: [[이름, x, y, 높이 m, 동 수], ...] }   
 """
 import json
 import math
+import re
 import struct
 import sys
 from collections import defaultdict
@@ -86,12 +87,37 @@ def info_of(rec: dict) -> tuple[int, int, int]:
     return min(65535, round(h * 10)), use_code(rec.get("mainPurpsCdNm")), roof_code(rec.get("roofCdNm"))
 
 
+# 이름 끝에 붙은 동 표시("101동", " A동", "3동(동관동)", "(본관)")를 떼어 같은 단지·학교·병원이 한 이름이 되게 한다
+_DONG = re.compile(r"\s*(제?\s*\d+\s*동|(?<![가-힣])[A-Za-z가나다라마바사]\s*동)?\s*(\([^)]*\))?\s*$")
+
+
+def base_name(name: str | None) -> str:
+    name = (name or "").strip()
+    while True:
+        cut = _DONG.sub("", name).strip()
+        if cut == name or not cut:
+            return name if cut == name and re.search(r"[A-Za-z가-힣]{2}", name) else ""  # 숫자·한 글자뿐인 이름은 버린다
+        name = cut
+
+
 def name_of(rec: dict) -> str:
-    """공동주택의 건물(단지) 이름. 공동주택이 아니거나 이름이 없으면 빈 글자(사업장 이름을 싣지 않으려는 것)."""
-    return (rec.get("bldNm") or "").strip() if use_code(rec.get("mainPurpsCdNm")) == 2 else ""
+    """공동주택의 단지 이름(아파트·타운·단지·빌라, 동 표시는 뗀다). 공동주택이 아니거나 이름이 없으면 빈 글자(사업장 이름을 싣지 않으려는 것)."""
+    return base_name(rec.get("bldNm")) if use_code(rec.get("mainPurpsCdNm")) == 2 else ""
+
+
+def place_of(rec: dict) -> tuple[str, str]:
+    """학교·병원 이름과 종류("school" | "hospital"). 그 밖의 건물(상가·공장 등)은 ("", "") — 이름을 싣지 않는다."""
+    use, name = rec.get("mainPurpsCdNm") or "", base_name(rec.get("bldNm"))
+    # 이름은 '학교·병원' 낱말까지만 쓴다("○○초등학교 교사동" → "○○초등학교")
+    if use == "교육연구시설" and (m := re.match(r".*(학교|유치원|캠퍼스|대학)", name)):
+        return m.group(0), "school"
+    if use == "의료시설" and (m := re.match(r".*(병원|의료원)", name)):
+        return m.group(0), "hospital"
+    return "", ""
 
 
 COMPLEX_M = 250.0  # 이름이 같은 동이 이 거리(m) 안에 있으면 한 단지로 본다
+MERGE_M = 450.0    # 그렇게 묶은 뒤에도 같은 이름의 묶음 가운데가 이 거리 안이면 하나로 합친다(길게 늘어선 타운·단지)
 
 
 def complexes(items: list[tuple[str, float, float, float]]) -> list[list]:
@@ -106,6 +132,17 @@ def complexes(items: list[tuple[str, float, float, float]]) -> list[list]:
         else:
             g = {"name": name, "x": x, "y": y, "h": h, "n": 1}
             by_name[name].append(g); groups.append(g)
+    for same in by_name.values():  # 같은 이름의 묶음끼리 한 번 더 합친다
+        i = 0
+        while i < len(same):
+            a = same[i]
+            for b in same[i + 1:]:
+                if math.hypot(a["x"] / a["n"] - b["x"] / b["n"], a["y"] / a["n"] - b["y"] / b["n"]) <= MERGE_M:
+                    a["x"] += b["x"]; a["y"] += b["y"]; a["n"] += b["n"]; a["h"] = max(a["h"], b["h"])
+                    same.remove(b); groups.remove(b)
+                    break
+            else:
+                i += 1
     groups.sort(key=lambda g: (-g["n"], g["name"], g["x"]))
     return [[g["name"], round(g["x"] / g["n"]), round(g["y"] / g["n"]), round(g["h"]), g["n"]] for g in groups]
 
@@ -214,8 +251,13 @@ def main() -> None:
     if recs is not None:
         named = [(n, g.centroid.x, g.centroid.y, info_of(r)[0] / 10) for g, r in zip(fps, recs) if r and (n := name_of(r))]
         cx = complexes(named)
-        NAMES.write_text(json.dumps({"label": "공개 데이터(국토교통부 건축물대장 표제부) — 공동주택 단지 이름", "complexes": cx},
+        places = []  # 학교·병원: [이름, x, y, 높이 m, 종류]
+        for kind in ("school", "hospital"):
+            pts = [(pl[0], g.centroid.x, g.centroid.y, info_of(r)[0] / 10) for g, r in zip(fps, recs) if r and (pl := place_of(r))[1] == kind]
+            places += [[n, x, y, h, kind] for n, x, y, h, _ in complexes(pts)]
+        NAMES.write_text(json.dumps({"label": "공개 데이터(국토교통부 건축물대장 표제부) — 공동주택 단지 이름, 학교·병원 이름", "complexes": cx, "places": places},
                                     ensure_ascii=False, separators=(",", ":")))
+        print(f"  학교 {sum(q[4] == 'school' for q in places)}곳 · 병원 {sum(q[4] == 'hospital' for q in places)}곳")
         print(f"  이름 있는 공동주택 {len(named):,}동 → 단지 {len(cx):,}곳 → {NAMES.relative_to(ROOT)} ({NAMES.stat().st_size / 1e3:.0f}KB)")
     if info is None:
         print("  건축물대장·지번 경계 자료가 없어 높이·용도·지붕은 넣지 않았어요(fetch_parcels.py, fetch_bldrgst.py).")
