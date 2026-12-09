@@ -221,3 +221,16 @@ __marimo__/
 
 # Streamlit
 .streamlit/secrets.toml
+
+# 로컬 작업 폴더 전용 (실전AX_1조)
+.DS_Store
+output/
+# 월별 대용량 xlsx(약 950MB)는 저장소에 올리지 않고 공유 드라이브에 둔다
+data/rawdata/20*/
+node_modules/
+.codex-team/
+.claude/settings.local.json
+CLAUDE.local.md
+스킬폴더/
+# AWS 846 매분 원문 캐시는 각자 컴퓨터에만 둔다 (scripts/fetch_aws.py 가 다시 받는다)
+data/raw/aws_cache/

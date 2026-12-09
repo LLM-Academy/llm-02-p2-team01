@@ -1,0 +1,344 @@
+
+<meta http-equiv='Content-Type' content='application/vnd.ms-excel; charset=utf-8'/>
+
+
+
+
+
+
+
+
+
+
+
+
+
+    <table border="1" class="tac iconWrap">
+        <caption><h2 class="conTit2">대기중금속측정망 (단위 : ug/m3)</h2></caption>
+        <colgroup>
+            <col/>
+            <col/>
+            <col/>
+
+            <col>
+            <col>
+            <col>
+            <col>
+
+            <col>
+            <col>
+            <col>
+            <col>
+
+            <col>
+            <col>
+            <col>
+            <col>
+        </colgroup>
+        <thead>
+        <tr>
+            <th scope="col" >측정소</th>
+            <th scope="col" >연도</th>
+            <th scope="col" >월</th>
+
+             <th scope="col" colspan="1">납(Pb)</th> 
+            <th scope="col" colspan="1">카드뮴(Cd)</th> 
+            <th scope="col" colspan="1">크롬(Cr)</th> 
+            <th scope="col" colspan="1">구리(Cu)</th> 
+
+             <th scope="col" colspan="1">망간(Mn)</th>
+            <th scope="col" colspan="1">철(Fe)</th> 
+             <th scope="col" colspan="1">니켈(Ni)</th>
+             <th scope="col" colspan="1">알루미늄(Al)</th>
+
+            <th scope="col" colspan="1">칼슘(Ca)</th> 
+             <th scope="col" colspan="1">마그네슘(Mg)</th>
+             <th scope="col" colspan="1">비소(As)</th>
+             <th scope="col" colspan="1">베릴륨(Be)</th>
+
+        </tr>
+        </thead>
+        <tbody>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        10
+                </td>
+
+                <td>0.00863</td>  
+                 <td>0.00029</td> 
+                 <td>0.00415</td> 
+                <td>0.00993</td>  
+
+                <td>0.01199</td> 
+                 <td>0.65500</td>
+                 <td>0.00308</td>
+                <td>0.19756</td> 
+
+                <td>0.15825</td> 
+                 <td>0.07655</td>
+                 <td>0.00541</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        09
+                </td>
+
+                <td>0.00484</td>  
+                 <td>0.00000</td> 
+                 <td>0.00195</td> 
+                <td>0.00286</td>  
+
+                <td>0.00405</td> 
+                 <td>0.12081</td>
+                 <td>0.00146</td>
+                <td>0.05653</td> 
+
+                <td>0.08882</td> 
+                 <td>0.09184</td>
+                 <td>0.00000</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        08
+                </td>
+
+                <td>0.00438</td>  
+                 <td>0.00000</td> 
+                 <td>0.00152</td> 
+                <td>0.00171</td>  
+
+                <td>0.00484</td> 
+                 <td>0.12300</td>
+                 <td>0.00100</td>
+                <td>0.05143</td> 
+
+                <td>0.07679</td> 
+                 <td>0.09364</td>
+                 <td>0.00033</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        07
+                </td>
+
+                <td>0.00153</td>  
+                 <td>0.00000</td> 
+                 <td>0.00153</td> 
+                <td>0.00038</td>  
+
+                <td>0.00379</td> 
+                 <td>0.11817</td>
+                 <td>0.00218</td>
+                <td>0.04324</td> 
+
+                <td>0.06882</td> 
+                 <td>0.05081</td>
+                 <td>0.00000</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        06
+                </td>
+
+                <td>0.00715</td>  
+                 <td>0.00000</td> 
+                 <td>0.00222</td> 
+                <td>0.00474</td>  
+
+                <td>0.00772</td> 
+                 <td>0.21855</td>
+                 <td>0.00226</td>
+                <td>0.12608</td> 
+
+                <td>0.13925</td> 
+                 <td>0.05158</td>
+                 <td>0.00090</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        05
+                </td>
+
+                <td>0.00531</td>  
+                 <td>0.00000</td> 
+                 <td>0.00209</td> 
+                <td>0.00301</td>  
+
+                <td>0.00825</td> 
+                 <td>0.23616</td>
+                 <td>0.00139</td>
+                <td>0.12335</td> 
+
+                <td>0.12707</td> 
+                 <td>0.05768</td>
+                 <td>0.00000</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        04
+                </td>
+
+                <td>0.00449</td>  
+                 <td>0.00000</td> 
+                 <td>0.00212</td> 
+                <td>0.00630</td>  
+
+                <td>0.00721</td> 
+                 <td>0.25150</td>
+                 <td>0.00128</td>
+                <td>0.16909</td> 
+
+                <td>0.18356</td> 
+                 <td>0.07628</td>
+                 <td>0.00139</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        03
+                </td>
+
+                <td>0.01108</td>  
+                 <td>0.00000</td> 
+                 <td>0.00305</td> 
+                <td>0.00812</td>  
+
+                <td>0.00930</td> 
+                 <td>0.27979</td>
+                 <td>0.00190</td>
+                <td>0.15766</td> 
+
+                <td>0.25254</td> 
+                 <td>0.08499</td>
+                 <td>0.00398</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        02
+                </td>
+
+                <td>0.00565</td>  
+                 <td>0.00000</td> 
+                 <td>0.00289</td> 
+                <td>0.00636</td>  
+
+                <td>0.01019</td> 
+                 <td>0.29346</td>
+                 <td>0.00230</td>
+                <td>0.20288</td> 
+
+                <td>0.25501</td> 
+                 <td>0.08517</td>
+                 <td>0.00000</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+            <tr>
+                <td class="ws_nowrap">
+                    수창동
+                </td>
+                <td class="ws_nowrap">
+                        2026
+                </td>
+                <td class="ws_nowrap">
+                        01
+                </td>
+
+                <td>0.01035</td>  
+                 <td>0.00021</td> 
+                 <td>0.00259</td> 
+                <td>0.00595</td>  
+
+                <td>0.00834</td> 
+                 <td>0.27442</td>
+                 <td>0.00225</td>
+                <td>0.17330</td> 
+
+                <td>0.18830</td> 
+                 <td>0.07589</td>
+                 <td>0.00367</td>
+                 <td>0.00000</td>
+
+            </tr>
+        
+        </tbody>
+    </table>

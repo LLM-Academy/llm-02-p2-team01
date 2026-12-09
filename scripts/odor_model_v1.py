@@ -1,0 +1,741 @@
+"""숨길 확산 모델 v1 — 2D 라그랑지안 입자 모델 (풍향 · 풍속 · 대기안정도 · 건물풍 · 지형).
+
+실행: .venv/bin/python scripts/odor_model_v1.py              (최근 30일 중 바람이 가장 약했던 밤의 실측 바람)
+      .venv/bin/python scripts/odor_model_v1.py 2026-12-03   (그 날 14시 ~ 다음 날 9시 실측 바람)
+      .venv/bin/python scripts/odor_model_v1.py --asos       (AWS 846 대신 ASOS 대구 143 바람)
+      .venv/bin/python scripts/odor_model_v1.py --virtual    (예전 가상 예보)
+      .venv/bin/python scripts/odor_model_v1.py --quick      (북서풍 약풍 밤 한 가지만 계산해 보는 시험, 저장 안 함)
+결과: prototype/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
+
+범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 서구 법정동 9곳.
+배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구·제3산단(면 배출).
+  종류별 세기는 가정값이고, 동네마다 냄새가 어느 종류에서 왔는지 비율(zoneSources)을 함께 저장한다.
+
+무엇을 반영하나
+- 풍향·풍속: 기본 바람 벡터.
+- 대기안정도: 밤에는 확산이 약하고(K 작음) 냄새가 위로 빠지지 않음(τ 김), 낮에는 반대.
+- 건물(거칠기): 건물이 빽빽한 곳은 풍속이 줄고 난류 확산이 커짐.
+- 건물풍: 입자가 건물에 부딪히면 옆으로 돌아가고, 건물 바람 그늘(후류)에서는 풍속이 떨어짐.
+  (미국 LANL QUIC-URB의 경험식 방식을 아주 단순하게 줄인 근사)
+- 지형: 밤에 바람이 약하면 찬 공기가 경사를 따라 낮은 곳으로 흐르는 성분(배수류)을 더함.
+
+한계 (발표 때 그대로 말할 것)
+- CFD가 아니다. 결과는 농도가 아니라 상대 위험 단계(1~5)다.
+- 데이터 라벨: 바람은 공개 데이터(기상청 AWS 846 실측, 없으면 ASOS 대구 143), 나머지는 가상 샘플(자체 생성).
+  건물 배치·지형·배출원·동 경계는 시험용 가정값이다.
+  실측 바람은 8방위 × 3풍속(1·2.5·5m/s) 중 가장 가까운 값으로 맞춰 계산한다.
+  GIS건물통합정보 · DEM · 사업장 목록 · 기상청 예보를 확보하면 build_city()/terrain()/TIMELINE 을 실제 값으로 바꾼다.
+"""
+import json
+import math
+import time
+from pathlib import Path
+
+import numpy as np
+from scipy.ndimage import uniform_filter
+
+ROOT = Path(__file__).resolve().parents[1]
+OUT = ROOT / "prototype" / "data.js"
+
+import sys
+sys.path.insert(0, str(ROOT / "scripts"))
+import geo_local as G  # noqa: E402  계산 범위·격자·좌표 변환은 모든 스크립트가 이 파일 하나를 쓴다
+
+L = G.L              # 계산 영역 한 변(m, 서구 전체를 덮는 8km), 중심이 원점. x=동쪽, y=북쪽
+RES = G.RES          # 계산 격자(m)
+N = int(L / RES)     # 400
+OUT_RES = G.OUT_RES  # 화면용 격자(m)
+NO = int(L / OUT_RES)  # 200
+CENTER_LATLON = G.center()
+
+xs = (np.arange(N) + 0.5) * RES - L / 2
+X, Y = np.meshgrid(xs, xs)  # 행 = y(남→북), 열 = x(서→동)
+rng = np.random.default_rng(7)
+
+DIRS = [0, 45, 90, 135, 180, 225, 270, 315]   # 바람이 불어 오는 방향(도)
+SPEEDS = [1.0, 2.5, 5.0]                       # m/s
+PERIODS = ["day", "night"]
+
+# 배출원 종류. 공장이 밤에 덜(더) 내뿜는 가정(EMIT_NIGHT)은 산업단지 종류(night=True)에만 곱한다.
+# 세기(weight)는 모두 가정값이다: 염색산단 공장 전체를 1로 둘 때의 상대 세기. 측정 자료로 바꿀 자리.
+GROUPS = [
+    {"id": "dye", "label": "염색산단", "night": True},
+    {"id": "water", "label": "하수·폐수 처리 시설", "night": False},
+    {"id": "landfill", "label": "매립장", "night": False},
+    {"id": "food", "label": "음식물 처리 시설", "night": False},
+    {"id": "industry", "label": "다른 산업단지", "night": True},
+]
+GI = {g["id"]: i for i, g in enumerate(GROUPS)}
+INDUSTRY_WEIGHT = {"서대구": 0.15, "대구3": 0.15}  # 가정값: 산단 전체 세기, 산단 안에 고르게 나눈다
+
+# 배출원 (x, y, 상대 강도, 종류 번호). 가정값: 가상 배출원 — 실제 지리를 읽으면 바뀐다.
+SOURCES = [(-600, 600, 1.0, 0), (-250, 430, 0.8, 0), (-820, 820, 0.6, 0), (60, 700, 0.7, 0)]
+SEOGU = None     # 서구 전체 경계(화면용 다각형)
+FACILITIES = []  # 화면에 표시할 점 배출원(산단 밖 시설): {"group", "x", "y"} — 이름은 넣지 않는다
+
+# 가정값: 동 구역(시험용 가상 배치, 실제 행정 경계 아님)
+ZONES = [
+    {"id": "bisan7", "name": "비산7동", "rect": [-500, -500, 400, 180]},
+    {"id": "bisan23", "name": "비산2·3동", "rect": [-1300, -500, -500, 180]},
+    {"id": "pyeongri6", "name": "평리6동", "rect": [-1300, -1400, -300, -500]},
+    {"id": "pyeongri4", "name": "평리4동", "rect": [-300, -1400, 700, -500]},
+    {"id": "station", "name": "서대구역 신축단지", "rect": [420, -100, 1400, 850]},
+    {"id": "ihyeon", "name": "이현동", "rect": [-1480, 220, -1020, 1000]},
+]
+
+# 가상 예보: 오늘 14시 ~ 내일 9시 (시각, 풍향, 풍속)
+TIMELINE = [
+    (14, 270, 5.0), (15, 270, 5.0), (16, 315, 2.5), (17, 315, 2.5), (18, 315, 2.5),
+    (19, 0, 2.5), (20, 0, 1.0), (21, 0, 1.0), (22, 315, 1.0), (23, 315, 1.0),
+    (0, 0, 1.0), (1, 0, 1.0), (2, 45, 1.0), (3, 45, 1.0), (4, 45, 1.0),
+    (5, 90, 2.5), (6, 90, 2.5), (7, 90, 2.5), (8, 135, 2.5), (9, 135, 5.0),
+]
+
+
+PARK = None     # 염색산단 구역(로컬 좌표 다각형). 실제 지리를 쓸 때만 채운다.
+OTHER_PARKS = None  # 다른 산업단지(서대구·제3) — 배출원은 아니고 주거 구역에서만 뺀다
+WATER = None    # 하천 면(금호강·달서천·팔거천)
+PARKS_OUT, WATER_OUT = [], []  # 화면용 다각형
+PARK_SRC = ""
+ZONE_GEOMS = {}  # 동 id → 단순화하지 않은 원본 경계(계산용)
+ZONE_GU = ["서구", "북구"]  # 동 구역으로 보여 줄 구(앞에 있는 구가 화면에서 먼저 나온다)
+ZONE_MIN_COVER = 0.5         # 가정값: 동 넓이의 절반 이상이 계산 범위에 들어야 동 구역으로 둔다(북구 하단만 걸리게)
+RIVER = []      # 금호강 근사선 [[x, y], ...] 목록
+GEO_LABEL = "가상"
+TERRAIN_LABEL = "가상 샘플(시험용 가정값)"
+
+
+def load_real_geo():
+    """실제 지리로 바꾼다: 공장 좌표 → 배출원, 법정동 경계 → 동 구역, 서구·북구 경계 → 금호강 근사선.
+
+    입력
+    - data/processed/factories_geo.csv       : geocode_factories.py 결과(염색산단 공장 좌표) — 필수
+    - data/raw/boundary/emd_bbox.json         : 브이월드 법정동 경계(LT_C_ADEMD_INFO) — 필수
+    - data/processed/odor_sources_extra.csv   : 산단 밖 악취원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설) — 있으면 넣는다
+    - data/raw/boundary/damdan_bbox.json      : 산업단지 경계 — 서대구·제3산단은 면 배출원으로 넣는다
+    로컬 좌표는 geo_local.py 의 범위 중심을 원점으로 한 횡메르카토르 투영(x=동쪽, y=북쪽, m)이다.
+    """
+    global CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL, OTHER_PARKS, WATER, PARKS_OUT, WATER_OUT, PARK_SRC, FACILITIES, SEOGU
+    fp, bp = ROOT / "data" / "processed" / "factories_geo.csv", ROOT / "data" / "raw" / "boundary" / "emd_bbox.json"
+    if not (fp.exists() and bp.exists()):
+        return
+    import pandas as pd
+    import shapely.geometry as sg
+    from shapely.ops import unary_union
+    f = pd.read_csv(fp).dropna(subset=["lat", "lon"])
+    lat0, lon0 = G.center()
+    to_local = G.geom_to_local  # 현장 중심 횡메르카토르(GRS80) 정식 투영
+    pts = np.c_[G.to_local(f["lon"], f["lat"])]
+
+    # 배출원: 공장 155곳을 하나하나 배출원으로 둔다(가정: 공장마다 배출량 같음, 합계 1).
+    # 같은 주소에 공장이 여럿이면 같은 점에 여러 번 들어가 그만큼 세진다.
+    SOURCES = [(round(float(x), 1), round(float(y), 1), 1.0 / len(pts), GI["dye"]) for x, y in pts]
+
+    # 산단 밖 점 배출원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설): 위치는 브이월드 장소·주소 검색, 세기는 가정값.
+    # 시설 크기를 반영해 spread_m 반경 안에 점 9개로 나눠 둔다.
+    FACILITIES = []
+    ep = ROOT / "data" / "processed" / "odor_sources_extra.csv"
+    if ep.exists():
+        ex = pd.read_csv(ep)
+        for _, r in ex.iterrows():
+            cx, cy = (float(v) for v in G.to_local(r["lon"], r["lat"]))
+            if max(abs(cx), abs(cy)) > L / 2 - 50:
+                continue
+            ring = [(0, 0)] + [(math.cos(a) * r["spread_m"] * 0.6, math.sin(a) * r["spread_m"] * 0.6)
+                               for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
+            SOURCES += [(round(cx + dx, 1), round(cy + dy, 1), float(r["weight"]) / len(ring), GI[r["group"]]) for dx, dy in ring]
+            FACILITIES.append({"group": r["group"], "x": round(cx), "y": round(cy)})
+    PARK = sg.MultiPoint(pts.tolist()).convex_hull.buffer(70)
+    PARK_SRC = "공장 좌표 둘레 근사"
+    dom = sg.box(-L / 2, -L / 2, L / 2, L / 2)
+
+    def rings(g, name, **extra):
+        out = []
+        for poly in getattr(g, "geoms", [g]):
+            if poly.geom_type == "Polygon" and poly.area > 2000:
+                lp = poly.representative_point()
+                out.append({"name": name, "poly": [[round(x), round(y)] for x, y in poly.simplify(8).exterior.coords],
+                            "labelAt": [round(lp.x), round(lp.y)], "area": round(poly.area), **extra})
+        return out
+
+    # 산업단지 공식 경계(브이월드 LT_C_DAMDAN): 염색산단 = 배출원 구역, 나머지 산단 = 주거 구역에서만 뺀다.
+    dp = ROOT / "data" / "raw" / "boundary" / "damdan_bbox.json"
+    PARKS_OUT = []
+    if dp.exists():
+        by = {}
+        for ft in json.loads(dp.read_text())["features"]:
+            by.setdefault(ft["properties"]["dan_name"], []).append(to_local(sg.shape(ft["geometry"])).buffer(0))
+        nice = {"대구염색": "염색산단", "서대구": "서대구산단", "대구3": "제3산단"}
+        for name, gs in by.items():
+            g = unary_union(gs).intersection(dom)
+            if g.is_empty:
+                continue
+            if "염색" in name:
+                PARK, PARK_SRC = g, "공식 경계(브이월드 산업단지)"
+            else:
+                OTHER_PARKS = g if OTHER_PARKS is None else OTHER_PARKS.union(g)
+            if name in INDUSTRY_WEIGHT:  # 면 배출원: 산단 안 150m 간격 점에 세기를 고르게 나눈다
+                import shapely
+                bx0, by0, bx1, by1 = g.bounds
+                gx_, gy_ = np.meshgrid(np.arange(bx0 + 75, bx1, 150), np.arange(by0 + 75, by1, 150))
+                inside = shapely.contains_xy(g, gx_, gy_)
+                ps = np.c_[gx_[inside], gy_[inside]]
+                SOURCES += [(round(float(x), 1), round(float(y), 1), INDUSTRY_WEIGHT[name] / len(ps), GI["industry"]) for x, y in ps]
+            PARKS_OUT += rings(g, nice.get(name, name), dye="염색" in name, src=name in INDUSTRY_WEIGHT)
+
+    # 하천 면(브이월드 LT_C_WKMSTRM): 금호강·달서천·팔거천
+    rp = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"
+    WATER_OUT = []
+    if rp.exists():
+        ws = []
+        for ft in json.loads(rp.read_text())["features"]:
+            g = to_local(sg.shape(ft["geometry"])).buffer(0).intersection(dom)
+            if not g.is_empty:
+                ws.append(g)
+                WATER_OUT += rings(g, ft["properties"]["riv_nm"])
+        WATER = unary_union(ws) if ws else None
+    not_home = unary_union([g for g in (PARK, OTHER_PARKS, WATER) if g is not None])
+    seo, buk, zones = [], [], []
+    for ft in json.loads(bp.read_text())["features"]:
+        nm = ft["properties"]["full_nm"]
+        g = to_local(sg.shape(ft["geometry"]))
+        if " 서구 " in nm:
+            seo.append(g)
+        elif " 북구 " in nm:
+            buk.append(g)
+        gu = nm.split()[1]
+        if gu not in ZONE_GU:  # 동 구역(예보 대상)은 서구 전체와 북구 하단. 다른 구는 계산 범위 안에 있어도 구역으로 두지 않는다
+            continue
+        g = g.buffer(0)
+        cover = g.intersection(dom).area / g.area
+        if cover < ZONE_MIN_COVER:  # 동의 절반도 계산 범위에 안 들어오면 그 동을 대표한다고 할 수 없어 뺀다
+            continue
+        z = g.intersection(dom).difference(not_home)
+        if z.area < 0.03e6:
+            continue
+        z_full = max(getattr(z, "geoms", [z]), key=lambda p: p.area)
+        ZONE_GEOMS[ft["properties"]["emd_cd"]] = z_full  # 계산(동 판정)에는 원본 경계
+        z = z_full.simplify(4)                             # 화면에는 4m 단위로 줄인 경계
+        lp = z_full.representative_point()
+        zones.append({"id": ft["properties"]["emd_cd"], "name": nm.split()[-1],
+                      "gu": gu, "cover": round(cover * 100), "poly": [[round(x), round(y)] for x, y in z.exterior.coords],
+                      # 구멍(동 안에 들어앉은 산단·하천)도 함께 저장해야 산단 안쪽이 주거 구역으로 잡히지 않는다
+                      "holes": [[[round(x), round(y)] for x, y in h.coords] for h in z.interiors if sg.Polygon(h).area > 2000],
+                      "labelAt": [round(lp.x), round(lp.y)], "area": round(z.area / 1e6, 2)})
+    zones.sort(key=lambda z: (ZONE_GU.index(z["gu"]), -z["area"]))  # 서구 먼저(첫 구역이 처음 보이는 동), 구 안에서는 넓은 동부터
+    ZONES = zones
+    sp_ = ROOT / "data" / "raw" / "boundary" / "seogu_sigungu.json"  # 브이월드 시군구 경계(LT_C_ADSIGG_INFO)
+    if sp_.exists():
+        g = to_local(sg.shape(json.loads(sp_.read_text())["geometry"]))
+        g = max(getattr(g, "geoms", [g]), key=lambda p: p.area)
+        SEOGU = [[round(x), round(y)] for x, y in g.simplify(6).exterior.coords]
+
+    line = unary_union(seo).boundary.intersection(unary_union(buk).boundary).intersection(dom)
+    parts = [p for p in getattr(line, "geoms", [line]) if p.geom_type == "LineString" and p.length > 50]
+    RIVER = [[[round(x), round(y)] for x, y in p.simplify(10).coords] for p in parts]
+    CENTER_LATLON = (round(lat0, 5), round(lon0, 5))
+    GEO_LABEL = "실제"
+
+
+load_real_geo()
+
+
+def zone_mask(z, gx, gy):
+    """동 구역 마스크: 실제 경계(poly) 또는 가상 사각형(rect)."""
+    if "poly" in z:
+        import shapely
+        g = ZONE_GEOMS.get(z["id"]) or shapely.Polygon(z["poly"], z.get("holes") or None)
+        return shapely.contains_xy(g, gx, gy)
+    x0, y0, x1, y1 = z["rect"]
+    return (gx >= x0) & (gx < x1) & (gy >= y0) & (gy < y1)
+
+
+def river_dist(gx, gy):
+    """하천(실제 면이 있으면 그 면, 없으면 금호강 근사선)까지의 거리(m). 실제 지리가 없으면 None."""
+    import shapely
+    if WATER is not None:
+        return shapely.distance(WATER, shapely.points(gx.ravel(), gy.ravel())).reshape(gx.shape)
+    if not RIVER:
+        return None
+    ml = shapely.MultiLineString(RIVER)
+    return shapely.distance(ml, shapely.points(gx.ravel(), gy.ravel())).reshape(gx.shape)
+
+
+# 밤(17~07시) 배출이 낮의 몇 배인지 — 공장 조업 시간을 확인하기 전이라 세 가지를 함께 계산해 비교한다.
+# 1.0 = 24시간 같은 양(기본 가정). 에어코리아 SO2 분석(scripts/so2_night_check.py)에서 '밤에 멈춘다'는 신호는 없었다.
+EMIT_NIGHT = [0.5, 1.5]
+
+WEEK = "월화수목금토일"
+
+
+def real_night(night: str | None = None, prefer_asos: bool = False):
+    """기상청 관측 시간자료로 '실제 밤' 20시간(D일 14시 ~ D+1일 9시)을 만든다.
+
+    바람 자료는 AWS 846 지점(data/raw/aws_846_*.csv, scripts/fetch_aws.py)을 먼저 쓰고,
+    없거나 prefer_asos 이면 ASOS 대구 143 지점(data/raw/asos_*.csv)을 쓴다.
+    두 파일은 칸과 풍향 규칙(0 = 정온, 360 = 북풍)이 같다.
+
+    night 를 주지 않으면 최근 30일 중 밤(17~07시)에 바람이 1.5m/s보다 약했던 시간이 가장 많은 밤을 고른다.
+    모델은 8방위 × 3풍속으로 미리 계산하므로 실측값을 가장 가까운 칸으로 맞춘다.
+    정온(풍속 0.5m/s 미만 또는 풍향 0)은 풍향이 의미 없으므로 직전 풍향을 이어 쓴다.
+    풍향 0 은 정온, 360 은 북풍이다.
+    관측 파일이 없으면 None 을 돌려주고 가상 예보를 쓴다.
+    """
+    import pandas as pd
+    raw_dir = ROOT / "data" / "raw"
+    files = [] if prefer_asos else sorted(raw_dir.glob("aws_846_*.csv"))
+    kind = "AWS"
+    if not files:
+        files, kind = sorted(raw_dir.glob("asos_*.csv")), "ASOS"
+    if not files:
+        return None
+    df = pd.read_csv(files[-1])
+    df["tm"] = pd.to_datetime(df["tm"])
+    df = df.set_index("tm").sort_index()
+    if night:
+        d0 = pd.Timestamp(night)
+    else:
+        h = df.index.hour
+        weak = ((h >= 17) | (h <= 7)) & (df["ws"] < 1.5)
+        cand = [d for d in pd.date_range(df.index.max().normalize() - pd.Timedelta(days=30),
+                                         df.index.max().normalize() - pd.Timedelta(days=1))]
+        full = [d for d in cand if len(df.loc[d + pd.Timedelta(hours=14): d + pd.Timedelta(hours=33)]) == 20]
+        score = {d: int(weak[(df.index >= d + pd.Timedelta(hours=17)) & (df.index <= d + pd.Timedelta(hours=31))].sum())
+                 for d in (full or cand)}
+        d0 = max(score, key=score.get)
+    rows = df.loc[d0 + pd.Timedelta(hours=14): d0 + pd.Timedelta(hours=33)]
+    if len(rows) < 20:
+        raise SystemExit(f"{d0:%Y-%m-%d} 밤의 {kind} 자료가 20시간보다 적습니다({len(rows)}시간).")
+    tl, raw, prev = [], [], 315
+    for tm, r in rows.iterrows():
+        ws, wd = float(r["ws"]), float(r["wd"])
+        calm = ws < 0.5 or wd == 0  # 정온이면 풍향 0, 북풍은 360
+        d = prev if calm else DIRS[int(((wd + 22.5) % 360) // 45)]
+        s = min(SPEEDS, key=lambda v: abs(v - ws))
+        prev = d
+        tl.append((tm.hour, d, s))
+        raw.append({"ws": round(ws, 1), "wd": int(wd), "ta": None if pd.isna(r.get("ta")) else float(r["ta"]), "label": f"{tm.month}/{tm.day} {tm.hour}시"})
+    d1 = d0 + pd.Timedelta(days=1)
+    title = f"{d0.month}/{d0.day}({WEEK[d0.weekday()]}) 14시 ~ {d1.month}/{d1.day}({WEEK[d1.weekday()]}) 9시"
+    name = str(r.get("stnNm", "대구"))
+    return tl, raw, title, name if name.startswith(kind) else f"{kind} {name}"
+
+
+def period_of(hour: int) -> str:
+    """12월 대구 기준: 8시~16시는 낮, 나머지는 밤(해 진 뒤 안정층)."""
+    return "day" if 8 <= hour <= 16 else "night"
+
+
+# ---------------------------------------------------------------- 도시 만들기
+BLDG_LABEL = "가상 샘플(시험용 가정값)"
+
+
+def build_city_real():
+    """GIS건물통합정보(브이월드 LT_C_BLDGINFO) 외곽선 → 계산 격자 높이 H, 화면용 회전 상자 목록.
+
+    높이(m) 칸이 비어 있어 층수 × 층고로 계산한다(가정: 일반 3.3m, 산단 안 공장 5m, 층수 없음 = 2층).
+    용도 칸도 비어 있어 산단 안 = 공장, 5층 이상 = 아파트, 나머지 = 주택으로 나눈다.
+    배출원 둘레 35m는 건물을 비운다(굴뚝이 지붕 위로 내뿜는다는 단순화).
+    """
+    global BLDG_LABEL
+    fp = ROOT / "data" / "raw" / "buildings" / "bldginfo.geojson"
+    if not fp.exists() or PARK is None:
+        return None
+    import shapely
+    import shapely.geometry as sg
+    from rasterio import features
+    from rasterio.transform import from_origin
+
+    dom = sg.box(-L / 2, -L / 2, L / 2, L / 2)
+    shapes, bldgs, n_floor = [], [], 0
+    for ft in json.loads(fp.read_text())["features"]:
+        g = G.geom_to_local(sg.shape(ft["geometry"]))
+        if not g.is_valid:
+            g = g.buffer(0)
+        if g.is_empty or not g.intersects(dom) or g.area < 8:
+            continue
+        g = g.intersection(dom)
+        fl = int(float(ft["properties"].get("grnd_flr") or 0))
+        n_floor += fl > 0
+        c = g.centroid
+        in_park = PARK.contains(c) or (OTHER_PARKS is not None and OTHER_PARKS.contains(c))
+        h = (max(fl, 1) * 5.0 if in_park else (fl if fl > 0 else 2) * 3.3)
+        kind = "factory" if in_park else ("apartment" if fl >= 5 else "house")
+        shapes.append((g, h))
+        r = g.minimum_rotated_rectangle
+        if r.geom_type != "Polygon":
+            continue
+        xy = np.array(r.exterior.coords)[:4]
+        e1, e2 = xy[1] - xy[0], xy[2] - xy[1]
+        w, d = np.hypot(*e1), np.hypot(*e2)
+        bldgs.append([round(c.x, 1), round(c.y, 1), round(float(w), 1), round(float(d), 1), round(h, 1), kind,
+                      round(math.atan2(e1[1], e1[0]), 3)])
+    shapes.sort(key=lambda s: s[1])  # 낮은 건물부터 그려 겹치면 높은 값이 남게
+    H = features.rasterize(shapes, out_shape=(N, N), transform=from_origin(-L / 2, L / 2, RES, RES),
+                           fill=0, dtype="float32")[::-1].astype(float)  # 행 0 = 남쪽으로 뒤집기
+    for sx, sy, _, gi in SOURCES:
+        if GROUPS[gi]["id"] != "industry":  # 면 배출원(다른 산단)은 건물 위에서 내뿜는다고 보고 비우지 않는다
+            H[(X - sx) ** 2 + (Y - sy) ** 2 < 12 ** 2] = 0  # 배출원 칸만 비운다(공장이 155곳이라 넓게 비우면 산단 건물이 사라짐)
+    BLDG_LABEL = (f"공개 데이터(국토교통부 GIS건물통합정보 {len(bldgs):,}동, 브이월드) · "
+                  f"높이는 층수×층고 추정(층수 있는 건물 {n_floor / max(len(shapes), 1) * 100:.0f}%)")
+    return H, bldgs
+
+
+def build_city():
+    real = build_city_real()
+    if real is not None:
+        return real
+    H = np.zeros((N, N))
+    bldgs = []
+
+    def add(cx, cy, w, d, h, kind):
+        ix0, ix1 = int((cx - w / 2 + L / 2) / RES), int(math.ceil((cx + w / 2 + L / 2) / RES))
+        iy0, iy1 = int((cy - d / 2 + L / 2) / RES), int(math.ceil((cy + d / 2 + L / 2) / RES))
+        if ix0 < 1 or iy0 < 1 or ix1 >= N - 1 or iy1 >= N - 1:
+            return
+        if (H[iy0 - 1:iy1 + 1, ix0 - 1:ix1 + 1] > 0).any():
+            return
+        for sx, sy, *_ in SOURCES:  # 배출원 주변 마당은 비워 둔다
+            if abs(cx - sx) < w / 2 + 30 and abs(cy - sy) < d / 2 + 30:
+                return
+        H[iy0:iy1, ix0:ix1] = h
+        bldgs.append([round(cx), round(cy), round(w), round(d), round(h, 1), kind])
+
+    j = lambda s: rng.uniform(-s, s)
+    if PARK is not None:
+        # 실제 지리 모드: 위치(산단·강·동)는 실제, 건물 하나하나는 아직 가상이다(GIS건물통합정보로 바꿀 자리).
+        import shapely
+        land = shapely.unary_union([shapely.Polygon(z["poly"], z.get("holes") or None) for z in ZONES])
+        def near_river(x, y, m):
+            return RIVER and shapely.distance(shapely.MultiLineString(RIVER), shapely.Point(x, y)) < m
+        for cx in np.arange(-L / 2 + 60, L / 2 - 60, 105):
+            for cy in np.arange(-L / 2 + 60, L / 2 - 60, 95):
+                if PARK.contains(shapely.Point(cx, cy)) and rng.random() < 0.85 and not near_river(cx, cy, 120):
+                    add(cx + j(8), cy + j(8), rng.uniform(60, 85), rng.uniform(50, 70), rng.uniform(8, 15), "factory")
+        for cx in np.arange(-L / 2 + 30, L / 2 - 30, 42):
+            for cy in np.arange(-L / 2 + 30, L / 2 - 30, 42):
+                p = shapely.Point(cx, cy)
+                if PARK.buffer(40).contains(p) or not land.contains(p) or near_river(cx, cy, 160):
+                    continue
+                r = rng.random()
+                if r < 0.06:
+                    add(cx + j(3), cy + j(3), 24, rng.uniform(45, 60), rng.uniform(35, 70), "apartment")
+                elif r < 0.72:
+                    add(cx + j(4), cy + j(4), rng.uniform(22, 30), rng.uniform(22, 30), rng.uniform(6, 14), "house")
+        return H, bldgs
+    # 염색산단: 큰 공장동
+    for cx in np.arange(-1000, 260, 110):
+        for cy in np.arange(250, 960, 100):
+            if rng.random() < 0.85:
+                add(cx + j(8), cy + j(8), rng.uniform(60, 90), rng.uniform(50, 75), rng.uniform(8, 15), "factory")
+    # 이현동: 소규모 공장·상가
+    for cx in np.arange(-1450, -1040, 70):
+        for cy in np.arange(240, 990, 70):
+            if rng.random() < 0.75:
+                add(cx + j(6), cy + j(6), rng.uniform(35, 50), rng.uniform(30, 45), rng.uniform(7, 12), "factory")
+    # 서대구역 신축단지: 고층 판상 아파트
+    for cx in np.arange(480, 1360, 115):
+        for cy in np.arange(-60, 820, 125):
+            if rng.random() < 0.8:
+                add(cx + j(5), cy + j(5), 24, rng.uniform(55, 70), rng.uniform(40, 75), "apartment")
+    # 비산·평리: 저층 주택가
+    for cx in np.arange(-1300, 700, 42):
+        for cy in np.arange(-1380, 160, 42):
+            if rng.random() < 0.78:
+                add(cx + j(4), cy + j(4), rng.uniform(22, 30), rng.uniform(22, 30), rng.uniform(6, 14), "house")
+    return H, bldgs
+
+
+def terrain():
+    """가정 지형: 북쪽 금호강(낮음) → 남쪽으로 완만히 높아짐 + 남서쪽 언덕.
+
+    실제 지리 모드에서는 금호강 근사선에서 멀어질수록 완만히 높아지는 골짜기 모양만 쓴다(높이는 가정값, DEM으로 바꿀 자리).
+    """
+    global TERRAIN_LABEL
+    dem = ROOT / "data" / "processed" / "dem_grid.npz"
+    if dem.exists() and PARK is not None:
+        g = np.load(dem)
+        if tuple(np.round(g["center"], 5)) == tuple(np.round(CENTER_LATLON, 5)) and g["z"].shape == (N, N):
+            TERRAIN_LABEL = str(g["source"])
+            z = g["z"].astype(float)
+            if "Copernicus" in TERRAIN_LABEL:
+                # 지표면 높이(DSM)에서 건물·나무 돌기를 깎는다: 75m 창 최솟값 열기 → 부드럽게.
+                # 넓은 언덕·골짜기는 남고 건물 크기의 돌기만 빠진다(실제 건물은 따로 얹으므로 두 번 들어가지 않게).
+                from scipy.ndimage import gaussian_filter, grey_opening
+                z = gaussian_filter(grey_opening(z, size=5), 1.5)
+                TERRAIN_LABEL += " · 건물·나무 돌기 제거(75m 열기)"
+            return z - z.min()  # 가장 낮은 곳을 0으로 둔 상대 높이(m)
+        print("dem_grid.npz 의 중심·격자가 모델과 달라 가정 지형을 씁니다. dem_to_grid.py 를 다시 실행하세요.")
+    d = river_dist(X, Y)
+    if d is not None:
+        return 22 * np.clip(d / 2200, 0, 1)
+    river_y = 1150
+    z = 22 * np.clip((river_y - Y) / 2600, 0, 1)
+    z += 50 * np.exp(-((X + 1700) ** 2 + (Y + 1000) ** 2) / (2 * 650 ** 2))
+    return z
+
+
+# ---------------------------------------------------------------- 입자 모델
+def shift(mask, dx, dy):
+    out = np.zeros_like(mask)
+    sy0, sy1 = max(0, -dy), N - max(0, dy)
+    sx0, sx1 = max(0, -dx), N - max(0, dx)
+    out[sy0 + dy:sy1 + dy, sx0 + dx:sx1 + dx] = mask[sy0:sy1, sx0:sx1]
+    return out
+
+
+def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
+    """한 조건(풍향·풍속·낮밤·건물·지형)의 평균 농도장을 배출원 종류별로 돌려준다: (종류 수, NO, NO)."""
+    night = period == "night"
+    to = math.radians(wind_from + 180)
+    ux, uy = math.sin(to), math.cos(to)
+    bmask = (H > 0) if use_b else np.zeros((N, N), bool)
+
+    dens = uniform_filter(bmask.astype(float), size=9) if use_b else np.zeros((N, N))
+    fac = 1 - 0.55 * dens                       # 거칠기: 빽빽할수록 바람 약화
+    if use_b:                                   # 후류: 건물 바람 그늘
+        wake = np.zeros((N, N), bool)
+        for k in range(1, 6):
+            wake |= shift(bmask, int(round(k * ux)), int(round(k * uy)))
+        wake &= ~bmask
+        fac = np.where(wake, fac * 0.45, fac)
+    U, V = speed * ux * fac, speed * uy * fac
+
+    if use_t and night and speed <= 2.5:        # 지형: 밤 배수류
+        gy, gx = np.gradient(Z, RES)
+        g = np.hypot(gx, gy) + 1e-9
+        c = 0.35 * (1 - speed / 3.0)
+        s = np.clip(g / 0.01, 0, 1)
+        U, V = U - c * s * gx / g, V - c * s * gy / g
+
+    K = (0.6 if night else 4.0) * (1 + 2 * dens)   # 수평 난류 확산(m²/s)
+    tau = 5400.0 if night else 900.0                # 위로 빠져나가는 시간(s)
+    decay = math.exp(-dt / tau)
+
+    steps = int(min(450, 5000 / (max(speed, 0.5) * dt) + 60))  # 약풍이면 4,500초(75분)까지 따라간다
+    px = np.empty(0); py = np.empty(0); pm = np.empty(0); pg = np.empty(0, int)
+    NGR = len(GROUPS)
+    conc = np.zeros(NGR * N * N)
+    per_step = 150  # 한 단계에 내보내는 입자 총수(배출원 수와 무관하게 계산량을 일정하게)
+    src = np.array(SOURCES, float)
+    tot = src[:, 2].sum()
+    w = src[:, 2] / tot
+    for _ in range(steps):
+        pick = rng.choice(len(src), size=per_step, p=w)  # 배출 세기에 비례해 배출원을 고른다
+        px = np.concatenate([px, src[pick, 0] + rng.normal(0, 6, per_step)])
+        py = np.concatenate([py, src[pick, 1] + rng.normal(0, 6, per_step)])
+        pm = np.concatenate([pm, np.full(per_step, tot)])  # 입자 하나 = 전체 세기 / 입자 수 → 세기 합에 비례
+        pg = np.concatenate([pg, src[pick, 3].astype(int)])
+
+        ix = np.clip(((px + L / 2) / RES).astype(int), 0, N - 1)
+        iy = np.clip(((py + L / 2) / RES).astype(int), 0, N - 1)
+        u, v, k = U[iy, ix], V[iy, ix], K[iy, ix]
+        sig = np.sqrt(2 * k * dt)
+        qx = px + u * dt + rng.normal(0, 1, px.size) * sig
+        qy = py + v * dt + rng.normal(0, 1, py.size) * sig
+
+        if use_b:  # 건물 충돌 → 옆으로 돌아가기
+            qix = np.clip(((qx + L / 2) / RES).astype(int), 0, N - 1)
+            qiy = np.clip(((qy + L / 2) / RES).astype(int), 0, N - 1)
+            hit = bmask[qiy, qix]
+            if hit.any():
+                sp = np.hypot(u[hit], v[hit]) + 1e-9
+                lx, ly = -v[hit] / sp, u[hit] / sp
+                step = np.maximum(sp * dt, RES)
+                sgn = np.where(rng.random(hit.sum()) < 0.5, 1.0, -1.0)
+                ax, ay = px[hit] + sgn * lx * step, py[hit] + sgn * ly * step
+                bx, by = px[hit] - sgn * lx * step, py[hit] - sgn * ly * step
+                aix = np.clip(((ax + L / 2) / RES).astype(int), 0, N - 1)
+                aiy = np.clip(((ay + L / 2) / RES).astype(int), 0, N - 1)
+                bix = np.clip(((bx + L / 2) / RES).astype(int), 0, N - 1)
+                biy = np.clip(((by + L / 2) / RES).astype(int), 0, N - 1)
+                a_ok, b_ok = ~bmask[aiy, aix], ~bmask[biy, bix]
+                fx = np.where(a_ok, ax, np.where(b_ok, bx, px[hit]))
+                fy = np.where(a_ok, ay, np.where(b_ok, by, py[hit]))
+                qx[hit], qy[hit] = fx, fy
+
+        keep = (np.abs(qx) < L / 2) & (np.abs(qy) < L / 2)
+        px, py, pm, pg = qx[keep], qy[keep], pm[keep] * decay, pg[keep]
+        ix = ((px + L / 2) / RES).astype(int)
+        iy = ((py + L / 2) / RES).astype(int)
+        conc += np.bincount(pg * (N * N) + iy * N + ix, weights=pm, minlength=NGR * N * N)
+    c = conc.reshape(NGR, N, N) / steps
+    f = int(OUT_RES / RES)
+    return c.reshape(NGR, NO, f, NO, f).mean(axis=(2, 4)).astype(np.float32)
+
+
+# ---------------------------------------------------------------- 실행
+def key(d, s, p, b, t):
+    return f"d{d}_s{s}_{p}_b{b}_t{t}"
+
+
+def rle(lv: np.ndarray) -> str:
+    """단계 격자(0~5)를 '단계+개수(36진수)' 묶음으로 줄인다. 예: [0,0,0,2] → '03,21'. 화면에서 되돌린다."""
+    flat = lv.ravel()
+    cut = np.flatnonzero(np.diff(flat)) + 1
+    starts = np.r_[0, cut]
+    lens = np.diff(np.r_[starts, flat.size])
+    return ",".join(f"{flat[s]}{np.base_repr(n, 36).lower()}" for s, n in zip(starts, lens))
+
+
+def night_factor(e: float) -> np.ndarray:
+    """밤 배출 배율 e 를 종류별로: 산업단지 종류만 e, 처리 시설(하수·폐수·음식물)·매립장은 24시간 같다고 본다(가정)."""
+    return np.array([e if g["night"] else 1.0 for g in GROUPS], np.float32)
+
+
+def main():
+    t0 = time.time()
+    got = None if "--virtual" in sys.argv else real_night(next((a for a in sys.argv[1:] if a[:2] == "20"), None), "--asos" in sys.argv)
+    if got:
+        timeline, obs, tl_title, stn = got
+        replay = True
+        print(f"바람: 실측(기상청 {stn}) {tl_title}")
+    else:
+        timeline, obs, tl_title, stn, replay = TIMELINE, None, "오늘 14시 ~ 내일 9시", "", False
+        print("바람: 가상 예보 (관측 파일 없음 또는 --virtual)")
+    H, bldgs = build_city()
+    Z = terrain()
+    n_by = {g["id"]: sum(1 for s in SOURCES if s[3] == i) for i, g in enumerate(GROUPS)}
+    print(f"지리: {GEO_LABEL} (중심 {CENTER_LATLON}, 범위 {L / 1000:.0f}km) · 건물 {len(bldgs):,}동 · 배출원 {n_by} · "
+          f"동 구역 {len(ZONES)}곳 · 지형 {TERRAIN_LABEL[:20]}")
+
+    raw = {}
+    combos = [(d, s, p, b, t) for d in DIRS for s in SPEEDS for p in PERIODS for b in (0, 1) for t in (0, 1)]
+    if "--quick" in sys.argv:  # 시험 실행: 북서풍 약풍 밤 한 가지만
+        combos = [(315, 1.0, "night", 1, 1)]
+    for i, (d, s, p, b, t) in enumerate(combos):
+        raw[key(d, s, p, b, t)] = simulate(H, Z, d, s, p, b, t)
+        if (i + 1) % 12 == 0 or len(combos) == 1:
+            print(f"  {i + 1}/{len(combos)} 조건 계산 ({time.time() - t0:.0f}초)", flush=True)
+
+    # 조건(+밤 배출 가정)별 종류 합계 농도. 밤 배출 가정은 산업단지 종류에만 배율을 곱한다(다시 계산하지 않음).
+    variants = {}
+    for k, cg in raw.items():
+        variants[k] = cg
+        if "_night_" in k:
+            for e in EMIT_NIGHT:
+                variants[f"{k}_e{e}"] = cg * night_factor(e)[:, None, None]
+
+    # 전체 조건에 같은 기준을 적용한 상대 위험 단계 (조건끼리 비교 가능하게). 기준은 기본 가정(배율 1)에서만 정한다.
+    allpos = np.concatenate([c.sum(0)[c.sum(0) > 0].ravel() for c in raw.values()])
+    gmax = allpos.max()
+    pos = np.log10(allpos[allpos > gmax * 1e-5])
+    edges = np.percentile(pos, [30, 58, 80, 93])
+    floor = math.log10(gmax * 1e-5)
+    print("단계 경계(log10):", np.round(edges, 2))
+
+    def levels(c):
+        lg = np.log10(np.maximum(c, 1e-30))
+        lv = np.digitize(lg, edges) + 1
+        lv[lg < floor] = 0
+        return lv.astype(np.uint8)
+
+    zx = (np.arange(NO) + 0.5) * OUT_RES - L / 2
+    ZX, ZY = np.meshgrid(zx, zx)
+    zone_masks = {z["id"]: zone_mask(z, ZX, ZY) for z in ZONES}
+
+    frames, zone_lv, zone_src = {}, {}, {}
+    for k, cg in variants.items():
+        c = cg.sum(0)
+        lv = levels(c)
+        frames[k] = rle(lv)
+        zone_lv[k] = {zid: int(np.percentile(lv[m], 95)) for zid, m in zone_masks.items()}
+        # 동네 냄새가 어느 종류에서 왔는지(%) — 동 안 농도 합 기준. 냄새가 거의 없으면(1단계 이하) 비운다.
+        zs = {}
+        for zid, m in zone_masks.items():
+            if zone_lv[k][zid] < 2:
+                continue
+            part = cg[:, m].sum(1)
+            zs[zid] = [int(round(v)) for v in part / max(part.sum(), 1e-30) * 100]
+        zone_src[k] = zs
+
+    f = int(OUT_RES / RES)
+    zdown = Z.reshape(NO, f, NO, f).mean(axis=(1, 3))
+    extra = {fa["group"] for fa in FACILITIES}
+    data = {
+        "meta": {
+            "label": " · ".join(filter(None, [
+                f"바람: 공개 데이터(기상청 {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
+                f"염색산단 배출원: 공개 데이터(한국산업단지공단 등록공장 {n_by['dye']}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
+                ("산단 밖 배출원: 공개 데이터(브이월드 장소·주소 검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
+                 ") · 서대구·제3산단은 산단 경계 안에 고르게 · 종류별 세기는 가정값") if PARK is not None else "",
+                f"산단 구역: {PARK_SRC}" if PARK is not None else "",
+                ("동 경계: 공개 데이터(브이월드 법정동 경계, " +
+                 " · ".join(f"{gu} {sum(1 for z in ZONES if z['gu'] == gu)}곳" for gu in ZONE_GU) +
+                 f", 동 넓이의 {ZONE_MIN_COVER:.0%} 이상이 계산 범위에 든 동만)") if PARK is not None else "",
+                ("하천: 공개 데이터(브이월드 하천 면)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
+                f"지형: {TERRAIN_LABEL}" if PARK is not None else "", f"건물: {BLDG_LABEL}" if PARK is not None else "건물·지형·배출원·동 경계: 가상 샘플"])),
+            "realGeo": PARK is not None,
+            "realTerrain": TERRAIN_LABEL.startswith("공개"),
+            "emitNight": EMIT_NIGHT,
+            "realBuildings": BLDG_LABEL.startswith("공개"),
+            "defaultZone": ZONES[0]["id"],
+            "replay": replay, "timelineTitle": tl_title,
+            "model": "2D 라그랑지안 입자 모델 v1 (풍향·풍속·안정도·건물풍·지형 근사, CFD 아님)",
+            "L": L, "n": NO, "res": OUT_RES, "center": CENTER_LATLON, "rle": True,
+            # 브라우저에서 내 위치(위경도) → 지도 좌표. 위치는 브라우저 안에서만 쓰고 어디에도 보내지 않는다.
+            "geo": G.affine_for_browser(),
+            "groups": [{"id": g["id"], "label": g["label"], "night": g["night"],
+                        "weight": round(sum(s[2] for s in SOURCES if s[3] == i), 3)} for i, g in enumerate(GROUPS)],
+            "generated": time.strftime("%Y-%m-%d %H:%M"),
+        },
+        "dirs": DIRS, "speeds": SPEEDS,
+        "terrain": [round(float(v), 1) for v in zdown.ravel()],
+        "riverY": 1150,
+        "river": RIVER,
+        "park": ([[round(x), round(y)] for x, y in max(getattr(PARK, "geoms", [PARK]), key=lambda q: q.area).exterior.coords]
+                 if PARK is not None else None),
+        "parks": PARKS_OUT,
+        "water": WATER_OUT,
+        "buildings": bldgs,
+        "sources": [[x, y] for x, y, _, gi in SOURCES if GROUPS[gi]["id"] == "dye"],
+        "facilities": FACILITIES,
+        "seogu": SEOGU,
+        "zones": ZONES,
+        "timeline": [{"hour": h, "dir": d, "speed": s, "period": period_of(h),
+                      **({"obs": obs[i]} if obs else {})} for i, (h, d, s) in enumerate(timeline)],
+        "frames": frames,
+        "zoneLevels": zone_lv,
+        "zoneSources": zone_src,
+    }
+    if "--quick" in sys.argv:
+        k = key(315, 1.0, "night", 1, 1)
+        print("[시험] 4~5단계 칸:", int((levels(raw[k].sum(0)) >= 4).sum()), "· 종류별 질량 비율:",
+              np.round(raw[k].sum((1, 2)) / raw[k].sum() * 100, 1), "· 동네:", {z["name"]: zone_lv[k][z["id"]] for z in ZONES})
+        print(f"(시험 실행이라 data.js 는 저장하지 않음) 총 {time.time() - t0:.0f}초")
+        return
+    OUT.parent.mkdir(exist_ok=True)
+    OUT.write_text("window.SUMGIL_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
+
+    # 검산용 요약: 밤 약풍 vs 낮 강풍, 건물·지형 효과 유무
+    def high(k):
+        return int((levels(raw[k].sum(0)) >= 4).sum())
+    print(f"\n[검산] 4~5단계 격자 수({OUT_RES:.0f}m 칸)")
+    for k in ["d315_s1.0_night_b1_t1", "d315_s5.0_day_b1_t1", "d315_s1.0_night_b0_t0",
+              "d315_s1.0_night_b1_t0", "d315_s1.0_night_b0_t1"]:
+        print(f"  {k:<26} {high(k)}")
+    print(f"\n[{'실측 바람' if replay else '가상 예보'}] {tl_title} 시각별 동네 단계 (건물·지형 반영)")
+    for i, (h, d, s) in enumerate(timeline):
+        zl = zone_lv[key(d, s, period_of(h), 1, 1)]
+        o = f"(실측 {obs[i]['wd']:>3}° {obs[i]['ws']:>3}m/s) " if obs else ""
+        print(f"  {h:02d}시 {o}{d:>3}° {s}m/s {period_of(h):<5} " + " ".join(f"{z['name']}:{zl[z['id']]}" for z in ZONES))
+    print("\n[배출 가정 비교] 동네별 밤(17~07시) 최고 단계 / 4단계 이상 시간 수")
+    nights = [(h, d, sp) for h, d, sp in timeline if period_of(h) == "night"]
+    for e in [1.0] + EMIT_NIGHT:
+        suf = "" if e == 1.0 else f"_e{e}"
+        row = []
+        for z in ZONES:
+            lv = [zone_lv[key(d, sp, "night", 1, 1) + suf][z["id"]] for h, d, sp in nights]
+            row.append(f"{z['name']}:{max(lv)}/{sum(v >= 4 for v in lv)}h")
+        print(f"  밤 배출 {e:>3}배  " + " ".join(row))
+    print("\n[냄새 원인 종류] 밤 시간 동네별 평균 비율(%) — " + " / ".join(g["label"] for g in GROUPS))
+    for z in ZONES:
+        sh = [zone_src[key(d, sp, "night", 1, 1)].get(z["id"]) for h, d, sp in nights]
+        sh = [s for s in sh if s]
+        if sh:
+            print(f"  {z['name']:<6} " + " / ".join(f"{v:.0f}" for v in np.mean(sh, 0)))
+    print(f"\n저장: {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1e6:.1f}MB), 총 {time.time() - t0:.0f}초")
+
+
+if __name__ == "__main__":
+    main()

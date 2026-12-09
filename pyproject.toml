@@ -1,0 +1,15 @@
+# Vercel 배포용. 서버가 실제로 쓰는 패키지만 적는다 (버전은 requirements.txt와 같게).
+# 내 컴퓨터 설치는 requirements.txt를 쓴다.
+[project]
+name = "soomgil"
+version = "0.1.0"
+requires-python = ">=3.12"
+dependencies = [
+  "fastapi==0.166.0",
+  "supabase==2.34.1",
+  "requests==2.34.2",
+  "python-dotenv==1.2.4",
+]
+
+[tool.vercel]
+entrypoint = "backend.server:app"
