@@ -46,6 +46,7 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="auth.js"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let sb;
@@ -82,8 +83,7 @@ $("form").onsubmit = async (e) => {
 
 (async () => {
   try {
-    const c = await (await fetch("/api/config")).json();
-    sb = supabase.createClient(c.supabaseUrl, c.publishableKey);
+    sb = await sumgilAuth();
     sb.auth.onAuthStateChange(() => setTimeout(render));  // 콜백 안에서 바로 auth를 부르면 멈출 수 있어 한 박자 미룬다
     await render();
   } catch { $("msg").textContent = "잠시 뒤 다시 열어 주세요."; }
