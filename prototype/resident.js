@@ -105,6 +105,7 @@ function render() {
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
     ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역${S.view !== "mine" && window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
   // 지도 위 안내 (3D 지도가 있는 화면만)
@@ -699,6 +700,7 @@ function bind() {
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
 function act(a, t) {
   if (a === "home") { goZone(HOME.zone); toast("우리 집으로 이동했어요"); }
+  else if (a === "consent" || (a === "login" && S.noConsent)) askConsent();
   else if (a === "login") location.href = "/screens/login.html";
   else if (a === "logout") logout();
   else if (a === "toMap") gotoView("home");
@@ -717,7 +719,9 @@ function act(a, t) {
   else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
   else if (a === "need") S.logged ? alert(t) : modal(t);
 }
-function modal(desc) { $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
+// 로그인은 했지만 위치정보 동의가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
+async function askConsent() { if (await SUMGIL_CONSENT.gate(S.noConsent, true)) location.reload(); }
+function modal(desc) { if (S.noConsent) return askConsent(); $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
 $("mNo").onclick = () => $("modal").classList.remove("on");
 $("mYes").onclick = () => { location.href = "/screens/login.html"; };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
@@ -731,7 +735,10 @@ function setLogged(v, zone) {
   }
   else { S.zone = D.meta.defaultZone || D.zones[0].id; send({ type: "clearHome" }); send({ type: "zone", id: S.zone }); render(); }
 }
-document.querySelectorAll(".mock button").forEach(b => b.onclick = () => { HOME = MOCK_HOME; sessionStorage.setItem(MOCK_KEY, b.dataset.l); setLogged(b.dataset.l === "1"); });
+document.querySelectorAll(".mock button").forEach(b => b.onclick = async () => {
+  const on = b.dataset.l === "1" && await SUMGIL_CONSENT.gate("mock", true);  // 시안 로그인도 위치정보 동의가 있어야 한다
+  HOME = MOCK_HOME; sessionStorage.setItem(MOCK_KEY, on ? "1" : "0"); setLogged(on);
+});
 
 // 진짜 로그인(login.html): 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다
 let sb = null;
@@ -747,13 +754,15 @@ async function loadAccount() {
     const g = D.meta.geo, dl = home.lon - g.lon0, dp = home.lat - g.lat0;  // 위경도 → 지도 좌표(m), index.html 의 toLocal 과 같은 식
     HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: `${home.gu} ${home.zone_name}` };
     document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
+    // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
+    if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { S.noConsent = data.session.user.id; return; }
     setLogged(true, START_ZONE);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
-  finally { S.checking = false; if ((S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts"].includes(S.view)) render(); }
+  finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts"].includes(S.view)) render(); }
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
-  HOME = MOCK_HOME; sessionStorage.removeItem(MOCK_KEY);
+  HOME = MOCK_HOME; sessionStorage.removeItem(MOCK_KEY); S.noConsent = null; SUMGIL_CONSENT.forget();
   document.querySelector(".mock").style.display = "";
   setLogged(false);
 }
@@ -762,5 +771,5 @@ const QS = new URLSearchParams(location.search);
 const START_ZONE = D.zones.some(z => z.id === QS.get("dong")) ? QS.get("dong") : null;
 if (START_ZONE) S.zone = START_ZONE;
 render(); loadLive(); loadKakao();
-if (sessionStorage.getItem(MOCK_KEY) === "1") setLogged(true, START_ZONE);
+if (sessionStorage.getItem(MOCK_KEY) === "1" && SUMGIL_CONSENT.has("mock")) setLogged(true, START_ZONE);
 loadAccount();

@@ -471,6 +471,7 @@
 <script>document.write('<script src="data/data.js?v=' + Date.now() + '"><\/script>');</script>
 <!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
 <script>document.write('<script src="data/layers.js?v=' + Date.now() + '"><\/script>');</script>
+<script src="/auth.js"></script>
 <script src="/progress.js"></script>
 <script type="importmap">
 { "imports": {
@@ -1404,7 +1405,7 @@ new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textC
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
 // 로그인한 주민(screens/login.html)은 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다.
 // 시안 보기 "로그인 후"는 가상 집을 쓴다. 로그인하면 이 기기에 저장한 우리 집 대신 계정의 우리 집을 보여 준다.
-const ACC = { logged: false, real: false, home: null };
+const ACC = { logged: false, real: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
 const MOCK_HOME = { x: 1942, y: 620 };  // 시연용 가상 집(비산동 가운데, 실제 주소 아님)
 const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다(주민 화면 resident.js와 같은 이름)
 function readHome() {
@@ -2141,7 +2142,7 @@ async function loadLive() {
 const needLogin = (() => {
   const box = document.getElementById("needLogin"), desc = document.getElementById("nlDesc");
   let back = null;
-  const open = (t, from) => { desc.textContent = t; box.hidden = false; back = from; document.getElementById("nlYes").focus(); };
+  const open = (t, from) => { if (ACC.noConsent) return askConsent(); desc.textContent = t; box.hidden = false; back = from; document.getElementById("nlYes").focus(); };
   const close = () => { box.hidden = true; if (back) back.focus(); };
   document.getElementById("nlNo").onclick = close;
   box.onclick = e => { if (e.target === box) close(); };
@@ -2174,8 +2175,9 @@ function renderAcct() {
   document.body.classList.toggle("logged", ACC.logged);
   el.innerHTML = ACC.logged
     ? `<button class="nav" data-a="mine">내 제보 내역${window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
-  el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout()
+  el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
     : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
   const mock = document.getElementById("mock");
   mock.hidden = IS_EMBED || ACC.real;  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
@@ -2191,9 +2193,12 @@ function setLogin(home, real = false, keepZone = false) {
   else if (!home && wasHome) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); else { clearMe(); selectZone(state.zone); } }
   else { renderHome(); update(); }
 }
-document.querySelectorAll("#mock button").forEach(b => b.onclick = () => {
-  sessionStorage.setItem(MOCK_KEY, b.dataset.l);
-  setLogin(b.dataset.l === "1" ? MOCK_HOME : null);
+// 로그인은 했지만 위치정보 동의(auth.js)가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
+async function askConsent() { if (await SUMGIL_CONSENT.gate(ACC.noConsent, true)) location.reload(); }
+document.querySelectorAll("#mock button").forEach(b => b.onclick = async () => {
+  const on = b.dataset.l === "1" && await SUMGIL_CONSENT.gate("mock", true);  // 시안 로그인도 위치정보 동의가 있어야 한다
+  sessionStorage.setItem(MOCK_KEY, on ? "1" : "0");
+  setLogin(on ? MOCK_HOME : null);
 });
 const loadScript = src => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
 let sb = null;
@@ -2209,13 +2214,15 @@ async function loadAccount(keepZone) {
     if (!r.ok) return;
     const { home } = await r.json();
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
+    // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
+    if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
     const h = toLocal(home.lat, home.lon);
     if (inDomain(h.x, h.y)) { setLogin(h, true, keepZone); loadCoach(); }
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
-  if (ACC.real && sb) await sb.auth.signOut().catch(() => {});
-  sessionStorage.removeItem(MOCK_KEY);
+  if ((ACC.real || ACC.noConsent) && sb) await sb.auth.signOut().catch(() => {});
+  sessionStorage.removeItem(MOCK_KEY); ACC.noConsent = null; SUMGIL_CONSENT.forget();
   setLogin(null);
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
@@ -2316,7 +2323,7 @@ setView("past", state.idx);
 if (!EMBED) {
   if (!startOk) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로(다른 화면에서 동을 골라 왔으면 그 동)
   renderAcct();
-  if (sessionStorage.getItem(MOCK_KEY) === "1") setLogin(MOCK_HOME, false, startOk);
+  if (sessionStorage.getItem(MOCK_KEY) === "1" && SUMGIL_CONSENT.has("mock")) setLogin(MOCK_HOME, false, startOk);
   loadAccount(startOk);
 }
 const boot = document.getElementById("boot"), unboot = () => { boot.hidden = true; };
