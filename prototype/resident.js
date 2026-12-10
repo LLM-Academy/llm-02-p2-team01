@@ -98,7 +98,7 @@ function render() {
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역${S.view !== "mine" && window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="need" data-t="(시안) 알림 설정으로 이동">알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역${S.view !== "mine" && window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
   // 지도 위 안내 (3D 지도가 있는 화면만)
@@ -118,6 +118,7 @@ function render() {
   if (v === "history") renderHistory();
   if (v === "mine") renderMine();
   if (v === "doc") renderDoc();
+  if (v === "alerts") renderAlerts();
   if (v === "report") renderRpMap();
   if (v === "report" && S.mode === "fc") renderNeedLogin();
   bind();
@@ -180,7 +181,7 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button>
   <button class="sub-btn" data-act="now">현재 시각</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 내 제보 내역(myreports.html) · 신고 자료(report-doc.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 내 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
@@ -703,6 +704,7 @@ function act(a, t) {
     if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.");
     gotoView("report");
   }
+  else if (a === "alerts") S.logged ? location.href = "/screens/alerts.html" : modal("로그인하면 우리 집 주변에 냄새가 짙어지기 전에 알려 드려요.");
   else if (a === "mine") S.logged ? location.href = "/screens/myreports.html" : modal("로그인하면 내가 제보한 냄새를 모아 보고 신고 자료를 만들 수 있어요.");
   else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
   else if (a === "need") S.logged ? alert(t) : modal(t);
@@ -739,7 +741,7 @@ async function loadAccount() {
     document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
     setLogged(true, START_ZONE);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
-  finally { S.checking = false; if ((S.view === "report" && S.mode === "fc") || S.view === "mine" || S.view === "doc") render(); }
+  finally { S.checking = false; if ((S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts"].includes(S.view)) render(); }
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});

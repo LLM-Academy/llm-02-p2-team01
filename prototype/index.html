@@ -2148,7 +2148,7 @@ function renderAcct() {
     ? `<button class="nav" data-a="mine">내 제보 내역${window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout()
-    : b.dataset.a === "mine" ? (location.href = "/screens/myreports.html") : alert("(시안) 알림 설정으로 이동"));
+    : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
   const mock = document.getElementById("mock");
   mock.hidden = IS_EMBED || ACC.real;  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
   mock.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.l === "1") === ACC.logged)));
