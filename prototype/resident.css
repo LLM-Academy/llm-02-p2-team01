@@ -313,10 +313,10 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .rpform.done { background: none; border: 0; padding: 0; }
 .rpform.done #rp { display: flex; flex-direction: column; gap: 14px; }
 .dcard { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: clamp(14px, 2vh, 20px) clamp(18px, 2vw, 24px); }
-.dn-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
-.dn-head h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
-.dn-ok { color: var(--accent); display: flex; }
-.dn-at { margin-left: auto; font-size: 13px; }
+.dn-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 14px; border-bottom: 1px solid var(--rule); text-align: center; }
+.dn-head h2 { margin: 4px 0 0; font-size: 23px; letter-spacing: -.02em; }
+.dn-ok { width: 60px; height: 60px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
+.dn-at { font-size: 13px; }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .tile { background: #f1f4f6; border: 1px solid #e3e9ec; border-radius: 8px; padding: 10px 14px; min-width: 0; }
 .tile small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }
@@ -339,7 +339,7 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .dn-act .sub-btn { min-height: 50px; font-size: 15px; }
 @media (max-height: 760px) {
   .rpform.done #rp { gap: 10px; }
-  .dn-head { padding-bottom: 8px; } .tiles { gap: 8px; margin-top: 8px; } .tile { padding: 7px 12px; }
+  .dn-head { padding-bottom: 8px; gap: 2px; } .dn-ok { width: 44px; height: 44px; } .dn-ok svg { width: 24px; height: 24px; } .dn-head h2 { font-size: 20px; } .tiles { gap: 8px; margin-top: 8px; } .tile { padding: 7px 12px; }
   .fcrow { padding: 9px 14px; margin-top: 10px; } .dn-foot { margin-top: 8px; padding-top: 8px; }
   .dn-act .cta, .dn-act .sub-btn { min-height: 46px; }
 }
