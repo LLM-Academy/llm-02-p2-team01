@@ -223,6 +223,12 @@
   .bar button.cur { box-shadow: 0 0 0 2.5px var(--ink); }
   .bar button.old { opacity: .5; }  /* 지난 시간 */
   .bar button.old.cur { opacity: .8; }
+  /* 막대 위 말풍선: 고른 막대(마우스를 올리면 그 막대)가 몇 시, 몇 단계인지 */
+  .bartip { position: relative; flex: none; height: 30px; }
+  .bartip b { position: absolute; bottom: 6px; left: 0; background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
+  .bartip b::after { content: ""; position: absolute; top: 100%; left: var(--ax, 50%); margin-left: -4px; border: 4px solid transparent; border-top-color: var(--ink); border-bottom: 0; }
+  .bartip b[hidden] { display: none; }
+  .panel.booting .bartip b { visibility: hidden; }
   /* 지난 시간 + 지금 + 앞으로: 지금이 가운데 오게 19칸만 보이고 나머지는 옆으로 민다 */
   .strip { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 3px 3px 2px; margin: 0 -3px; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }
@@ -382,7 +388,7 @@
         <p class="ph">시간별 예보 <span class="muted">막대를 누르면 지도도 그 시각으로 바뀌어요</span></p>
         <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="sub-btn" id="nowBtn">현재 시각</button></span>
       </div>
-      <div class="band"><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
+      <div class="band"><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
       <p class="muted" id="liveNote" role="status">기상청 바람을 불러오고 있어요.</p>
       <span id="tlTitle" hidden>오늘 14시 ~ 내일 9시</span>
     </div>
@@ -1810,6 +1816,18 @@ function ranges(idxs) {
   // 끝 시각이 시작보다 이르면 자정을 넘긴 것이라 '내일'을 붙인다
   return out.map(([a, b]) => { const e = (D.timeline[b].hour + 1) % 24; return `${hourLabel(a)}~${e <= D.timeline[a].hour && !/내일/.test(hourLabel(a)) ? (REPLAY ? "다음 날 " : "내일 ") : ""}${e}시`; });
 }
+// 막대 위 말풍선을 i번째 막대 위에 놓는다. 막대가 옆으로 밀려 안 보이면 숨긴다
+function barTip(i) {
+  const tip = document.getElementById("barTip"), b = document.getElementById("bar").children[i];
+  if (!b) { tip.hidden = true; return; }
+  const box = tip.parentNode.getBoundingClientRect(), r = b.getBoundingClientRect(), x = r.left + r.width / 2 - box.left;
+  tip.hidden = x < 0 || x > box.width;
+  if (tip.hidden) return;
+  tip.textContent = b.dataset.tip;
+  const w = tip.offsetWidth, left = Math.min(Math.max(x - w / 2, 0), Math.max(0, box.width - w));
+  tip.style.left = `${left}px`;
+  tip.style.setProperty("--ax", `${Math.min(Math.max(x - left, 8), w - 8)}px`);
+}
 function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
   bar.innerHTML = "";
@@ -1825,8 +1843,9 @@ function renderSchedule() {
     btn.style.background = lvColor(Math.max(l, 1));
     btn.style.height = `${Math.max(l, 1) * 20}%`;  // 단계만큼 높은 막대
     btn.style.setProperty("--i", i);
-    btn.title = `${hourLabel(i)} · ${LEVELS[l].w}`;
-    btn.setAttribute("aria-label", btn.title);
+    btn.dataset.tip = `${NOW && i === NOW ? "지금 " : ""}${t.hour}시 · ${Math.max(l, 1)}단계 ${LEVELS[l].w}`;  // 막대 위 말풍선에 쓴다
+    btn.setAttribute("aria-label", `${hourLabel(i)} · ${LEVELS[l].w}`);
+    btn.onmouseenter = () => barTip(i);
     btn.className = (i < NOW ? "old" : "") + (i === state.idx ? " cur" : "");
     btn.onclick = () => { state.idx = i; stop(); update(); };
     bar.appendChild(btn);
@@ -1841,6 +1860,8 @@ function renderSchedule() {
     }
     shownIdx = state.idx;
   }
+  bar.onmouseleave = strip.onscroll = () => barTip(state.idx);
+  barTip(state.idx);
   // 할 일(창문·환기·가장 짙은 때)은 지금부터 앞으로만 본다. 지난 시간은 막대로만 보여 준다
   const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW ? i : -1).filter(i => i >= 0));
   const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
