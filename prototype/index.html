@@ -2129,7 +2129,7 @@ const needLogin = (() => {
   addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
 }
 document.getElementById("repBtn").onclick = e => ACC.logged ? location.href = `/screens/report.html?dong=${state.zone}`
-  : needLogin("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.", e.currentTarget);
+  : needLogin("냄새를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.", e.currentTarget);
 document.getElementById("alertBtn").onclick = e => {
   if (!ACC.logged) return needLogin("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.", e.currentTarget);
   ACC.alert = !ACC.alert; renderActs();
@@ -2150,10 +2150,10 @@ function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">내 냄새 기록</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? `<button class="nav" data-a="mine">내 제보 내역</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout()
-    : alert(b.dataset.a === "mine" ? "(시안) 내 냄새 기록으로 이동" : "(시안) 알림 설정으로 이동"));
+    : b.dataset.a === "mine" ? (location.href = "/screens/myreports.html") : alert("(시안) 알림 설정으로 이동"));
   const mock = document.getElementById("mock");
   mock.hidden = IS_EMBED || ACC.real;  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
   mock.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.l === "1") === ACC.logged)));
