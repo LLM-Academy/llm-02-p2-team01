@@ -112,6 +112,7 @@
   .zlabel .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
   .zlabel.sel { opacity: 1; color: var(--ink); font-size: 16px; z-index: 2; }
   .zlabel small { font-weight: 600; color: var(--sub); }
+  .zlabel .rf { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--ink); border-radius: 999px; padding: 1px 7px; margin-left: 2px; }
   .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 600; color: #4f6f86; opacity: .75;
     text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff; pointer-events: none; white-space: nowrap; }
 
@@ -1543,6 +1544,11 @@ function paintOdor(f) {
   tex.needsUpdate = true;
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
+// 숨길이 지도에 반영한 제보(progress.js)가 최근 3시간 안에 있는 동. 지난 기록을 볼 때는 쓰지 않는다
+const reflectedZones = () => { try { return view !== "past" && window.SUMGIL_PROGRESS ? SUMGIL_PROGRESS.live() : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+// 관리자 화면(다른 탭)에서 반영하거나 보류하면 지도를 바로 다시 그린다
+addEventListener("storage", e => { if (window.SUMGIL_PROGRESS && e.key && e.key.startsWith("sumgil-")) { SUMGIL_PROGRESS.live.at = 0; update(); } });
+const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
 function update() {
   const { key, dir, sp, pe } = frameKey();
   const f = frame(key); curFrame = f;
@@ -1561,18 +1567,19 @@ function update() {
   wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
   buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
 
+  const RZ = reflectedZones();
   D.zones.forEach(z => {
-    const l = aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), el = zoneLabel[z.id];
+    const rf = RZ.has(z.id), l = bump(aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), rf), el = zoneLabel[z.id];
     // 동이 21곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
-    el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "");
-    el.title = `${z.name} · ${LEVELS[l].w}`;
+    el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "") + (rf ? ` <em class="rf">제보 반영</em>` : "");
+    el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 한 단계 올렸어요" : "");
     const lb = labels.find(q => q.zone === z.id); if (lb) lb.w = 0;  // 글자가 바뀌었으니 이름표 크기를 다시 잰다
     el.classList.toggle("sel", z.id === state.zone);
   });
 
   const zrow = D.zones.find(z => z.id === state.zone);
   const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
-  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone));
+  const zl = bump(zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone)), RZ.has(state.me ? state.meZone : state.zone));
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
