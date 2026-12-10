@@ -500,7 +500,9 @@ function placeMap() {
 addEventListener("resize", () => placeMap());
 function goZone(id) { S.zone = id; syncMap(true); render(); }
 const send = () => syncMap();
-addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") { S.ready = true; syncMap(S.view === "detail"); } });
+addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") { S.ready = true; syncMap(S.view === "detail"); sendFac(); } });
+// 지도가 늦게 준비되면 이미 고른 시설 종류를 다시 알려 준다
+function sendFac() { if (S.view === "detail" && S.fac) map.contentWindow.postMessage({ type: "sumgil-fac", group: S.fac, zone: S.zone }, location.origin); }
 map.addEventListener("load", () => setTimeout(syncMap, 500));
 // 기상청 바람(wind.json)이 있으면 '지금 + 앞으로', 없으면 지난 밤 실측 바람으로 다시 본 기록
 async function loadLive() {
