@@ -169,4 +169,4 @@ python -X utf8 -m uvicorn backend.server:app --reload
 
 ## 배포
 
-배포 담당(이하영)이 GitHub **Actions → 배포 (dev → main) → Run workflow**를 누른다. `dev`가 `main`에 머지되면서 사이트(Vercel)와 DB(Supabase)에 반영된다. 자동 예약 배포는 없다.
+배포 담당(이하영)이 GitHub **Actions → 배포 (dev → main) → Run workflow**를 누른다. `dev`가 `main`에 머지되면서 사이트(Vercel)와 DB(Supabase)에 반영된다. 자동 예약 배포는 없다. Vercel 무료 요금제의 하루 배포 한도를 아끼려고 `main`만 배포하고, 다른 브랜치와 PR은 미리보기 배포를 만들지 않는다(`vercel.json`의 `git.deploymentEnabled`).
