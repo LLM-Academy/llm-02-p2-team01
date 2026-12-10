@@ -1,13 +1,11 @@
 // 제보 진행 단계(가상): 접수 → 숨길 확인 → 지도에 반영.
-// 구청 리포트에 들어갔는지는 단계가 아니라 따로 남기는 표시다(step 3, times[3]). 관리자 화면에서만 본다.
-// 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 주민 화면과 구청 화면(public.html)은 서로 잇지 않는다.
+// 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 구청 화면(public.html)과 구청 리포트에는 제보를 싣지 않는다.
 // - 같은 동 · 30분 안 · 서로 다른 3명 이상이면 코드가 바로 지도에 반영한다.
 // - 내용이 이상하면(예측과 많이 다름, 냄새 종류를 직접 적음) 보류로 두고 관리자가 반영하거나 반영하지 않는다.
-// - 지도에 반영된 묶음만 구청 리포트에 들어간다. 구청이 리포트를 쓰면 그 묶음에 리포트에 들어간 시각이 남는다.
-// - 구청이 리포트를 만들고 가져간 횟수도 여기에 남겨 관리자 화면이 센다.
+// - 구청이 리포트를 만들고 가져간 횟수는 여기에 남겨 관리자 화면이 센다(제보와는 상관없다).
 //
 // shortcut: 서버에 표와 API가 아직 없어서 이 브라우저(localStorage)에만 남긴다. 같은 브라우저에서만 이어진다.
-// 서버가 생기면 get·reflect·reject·hold·sendAll·bundles·use·usage 를 API 호출로 바꾼다.
+// 서버가 생기면 get·reflect·reject·hold·bundles·use·usage 를 API 호출로 바꾼다.
 // 묶음 = 같은 동 · 30분 칸 · 같은 냄새. 버튼 한 번이 그 묶음의 주민 모두에게 반영된다.
 // 개인정보 규칙: 주소·좌표·메모는 담지 않는다. 동, 냄새, 시각, 서로 다른 사람 수만 둔다.
 (function () {
@@ -28,9 +26,9 @@
 
   // 가상 기록. mine: 주민 "내 제보 내역"에도 나오는 줄. 나머지는 관리자 화면에만 나온다.
   // d 며칠 전, hm 시각, dir·ws 그때 바람, lv 그때 예측 단계, people 30분 안 서로 다른 주민 수
-  // flag: 보류로 둔 까닭(코드가 찾은 이상한 점). off: 관리자가 반영하지 않으며 고른 이유. sent: false 면 아직 리포트에 안 들어감
+  // flag: 보류로 둔 까닭(코드가 찾은 이상한 점). off: 관리자가 반영하지 않으며 고른 이유.
   const ROWS = [
-    { d: 2, hm: "21:05", kind: "다림질·탄 냄새", power: "심함", place: "out", dir: 315, ws: 1.2, lv: 4, people: 4, memo: "창문을 닫아도 냄새가 들어왔어요.", sent: false, mine: true },
+    { d: 2, hm: "21:05", kind: "다림질·탄 냄새", power: "심함", place: "out", dir: 315, ws: 1.2, lv: 4, people: 4, memo: "창문을 닫아도 냄새가 들어왔어요.", mine: true },
     { d: 4, hm: "23:40", kind: "다림질·탄 냄새", power: "심함", place: "in", dir: 315, ws: 0.8, lv: 5, people: 6, memo: "", mine: true },
     { d: 5, hm: "22:15", kind: "화학약품 냄새", power: "보통", place: "out", dir: 270, ws: 1.5, lv: 1, people: 3, memo: "산책하다 맡았어요.", flag: "예측은 1단계(거의 없음)인데 3명이 제보했어요", mine: true },
     { d: 8, hm: "20:30", kind: "다림질·탄 냄새", power: "보통", place: "out", dir: 315, ws: 1.4, lv: 3, people: 1, memo: "", mine: true },
@@ -42,7 +40,7 @@
     { d: 41, hm: "21:40", kind: "음식물 썩는 냄새", power: "약함", place: "out", dir: 180, ws: 2.4, lv: 2, people: 1, memo: "", mine: true },
     { d: 63, hm: "23:05", kind: "다림질·탄 냄새", power: "심함", place: "out", dir: 315, ws: 1.1, lv: 4, people: 3, memo: "", mine: true },
     // 다른 주민들의 묶음(관리자 화면에만 나온다)
-    { d: 1, hm: "20:40", kind: "화학약품 냄새", dir: 315, ws: 1.1, lv: 4, people: 3, zone: PYEONGRI, sent: false },
+    { d: 1, hm: "20:40", kind: "화학약품 냄새", dir: 315, ws: 1.1, lv: 4, people: 3, zone: PYEONGRI },
     { d: 1, hm: "19:10", kind: "분뇨·하수 냄새", dir: 135, ws: 2.2, lv: 1, people: 5, zone: IHYEON, flag: "예측은 1단계(거의 없음)인데 5명이 제보했어요" },
     { d: 1, hm: "08:20", kind: "뭔지 모를 이상한 냄새", dir: 270, ws: 0.9, lv: 3, people: 3, zone: PYEONGRI, odd: true },
     { d: 3, hm: "22:20", kind: "다림질·탄 냄새", dir: 315, ws: 1.3, lv: 4, people: 4, zone: PYEONGRI },
@@ -71,8 +69,6 @@
     const morning = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + (k.getUTCHours() < 9 ? 0 : 1), 9, 12) - 9 * 3600e3;
     if (b.off) return { state: "off", step: 1, times: [b.at, morning], memo: b.off, why };
     const st = { state: "on", step: 2, times: [b.at, b.at + 60e3, b.at + 60e3], memo: "", auto: true };
-    // 가상 기록: 다음 날 아침 리포트에 들어갔다고 본다
-    if (b.virtual && b.sent !== false && morning < Date.now()) { st.step = 3; st.times[3] = morning; }
     return st;
   }
   // b: { key, at, people, flag?, odd? }
@@ -88,16 +84,10 @@
   function reflect(b) { const now = Date.now(), st = { state: "on", step: 2, times: [b.at, now, now], memo: "" }; put(b, st); return st; }
   // 관리자: 반영하지 않는다(이유를 골라 주민에게 보여 준다)
   function reject(b, memo) { const st = { state: "off", step: 1, times: [b.at, Date.now()], memo: String(memo || "").slice(0, 60) }; put(b, st); return st; }
-  // 관리자: 다시 보류로 돌린다(이미 리포트에 전달된 묶음은 돌리지 않는다)
-  function hold(b) { const cur = get(b); if (cur.step >= 3) return cur; const st = { state: "hold", step: 0, times: [b.at], memo: "", manual: true }; put(b, st); return st; }
-  // 구청이 리포트를 쓰면 그때까지 지도에 반영된 묶음이 리포트에 들어간다. 들어간 묶음 수를 돌려준다
-  function sendAll() {
-    const now = Date.now(); let n = 0;
-    bundles().forEach(b => { const st = get(b); if (st.state === "on" && st.step === 2) { st.step = 3; st.times[3] = now; put(b, st); n++; } });
-    return n;
-  }
+  // 관리자: 다시 보류로 돌린다
+  function hold(b) { const st = { state: "hold", step: 0, times: [b.at], memo: "", manual: true }; put(b, st); return st; }
   const label = st => LABEL[st.state];
-  // 주민에게 보여 줄 한 줄. 구청 리포트에 들어갔는지는 주민에게 알리지 않는다(관리자 화면만 본다)
+  // 주민에게 보여 줄 한 줄
   function say(st) {
     return { wait: `같은 동에서 30분 안에 ${MIN}명이 모이면 지도에 반영돼요.`, few: `${MIN}명이 모이지 않아 지도에는 반영하지 않았어요. 기록은 남아 있어요.`,
       hold: "숨길이 내용을 확인하고 있어요. 확인이 끝나면 여기에 알려 드려요.", on: "지도와 예보에 반영됐어요.",
@@ -119,7 +109,7 @@
     const seen = new Set(fresh.map(x => x.key));
     return [...fresh, ...virtual().filter(v => !seen.has(v.key))].sort((a, b) => b.at - a.at);
   }
-  // 지도에 반영된 묶음(구청 화면과 리포트가 읽는다)
+  // 지도에 반영된 묶음(3D 지도가 읽는다)
   const reflected = () => bundles().map(b => ({ ...b, st: get(b) })).filter(b => b.st.state === "on");
   // 지금 지도에서 단계를 올려 보여 줄 동: 최근 3시간 안에 반영된 묶음이 있는 곳(잠깐 기억해 둔다)
   function live() {
@@ -136,7 +126,7 @@
   }
   function news() {
     const seen = read(SEEN) || {};
-    const r = s => Math.min(s, 2);   // 주민은 지도에 반영까지만 본다. 리포트 전달(3)은 새 소식이 아니다
+    const r = s => Math.min(s, 2);   // 단계는 지도에 반영(2)까지다. 예전에 저장된 3은 2로 본다
     return mine().filter(b => { const base = seen[b.key] ?? (b.virtual ? auto(b).step : 0); return r(get(b).step) !== r(base); }).map(b => b.key);
   }
   function markSeen() { const seen = read(SEEN) || {}; mine().forEach(b => { seen[b.key] = get(b).step; }); write(SEEN, seen); }
@@ -154,5 +144,5 @@
 
   const stamp = ms => { const k = new Date(ms + 9 * 3600e3), p = n => String(n).padStart(2, "0"); return `${p(k.getUTCMonth() + 1)}/${p(k.getUTCDate())} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`; };
 
-  window.SUMGIL_PROGRESS = { STEPS, MIN, NOTES, USES, KEY, keyOf, virtual, get, reflect, reject, hold, sendAll, label, say, feed, bundles, reflected, live, news, markSeen, use, usage, stamp };
+  window.SUMGIL_PROGRESS = { STEPS, MIN, NOTES, USES, KEY, keyOf, virtual, get, reflect, reject, hold, label, say, feed, bundles, reflected, live, news, markSeen, use, usage, stamp };
 })();
