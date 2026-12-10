@@ -3,46 +3,54 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>숨길 · 내 계정</title>
+<title>숨길 · 우리 집 주소</title>
+<!--
+  우리 집 주소 넣기·바꾸기. 로그인한 주민만 쓴다(디자인은 login.html 과 같다).
+  - 카카오로 처음 로그인했거나 집 주소가 없는 주민이 온다. 집이 있으면 바로 첫 화면으로 간다(?edit 이면 머물러 주소를 바꾼다).
+  - 로그인하지 않았으면 로그인 화면으로 보낸다. 관리자·구청 계정은 로그아웃시키고 로그인 화면에서 맞는 곳을 알려 준다.
+  - 주소 글자는 저장하지 않는다. 서버(/api/me/home)가 동, 약 100m 좌표, 같은 집 확인값만 남긴다.
+-->
 <style>
-  :root { --bg: #f4f2ee; --panel: #fff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da; --accent: #2f6f8f; }
-  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Sans KR", system-ui, sans-serif; }
-  main { max-width: 420px; margin: 48px auto; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
-  h1 { font-size: 22px; margin: 0 0 8px; }
-  p { color: var(--sub); line-height: 1.6; }
-  label { display: block; margin: 16px 0 6px; font-weight: 600; }
-  input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; }
-  button { width: 100%; margin-top: 16px; padding: 14px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer;
-    background: var(--accent); color: #fff; }
-  button.kakao { background: #fee500; color: #191919; }
-  button.plain { background: none; color: var(--sub); font-weight: 400; }
-  #msg { min-height: 1.6em; color: #b3261e; }
+  :root { --bg: #f6f8f7; --panel: #fff; --ink: #16202a; --sub: #56626d; --faint: #8a949c; --line: #dce3e3; --accent: #1e5a7a; --err: #b3261e; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; min-height: 100%; }
+  body { display: grid; place-items: center; min-height: 100vh; padding: 40px 0; background: var(--bg); color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
+  button, input { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
+  main { width: 400px; max-width: calc(100vw - 32px); padding: 28px 30px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  .logo { display: inline-block; font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--accent); text-decoration: none; }
+  h1 { margin: 14px 0 0; font-size: 18px; letter-spacing: -.01em; }
+  .desc { margin: 6px 0 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
+  label.f { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 700; }
+  label.f small { font-weight: 400; color: var(--faint); margin-left: 4px; }
+  input { width: 100%; padding: 11px 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  .hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); line-height: 1.5; }
+  .primary { width: 100%; margin-top: 18px; padding: 12px; font-size: 15px; font-weight: 700; border: 0; border-radius: 8px; cursor: pointer; background: var(--accent); color: #fff; }
+  .primary:disabled { opacity: .45; cursor: default; }
+  #msg { min-height: 1.3em; margin: 10px 0 0; font-size: 13px; color: var(--err); }
+  #msg:empty { margin: 0; min-height: 0; }
+  .foot { display: flex; justify-content: space-between; margin: 16px 0 0; font-size: 13px; }
+  .lnk { border: 0; background: none; padding: 0; font-size: 13px; color: var(--sub); cursor: pointer; text-decoration: none; }
+  .lnk:hover { color: var(--ink); text-decoration: underline; }
 </style>
 </head>
 <body>
 <main>
-  <h1>내 계정</h1>
-  <p id="msg" role="status"></p>
-
-  <section id="out" hidden>
-    <p>로그인하면 우리 집 근처 예보부터 보여 드려요.</p>
-    <button class="kakao" id="login">카카오로 로그인</button>
-  </section>
-
-  <section id="in" hidden>
-    <p id="home"></p>
-    <form id="form">
-      <label for="address">우리 집 주소</label>
-      <input id="address" required minlength="4" maxlength="200" placeholder="예: 대구 서구 국채보상로 257" autocomplete="street-address">
-      <label for="detail">동·호 (선택)</label>
-      <input id="detail" maxlength="50" placeholder="예: 101동 1001호">
-      <p>주소 글자는 저장하지 않아요. 동과 대략적인 위치(약 100m)만 저장하고, 동·호는 같은 집인지 확인하는 데만 써요.</p>
-      <button>저장하기</button>
-    </form>
-    <button class="plain" id="logout">로그아웃</button>
-  </section>
-  <p><a href="/">메인으로 돌아가기</a></p>
+  <a class="logo" href="/">숨길</a>
+  <h1>우리 집 주소</h1>
+  <p class="desc" id="home">로그인을 확인하고 있어요…</p>
+  <form id="form" hidden novalidate>
+    <label class="f" for="address">주소</label>
+    <input id="address" required minlength="4" maxlength="200" placeholder="예: 대구 서구 국채보상로 257" autocomplete="street-address">
+    <label class="f" for="detail">동·호 <small>선택</small></label>
+    <input id="detail" maxlength="50" placeholder="예: 101동 1001호">
+    <p class="hint">주소 글자는 저장하지 않아요. 동과 대략적인 위치(약 100m)만 저장하고, 동·호는 같은 집인지 확인하는 데만 써요.</p>
+    <button class="primary" id="save">저장하기</button>
+  </form>
+  <p id="msg" role="alert"></p>
+  <div class="foot"><a class="lnk" href="/">첫 화면으로</a><button class="lnk" id="logout" type="button" hidden>로그아웃</button></div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -50,7 +58,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let sb;
-const MAIN = "/";  // 주민 메인 화면(3D 지도 첫 화면)
+const MAIN = "/", LOGIN = "/screens/login.html";
 const EDIT = new URLSearchParams(location.search).has("edit");  // account.html?edit 이면 넘어가지 않고 주소를 바꿀 수 있다
 
 async function api(path, opts = {}) {
@@ -62,36 +70,37 @@ async function api(path, opts = {}) {
 }
 
 function showHome(home) {
-  $("home").textContent = !home ? "우리 집 주소를 넣어 주세요."
-    : home.in_service ? `우리 집: ${home.gu} ${home.zone_name}. 주소를 바꾸려면 다시 입력해요.`
+  $("home").textContent = !home ? "예보를 우리 집 근처부터 보여 드리려면 집 주소가 필요해요."
+    : home.in_service ? `지금 우리 집: ${home.gu} ${home.zone_name}. 바꾸려면 새 주소를 넣어 주세요.`
     : "우리 집을 저장했어요. 숨길 예보는 지금 대구 서구와 북구 하단만 볼 수 있어요.";
 }
 
 async function render() {
   const { data } = await sb.auth.getSession();
-  $("out").hidden = !!data.session;
-  $("in").hidden = !data.session;
-  if (!data.session) return;
-  const { home } = await api("/api/me");
-  if (home && !EDIT) return location.replace(MAIN);  // 집을 저장한 회원은 로그인하면 바로 메인으로
+  if (!data.session) return location.replace(LOGIN);  // 로그인 전에는 이 화면을 쓰지 않는다
+  const me = await api("/api/me"), { home } = me;
+  if (me.role !== "resident") { await sb.auth.signOut(); return location.replace(`${LOGIN}?staff=${me.role}`); }  // 관리자·구청 계정은 집 주소를 넣지 않는다
+  if (home && !EDIT) return location.replace(MAIN);  // 집을 저장한 회원은 바로 첫 화면으로
   showHome(home);
+  $("form").hidden = false; $("logout").hidden = false;
 }
 
-$("login").onclick = () => sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo: location.origin + location.pathname + location.search } });
-$("logout").onclick = async () => { await sb.auth.signOut(); render(); };
+$("logout").onclick = async () => { await sb.auth.signOut(); location.replace(MAIN); };
 $("form").onsubmit = async (e) => {
   e.preventDefault();
   $("msg").textContent = "";
+  if ($("address").value.trim().length < 4) return ($("msg").textContent = "주소를 4글자 이상 넣어 주세요.");
+  $("save").disabled = true;
   try {
     await api("/api/me/home", { method: "PUT", body: JSON.stringify({ address: $("address").value, detail: $("detail").value }) });
     location.replace(MAIN);
-  } catch (err) { $("msg").textContent = err.message; }
+  } catch (err) { $("msg").textContent = err.message; $("save").disabled = false; }
 };
 
 (async () => {
   try {
     sb = await sumgilAuth();
-    sb.auth.onAuthStateChange(() => setTimeout(render));  // 콜백 안에서 바로 auth를 부르면 멈출 수 있어 한 박자 미룬다
+    sb.auth.onAuthStateChange(() => setTimeout(render));  // 카카오에서 돌아온 직후 세션이 늦게 잡혀도 다시 본다(콜백 안에서 바로 auth를 부르면 멈출 수 있어 한 박자 미룬다)
     await render();
   } catch { $("msg").textContent = "잠시 뒤 다시 열어 주세요."; }
 })();
