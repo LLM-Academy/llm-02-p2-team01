@@ -526,6 +526,11 @@ const toLatLon = (x, y) => { const det = G.ax * G.by - G.bx * G.ay; return [G.la
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function renderRpMap() {
   if ($("rpLegend")) $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계";
+  const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
+  if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
+  if (note) note.innerHTML = done
+    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "예보 유지"} <span class="src">가상</span>`
+    : `지도를 눌러 악취가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.`;
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
 function pin3d() {
@@ -619,35 +624,69 @@ function submitReport() {
   S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
   const now = people(R.zone);
   if (now >= 3 && was < 3) S.reflected = { zone: R.zone, from: S.idx };
-  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30 };
+  // 주소는 완료 화면에만 보여 주고 제보(S.reports)에는 넣지 않는다
+  const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";
+  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30, now: now >= 3 && was < 3, addr, sent: clock(0) };
   S.mode = "done"; render();
 }
+const CHECK = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>`;
+const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
+// 단계에 맞춘 행동 하나(환기·창문·외출까지만). 예보에서 2단계 이하로 옅어지는 첫 시각을 함께 알려 준다
+function doNow(zid, v) {
+  if (v <= 2) return "냄새가 계속 나면 창문을 닫고 30분 뒤에 다시 제보해 주세요.";
+  const i = S.timeline.findIndex((t, k) => k > S.idx && lvl(zid, k) <= 2);
+  const when = i < 0 ? "" : `${hourOf(i)}시쯤 옅어질 것으로 예측돼요. `;
+  return v >= 4 ? `${when}${when ? "그때까지" : "냄새가 옅어질 때까지"} 창문을 닫아 두세요.`
+    : `${when}냄새가 들어오면 창문을 잠깐 닫아 두세요.`;
+}
 function renderDone() {
-  const r = S.reports.at(-1), x = R.result, el = $("rp");
+  const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
+  const n = Math.min(3, x.count), lvNow = x.after;
+  const head = x.old ? `${zn} 제보 ${n}/3명 · 30분보다 전 악취는 사람 수에 넣지 않아요`
+    : x.now ? `${zn} 제보 ${n}/3명 · 이번 제보로 예보에 반영됐어요`
+    : x.count >= 3 ? `${zn} 제보 ${n}/3명 · 이미 예보에 반영된 동네예요`
+    : `${zn} 제보 ${n}/3명 · ${3 - x.count}명 더 제보하면 예보에 반영돼요`;
+  const fc = x.after > x.before
+    ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span></div>
+       <p class="muted dn-note">앞으로 3시간 예보를 한 단계 올리고, 이 동에 집을 등록한 주민에게 알림을 보냈어요.</p>`
+    : x.now ? `<div class="fcrow"><span>예보가 이미 가장 높은 단계라 그대로예요</span>${lvBadge(lvNow)}</div>
+       <p class="muted dn-note">이 동에 집을 등록한 주민에게 알림을 보냈어요.</p>`
+    : `<div class="fcrow"><span>지금 예보 ${x.count >= 3 && !x.old ? "반영 중" : "유지"}</span>${lvBadge(lvNow)}</div>`;
+  // 앞으로 몇 시간 예보: 언제 옅어지는지 보고 행동을 정할 수 있게
+  const next = [1, 2, 3, 4].map(k => S.idx + k).filter(i => i < S.timeline.length);
   el.innerHTML = `
-    <div class="sec">
-      <p class="done-h">제보했어요</p>
-      <p class="muted">${r.time} · ${zoneName(r.zone)} · ${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10 · ${PLACES.find(p => p[0] === r.place)[1]}</p>
-      ${r.memo ? `<p class="muted" style="margin-top:4px">메모: ${esc(r.memo)}</p>` : ""}
+    <div class="dcard">
+      <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent}</span></div>
+      <div class="tiles">
+        <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
+        <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10</b></div>
+        <div class="tile"><small>발생 시각 · 장소</small><b>${r.time}${x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`} · ${PLACES.find(p => p[0] === r.place)[1]}</b></div>
+        <div class="tile"><small>저장 상태</small><b>내 냄새 기록 · 신고 자료에 저장됨</b></div>
+        ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
+      </div>
+      <p class="muted dn-note">위치는 동까지만 저장해요. 숨길이 대신 신고하지 않아요.</p>
     </div>
-    <div class="sec">
-      <p class="q">${zoneName(r.zone)} 최근 30분 제보</p>
-      <div class="progress">${[0, 1, 2].map(i => `<i class="${i < Math.min(3, x.count) ? "on" : ""}"></i>`).join("")}</div>
-      <p class="muted"><b class="num" style="color:var(--ink)">${Math.min(3, x.count)}/3명</b> <span class="src">가상</span>${x.newPerson || x.old ? "" : " · 같은 분의 다른 악취 제보는 1명으로 세요"}</p>
-      ${x.old ? `<p class="muted" style="margin-top:8px">30분보다 전에 맡은 악취라 예보 반영 사람 수에는 넣지 않았어요. 내 냄새 기록과 신고 자료에 남아요.</p>`
-        : x.after > x.before ? `<div class="compare"><div>제보 전<b style="color:${T[x.before]}">${x.before} ${WORD[x.before]}</b></div><span class="muted">→</span><div>제보 반영 후<b style="color:${T[x.after]}">${x.after} ${WORD[x.after]}</b></div></div>
-        <p class="muted">앞으로 3시간 예보를 한 단계 올렸어요. 이 동네에 집을 등록한 주민에게 알림을 보냈어요.</p>`
-        : x.count >= 3 ? `<p class="muted" style="margin-top:8px">이미 예보에 반영된 동네예요. 제보는 예보를 계속 고치는 데 쓰여요.</p>`
-        : `<p class="muted" style="margin-top:8px">${3 - x.count}명 더 제보하면 예보에 반영돼요. 아직 예보는 그대로예요.</p>`}
+    <div class="dcard">
+      <div class="dn-sub"><h3>${head}</h3><span class="vtag">가상</span></div>
+      <div class="dn-bar" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영"><i style="width:${n / 3 * 100}%"></i></div>
+      ${x.newPerson || x.old ? "" : `<p class="muted dn-note">같은 분의 다른 악취 제보는 1명으로 세요.</p>`}
+      ${fc}
+      ${next.length ? `<div class="dn-next"><span class="muted">앞으로</span>${next.map(i => `<span class="nx"><small>${hourOf(i)}시</small><i style="background:${F[lvl(r.zone, i)]}"></i><b>${lvl(r.zone, i)}</b></span>`).join("")}</div>` : ""}
+      <p class="dn-do">${doNow(r.zone, lvNow)}</p>
+      <div class="dn-foot"><span class="muted">30분 안에 서로 다른 3명이 모이면 예보가 자동으로 고쳐져요.</span><span class="ptag">예측</span></div>
     </div>
-    <div class="sec">
-      <p class="q">내 냄새 기록에 저장했어요</p>
-      <p class="muted">냄새가 반복되면 기록을 모아 구청에 낼 신고 자료로 만들 수 있어요. 같은 냄새가 계속 나면 30분 뒤에 다시 제보해 주세요.</p>
-      <button class="text-btn" data-r="mine">내 냄새 기록 보기</button>
-    </div>
-    <div class="sec last"><button class="cta" data-r="back">예보로 돌아가기</button></div>`;
+    <div class="dn-act">
+      <button class="cta" data-r="back">${zn} 예보 보기</button>
+      <button class="sub-btn" data-r="again">다른 냄새 또 제보하기</button>
+      <button class="sub-btn" data-r="mine">내 냄새 기록</button>
+    </div>`;
   el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
   el.querySelector("[data-r=mine]").onclick = () => alert("(시안) 내 냄새 기록으로 이동");
+  // 같은 곳에서 다른 냄새를 이어서 제보한다(위치는 그대로 둔다)
+  el.querySelector("[data-r=again]").onclick = () => {
+    const keep = { where: R.where, x: R.x, y: R.y, zone: R.zone, addr: R.addr };
+    openReport(); Object.assign(R, keep); render(); pin3d();
+  };
 }
 
 function bind() {

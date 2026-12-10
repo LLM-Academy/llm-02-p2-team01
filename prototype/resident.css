@@ -309,12 +309,46 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .where { font-size: 15px; margin: 8px 0 0; }
 .where b { font-weight: 700; }
 .warn { color: var(--t5); }
-.progress { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; margin: 10px 0 6px; }
-.progress i { height: 8px; background: var(--rule); } .progress i.on { background: var(--accent); }
-.compare { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 12px; margin: 12px 0; }
-.compare div { font-size: 14px; color: var(--sub); }
-.compare b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
-.done-h { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; }
+/* 제보 완료: 오른쪽 카드 틀을 걷고 접수 카드 + 예보 반영 카드 + 버튼 줄로 나눈다 */
+.rpform.done { background: none; border: 0; padding: 0; }
+.rpform.done #rp { display: flex; flex-direction: column; gap: 14px; }
+.dcard { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: clamp(14px, 2vh, 20px) clamp(18px, 2vw, 24px); }
+.dn-head { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 1px solid var(--rule); }
+.dn-head h2 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
+.dn-ok { color: var(--accent); display: flex; }
+.dn-at { margin-left: auto; font-size: 13px; }
+.tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+.tile { background: #f1f4f6; border: 1px solid #e3e9ec; border-radius: 8px; padding: 10px 14px; min-width: 0; }
+.tile small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }
+.tile b { font-size: 15px; font-weight: 600; }
+.tile .muted { font-size: 13px; }
+.tile.wide { grid-column: 1 / -1; }
+.tile .memo-t { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
+.dn-note { font-size: 13px; margin-top: 8px; }
+.dn-sub { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+.dn-sub h3 { margin: 0; font-size: 17px; letter-spacing: -.01em; }
+.dn-bar { height: 8px; border-radius: 999px; background: #e3e9ec; margin: 12px 0 4px; overflow: hidden; }
+.dn-bar i { display: block; height: 100%; background: var(--accent); border-radius: inherit; }
+.fcrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #f1f4f6; border: 1px solid #e3e9ec; border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-weight: 600; }
+.lvbadge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 800; white-space: nowrap; }
+.lvchg { display: inline-flex; align-items: center; gap: 6px; }
+.dn-next { display: flex; align-items: center; gap: 14px; margin-top: 10px; font-size: 13px; }
+.dn-next .nx { display: inline-flex; align-items: center; gap: 5px; }
+.dn-next .nx small { color: var(--sub); font-size: 13px; }
+.dn-next .nx i { width: 12px; height: 12px; border-radius: 3px; }
+.dn-next .nx b { font-size: 14px; }
+.dn-do { margin: 10px 0 0; font-size: 15px; font-weight: 600; }
+.dn-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; }
+.ptag { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
+.dn-act { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
+.dn-act .cta { min-height: 50px; padding: 10px 16px; font-size: 17px; }
+.dn-act .sub-btn { min-height: 50px; font-size: 15px; }
+@media (max-height: 760px) {
+  .rpform.done #rp { gap: 10px; }
+  .dn-head { padding-bottom: 8px; } .tiles { gap: 8px; margin-top: 8px; } .tile { padding: 7px 12px; }
+  .fcrow { padding: 9px 14px; margin-top: 10px; } .dn-foot { margin-top: 8px; padding-top: 8px; }
+  .dn-act .cta, .dn-act .sub-btn { min-height: 46px; }
+}
 
 /* 냄새 제보 화면 배치: 왼쪽 평면 지도 카드 + 오른쪽 입력 카드 */
 body[data-view="report"] .body { grid-template-columns: minmax(340px, 1fr) minmax(520px, 1.45fr); gap: 16px; padding: clamp(12px, 2vh, 20px) clamp(16px, 2vw, 28px); }
