@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>숨길 · 우리 동네 냄새 예보 (주민 예보 화면 시안)</title>
+<title>숨길 · 냄새 제보하기 (주민 화면 시안)</title>
 <link rel="icon" href="/brand/character.png">
 <link rel="stylesheet" href="/levels.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="/resident.css">
 </head>
-<body data-view="home">
-<!-- 예보: 로그인한 주민의 메인 화면. 동네별 비교는 compare.html, 동네 상세는 detail.html -->
+<body data-view="report">
+<!-- 냄새 제보: 로그인해야 쓴다. ?dong= 의 동을 골라 둔다. 마치면 /?dong=제보한동(3D 지도)으로 돌아간다 -->
 
 <header class="top">
   <span class="logo">숨길</span>
@@ -25,23 +25,8 @@
 </header>
 
 <main class="body">
-  <section class="left" aria-label="냄새 예보">
-   <div class="pane" id="rp" hidden></div>
-   <div class="pane" id="fc">
-    <div class="sec">
-      <p class="label" id="when"></p>
-      <div class="lvbig" id="lv"></div>
-      <p class="act" id="act"></p>
-      <p class="next" id="next"></p>
-      <p class="muted" id="why"></p>
-    </div>
-    <div class="sec grow">
-      <div class="rowb"><p class="h">시간별 예보 <span class="muted" style="font-weight:400">막대를 누르면 지도도 그 시각으로 바뀌어요</span></p><button class="sub-btn" data-act="now">현재 시각</button></div>
-      <div class="band"><div class="bars" id="bars"></div><div class="axis num" id="axis"></div></div>
-    </div>
-    <div class="sec" id="todoSec"></div>
-    <div class="sec last" id="actSec"></div>
-   </div>
+  <section class="left" aria-label="냄새 제보">
+   <div class="pane" id="rp"></div>
   </section>
 
   <aside class="right">
