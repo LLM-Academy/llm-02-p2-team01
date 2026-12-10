@@ -646,14 +646,13 @@ function renderDone() {
     : x.now ? `${zn} 제보 ${n}/3명 · 이번 제보로 예보에 반영됐어요`
     : x.count >= 3 ? `${zn} 제보 ${n}/3명 · 이미 예보에 반영된 동네예요`
     : `${zn} 제보 ${n}/3명 · ${3 - x.count}명 더 제보하면 예보에 반영돼요`;
+  const act = `<p class="dn-do">${doNow(r.zone, lvNow)}</p>`;  // 경고(단계)에는 할 수 있는 행동 하나를 붙인다
   const fc = x.after > x.before
-    ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span></div>
+    ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span>${act}</div>
        <p class="muted dn-note">앞으로 3시간 예보를 한 단계 올리고, 이 동에 집을 등록한 주민에게 알림을 보냈어요.</p>`
-    : x.now ? `<div class="fcrow"><span>예보가 이미 가장 높은 단계라 그대로예요</span>${lvBadge(lvNow)}</div>
+    : x.now ? `<div class="fcrow"><span>예보가 이미 가장 높은 단계라 그대로예요</span>${lvBadge(lvNow)}${act}</div>
        <p class="muted dn-note">이 동에 집을 등록한 주민에게 알림을 보냈어요.</p>`
-    : `<div class="fcrow"><span>지금 예보 ${x.count >= 3 && !x.old ? "반영 중" : "유지"}</span>${lvBadge(lvNow)}</div>`;
-  // 앞으로 몇 시간 예보: 언제 옅어지는지 보고 행동을 정할 수 있게
-  const next = [1, 2, 3, 4].map(k => S.idx + k).filter(i => i < S.timeline.length);
+    : `<div class="fcrow"><span>지금 예보 ${x.count >= 3 && !x.old ? "반영 중" : "유지"}</span>${lvBadge(lvNow)}${act}</div>`;
   el.innerHTML = `
     <div class="dcard">
       <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent}</span></div>
@@ -671,8 +670,6 @@ function renderDone() {
       <div class="dn-bar" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영"><i style="width:${n / 3 * 100}%"></i></div>
       ${x.newPerson || x.old ? "" : `<p class="muted dn-note">같은 분의 다른 악취 제보는 1명으로 세요.</p>`}
       ${fc}
-      ${next.length ? `<div class="dn-next"><span class="muted">앞으로</span>${next.map(i => `<span class="nx"><small>${hourOf(i)}시</small><i style="background:${F[lvl(r.zone, i)]}"></i><b>${lvl(r.zone, i)}</b></span>`).join("")}</div>` : ""}
-      <p class="dn-do">${doNow(r.zone, lvNow)}</p>
       <div class="dn-foot"><span class="muted">30분 안에 서로 다른 3명이 모이면 예보가 자동으로 고쳐져요.</span><span class="ptag">예측</span></div>
     </div>
     <div class="dn-act">
