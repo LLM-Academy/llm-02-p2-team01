@@ -1,0 +1,195 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>숨길 보완 기획안, 기능 목록과 일정</title>
+<style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;color:#222;font-size:13.5px;line-height:1.5;word-break:keep-all;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+section{width:297mm;height:209.5mm;padding:9mm 12mm 10mm;break-after:page;position:relative;overflow:hidden}
+section:last-child{break-after:auto}
+h1{font-size:26px;margin:0;color:#17324A}h2{font-size:21px;margin:0 0 4px;color:#17324A}
+h3{font-size:14px;margin:0 0 6px;color:#17324A}
+p{margin:0}.sub{color:#555;margin-bottom:8px}
+footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-content:space-between;color:#777;font-size:9.5px}
+.b{display:inline-block;border-radius:10px;padding:0 7px;font-size:10px;font-weight:700;white-space:nowrap}
+.ok{background:#2E7D4F;color:#fff}.go{background:#2F6FA3;color:#fff}.q{background:#F3C969;color:#5a3d00}.ai{background:#C4532D;color:#fff}
+.grid{display:grid;gap:10px}.g4{grid-template-columns:repeat(4,1fr)}.g3{grid-template-columns:repeat(3,1fr)}.g5{grid-template-columns:repeat(5,1fr)}
+.card{border:1.5px solid #cfd9e2;border-radius:10px;padding:10px 12px;background:#fff}
+.card .t{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:#17324A;font-size:14.5px;margin-bottom:5px}
+.was{color:#888;font-size:12px}.was:before{content:"전  ";font-weight:700}
+.now{font-weight:700;font-size:13.5px;margin:2px 0 4px}.now:before{content:"→ ";color:#C4532D}
+.why{font-size:12px;color:#444;border-top:1px dashed #cfd9e2;padding-top:4px}
+.lead{background:#17324A;color:#fff;border-radius:10px;padding:10px 16px;font-size:14.5px;margin:8px 0 10px}
+.q1{font-size:12px;color:#666;font-style:italic;margin-bottom:3px}
+.stat{border-radius:10px;background:#F4F6F8;padding:12px 14px}
+.stat .n{font-size:30px;font-weight:800;color:#C4532D;line-height:1.1}
+.stat .l{font-size:13px;font-weight:700;color:#17324A}.stat .s{font-size:11.5px;color:#555;margin-top:2px}
+.check{list-style:none;padding:0;margin:0}.check li{padding:6px 0 6px 22px;position:relative;border-bottom:1px solid #eef2f5}
+.check li:before{content:"✔";position:absolute;left:3px;color:#2E7D4F;font-weight:800}
+.check.no li:before{content:"…";color:#C4532D}
+.feat{border-left:5px solid #17324A;border-radius:6px;background:#F4F6F8;padding:7px 11px;margin-bottom:7px}
+.feat b{color:#17324A}.p2{border-color:#2F6FA3}.p3{border-color:#9AB3C8}
+.ext{border:1.5px dashed #9AB3C8;border-radius:8px;padding:7px 11px;margin-bottom:7px;background:#fff}
+.pill{display:inline-block;background:#fff;border:1px solid #cfd9e2;border-radius:12px;padding:1px 9px;margin:2px 3px 2px 0;font-size:11px}
+.person{border-radius:10px;border-top:6px solid #17324A;background:#F4F6F8;padding:8px 10px}
+.person .nm{font-size:18px;font-weight:800;color:#17324A}.person .rl{font-size:12.5px;color:#C4532D;font-weight:700;margin-bottom:4px}
+.person ul{margin:0;padding-left:16px;font-size:13px;line-height:1.6}
+.tl{display:grid;grid-template-columns:repeat(9,1fr);gap:6px;margin-top:6px;position:relative}
+.tl:before{content:"";position:absolute;left:4%;right:4%;top:11px;height:3px;background:#cfd9e2}
+.st{position:relative;text-align:center}
+.dot{width:22px;height:22px;border-radius:50%;margin:0 auto 4px;background:#fff;border:3px solid #9AB3C8;position:relative}
+.st.done .dot{background:#2E7D4F;border-color:#2E7D4F}.st.cur .dot{background:#2F6FA3;border-color:#2F6FA3}
+.st .d{font-weight:800;color:#17324A;font-size:14px}.st .k{font-size:12.5px;font-weight:700;color:#C4532D;margin-bottom:3px}
+.st .w{text-align:left;font-size:12px;background:#F4F6F8;border-radius:8px;padding:5px 6px;line-height:1.4}
+.st.fin .w{background:#17324A;color:#fff}
+</style></head><body>
+
+<!-- 1 -->
+<section>
+<h1>숨길 — 보완 기획안, 기능 목록과 일정</h1>
+<p class="sub">데이터1팀 (llm-02-p2-team01) · 2026.12.10 · 기획안 v2(12/8) 이후 바뀐 점</p>
+<div class="lead"><b>서비스 한 문장</b> — 바람 예보로 오늘 밤부터 내일 아침까지 동네별 악취 가능성을 미리 알려 주고, 가족에 맞춰 창문·환기·외출 시간을 안내해요. 주민 제보는 예측을 고치는 데 쓰고, 구청은 보기만 해요.</div>
+<h2>1. 바꾼 부분과 이유</h2>
+<p class="sub"><span class="b ok">반영</span> 이미 고침 &nbsp; <span class="b go">진행</span> 일정에 들어감 &nbsp; <span class="b q">안건</span> 근거를 모았고 팀 회의에서 결정</p>
+<div class="grid g4">
+<div class="card"><div class="t">문제 정의 <span class="b q">안건</span></div><div class="was">민원 폭증, 체감 못 함</div><div class="now">줄었지만 남았고, 언제 올지 모른다</div><div class="why">'악취' 민원 9,876건(2023) → 886건(2025), 배출총량 −72%</div></div>
+<div class="card"><div class="t">중심 지역 <span class="b q">안건</span></div><div class="was">서구 전체</div><div class="now">비산·평리·이현·상리 + 노원동3가</div><div class="why">측정·주민 글·모델 결과가 모두 이 동네를 가리킴</div></div>
+<div class="card"><div class="t">알림 시간 <span class="b go">진행</span></div><div class="was">정하지 않음</div><div class="now">저녁~새벽을 기본으로</div><div class="why">시간대를 말한 주민 글 16건 중 13건(81%)이 저녁~새벽</div></div>
+<div class="card"><div class="t">위험 단계 <span class="b q">안건</span></div><div class="was">1~5단계, "짙음"</div><div class="now">행동 기준 0~4, "심할 수 있어요"</div><div class="why">지금 1단계는 0단계와 주민 행동이 같음. 모델은 세기가 아닌 가능성을 계산</div></div>
+<div class="card"><div class="t">제보 냄새 종류 <span class="b go">진행</span></div><div class="was">다림질 / 분뇨 / 모름</div><div class="now">공단·다림질 / 탄내 / 가스 / 하수구·분뇨 / 화학약품 / 모름</div><div class="why">주민 글 55건에 실제로 나온 냄새로 맞춤</div></div>
+<div class="card"><div class="t">배출 세기 <span class="b q">안건</span></div><div class="was">팀 가정값</div><div class="now">측정값 비율로 다시 나눈 값</div><div class="why">처리 시설 부지경계선 복합악취 측정값(2015~2019)을 찾음</div></div>
+<div class="card"><div class="t">법 기준 <span class="b ok">반영</span></div><div class="was">언급 없음</div><div class="now">"참고선보다 높아요"까지만</div><div class="why">법 기준은 사업장 경계·배출구 측정값이라 초과를 판정할 수 없음</div></div>
+<div class="card"><div class="t">서비스 위치 <span class="b ok">반영</span></div><div class="was">악취 예측 서비스</div><div class="now">기존 측정·모델링을 주민 행동 안내로</div><div class="why">서구는 담당자용 악취 모델링을 1억 8천만 원에 이미 구축함</div></div>
+<div class="card"><div class="t">바람 자료 <span class="b ok">반영</span></div><div class="was">143번 대구, 과거 바람 재생</div><div class="now">846번 대구서구 + 현재 바람·단기예보</div><div class="why">산단에서 더 가까운 관측소. 3D에 실제 현재 바람 연결</div></div>
+<div class="card"><div class="t">회원가입 <span class="b ok">반영</span></div><div class="was">정하지 않음</div><div class="now">카카오 로그인, 집은 동·좌표만 저장</div><div class="why">주소 글자를 남기지 않아 개인정보를 최소로</div></div>
+<div class="card"><div class="t">배포 <span class="b ok">반영</span></div><div class="was">12/14 이후 시작</div><div class="now">12/9부터 상시 배포 + 배포 버튼</div><div class="why">중간 발표 전에 휴대폰으로 확인하고 문제를 미리 찾기 위해</div></div>
+<div class="card" style="background:#F4F6F8"><div class="t">그대로 둔 것</div><div style="font-size:11px">미래 예측 중심, AI 에이전트 3개, 제보 30분·3명 규칙, 구청 화면은 보기 전용, 무료 서버·API</div></div>
+</div>
+<footer><span>출처: 2024 악취실태조사, research/1208~1210 조사 노트, 이명숙 외(2021)</span><span>1 / 5</span></footer>
+</section>
+
+<!-- 2 -->
+<section>
+<h2>2. 12/8(월) 멘토링 의견 반영</h2>
+<p class="sub">위는 멘토 의견, 아래는 지금 바뀐 것이에요.</p>
+<div class="grid g4">
+<div class="card"><div class="t">고객 <span class="b ok">반영</span></div><div class="q1">"주민인지 구청인지 먼저 정하기"</div>주민 예보 중심. 주민은 무료로 예보·시간표·제보, 구청은 보기 전용 대시보드와 자동 리포트</div>
+<div class="card"><div class="t">구청이 돈을 낼 이유 <span class="b go">진행</span></div><div class="q1">"비용을 내고 쓸 이유를 명확히"</div>서구가 이미 쓰는 예산 조사: 대기정보시스템 8,400만 원(2026), 악취 모델링 1억 8천만 원. 업무 과정은 구청에 문의함</div>
+<div class="card"><div class="t">주민 수요 <span class="b go">진행</span></div><div class="q1">"수요 증거를 앞에"</div>주민 글 55건: "어디서 나죠?" 22%, 창문 못 엶 15%. 맘카페 월별 20건. 인터뷰는 아직</div>
+<div class="card"><div class="t">기존 방식과 차이 <span class="b ok">반영</span></div><div class="q1">"측정은 이미 한다"</div>기존은 <b>냄새가 난 뒤, 공무원에게</b>. 숨길은 <b>냄새가 오기 전, 주민에게</b></div>
+<div class="card"><div class="t">왜 AI인가 <span class="b go">진행</span></div><div class="q1">"3D가 왜 AI 서비스인지"</div>악취 예측은 <b>학습시킨 예측 모델</b>이 하고, 생활 코치·리포트는 LLM이 맡음. 시연 화면에 에이전트가 한 일을 표시</div>
+<div class="card"><div class="t">원인 찾기·익산 <span class="b ok">반영</span></div><div class="q1">"어디를, 언제, 왜 점검할지"</div>익산은 신고 뒤 역추적이고 예보는 없음. 덴버는 제보·풍향으로 배출원 일치 76~88%. 의심 구역은 구청 화면에만</div>
+<div class="card"><div class="t">논문 <span class="b ok">반영</span></div><div class="q1">"원인 찾는 논문 찾기"</div>12편 요약. 서대구산단 주변 감지 1.0%, 염색산단 54.2% → 산단별 세기를 다르게</div>
+<div class="card"><div class="t">화면 나누기 <span class="b ok">반영</span></div><div class="q1">"주민·관리자 화면 구분, 연결감"</div>화면 하나에 파일 하나(login·home·admin). 같은 예측 자료를 써서 함께 바뀜</div>
+<div class="card"><div class="t">지금과 미래 <span class="b go">진행</span></div><div class="q1">"기상청 날씨 화면처럼"</div>현재 바람·단기예보 연결 완료. 화면에서 나누는 작업은 12/11</div>
+<div class="card"><div class="t">알림 <span class="b go">진행</span></div><div class="q1">"비나 바람에 따른 알림"</div>위험도가 기준을 넘으면 알림, 기본 저녁~새벽. 12/14 구현</div>
+<div class="card"><div class="t">제보와 예측 비교 <span class="b go">진행</span></div><div class="q1">"제보를 확산 지도에 합치기"</div>제보 중복 규칙을 DB에 넣고 실제 DB에서 시험 통과. 반영 계산은 12/14</div>
+<div class="card"><div class="t">표현 <span class="b ok">반영</span></div><div class="q1">"제보받는 만큼 악취가 사라진다"</div>쓰지 않음. 대표 문구는 "냄새가 오기 전에 먼저 알려 줘요"</div>
+</div>
+<h3 style="margin-top:10px">멘토링 때 잘못 답한 것 바로잡기</h3>
+<div class="grid g3">
+<div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">3D 바람은 오늘 실측 값</div><div class="now">당시는 11/11 과거 바람. 지금은 현재 바람 연결</div></div>
+<div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">3D 확산이 곧 AI 예측</div><div class="now">3D 확산은 계산식. AI 예측은 학습 모델로 따로 만듦</div></div>
+<div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">배출량·조업시간 자료 있음</div><div class="now">가정값. 근거 있는 곳만 다시 나눔</div></div>
+</div>
+<footer><span>출처: docs/mentoring/1208_mentoring_note.md, research/1208~1210 조사 노트</span><span>2 / 5</span></footer>
+</section>
+
+<!-- 3 -->
+<section>
+<h2>3. 12/8 이후 더 발전한 부분</h2>
+<p class="sub">근거를 숫자로 채웠고, 서비스의 뼈대를 실제로 만들어 배포했어요.</p>
+<h3>근거 조사에서 찾은 숫자</h3>
+<div class="grid g4">
+<div class="stat"><div class="n">−91%</div><div class="l">'악취' 민원</div><div class="s">9,876건(2023) → 886건(2025). 그래도 2026년 580건 → 문제 정의</div></div>
+<div class="stat"><div class="n">81%</div><div class="l">저녁~새벽</div><div class="s">시간대를 말한 주민 글 16건 중 13건 → 알림 기본 시간</div></div>
+<div class="stat"><div class="n">22%</div><div class="l">"어디서 나죠?"</div><div class="s">주민 글 55건 중 12건이 원인·시간을 모름 → 예보 필요</div></div>
+<div class="stat"><div class="n">1억 8천만 원</div><div class="l">서구 악취 모델링</div><div class="s">담당자용으로 이미 구축, 주민 화면 없음 → 서비스 위치</div></div>
+<div class="stat"><div class="n">69.6%</div><div class="l">피츠버그 예측 정확도</div><div class="s">주민 제보 기반 연구 → 시연 목표 60%의 기준</div></div>
+<div class="stat"><div class="n">76~88%</div><div class="l">덴버 풍향 일치</div><div class="s">제보 구역과 배출원 방향 → 의심 구역 계산 근거</div></div>
+<div class="stat"><div class="n">54.2% : 1.0%</div><div class="l">산단별 감지 비율</div><div class="s">염색산단 주변 : 서대구산단 주변 → 배출 세기</div></div>
+<div class="stat"><div class="n">16.1배</div><div class="l">상리 처리시설 경계</div><div class="s">부지경계선 복합악취 → 처리 시설 세기 재분배</div></div>
+</div>
+<div class="grid" style="grid-template-columns:1.3fr 1fr;margin-top:12px;gap:14px">
+<div><h3>만든 것</h3>
+<ul class="check">
+<li><b>확산 모델</b> — 공장 155곳, 산단·하천 경계, 846번 대구서구 바람</li>
+<li><b>3D 지도</b> — 서구 건물 위에 위험도 격자, 현재 바람 연결</li>
+<li><b>서버·배포</b> — FastAPI, soomgil-daegu.vercel.app, dev→main 배포 버튼</li>
+<li><b>DB</b> — 표 7개(동네·회원·제보·바람·예측·설명·리포트), 제보 중복 규칙 시험 통과</li>
+<li><b>로그인</b> — 카카오 로그인 → 집 주소 → 동·좌표만 저장 → 메인 화면</li>
+<li><b>테스트</b> — 계산·서버·주소 저장 테스트 66개 통과</li>
+</ul></div>
+<div><h3>아직 없는 것</h3>
+<ul class="check no">
+<li>학습 예측 모델 — 학습 정답(시간별 센서값·민원) 확보 중</li><li>생활 코치·리포트 에이전트 (LLM 종류 미정)</li>
+<li>제보 API와 제보 반영 계산</li>
+<li>알림, 구청 대시보드</li>
+<li>민원 원자료 — 정보공개청구 대기. 못 받으면 가상 제보에 "가상" 표시</li>
+</ul></div>
+</div>
+<footer><span>출처: research/1208~1210 노트, Hsu 외(Atmosphere 2024), Eltarkawe &amp; Miller(IJERPH 2019), 이명숙 외(2021)</span><span>3 / 5</span></footer>
+</section>
+
+<!-- 4 -->
+<section>
+<h2>4. 기능 목록 — 10일 안에 만들 것과 확장 계획</h2>
+<p class="sub">12/8 ~ 12/18. 시간이 부족하면 <b>예보 → 시간표 → 3D</b> 순서를 지켜요. <span class="b ai">AI</span>만 AI 에이전트이고 나머지는 일반 코드예요.</p>
+<div class="grid" style="grid-template-columns:1.15fr 1fr;gap:16px">
+<div>
+<h3>핵심 기능 (12/18까지)</h3>
+<p style="font-size:11px;color:#17324A;font-weight:700;margin:2px 0 4px">우선순위 1 — 반드시</p>
+<div class="feat"><span class="b ai">AI</span> <b>악취 예측</b> — <b>학습시킨 예측 모델</b>로 동네별·시간대별 위험도를 예측하고, 제보와 다르면 이유를 설명</div>
+<div class="feat"><span class="b ai">AI</span> <b>생활 코치</b> — "6살 천식 아이, 내일 8시 등원"을 이해해 창문·환기·외출 시간표</div>
+<div class="feat"><b>제보 반영</b> — 위치 → 냄새 → 세기. 같은 동 30분 안에 서로 다른 3명이면 위험도를 고침</div>
+<div class="feat"><b>주민 화면</b> — 로그인 없이 예보, 현재·미래 구분, 동 상세. 로그인하면 우리 집부터</div>
+<div class="feat"><b>3D 지도</b> — 예측 결과와 제보 구역 표시, 지금 수준에서 멈춤</div>
+<div class="feat"><b>로그인·집 주소</b> — 카카오 로그인, 동·좌표만 저장 <span class="b ok">완료</span></div>
+<p style="font-size:11px;color:#2F6FA3;font-weight:700;margin:8px 0 4px">우선순위 2·3</p>
+<div class="feat p2"><b>구청 화면</b> — 보기 전용 현재·미래 대시보드, 예측과 제보 비교</div>
+<div class="feat p2"><b>알림</b> · <b>의심 구역</b>(구청 화면에만)</div>
+<div class="feat p3"><span class="b ai">AI</span> <b>리포트</b> — 주간 자동 + "리포트 작성" 버튼. 늦으면 화면 시안으로</div>
+</div>
+<div>
+<h3>확장 계획 (시연 뒤)</h3>
+<div class="ext"><b>신고 자료 만들기</b> — 내 제보 기록으로 신고용 참고자료. 시간이 되면 12/16</div>
+<div class="ext"><b>카카오톡 알림</b> — 웹 알림 먼저, 동의 항목은 넣어 둠</div>
+<div class="ext"><b>실측으로 단계 맞추기</b> — 센서 자료가 쌓이면 단계 선을 다시 그음</div>
+<div class="ext"><b>예측 모델 재학습</b> — 민원 원자료·센서값이 쌓이면 다시 학습</div>
+<div class="ext"><b>건물 사이 정밀 바람</b> — 무료 서버로는 무거움</div>
+<div class="ext"><b>원인 냄새 구별</b> — 지금은 후보만 좁힘, 확정은 측정 장비 필요</div>
+<div class="ext"><b>고령 주민 채널</b> — 통장 대리 제보, 문자·전화</div>
+<div class="ext"><b>다른 지역 확장</b> — 악취관리지역 54곳(팀 사전 조사)</div>
+<h3 style="margin-top:10px">만들지 않는 것</h3>
+<span class="pill">신고 대행</span><span class="pill">구청 승인·점검 등록</span><span class="pill">주민용 리포트</span><span class="pill">건강 진단·치료 조언</span><span class="pill">주민 화면의 사업장 이름</span>
+</div>
+</div>
+<footer><span>출처: README 주요 기능, AGENTS.md 서비스 규칙, 멘토링 노트 "남길 것과 미룰 것"</span><span>4 / 5</span></footer>
+</section>
+
+<!-- 5 -->
+<section>
+<h2>5. 팀원별 담당과 단계별 제작 일정</h2>
+<div class="grid g5" style="margin-top:6px">
+<div class="person"><div class="nm">이하영</div><div class="rl">백엔드 &amp; AI · 조장</div><ul><li>API·DB·배포</li><li>학습 예측 모델, AI 에이전트 3개</li><li>제보 반영·의심 구역 계산</li><li>알림 API, 레포 관리</li></ul></div>
+<div class="person"><div class="nm">이성이</div><div class="rl">프론트</div><ul><li>주민 화면: 예보·시간표·제보</li><li>현재/미래 구분, 알림</li><li>구청 대시보드</li><li>화면 연결, UI/UX</li></ul></div>
+<div class="person"><div class="nm">이찬영</div><div class="rl">프론트 · 3D</div><ul><li>3D 지도</li><li>확산 범위를 서구 전체로</li><li>동별 구역 표시</li><li>산단·처리 시설 위치</li></ul></div>
+<div class="person"><div class="nm">윤가언</div><div class="rl">PM</div><ul><li>일정·기능 목록·기획안</li><li>근거 조사, BM</li><li>사용자 확인 질문지</li><li>발표 장표</li></ul></div>
+<div class="person"><div class="nm">이건협</div><div class="rl">QA</div><ul><li>적중률 계산 방법</li><li>구청 문의</li><li>"예측"·"가상"·개인정보 점검</li><li>시연 시나리오 검증</li></ul></div>
+</div>
+<h3 style="margin-top:14px">단계별 제작 일정</h3>
+<div class="tl">
+<div class="st done"><div class="dot"></div><div class="d">12/7~8</div><div class="k">기획</div><div class="w">주제 확정, 기획안 v2, 데이터 요청, 확산 모델·3D 시제품, 멘토링</div></div>
+<div class="st done"><div class="dot"></div><div class="d">12/9</div><div class="k">설계</div><div class="w">화면 흐름, DB 표 7개, 배포 연결, 에이전트 흐름, 근거 조사</div></div>
+<div class="st cur"><div class="dot"></div><div class="d">12/10</div><div class="k">핵심 구현</div><div class="w">로그인·집 주소 ✔, 현재 바람 ✔, 예측 모델 학습, 코치 에이전트, 예보·시간표 화면</div></div>
+<div class="st"><div class="dot"></div><div class="d">12/11</div><div class="k">MVP 시연</div><div class="w">제보 화면·API, 현재/미래 구분, 문장 → 예보 → 시간표</div></div>
+<div class="st"><div class="dot"></div><div class="d">12/14</div><div class="k">중간 발표</div><div class="w">제보 반영, 의심 구역, 알림, 리포트 에이전트, 구청 대시보드</div></div>
+<div class="st"><div class="dot"></div><div class="d">12/15</div><div class="k">사용자 확인</div><div class="w">5명 이상 사용, 사용 의향 목표 평균 4점/5점</div></div>
+<div class="st"><div class="dot"></div><div class="d">12/16</div><div class="k">보완</div><div class="w">피드백·오류 수정, 적중률과 반영 시간(목표 1분) 측정</div></div>
+<div class="st"><div class="dot"></div><div class="d">12/17</div><div class="k">제출</div><div class="w">시연 영상, 설계도, README, 장표, 기획안 최종본</div></div>
+<div class="st fin"><div class="dot" style="border-color:#C4532D;background:#C4532D"></div><div class="d">12/18</div><div class="k">최종 발표</div><div class="w">발표·시연 20분 + 질의응답 10분</div></div>
+</div>
+<p style="margin-top:12px;font-size:11px"><span class="b ok">완료</span> &nbsp;<span class="b go">오늘</span> &nbsp;시간이 부족하면 예보 → 시간표 → 3D 순서를 지키고, 리포트는 화면 시안으로 대신해요.</p>
+<footer><span>출처: GitHub 이슈 #28 "숨길 일정체크 (12/7~12/18)"</span><span>5 / 5</span></footer>
+</section>
+
+</body></html>

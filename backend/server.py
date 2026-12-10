@@ -7,21 +7,24 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Response
+from fastapi.staticfiles import StaticFiles
 
 from backend.db import get_db
+from backend.officers import router as officers
+from backend.residents import router as residents
 from scripts import live_server as wind
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="숨길")
+app.include_router(residents)
+app.include_router(officers)
 
 
 @app.get("/wind.json")
 def wind_json(response: Response):
-    now = datetime.now(wind.KST)
-    with wind._lock:
-        data = wind.build(now, wind.cached("현재 바람", wind.fetch_now, now), wind.cached("예보", wind.fetch_fcst, now))
+    data = wind.latest(datetime.now(wind.KST))  # 실측과 예보를 동시에 받는다
     # 서버가 여러 개 떠도 기상청을 자주 부르지 않게 Vercel이 1분 동안 같은 답을 준다
     response.headers["Cache-Control"] = "public, max-age=0, s-maxage=60"
     return data
@@ -32,4 +35,5 @@ def zones():
     return get_db().table("zones").select("id, name, gu").order("id").execute().data
 
 
+app.mount("/brand", StaticFiles(directory=ROOT / "brand"))  # 로고·캐릭터는 brand/ 한 곳에만 둔다
 app.frontend("/", directory=ROOT / "prototype")

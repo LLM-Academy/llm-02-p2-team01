@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>숨길 DB 설계서 (ERD)</title>
+<style>
+  @page { size: A4 landscape; margin: 12mm; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font-family: "Malgun Gothic", "Noto Sans KR", sans-serif; color: #1f2328; font-size: 10.5pt; line-height: 1.45; }
+  .page { page-break-after: always; }
+  .page:last-child { page-break-after: auto; }
+  h1 { font-size: 17pt; margin: 0 0 2px; }
+  h2 { font-size: 12.5pt; margin: 12px 0 6px; border-left: 4px solid #2f6f8f; padding-left: 8px; }
+  .sub { color: #5b636e; margin: 0 0 8px; font-size: 9.5pt; }
+  table { border-collapse: collapse; width: 100%; font-size: 9pt; }
+  th, td { border: 1px solid #d8d4cc; padding: 3px 6px; text-align: left; vertical-align: top; }
+  th { background: #eef3f6; }
+  code { font-family: Consolas, monospace; font-size: 8.8pt; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 16px; }
+  .note { color: #5b636e; font-size: 8.8pt; }
+  .tag { display: inline-block; padding: 0 5px; border-radius: 4px; font-size: 8pt; background: #eef3f6; color: #2f6f8f; }
+  .warn { background: #fbefe9; color: #a2461d; }
+  svg text { font-family: "Malgun Gothic", sans-serif; }
+</style>
+</head>
+<body>
+
+<section class="page">
+  <h1>숨길 DB 설계서 (ERD)</h1>
+  <p class="sub">Supabase (PostgreSQL) · 마이그레이션 <code>supabase/migrations/</code> 2개 파일 기준 · 2026.12.10 · 데이터1팀 백엔드</p>
+
+  <svg viewBox="0 0 1090 560" width="100%" style="max-height:150mm">
+    <defs>
+      <style>
+        .box { fill: #fff; stroke: #9aa5ad; stroke-width: 1.2; }
+        .head { fill: #2f6f8f; }
+        .headsys { fill: #7a8590; }
+        .ht { fill: #fff; font-size: 14px; font-weight: 700; }
+        .hs { fill: #dbe9f2; font-size: 11px; }
+        .c { font-family: Consolas, monospace; font-size: 12px; fill: #1f2328; }
+        .d { font-size: 11px; fill: #5b636e; }
+        .k { font-size: 10px; font-weight: 700; fill: #a2461d; }
+        .ln { stroke: #2f6f8f; stroke-width: 1.6; fill: none; }
+        .card { font-size: 11px; fill: #2f6f8f; font-weight: 700; }
+        .sep { stroke: #eceae5; }
+      </style>
+    </defs>
+
+    <!-- 관계선 (상자 뒤에 그린다) -->
+    <path class="ln" d="M260,71 H290"/>                    <text class="card" x="262" y="64">1</text><text class="card" x="280" y="64">1</text>
+    <path class="ln" d="M540,71 H560"/>                    <text class="card" x="542" y="64">1</text><text class="card" x="550" y="88">N</text>
+    <path class="ln" d="M410,214 V330"/>                   <text class="card" x="416" y="232">N</text><text class="card" x="416" y="324">1</text>
+    <text class="d" x="350" y="280">집 동</text>
+    <path class="ln" d="M620,236 V272 H490 V330"/>         <text class="card" x="626" y="252">N</text><text class="card" x="496" y="324">1</text>
+    <text class="d" x="520" y="266">제보한 동</text>
+    <path class="ln" d="M260,371 H290"/>                   <text class="card" x="262" y="364">1</text><text class="card" x="280" y="364">1</text>
+    <path class="ln" d="M560,371 H540"/>                   <text class="card" x="546" y="364">N</text><text class="card" x="530" y="390">1</text>
+
+    <!-- auth.users -->
+    <rect class="box" x="20" y="30" width="240" height="126" rx="6"/>
+    <rect class="headsys" x="20" y="30" width="240" height="30" rx="6"/>
+    <text class="ht" x="30" y="50">auth.users</text><text class="hs" x="122" y="50">Supabase 로그인 (자동)</text>
+    <text class="k" x="28" y="75">PK</text><text class="c" x="50" y="75">id</text><text class="d" x="110" y="75">회원 번호(uuid)</text>
+    <text class="c" x="50" y="97">provider</text><text class="d" x="125" y="97">kakao</text>
+    <text class="c" x="50" y="119">email</text><text class="d" x="110" y="119">카카오 이메일</text>
+    <text class="c" x="50" y="141">metadata</text><text class="d" x="122" y="141">닉네임, 프로필 사진</text>
+
+    <path class="ln" d="M260,206 H290"/>                   <text class="card" x="264" y="200">1</text><text class="card" x="280" y="200">1</text>
+
+    <!-- officers -->
+    <rect class="box" x="20" y="172" width="240" height="140" rx="6"/>
+    <rect class="head" x="20" y="172" width="240" height="30" rx="6"/>
+    <text class="ht" x="30" y="192">officers</text><text class="hs" x="100" y="192">구청 담당자 명단</text>
+    <text class="k" x="26" y="217">PK FK</text><text class="c" x="66" y="217">id</text><text class="d" x="110" y="217">profiles.id</text>
+    <text class="c" x="66" y="239">login_id</text><text class="d" x="140" y="239">로그인 아이디</text>
+    <text class="c" x="66" y="261">name, department</text><text class="d" x="190" y="261">이름, 부서</text>
+    <text class="c" x="66" y="283">active</text><text class="d" x="130" y="283">사용 / 중지</text>
+    <text class="c" x="66" y="305">created_at</text><text class="d" x="150" y="305">만든 시각</text>
+
+    <!-- profiles -->
+    <rect class="box" x="290" y="30" width="250" height="184" rx="6"/>
+    <rect class="head" x="290" y="30" width="250" height="30" rx="6"/>
+    <text class="ht" x="300" y="50">profiles</text><text class="hs" x="372" y="50">회원 · 우리 집</text>
+    <text class="k" x="296" y="75">PK FK</text><text class="c" x="336" y="75">id</text><text class="d" x="400" y="75">auth.users.id</text>
+    <text class="c" x="336" y="97">role</text><text class="d" x="400" y="97">resident / officer</text>
+    <text class="k" x="306" y="119">FK</text><text class="c" x="336" y="119">home_zone_id</text><text class="d" x="430" y="119">집 동(빈칸 가능)</text>
+    <text class="c" x="336" y="141">home_lat</text><text class="d" x="416" y="141">위도, 약 100m</text>
+    <text class="c" x="336" y="163">home_lon</text><text class="d" x="416" y="163">경도, 약 100m</text>
+    <text class="c" x="336" y="185">household_key</text><text class="d" x="452" y="185">같은 집 암호값</text>
+    <text class="c" x="336" y="207">created_at</text><text class="d" x="430" y="207">가입 시각</text>
+
+    <!-- reports -->
+    <rect class="box" x="560" y="30" width="250" height="206" rx="6"/>
+    <rect class="head" x="560" y="30" width="250" height="30" rx="6"/>
+    <text class="ht" x="570" y="50">reports</text><text class="hs" x="632" y="50">주민 냄새 제보</text>
+    <text class="k" x="566" y="75">PK</text><text class="c" x="606" y="75">id</text><text class="d" x="660" y="75">제보 번호</text>
+    <text class="k" x="566" y="97">FK</text><text class="c" x="606" y="97">user_id</text><text class="d" x="680" y="97">제보한 회원</text>
+    <text class="k" x="566" y="119">FK</text><text class="c" x="606" y="119">zone_id</text><text class="d" x="680" y="119">동 (좌표 없음)</text>
+    <text class="c" x="606" y="141">smell</text><text class="d" x="660" y="141">냄새 종류 6가지</text>
+    <text class="c" x="606" y="163">strength</text><text class="d" x="680" y="163">세기 1~3</text>
+    <text class="c" x="606" y="185">is_virtual</text><text class="d" x="696" y="185">가상 제보 여부</text>
+    <text class="c" x="606" y="207">created_at</text><text class="d" x="696" y="207">제보 시각</text>
+    <text class="c" x="606" y="229">updated_at</text><text class="d" x="696" y="229">세기 고친 시각</text>
+
+    <!-- explanations -->
+    <rect class="box" x="20" y="330" width="240" height="140" rx="6"/>
+    <rect class="head" x="20" y="330" width="240" height="30" rx="6"/>
+    <text class="ht" x="30" y="350">explanations</text><text class="hs" x="132" y="350">AI 예보 설명</text>
+    <text class="k" x="26" y="375">PK FK</text><text class="c" x="66" y="375">zone_id</text><text class="d" x="140" y="375">동마다 1개</text>
+    <text class="c" x="66" y="397">reason</text><text class="d" x="140" y="397">왜 위험한지</text>
+    <text class="c" x="66" y="419">action</text><text class="d" x="140" y="419">할 수 있는 행동</text>
+    <text class="c" x="66" y="441">why_changed</text><text class="d" x="164" y="441">바뀐 이유</text>
+    <text class="c" x="66" y="463">created_at</text><text class="d" x="164" y="463">쓴 시각</text>
+
+    <!-- zones -->
+    <rect class="box" x="290" y="330" width="250" height="96" rx="6"/>
+    <rect class="head" x="290" y="330" width="250" height="30" rx="6"/>
+    <text class="ht" x="300" y="350">zones</text><text class="hs" x="352" y="350">동네 21곳 (서구 9, 북구 12)</text>
+    <text class="k" x="306" y="375">PK</text><text class="c" x="336" y="375">id</text><text class="d" x="380" y="375">법정동 코드 8자리</text>
+    <text class="c" x="336" y="397">name</text><text class="d" x="380" y="397">비산동</text>
+    <text class="c" x="336" y="419">gu</text><text class="d" x="380" y="419">서구 / 북구</text>
+
+    <!-- forecasts -->
+    <rect class="box" x="560" y="300" width="250" height="228" rx="6"/>
+    <rect class="head" x="560" y="300" width="250" height="30" rx="6"/>
+    <text class="ht" x="570" y="320">forecasts</text><text class="hs" x="648" y="320">동네별 시간대 예보</text>
+    <text class="k" x="566" y="345">PK FK</text><text class="c" x="606" y="345">zone_id</text><text class="d" x="680" y="345">동</text>
+    <text class="k" x="566" y="367">PK</text><text class="c" x="606" y="367">target_at</text><text class="d" x="690" y="367">예보 대상 시각</text>
+    <text class="k" x="566" y="389">PK</text><text class="c" x="606" y="389">issued_at</text><text class="d" x="690" y="389">예보 만든 시각</text>
+    <text class="c" x="606" y="411">base_risk</text><text class="d" x="690" y="411">계산한 위험도 1~5</text>
+    <text class="c" x="606" y="433">risk</text><text class="d" x="690" y="433">화면 위험도 1~5</text>
+    <text class="c" x="606" y="455">adjusted_at</text><text class="d" x="700" y="455">제보 반영 시각</text>
+    <text class="c" x="606" y="477">wind_dir</text><text class="d" x="690" y="477">풍향(도)</text>
+    <text class="c" x="606" y="499">wind_speed</text><text class="d" x="700" y="499">풍속(m/s)</text>
+    <text class="c" x="606" y="521">is_virtual</text><text class="d" x="700" y="521">가상 여부</text>
+
+    <!-- wind_observations -->
+    <rect class="box" x="830" y="30" width="240" height="118" rx="6"/>
+    <rect class="head" x="830" y="30" width="240" height="30" rx="6"/>
+    <text class="ht" x="840" y="50">wind_observations</text><text class="hs" x="990" y="50">바람 관측</text>
+    <text class="k" x="836" y="75">PK</text><text class="c" x="866" y="75">station_id</text><text class="d" x="956" y="75">관측소(846)</text>
+    <text class="k" x="836" y="97">PK</text><text class="c" x="866" y="97">observed_at</text><text class="d" x="966" y="97">관측 시각</text>
+    <text class="c" x="866" y="119">wind_dir</text><text class="d" x="956" y="119">풍향(도)</text>
+    <text class="c" x="866" y="141">wind_speed</text><text class="d" x="956" y="141">풍속(m/s)</text>
+
+    <!-- district_reports -->
+    <rect class="box" x="830" y="180" width="240" height="206" rx="6"/>
+    <rect class="head" x="830" y="180" width="240" height="30" rx="6"/>
+    <text class="ht" x="840" y="200">district_reports</text><text class="hs" x="978" y="200">구청 리포트</text>
+    <text class="k" x="836" y="225">PK</text><text class="c" x="866" y="225">id</text><text class="d" x="926" y="225">리포트 번호</text>
+    <text class="c" x="866" y="247">kind</text><text class="d" x="926" y="247">weekly / current</text>
+    <text class="c" x="866" y="269">period_start</text><text class="d" x="976" y="269">집계 시작</text>
+    <text class="c" x="866" y="291">period_end</text><text class="d" x="976" y="291">집계 끝</text>
+    <text class="c" x="866" y="313">stats</text><text class="d" x="926" y="313">코드가 낸 집계(json)</text>
+    <text class="c" x="866" y="335">content</text><text class="d" x="926" y="335">AI 글(json)</text>
+    <text class="c" x="866" y="357">has_virtual</text><text class="d" x="966" y="357">가상 포함</text>
+    <text class="c" x="866" y="379">created_at</text><text class="d" x="966" y="379">만든 시각</text>
+
+    <!-- latest_forecasts 뷰 -->
+    <rect x="830" y="420" width="240" height="60" rx="6" fill="#f6f8f9" stroke="#9aa5ad" stroke-dasharray="4 3"/>
+    <text class="c" x="842" y="442" style="font-weight:700">latest_forecasts (뷰)</text>
+    <text class="d" x="842" y="464">forecasts에서 동·시각마다 가장 새 예보</text>
+    <path class="ln" d="M810,450 H830" stroke-dasharray="4 3"/>
+
+    <text class="d" x="20" y="550">PK 기본 키 · FK 다른 표를 가리키는 칸 · 1, N 관계 수 (예: 회원 1명이 제보 N개) · 회색 상자는 Supabase가 관리하는 표 · 연결선 없는 표는 동네와 묶이지 않는 자료</text>
+  </svg>
+
+  <div class="grid">
+    <div>
+      <h2>지금 들어 있는 자료 (2026.12.10 확인)</h2>
+      <table>
+        <tr><th>표</th><th>건수</th><th>비고</th></tr>
+        <tr><td><code>zones</code></td><td>21</td><td>처음부터 넣은 동네 목록</td></tr>
+        <tr><td><code>auth.users</code></td><td>1</td><td>카카오 로그인 시험 계정</td></tr>
+        <tr><td>나머지 6개 표</td><td>0</td><td>제보·예보·리포트 기능을 만들면 채워져요</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>저장하지 않는 것</h2>
+      <table>
+        <tr><th>자료</th><th>이유와 대신 저장하는 것</th></tr>
+        <tr><td>집 주소 글자, 동·호</td><td>개인정보. 동, 약 100m로 줄인 좌표, 되돌릴 수 없는 암호값만 저장</td></tr>
+        <tr><td>제보한 정확한 위치</td><td>개인정보. 동까지만 저장</td></tr>
+        <tr><td>가족 건강 정보, 생활 코치 문장</td><td>개인정보. 시간표를 만드는 데만 쓰고 버림</td></tr>
+        <tr><td>사업장 이름</td><td>주민 화면 규칙. 구청 화면용 자료는 따로 다룰 예정</td></tr>
+      </table>
+    </div>
+  </div>
+</section>
+
+<section class="page">
+  <h1>표별 설명과 규칙</h1>
+  <p class="sub">모든 시각은 timestamptz(한국 시간으로 보여 줌)로 저장해요.</p>
+
+  <div class="grid">
+    <div>
+      <h2>회원과 제보</h2>
+      <table>
+        <tr><th>표</th><th>저장하는 것</th><th>언제 생기나</th></tr>
+        <tr><td><code>auth.users</code></td><td>Supabase가 관리하는 로그인 정보. 카카오가 준 이메일, 닉네임, 프로필 사진</td><td>카카오로 처음 로그인할 때</td></tr>
+        <tr><td><code>profiles</code></td><td>역할(주민/구청), 집 동, 집 좌표(소수 셋째 자리, 약 100m), 같은 집 암호값. 서비스 지역 밖이면 동은 빈칸</td><td>우리 집 주소를 저장할 때</td></tr>
+        <tr><td><code>officers</code></td><td>구청 담당자 명단: 아이디, 이름, 부서, 사용 여부. 담당자인지는 이 표로 확인해요</td><td>관리자가 <code>create_officer.py</code>를 실행할 때</td></tr>
+        <tr><td><code>reports</code></td><td>누가, 어느 동에서, 어떤 냄새를, 얼마나 세게 맡았는지. 가상 제보 표시</td><td>제보할 때 (<code>submit_report</code> 함수)</td></tr>
+      </table>
+      <h2>예보와 설명</h2>
+      <table>
+        <tr><th>표</th><th>저장하는 것</th><th>언제 생기나</th></tr>
+        <tr><td><code>wind_observations</code></td><td>관측소별 시각마다 풍향, 풍속</td><td>바람을 받아 올 때</td></tr>
+        <tr><td><code>forecasts</code></td><td>동·대상 시각·만든 시각마다 위험도. 계산값(base_risk)과 화면값(risk)을 따로 둬요</td><td>예보를 계산할 때, 제보로 고칠 때</td></tr>
+        <tr><td><code>explanations</code></td><td>동마다 가장 최근 AI 설명 하나 (이유, 행동, 바뀐 이유)</td><td>악취 예측 에이전트가 쓸 때</td></tr>
+        <tr><td><code>district_reports</code></td><td>구청 리포트. 코드 집계(stats)와 AI 글(content)을 따로 저장. AI가 실패하면 글은 빈칸</td><td>매주 자동, "리포트 작성" 버튼</td></tr>
+      </table>
+    </div>
+    <div>
+      <h2>DB가 지키는 규칙</h2>
+      <table>
+        <tr><th>규칙</th><th>어떻게</th></tr>
+        <tr><td>같은 사람이 30분 안에 같은 동·같은 냄새를 다시 제보하면 중복</td><td><code>submit_report</code>가 새로 저장하지 않고 세기만 바꿔요. 동시에 두 번 눌러도 한 건만 남아요</td></tr>
+        <tr><td>제보는 건수가 아니라 서로 다른 사람 수로 세요</td><td><code>count_reporters</code>: 최근 30분, 같은 계정이나 같은 집(<code>household_key</code>)은 1명</td></tr>
+        <tr><td>예보를 제보로 고쳤는지 알 수 있어야 해요</td><td><code>risk</code>가 <code>base_risk</code>와 다르면 <code>adjusted_at</code>이 꼭 있어야 해요</td></tr>
+        <tr><td>담당자 화면은 명단에 있고 사용 중인 계정만</td><td><code>officers.active</code>가 false면 다음 요청부터 막혀요. 계정은 지우지 않아요</td></tr>
+        <tr><td>위험도는 1~5, 세기는 1~3</td><td>범위를 벗어나면 저장이 거부돼요</td></tr>
+        <tr><td>주간 리포트는 주마다 하나</td><td>같은 시작일의 weekly 리포트는 하나만 저장돼요</td></tr>
+        <tr><td>탈퇴하면 개인 자료도 지워져요</td><td>auth.users를 지우면 profiles와 reports가 함께 지워져요</td></tr>
+        <tr><td>가상 자료 표시</td><td><code>reports</code>, <code>forecasts</code>, <code>district_reports</code>에 가상 여부 칸이 있어요</td></tr>
+      </table>
+      <h2>누가 읽고 쓸 수 있나</h2>
+      <table>
+        <tr><th>누가</th><th>권한</th></tr>
+        <tr><td>브라우저 (로그인 전·후 모두)</td><td><span class="tag warn">막힘</span> 모든 표와 함수. RLS를 켜고 권한을 뺐어요</td></tr>
+        <tr><td>숨길 서버 (비밀 키)</td><td><span class="tag">허용</span> 읽기·쓰기. 화면은 항상 서버 API를 거쳐요</td></tr>
+      </table>
+      <p class="note">2026.12.9 실제 Supabase에서 <code>supabase/tests/core_rules.sql</code>로 위 규칙과 권한을 시험해 통과했어요. 냄새 종류 6가지(ironing·burnt·sewage·food·chemical·other)와 세기 3단계는 팀 확정 전 제안값이에요.</p>
+    </div>
+  </div>
+</section>
+</body>
+</html>

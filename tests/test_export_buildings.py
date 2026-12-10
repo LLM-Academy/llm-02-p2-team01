@@ -1,4 +1,4 @@
-"""건물 바닥 모양 파일(prototype/buildings.bin) 만들기 도우미 테스트.
+"""건물 바닥 모양 파일(prototype/data/buildings.bin) 만들기 도우미 테스트.
 
 실행: .venv/bin/python -m unittest discover -s tests
 원자료(data/raw/buildings/)가 없어도 도는 것만 둔다.
@@ -85,6 +85,39 @@ class Registry(unittest.TestCase):
         data = B.pack([[(0, 0), (8, 0), (8, 8)]], [(125, 4, 3)])
         self.assertEqual(data[18:22], b"INFO")
         self.assertEqual(struct.unpack_from("<HBB", data, 22), (125, 4, 3))
+
+    def test_only_apartment_names_are_kept(self):
+        self.assertEqual(B.name_of({"mainPurpsCdNm": "공동주택", "bldNm": " 가나아파트 ", "dongNm": "101동"}), "가나아파트")
+        self.assertEqual(B.name_of({"mainPurpsCdNm": "공장", "bldNm": "다라산업", "dongNm": ""}), "")  # 사업장 이름은 싣지 않는다
+        self.assertEqual(B.name_of({"mainPurpsCdNm": "공동주택", "bldNm": "", "dongNm": "가동"}), "")
+
+    def test_dong_suffix_is_dropped_so_towns_and_complexes_group(self):
+        for raw, want in (("월성타운101동", "월성타운"), ("명품빌라 B동", "명품빌라"), ("달성초등학교 3동(동관동)", "달성초등학교"),
+                          ("대구의료원(본관)", "대구의료원"), ("대구금호엘에이치천년나무1단지", "대구금호엘에이치천년나무1단지"), ("A동", "")):
+            self.assertEqual(B.base_name(raw), want)
+        rec = {"mainPurpsCdNm": "공동주택", "bldNm": "삼흥타운104동"}
+        self.assertEqual(B.name_of(rec), "삼흥타운")
+
+    def test_only_schools_and_hospitals_among_other_buildings(self):
+        self.assertEqual(B.place_of({"mainPurpsCdNm": "교육연구시설", "bldNm": "평리중학교"}), ("평리중학교", "school"))
+        self.assertEqual(B.place_of({"mainPurpsCdNm": "의료시설", "bldNm": "강병원 (의료법인 강의료재단)"}), ("강병원", "hospital"))
+        self.assertEqual(B.place_of({"mainPurpsCdNm": "교육연구시설", "bldNm": "가나초등학교 교사동"}), ("가나초등학교", "school"))
+        self.assertEqual(B.place_of({"mainPurpsCdNm": "교육연구시설", "bldNm": "강당동"}), ("", ""))
+        self.assertEqual(B.place_of({"mainPurpsCdNm": "제1종근린생활시설", "bldNm": "가나의원"}), ("", ""))  # 상가 이름은 싣지 않는다
+        self.assertEqual(B.place_of({"mainPurpsCdNm": "공장", "bldNm": "다라병원용품"}), ("", ""))
+
+    def test_long_complex_split_by_distance_is_merged_again(self):
+        out = B.complexes([("긴타운", x, 0, 9) for x in (0, 200, 400, 600)])  # 가운데에서 250m 넘게 벗어난 동이 따로 묶였다가 다시 합쳐진다
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][4], 4)
+
+    def test_nearby_buildings_with_one_name_become_one_complex(self):
+        out = B.complexes([("가나아파트", 0, 0, 30), ("가나아파트", 100, 0, 45), ("가나아파트", 60, 90, 40), ("다라빌라", 50, 50, 9)])
+        self.assertEqual(out, [["가나아파트", 53, 30, 45, 3], ["다라빌라", 50, 50, 9, 1]])  # 자리는 가운데, 높이는 가장 높은 동, 동 많은 단지 먼저
+
+    def test_same_name_far_apart_stays_separate(self):
+        out = B.complexes([("평리주택", 0, 0, 9), ("평리주택", 2000, 0, 9)])
+        self.assertEqual([c[1] for c in out], [0, 2000])
 
 
 if __name__ == "__main__":

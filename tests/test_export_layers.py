@@ -1,4 +1,4 @@
-"""도로·녹지 화면 자료(prototype/layers.js) 만들기 도우미 테스트.
+"""도로·녹지 화면 자료(prototype/data/layers.js) 만들기 도우미 테스트.
 
 실행: .venv/bin/python -m unittest discover -s tests
 원자료(data/raw/layers/)가 없어도 도는 것만 둔다.
@@ -31,6 +31,23 @@ class RoadClass(unittest.TestCase):
     def test_missing_speed_falls_to_smallest_class(self):
         self.assertEqual(E.road_class({"rd_rank_h": "시·군도", "max_spd": ""}), 3)
         self.assertEqual(E.road_class({}), 3)
+
+
+class RoadNames(unittest.TestCase):
+    def link(self, name, lon0, lon1, spd="40"):
+        return {"geometry": {"type": "LineString", "coordinates": [[lon0, E.G.CENTER[0]], [lon1, E.G.CENTER[0]]]},
+                "properties": {"road_name": name, "max_spd": spd, "rd_rank_h": "특별·광역시도"}}
+
+    def test_links_with_one_name_join_and_take_the_biggest_class(self):
+        out = E.road_names_out([self.link("가길", E.G.CENTER[1], E.G.CENTER[1] + 0.001), self.link("가길", E.G.CENTER[1] + 0.001, E.G.CENTER[1] + 0.002, "60")])
+        self.assertEqual(len(out), 1)
+        self.assertEqual(out[0][:2], ["가길", 1])
+        self.assertEqual(len(out[0]), 2 + 4)  # 곧은 길이라 두 점만 남는다
+
+    def test_unnamed_and_too_short_roads_are_left_out(self):
+        out = E.road_names_out([self.link("", E.G.CENTER[1], E.G.CENTER[1] + 0.002), self.link("-", E.G.CENTER[1], E.G.CENTER[1] + 0.002),
+                                self.link("짧은길", E.G.CENTER[1], E.G.CENTER[1] + 0.0002)])
+        self.assertEqual(out, [])
 
 
 class Shapes(unittest.TestCase):

@@ -1,12 +1,13 @@
-"""도로·녹지 원자료 → 3D 지도 바닥에 깔 화면용 자료(prototype/layers.js).
+"""도로·녹지 원자료 → 3D 지도 바닥에 깔 화면용 자료(prototype/data/layers.js).
 
 실행: .venv/bin/python scripts/export_layers.py        (원자료는 scripts/fetch_layers.py 로 먼저 받는다)
-결과: prototype/layers.js   window.SUMGIL_LAYERS = { meta, roads, parks, green }
+결과: prototype/data/layers.js   window.SUMGIL_LAYERS = { meta, roads, roadNames, parks, green }
 
 확산 계산(odor_model_v1.py, 약 2분)과 따로 둔 까닭: 바닥 그림만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
 좌표는 모델과 같은 지도 좌표(geo_local.py, m, x = 동, y = 북)이고 1m 로 반올림한다.
 
 roads  [[등급, x0, y0, x1, y1, ...], ...]   등급은 ROAD_CLASS 의 번호. 어느 등급까지 그릴지는 화면(index.html)이 정한다.
+roadNames  [[이름, 등급, x0, y0, x1, y1, ...], ...]   가까이 볼 때 길 위에 쓸 도로 이름. 이름 없는 길과 NAME_MIN_M 보다 짧은 토막은 뺀다.
 parks  [[[x0, y0, ...], [구멍...]], ...]     도시계획 공원·녹지 가운데 다 만들었거나 일부 만든 곳(exc_nam 이 PARK_DONE 에 든 것).
                                              계획만 있는 곳('미집행')은 뺀다. 일부 만든 곳은 계획 구역 전체가 칠해진다.
 green  [[[x0, y0, ...], [구멍...]], ...]     녹지지역(용도지역). 산·강변을 넓게 덮는 '구역'이라 실제 숲·풀밭과는 다를 수 있다.
@@ -25,7 +26,7 @@ from shapely.ops import linemerge, unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "layers"
-OUT = ROOT / "prototype" / "layers.js"
+OUT = ROOT / "prototype" / "data" / "layers.js"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 
@@ -86,6 +87,31 @@ def roads_out(feats: list[dict]) -> list[list[int]]:
     return out
 
 
+NAME_MIN_M = 60.0  # 이보다 짧은 토막에는 이름을 쓸 자리가 없다
+
+
+def road_names_out(feats: list[dict]) -> list[list]:
+    """이름이 같은 도로 링크를 이어 붙여 [이름, 등급, x0, y0, ...] 로. 등급은 그 이름의 링크 가운데 가장 큰 길."""
+    by_name = defaultdict(list)
+    cls = {}
+    for f in feats:
+        name = (f["properties"].get("road_name") or "").strip()
+        g = local(f)
+        if not name or name == "-" or g.is_empty:
+            continue
+        by_name[name].append(g)
+        cls[name] = min(cls.get(name, 9), road_class(f["properties"]))
+    out = []
+    for name in sorted(by_name):
+        u = unary_union(by_name[name])
+        merged = (linemerge(u) if u.geom_type == "MultiLineString" else u).simplify(4.0)  # 한 토막뿐이면 이을 것이 없다
+        for line in getattr(merged, "geoms", [merged]):
+            pts = flat(line.coords)
+            if len(pts) >= 4 and line.length >= NAME_MIN_M:
+                out.append([name, cls[name], *pts])
+    return out
+
+
 def polys_out(geoms: list, tol: float, min_area: float) -> list[list[list[int]]]:
     """면 여러 개 → 겹친 곳을 합친 [[바깥 고리, 구멍, ...], ...]."""
     u = unary_union([shapely.make_valid(g).buffer(0) for g in geoms if not g.is_empty]).simplify(tol)
@@ -113,7 +139,7 @@ def build() -> dict:
             "parksUsed": len(done), "parksRaw": len(fac),
             "generated": time.strftime("%Y-%m-%d %H:%M"),
         },
-        "roads": roads, "parks": parks, "green": green,
+        "roads": roads, "roadNames": road_names_out(road_feats), "parks": parks, "green": green,
     }
 
 
@@ -125,6 +151,7 @@ def main() -> None:
         km[k] += sum(((pts[i] - pts[i - 2]) ** 2 + (pts[i + 1] - pts[i - 1]) ** 2) ** 0.5 for i in range(2, len(pts), 2)) / 1000
     for k, name in enumerate(ROAD_CLASS):
         print(f"  도로 {k} {name}: {km[k]:.0f}km")
+    print(f"  도로 이름: {len({r[0] for r in data['roadNames']}):,}개 · 토막 {len(data['roadNames']):,}개")
     print(f"  공원·녹지(다 만들었거나 일부 만든 곳): 원자료 {data['meta']['parksRaw']}곳 중 {data['meta']['parksUsed']}곳 → 면 {len(data['parks'])}개")
     print(f"  녹지지역: 면 {len(data['green'])}개")
     print(f"→ {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1e3:.0f}KB)")

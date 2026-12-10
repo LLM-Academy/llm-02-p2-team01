@@ -4,7 +4,7 @@
   "regions": ["icn1"],
   "functions": {
     "backend/server.py": {
-      "excludeFiles": "{data,PPT,docs,mentoring,research,tests,supabase}/**"
+      "excludeFiles": "{data,docs,research,tests,supabase}/**"
     }
   }
 }

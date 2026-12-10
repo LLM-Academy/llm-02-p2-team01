@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 우리 동네 냄새 예보 (주민 예보 화면 시안)</title>
+<link rel="icon" href="/brand/character.png">
+<link rel="stylesheet" href="/levels.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<link rel="stylesheet" href="/resident.css">
+</head>
+<body data-view="home">
+<!-- 예보: 로그인한 주민의 메인 화면. 동네별 비교는 compare.html, 동네 상세는 detail.html -->
+
+<header class="top">
+  <span class="logo">숨길</span>
+  <div class="place" id="place"></div>
+  <div class="pop" id="pop" role="dialog" aria-label="동네 고르기" hidden></div>
+  <nav class="ptabs" id="ptabs" aria-label="페이지">
+    <a data-view="home" href="/">예보</a><a data-view="compare" href="/screens/compare.html">동네별 비교</a><a data-view="detail" href="/screens/detail.html">동네 상세</a>
+  </nav>
+  <span class="sp"></span>
+  <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
+  <a class="officer" href="/screens/admin-login.html">구청 담당자 로그인</a>
+</header>
+
+<main class="body">
+  <section class="left" aria-label="냄새 예보">
+   <div class="pane" id="rp" hidden></div>
+   <div class="pane" id="fc">
+    <div class="sec">
+      <p class="label" id="when"></p>
+      <div class="lvbig" id="lv"></div>
+      <p class="act" id="act"></p>
+      <p class="next" id="next"></p>
+      <p class="muted" id="why"></p>
+    </div>
+    <div class="sec grow">
+      <div class="rowb"><p class="h">시간별 예보 <span class="muted" style="font-weight:400">막대를 누르면 지도도 그 시각으로 바뀌어요</span></p><button class="sub-btn" data-act="now">현재 시각</button></div>
+      <div class="band"><div class="bars" id="bars"></div><div class="axis num" id="axis"></div></div>
+    </div>
+    <div class="sec" id="todoSec"></div>
+    <div class="sec last" id="actSec"></div>
+   </div>
+  </section>
+
+  <aside class="right">
+   <section class="mapwrap" aria-label="서구 3D 냄새 지도">
+    <iframe id="map" src="/index.html?embed" title="서구 3D 냄새 예보 지도"></iframe>
+    <div class="overlay note" id="note"></div>
+    <div class="toast" id="toast" style="opacity:0" role="status"></div>
+   </section>
+  </aside>
+</main>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><div class="box">
+  <h3 id="mTitle">로그인이 필요한 기능이에요</h3>
+  <p class="muted" id="mDesc">로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요.</p>
+  <div style="display:flex;gap:16px;margin-top:22px;align-items:center;justify-content:flex-end"><button class="plain" id="mNo">취소</button><button class="cta" style="width:auto" id="mYes">로그인 · 회원가입</button></div>
+</div></div>
+
+<div class="mock">시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/auth.js"></script>
+<script src="/data/data.js"></script>
+<script src="/resident.js"></script>
+</body>
+</html>

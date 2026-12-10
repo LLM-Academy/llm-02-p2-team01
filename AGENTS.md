@@ -16,7 +16,8 @@
 
 | 폴더 | 내용 |
 | --- | --- |
-| `prototype/` | 3D 화면. `data.js`는 모델이 만든 파일이라 직접 고치지 않는다 |
+| `prototype/` | 화면. `index.html`(첫 화면, 3D 지도), `screens/`(화면 하나에 파일 하나: `login`, `home`, `admin`), `data/`(스크립트가 만든 지도 자료라 직접 고치지 않는다) |
+| `brand/` | 로고와 캐릭터 이미지. 서버가 `/brand/` 주소로 보여 준다 |
 | `scripts/` | 자료 수집, 확산 모델(`odor_model_v1.py`), 바람 연결 시험 서버(`live_server.py`) |
 | `tests/` | 계산 테스트 |
 | `data/` | 원본(`raw`, 자료 종류별 폴더)과 정리한 자료(`processed`) |
@@ -43,6 +44,14 @@ python -X utf8 -m uvicorn backend.server:app --reload
 - 확산 결과는 백엔드에서 GeoJSON 격자로 전달한다.
 - 우선순위 1(예측, 제보 반영, 시간표, 3D)을 먼저 완성한다. 시간이 부족하면 예측 → 시간표 → 3D 경로를 지킨다.
 - 무료 서버와 무료 API만 쓴다. 외부 API 응답은 캐시하고 호출 횟수를 제한한다.
+
+## 화면 작업 규칙
+
+- **화면은 `prototype/screens/` 안에 만든다.** 모바일 앱처럼 화면 하나에 html 파일 하나다 (예: `login.html`, `home.html`). 첫 화면 `prototype/index.html`만 예외다.
+- 한 파일 안에 탭이나 주소 끝 `#`으로 여러 화면을 넣지 않고 파일을 나눈다. 확인 창처럼 화면 위에 잠깐 뜨는 작은 창은 같은 파일에 둬도 된다.
+- 화면이 쓰는 지도 자료는 `prototype/data/`, 로고와 이미지는 `brand/`에 둔다. 화면 안의 주소는 `/`로 시작한다 (예: `/data/data.js`, `/brand/character.png`).
+- **화면과 화면을 연결하기 전에 흐름을 작업자에게 묻는다.** 버튼을 누르면 어디로 가는지, 무엇을 끼워 넣는지 확인받은 뒤에 연결한다. AI 도구는 흐름을 짐작해서 연결하지 않는다.
+- 확인한 흐름은 [유저 플로우](docs/06_유저플로우_에이전트플로우.md)에 적는다.
 
 ## 반드시 지킬 서비스 규칙
 
@@ -145,6 +154,7 @@ python -X utf8 -m uvicorn backend.server:app --reload
 ## 협업 · 코드 · 문서
 
 - 맡은 기능과 폴더만 고친다. 여러 명이 쓰는 파일은 미리 팀에 알리고, `AGENTS.md`, `CLAUDE.md`, `git-convention.md`는 한 사람이 고친다.
+- **백엔드는 이하영(GitHub `gkdud112837`) 담당이다.** `backend/`, `supabase/`, `.github/workflows/`, `vercel.json`, `pyproject.toml`을 고치는 일이면 파일을 고치기 전에 `git config user.name`으로 작업자를 확인한다. `gkdud112837`이 아니면 "백엔드는 이하영 담당이에요"라고 먼저 알리고, 이하영과 이야기했는지 묻는다. 이야기하지 않았으면 고치지 말고, 필요한 내용(어떤 API나 표가 왜 필요한지)을 이하영에게 보낼 글로 정리해 준다.
 - 안내할 때는 쉬운 말을 쓰고, 명령어는 그대로 복사해 쓸 수 있게 보여 준다.
 - 날짜와 시간은 한국 시간(Asia/Seoul) 기준으로 처리한다.
 - 계산 로직(위험도, 제보 반영, 역추적)을 추가하거나 바꾸면 테스트도 함께 작성한다.
