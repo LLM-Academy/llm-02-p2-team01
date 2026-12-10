@@ -336,7 +336,7 @@ function renderSituation() {
     (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend();
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
-const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 농도가 아닌 상대 위험도 1~5(예측)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요.</span></div>`;
+const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 계산한 악취 농도(1·3·10·15 OU 기준)로 나눈 1~5단계(예측)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요.</span></div>`;
 
 /* ── 시간별 예보 ── */
 function renderHourly() {
@@ -444,7 +444,7 @@ function renderCompare() {
     `<div class="card"><div class="cardhead"><h2>${z.name} 시간대별 예측 단계와 주민 제보 <small>시간대를 누르면 아래 제보 목록이 바뀌어요</small></h2>` +
     `<span class="r legend2"><span><i class="sw sw-line"></i>예측 단계</span><span><i class="sw sw-col"></i>제보한 사람 수</span><span><i class="sw sw-off"></i>어긋난 시각</span></span></div>` +
     chartSvg(ser) +
-    `<p class="note" style="margin:8px 0 0">어긋난 시각은 제보 세기와 그 시각 예측이 2단계 이상 다른 때예요(가정 기준: 약함 2 · 보통 3 · 강함 4). 단계는 농도가 아닌 상대 위험도(예측)예요.</p></div>` +
+    `<p class="note" style="margin:8px 0 0">어긋난 시각은 제보 세기와 그 시각 예측이 2단계 이상 다른 때예요(가정 기준: 약함 2 · 보통 3 · 강함 4). 단계는 계산한 악취 농도(OU) 기준 예측 단계예요.</p></div>` +
     `<div class="card"><div class="cardhead"><h2>이 시간대 들어온 제보 <span class="tag on">${pastLabel(cur.t)} · ${hh}:00 ~ ${hh}:59</span>${TAG.virt}</h2>` +
     `<span class="r note">${rows.length ? `총 ${rows.length}묶음 · 서로 다른 사람 ${people}명` + (applied.length ? ` · ${applied.map(x => x.r.zone).join(", ")}은 30분 안 ${VR.minPeople}명 이상이라 예측 반영` : "") : ""}</span></div>` +
     `<div class="scroll"><table class="list"><thead><tr><th>첫 제보</th><th>동</th><th>냄새 종류</th><th>세기</th><th>사람 수</th><th>그 시각 예측</th><th>제보 반영 여부</th></tr></thead><tbody>` +
@@ -652,7 +652,7 @@ function reportText() {
     `제보 ${all.length}묶음 가운데 ${applied.length}묶음이 기준(같은 동 · 30분 안 서로 다른 ${VR.minPeople}명)을 채워 예측에 반영됐고, ${all.length - applied.length}묶음은 표시만 했어요.`,
     differs.length ? `예측과 2단계 이상 달랐던 제보는 ${differs.length}건이에요: ${differs.map(x => `${x.r.zone} ${x.r.slot}`).join(", ")}.` : "예측과 크게 달랐던 제보는 없어요.",
     "",
-    "※ AI 연결 전이라 계산값을 정해진 문장 틀에 넣은 예시예요. 단계는 농도가 아닌 상대 위험도이고 예측이라 실제와 다를 수 있어요.",
+    "※ AI 연결 전이라 계산값을 정해진 문장 틀에 넣은 예시예요. 단계는 계산한 악취 농도(OU) 기준 예측 단계이고 예측이라 실제와 다를 수 있어요.",
     "※ 배출원 비율은 종류 단위 의심 후보이며 특정 사업장이 원인이라는 뜻이 아니에요.",
   ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
 }
@@ -698,7 +698,7 @@ function reportLines(rep) {
     "[집계 (코드 계산)]", ...statsText(rep.stats),
     "",
     ...(rep.has_virtual ? [`※ ${c && c.limits || "가상 제보가 들어 있어요."}`] : []),
-    "※ 단계는 농도가 아닌 상대 위험도이고 예측이라 실제와 다를 수 있어요.",
+    "※ 단계는 계산한 악취 농도(OU) 기준 예측 단계이고 예측이라 실제와 다를 수 있어요.",
   ];
 }
 function reportCard(rep) {

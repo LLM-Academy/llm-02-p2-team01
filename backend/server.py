@@ -17,6 +17,7 @@ from backend.odor_reports import router as odor_reports
 from backend.officers import router as officers
 from backend.report import router as report
 from backend.residents import router as residents
+from backend.verify import router as verify
 from scripts import live_server as wind
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -27,7 +28,7 @@ app.include_router(residents)
 app.include_router(officers)
 app.include_router(odor_reports)
 app.include_router(admins)
-for agent in (forecast, report, coach):  # AI 에이전트 3개 (docs/07_에이전트_설계.md)
+for agent in (forecast, report, coach, verify):  # AI 에이전트 (docs/07_에이전트_설계.md)
     app.include_router(agent)
 
 
