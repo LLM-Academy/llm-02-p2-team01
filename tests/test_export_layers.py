@@ -3,11 +3,12 @@
 실행: .venv/bin/python -m unittest discover -s tests
 원자료(data/raw/layers/)가 없어도 도는 것만 둔다.
 """
+import json
 import sys
 import unittest
 from pathlib import Path
 
-from shapely.geometry import Polygon
+from shapely.geometry import LineString, Polygon
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -67,6 +68,122 @@ class Shapes(unittest.TestCase):
         ring = Polygon([(0, 0), (200, 0), (200, 200), (0, 200)], [[(50, 50), (150, 50), (150, 150), (50, 150)]])
         out = E.polys_out([ring], tol=1.0, min_area=100.0)
         self.assertEqual(len(out[0]), 2)
+
+
+class Bridges(unittest.TestCase):
+    """다리 고르기: 강(동서로 흐르는 폭 100m 물 면, y 0~100) 하나를 두고 본다. 좌표는 지도 좌표(m)다."""
+    RIVER = Polygon([(-1000, 0), (1000, 0), (1000, 100), (-1000, 100)])
+    CITY = {"rd_rank_h": "특별·광역시도", "max_spd": "50"}  # 등급 2
+    BRIDGE = {**CITY, "rd_type_h": "교량"}
+
+    def split(self, *items):
+        return E.split_bridges(list(items), self.RIVER)
+
+    def length(self, geoms):
+        return sum(g.length for _, g in geoms)
+
+    def test_flagged_link_over_water_becomes_a_bridge_as_a_whole(self):
+        link = LineString([(0, -60), (0, 160)])  # 둑 위에서 둑 위까지
+        bridges, flat_roads = self.split((self.BRIDGE, link))
+        self.assertEqual([(k, round(ln.length), extra) for k, ln, extra in bridges], [(2, 220, 0.0)])
+        self.assertEqual(flat_roads, [])  # 같은 길을 바닥에 또 그리지 않는다
+
+    def test_flagged_link_on_land_stays_a_flat_road(self):
+        link = LineString([(0, -400), (0, -200)])  # 땅 위 고가
+        bridges, flat_roads = self.split((self.BRIDGE, link))
+        self.assertEqual(bridges, [])
+        self.assertEqual(round(self.length(flat_roads)), 200)
+
+    def test_unflagged_road_crossing_water_is_cut_into_bridge_and_flat_parts(self):
+        road = LineString([(0, -300), (0, 400)])
+        bridges, flat_roads = self.split((self.CITY, road))
+        self.assertEqual(len(bridges), 1)
+        ys = sorted(y for _, y in bridges[0][1].coords)
+        self.assertEqual([round(ys[0]), round(ys[-1])], [-E.BRIDGE_PAD_M, 100 + E.BRIDGE_PAD_M])  # 물가 밖으로 조금 더
+        self.assertAlmostEqual(self.length(flat_roads) + bridges[0][1].length, road.length, delta=2.5)  # 나머지는 바닥 도로로 남는다
+
+    def test_road_running_along_the_bank_inside_water_is_not_a_bridge(self):
+        riverside = LineString([(-400, 5), (400, 5)])  # 물가에서 5m 안쪽을 800m 따라간다(강변 도로, 복개 하천 위 도로)
+        bridges, flat_roads = self.split((self.CITY, riverside))
+        self.assertEqual(bridges, [])
+        self.assertEqual(round(self.length(flat_roads)), 800)
+
+    def test_short_clip_of_water_is_not_a_bridge(self):
+        corner = LineString([(-200, -30), (0, 8), (200, -30)])  # 물 면 모서리를 살짝 스친다
+        bridges, _ = self.split((self.CITY, corner))
+        self.assertEqual(bridges, [])
+
+    def test_two_directions_become_one_bridge_with_extra_width(self):
+        up, down = LineString([(-6, -60), (-6, 160)]), LineString([(6, 160), (6, -60)])  # 12m 떨어진 상행·하행
+        bridges, flat_roads = self.split((self.BRIDGE, up), (self.BRIDGE, down))
+        self.assertEqual(len(bridges), 1)
+        k, ln, extra = bridges[0]
+        self.assertAlmostEqual(extra, 12.0, delta=0.5)
+        self.assertTrue(all(abs(x) < 0.5 for x, _ in ln.coords))  # 두 선의 가운데
+        self.assertEqual(flat_roads, [])
+
+    def test_ramp_beside_a_longer_bridge_is_absorbed(self):
+        main = LineString([(0, -60), (0, 400)])
+        ramp = LineString([(10, -60), (10, 120)])  # 본선 곁을 따라 강만 건너는 짧은 선
+        bridges, _ = self.split((self.BRIDGE, main), (self.BRIDGE, ramp))
+        self.assertEqual([round(ln.length) for _, ln, _ in bridges], [460])
+
+    def test_links_left_end_to_end_after_a_ramp_is_absorbed_join_into_one_bridge(self):
+        north = LineString([(0, 400), (0, -20)])   # 강을 건너는 본선
+        south = LineString([(0, -20), (5, -160)])  # 같은 다리의 남쪽 구간(물가에 살짝 닿는다)
+        ramp = LineString([(0, -20), (8, 60), (12, 130)])  # 같은 점에서 갈라져 본선 곁으로 강을 건너는 램프(다리 표시 없음)
+        water = Polygon([(-1000, -21), (1000, -21), (1000, 100), (-1000, 100)])
+        bridges, _ = E.split_bridges([(self.BRIDGE, north), (self.BRIDGE, south), (self.CITY, ramp)], water)
+        self.assertEqual([round(ln.length) for _, ln, _ in bridges], [560])  # 세 선이 만나던 점에서 끊기지 않는다
+
+    def test_far_apart_bridges_stay_separate(self):
+        a, b = LineString([(-300, -60), (-300, 160)]), LineString([(300, -60), (300, 160)])
+        bridges, _ = self.split((self.BRIDGE, a), (self.BRIDGE, b))
+        self.assertEqual(len(bridges), 2)
+
+    def test_without_water_data_every_road_stays_flat(self):
+        link = LineString([(0, -60), (0, 160)])
+        bridges, flat_roads = E.split_bridges([(self.BRIDGE, link)], None)
+        self.assertEqual(bridges, [])
+        self.assertEqual(round(self.length(flat_roads)), 220)
+
+    def test_sharp_fold_splits_a_merged_line(self):
+        folded = LineString([(0, 0), (0, 200), (10, 60)])  # 올라갔다가 거의 되돌아 내려오는 선
+        parts = E.split_at_folds(folded)
+        self.assertEqual([round(p.length) for p in parts], [200, 140])
+        self.assertEqual(len(E.split_at_folds(LineString([(0, 0), (0, 200), (40, 380)]))), 1)  # 완만한 굽이는 그대로
+
+    def test_output_rows_carry_class_then_extra_width_then_points(self):
+        rows = E.bridges_out([(1, LineString([(0.2, -60.4), (0, 160)]), 11.6)])
+        self.assertEqual(rows, [[1, 12, 0, -60, 0, 160]])
+
+
+class BridgeData(unittest.TestCase):
+    """만들어 둔 화면 자료(prototype/data/layers.js)의 다리가 약속한 모양인지 본다. 파일이 없으면 건너뛴다."""
+
+    def setUp(self):
+        path = ROOT / "prototype" / "data" / "layers.js"
+        if not path.exists():
+            self.skipTest("layers.js 가 없다")
+        text = path.read_text(encoding="utf-8")
+        self.data = json.loads(text[text.index("{"):text.rindex("}") + 1])
+
+    def test_bridges_are_inside_the_map_and_long_enough(self):
+        bridges = self.data.get("bridges")
+        self.assertTrue(bridges, "다리 자료가 없다. scripts/export_layers.py 를 다시 실행한다")
+        self.assertEqual(self.data["meta"]["bridges"], len(bridges))
+        half = E.G.L / 2
+        for b in bridges:
+            self.assertIn(b[0], range(len(E.ROAD_CLASS)))
+            self.assertTrue(0 <= b[1] <= E.BRIDGE_PAIR_M)
+            pts = list(zip(b[2::2], b[3::2]))
+            self.assertGreaterEqual(len(pts), 2)
+            self.assertTrue(all(abs(x) <= half and abs(y) <= half for x, y in pts))
+            self.assertGreaterEqual(LineString(pts).length, E.BRIDGE_MIN_M - 2)
+
+    def test_label_says_bridge_shape_is_an_assumption(self):
+        self.assertIn("다리", self.data["meta"]["label"])
+        self.assertIn("가정", self.data["meta"]["label"])
 
 
 if __name__ == "__main__":
