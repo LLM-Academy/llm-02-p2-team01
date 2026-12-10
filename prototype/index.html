@@ -286,11 +286,6 @@
   .modal p { margin: 0; font-size: 14px; color: #56626d; line-height: 1.5; }
   .modal .mrow { display: flex; gap: 16px; justify-content: flex-end; align-items: center; margin-top: 22px; }
   .modal .foot { font-size: 13px; line-height: 1.7; }
-  /* 시안 보기(서비스 화면 아님): 진짜 로그인 없이 로그인 전/후 모습을 바꿔 본다 */
-  .mock { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 60; background: #1b232b; color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
-  .mock[hidden] { display: none; }
-  .mock button { border: 0; border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; background: #323c46; color: #fff; cursor: pointer; }
-  .mock button[aria-pressed="true"] { background: #fff; color: #16202a; font-weight: 700; }
   /* 지도 바탕(도로, 공원·녹지) 켜고 끄기: 지도 왼쪽 아래 */
   .basekey i { border-radius: 4px; }
   /* 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 지도만 보인다 */
@@ -314,7 +309,6 @@
     .acct .nav { font-size: 14px; }
     .tag { font-size: 11px; padding: 4px 9px; }
     .find { width: 100%; order: -1; margin-left: 0; }
-    .mock { top: auto; bottom: 14px; left: auto; right: 68px; transform: none; }  /* 좁으면 머리줄 탭을 가리지 않게 지도 오른쪽 아래로 */
   }
   /* 휴대전화처럼 아주 좁을 때: 지도를 위에, 예보를 아래에 쌓는다 */
   @media (max-width: 720px) {
@@ -353,10 +347,10 @@
     <div class="loc">
       <button id="locBtn">📍 내 위치로 보기</button>
       <button id="pickBtn" aria-pressed="false">지도에서 위치 찍기</button>
-      <button id="homeBtn" disabled>🏠 우리 집으로 저장</button>
+      <button id="homeBtn" hidden>🏠 우리 집 보기</button>
     </div>
     <div class="grid" id="zoneChips"></div>
-    <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span><button class="plain" id="homeDel" hidden>우리 집 지우기</button></p>
+    <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span></p>
   </div>
   <nav class="ptabs" aria-label="페이지">
     <a href="/" aria-current="page">예보</a><a id="tabCompare" href="/screens/compare.html">동네별 비교</a><a id="tabDetail" href="/screens/detail.html">동네 상세</a><a id="tabHistory" href="/screens/history.html">관측 이력</a>
@@ -401,7 +395,7 @@
     <canvas id="c" aria-label="서구 3D 냄새 예보 지도"></canvas>
     <div id="boot" role="status"><img src="/brand/character.png" alt="">지금 바람으로 예측을 불러오고 있어요.</div>  <!-- 내장된 지난 기록이 먼저 보이지 않게, 첫 바람을 받을 때까지 지도를 가린다 -->
     <div class="banner">
-      <div class="tag warn" id="dataTag"><b>시험판</b> · 건물·지형·동 위치·예보는 모두 가상 데이터</div>
+      <div class="tag warn" id="dataTag"><b>시험판</b> · 바람·산단·시설 위치·동 경계·지형·건물은 공개 데이터</div>
       <div class="tag" id="modeTag"></div>
       <div class="lgWrap">
         <button class="lgBtn" id="lgBtn" aria-expanded="false" aria-controls="lgCard" title="누르면 색마다 무슨 뜻인지 보여요">
@@ -481,14 +475,13 @@
       3D 범위 밖 둘레의 평면 지도는 큰길·하천·녹지(브이월드)와 산 음영(Copernicus 지형)만 그린 배경이에요. 냄새 예측은 3D 범위 안에서만 해요.<br>
       지도를 가까이 당기면 길 이름(브이월드 표준노드링크)과 공동주택 단지 이름(건축물대장)이 보여요. 가게·공장 같은 사업장 이름은 싣지 않아요.<br>
       <span id="placeSrc" hidden>지하철역·기찻길·공원·호수·유원지는 공개 데이터(OpenStreetMap, © OpenStreetMap contributors)예요. 3호선은 땅 위 고가라 선로를 세웠고(높이·굵기는 가정), 1·2호선은 지하라 역 이름만 보여요.<br>
-      3호선 위를 달리는 열차는 <b>가상</b>이에요. 다니는 시간과 열차 간격만 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)에 맞췄고, 실제 열차 위치가 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
+      3호선 위를 달리는 열차는 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)의 다니는 시간과 열차 간격으로 그린 움직임이에요. 실제 열차 위치는 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
       <span id="baseSrc"></span>
       동네 단계는 AI 학습 모델(LightGBM)이 확산 결과와 바람으로 낸 예측이에요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
     <div class="mrow"><button class="cta" id="siClose">닫기</button></div>
   </div></div>
-  <div class="mock" id="mock" hidden>시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
 </div>
 
 <!-- 모델을 다시 돌리면 data.js가 바뀌므로 브라우저 캐시를 피해 항상 새로 읽는다 -->
@@ -533,7 +526,7 @@ const lvColor = l => css(LEVELS[l].c);
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 const SPEEDNAME = { "1.0": "약한 바람", "2.5": "보통 바람", "5.0": "강한 바람" };
 
-// me: 지금 보고 있는 위치(지도 좌표 m). 서버로 보내지 않는다. '우리 집으로 저장'을 누를 때만 이 기기(localStorage)에 남는다.
+// me: 지금 보고 있는 위치(지도 좌표 m). 서버로 보내지 않고 이 기기에도 남기지 않는다.
 const state = { idx: 6, zone: D.meta.defaultZone || "bisan7", e: "1", me: null, meZone: null, meHow: null, picking: false, focus: false };  // focus: 고른 동만 밝게 보는 중
 
 // ---------- 데이터 도우미
@@ -1563,9 +1556,9 @@ function placeLabels() {
   }
 }
 
-// ---------- 내 위치 (브라우저 위치 기능, 지도에서 찍기, 저장해 둔 우리 집)
+// ---------- 내 위치 (브라우저 위치 기능, 지도에서 찍기, 로그인한 계정의 우리 집)
 // 위치는 이 페이지 안에서만 계산에 쓰고 서버로 보내지 않는다.
-// '우리 집으로 저장'을 누른 경우에만 이 기기의 localStorage 에 40m 칸 중심 좌표로 남고, '우리 집 지우기'로 바로 없앤다.
+// 우리 집은 로그인한 계정에 등록한 집만 쓴다(이 기기에 저장하지 않는다).
 const GEO = D.meta.geo;
 function toLocal(lat, lon) {  // 위경도 → 지도 좌표(m). 모델의 정식 투영과 차이는 최대 GEO.maxErr m
   const dl = lon - GEO.lon0, dp = lat - GEO.lat0;
@@ -1587,30 +1580,16 @@ pin.visible = false; scene.add(pin);
 addLabel("내 위치", 0, 0, 330, "me");
 const meLabel = labels[labels.length - 1]; meLabel.hidden = true;
 const locMsg = document.getElementById("locMsg"), pickBtn = document.getElementById("pickBtn");
-const homeBtn = document.getElementById("homeBtn"), homeDel = document.getElementById("homeDel");
-const HOME_KEY = "sumgil.home", LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.";
+const homeBtn = document.getElementById("homeBtn");
+try { localStorage.removeItem("sumgil.home"); } catch { }  // 예전에 로그인 없이 이 기기에 저장한 우리 집은 지운다
+const LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.";
 // 위치 안내 글은 왼쪽 예보 칸에 뜬다. 아무 위치도 안 골랐을 때의 기본 글은 동네 고르기 상자에 늘 적혀 있어 감춘다
 new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textContent === LOC_IDLE; }).observe(locMsg, { childList: true, characterData: true, subtree: true });
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
-// 로그인한 주민(screens/login.html)은 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다.
-// 시안 보기 "로그인 후"는 가상 집을 쓴다. 로그인하면 이 기기에 저장한 우리 집 대신 계정의 우리 집을 보여 준다.
+// 우리 집은 로그인한 주민만: 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다. 로그인 전에는 기억하지 않는다.
 const ACC = { logged: false, real: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
-const MOCK_HOME = { x: 1942, y: 620 };  // 시연용 가상 집(비산동 가운데, 실제 주소 아님)
-const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다(주민 화면 resident.js와 같은 이름)
-function readHome() {
-  if (ACC.logged) return ACC.home;
-  try {
-    const h = JSON.parse(localStorage.getItem(HOME_KEY));
-    return h && Number.isFinite(h.x) && Number.isFinite(h.y) && inDomain(h.x, h.y) ? h : null;
-  } catch { return null; }  // 저장 기능이 막힌 브라우저(사생활 보호 모드 등)
-}
-function renderHome() {
-  const h = readHome();
-  homeBtn.textContent = h ? "🏠 우리 집 보기" : "🏠 우리 집으로 저장";
-  homeBtn.disabled = !h && !state.me;
-  homeBtn.title = !h && !state.me ? "먼저 내 위치를 보거나 지도에서 위치를 찍어 주세요" : "";
-  homeDel.hidden = !h || ACC.logged;  // 계정의 우리 집은 여기서 지우지 않는다(내 계정 화면에서 바꾼다)
-}
+const readHome = () => ACC.logged ? ACC.home : null;
+function renderHome() { homeBtn.hidden = !readHome(); }
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;
@@ -1626,8 +1605,7 @@ function setMe(x, y, how) {
   locMsg.textContent = (z ? `${z.name} 안의 ${who} 한 칸(${RES}m)의 예측을 보여 드려요.`
     : inSeogu(x, y) ? `${who}${josa} 서구 안의 산업단지·하천 구역이라 동 구역에 들지 않아요. 그 한 칸(${RES}m)의 예측만 보여 드려요.`
     : `${who}${josa} 예보하는 동네 밖이지만 계산 범위 안이라 그 한 칸(${RES}m)의 예측을 보여 드려요.`) +
-    (how === "home" ? (ACC.logged ? " 내 계정에 등록한 우리 집이에요." : " 우리 집 위치는 이 기기에만 저장돼 있어요.")
-      : ACC.logged ? "" : " '우리 집으로 저장'을 누르면 이 기기에만 저장돼요.");
+    (how === "home" ? " 내 계정에 등록한 우리 집이에요." : "");
   zc.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", false));
   pickBtn.setAttribute("aria-pressed", false); stage.classList.remove("picking");
   renderHome(); update();
@@ -1636,21 +1614,7 @@ function clearMe() {
   state.me = null; state.meZone = null; state.meHow = null; pin.visible = false; meLabel.hidden = true;
   locMsg.textContent = LOC_IDLE; renderHome();
 }
-homeBtn.onclick = () => {
-  const h = readHome();
-  if (h) return setMe(h.x, h.y, "home");
-  if (!state.me) return;
-  // 개인정보를 덜 남기도록 정확한 좌표 대신 그 칸(40m)의 중심만 저장한다
-  const cx = (Math.floor((state.me.x + L / 2) / RES) + 0.5) * RES - L / 2, cy = (Math.floor((state.me.y + L / 2) / RES) + 0.5) * RES - L / 2;
-  try { localStorage.setItem(HOME_KEY, JSON.stringify({ x: cx, y: cy })); }
-  catch { locMsg.textContent = "이 브라우저에서는 저장할 수 없어요. 사생활 보호 모드를 끄고 다시 눌러 주세요."; return; }
-  setMe(cx, cy, "home");
-};
-homeDel.onclick = () => {
-  try { localStorage.removeItem(HOME_KEY); } catch { /* 저장이 막힌 브라우저 */ }
-  if (state.meHow === "home") { state.focus = false; selectZone(state.zone); } else renderHome();
-  locMsg.textContent = "우리 집 위치를 이 기기에서 지웠어요.";
-};
+homeBtn.onclick = () => { const h = readHome(); if (h) setMe(h.x, h.y, "home"); };
 document.getElementById("locBtn").onclick = () => {
   if (!window.isSecureContext || !navigator.geolocation) {
     locMsg.textContent = "이 주소에서는 위치 기능을 쓸 수 없어요(https 또는 localhost 필요). '지도에서 위치 찍기'를 써 보세요."; return;
@@ -1734,10 +1698,8 @@ function paintOdor(f) {
   tex.needsUpdate = true;
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
-// 숨길이 지도에 반영한 제보(progress.js)가 최근 3시간 안에 있는 동. 지난 기록을 볼 때는 쓰지 않는다
-const reflectedZones = () => { try { return view !== "past" && window.SUMGIL_PROGRESS ? SUMGIL_PROGRESS.live() : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
-// 관리자 화면(다른 탭)에서 반영하거나 보류하면 지도를 바로 다시 그린다
-addEventListener("storage", e => { if (window.SUMGIL_PROGRESS && e.key && e.key.startsWith("sumgil-")) { SUMGIL_PROGRESS.live.at = 0; update(); } });
+// 제보가 반영된 동: 서버 예보(/api/forecast)에서 지금 시각 단계가 제보로 올라간 동(risk > base_risk). 지난 기록을 볼 때는 쓰지 않는다
+const reflectedZones = () => { try { return view !== "past" && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised)) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
 // 제보가 반영된 동 안의 칸을 한 단계 올린 그림을 만든다. 냄새 구름, 건물 색, 안개 입자가 모두 이 그림을 따른다.
 // 확산 계산을 다시 하는 것이 아니라 계산 결과에 동 단위 제보 반영(+1)을 얹는 것이다.
@@ -2269,7 +2231,7 @@ function renderNote() {
   note.textContent = view === "live" ? `${AI ? "AI 학습 모델(악취 센서 간이 측정값으로 학습)과 " : ""}기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${tail}`
     : view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
     : view === "next" ? `${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요.${tail}`
-    : live ? (PAST.replay ? "지난 밤의 실제 바람으로 다시 본 기록이에요." : "시험용 가상 예보예요.")
+    : live ? "지난 밤의 실제 바람으로 다시 본 기록이에요."
     : noServer ? "이 주소는 화면 파일만 열어 기상청 바람을 받을 수 없어요. 지난 기록을 보여 주고 있어요(숨길 서버로 열면 기상청 바람으로 계산한 지금과 앞으로의 예측이 떠요)."
     : lost ? "기상청 바람이 연결되지 않아 지난 기록을 보여 주고 있어요." : "기상청 바람을 불러오고 있어요.";
 }
@@ -2298,7 +2260,8 @@ async function loadAgent() {
     if (!r.ok) return;
     const d = await r.json();
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { ex: z.explanation,
-      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])) }]));
+      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
+      raised: z.hours.some(h => h.adjusted_at && h.risk > h.base_risk && Math.abs(new Date(h.target_at) - Date.now()) < 3600e3) }]));
     renderNote(); update();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
 }
@@ -2356,12 +2319,22 @@ const needLogin = (() => {
 }
 document.getElementById("repBtn").onclick = e => ACC.logged ? location.href = `/screens/report.html?dong=${state.zone}`
   : needLogin("냄새를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.", e.currentTarget);
-// 제보 현황(가상). 제보 수는 시연용 가상 값이다
+// 제보 현황: 그 동의 30분 안 제보한 사람 수(서버 /api/reports/count). 1분 동안은 다시 묻지 않는다
+const REP_COUNT = {};
+function loadRepCount(zid) {
+  const c = REP_COUNT[zid];
+  if (!zid || (c && (c.loading || Date.now() - c.at < 60e3))) return;
+  REP_COUNT[zid] = { ...c, loading: true };
+  fetch(`/api/reports/count?zone=${encodeURIComponent(zid)}`).then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { REP_COUNT[zid] = { people: j.people, at: Date.now() }; if (state.zone === zid) renderActs(); })
+    .catch(() => { REP_COUNT[zid] = { ...c, loading: false, at: Date.now() }; });
+}
 function renderActs() {
   const rc = document.getElementById("repCount");
-  const z = D.zones.find(o => o.id === state.zone), cnt = ACC.logged && ACC.home && (zoneAt(ACC.home.x, ACC.home.y) || {}).id === state.zone ? 2 : 0;
+  if (ACC.logged) loadRepCount(state.zone);
+  const z = D.zones.find(o => o.id === state.zone), cnt = (REP_COUNT[state.zone] || {}).people || 0;
   rc.hidden = !ACC.logged;
-  rc.innerHTML = ACC.logged && z ? `${z.name} 최근 30분 제보 <b>${cnt}/3명</b> <span style="color:var(--faint, #8a949c)">가상</span>. ${cnt ? "1명 더 제보하면 예보에 반영돼요." : "3명이 모이면 예보에 반영돼요."}` : "";
+  rc.innerHTML = ACC.logged && z ? `${z.name} 최근 30분 제보 <b>${Math.min(3, cnt)}/3명</b>. ${cnt >= 3 ? "예보에 반영됐어요." : `${3 - cnt}명 더 제보하면 예보에 반영돼요.`}` : "";
   document.getElementById("actsNote").textContent = !ACC.logged ? "로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요."
     : "제보는 내 제보 내역에서 다시 볼 수 있어요.";
 }
@@ -2370,14 +2343,11 @@ function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">내 제보 내역${window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? `<button class="nav" data-a="mine">내 제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
     : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
-  const mock = document.getElementById("mock");
-  mock.hidden = IS_EMBED || ACC.real;  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
-  mock.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.l === "1") === ACC.logged)));
 }
 // 로그인 상태 바꾸기. home: 우리 집 지도 좌표(null 이면 로그아웃), keepZone: 다른 화면에서 ?dong= 으로 고른 동을 그대로 둘지
 function setLogin(home, real = false, keepZone = false) {
@@ -2386,16 +2356,11 @@ function setLogin(home, real = false, keepZone = false) {
   renderAcct();
   const hz = home && zoneAt(home.x, home.y);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
-  else if (!home && wasHome) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); else { clearMe(); selectZone(state.zone); } }
+  else if (!home && wasHome) { clearMe(); selectZone(state.zone); }
   else { renderHome(); update(); }
 }
 // 로그인은 했지만 위치정보 동의(auth.js)가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
 async function askConsent() { if (await SUMGIL_CONSENT.gate(ACC.noConsent, true)) location.reload(); }
-document.querySelectorAll("#mock button").forEach(b => b.onclick = async () => {
-  const on = b.dataset.l === "1" && await SUMGIL_CONSENT.gate("mock", true);  // 시안 로그인도 위치정보 동의가 있어야 한다
-  sessionStorage.setItem(MOCK_KEY, on ? "1" : "0");
-  setLogin(on ? MOCK_HOME : null);
-});
 const loadScript = src => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
 let sb = null;
 // 진짜 로그인: 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다. 서버나 키가 없으면 로그인 전 화면 그대로 둔다
@@ -2414,11 +2379,12 @@ async function loadAccount(keepZone) {
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
     const h = toLocal(home.lat, home.lon);
     if (inDomain(h.x, h.y)) { setLogin(h, true, keepZone); await loadCoach(); }
+    if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
   if ((ACC.real || ACC.noConsent) && sb) await sb.auth.signOut().catch(() => {});
-  sessionStorage.removeItem(MOCK_KEY); ACC.noConsent = null; SUMGIL_CONSENT.forget();
+  ACC.noConsent = null; SUMGIL_CONSENT.forget();
   setLogin(null);
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
@@ -2519,7 +2485,6 @@ setView("past", state.idx);
 if (!EMBED) {
   if (!startOk) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로(다른 화면에서 동을 골라 왔으면 그 동)
   renderAcct();
-  if (sessionStorage.getItem(MOCK_KEY) === "1" && SUMGIL_CONSENT.has("mock")) setLogin(MOCK_HOME, false, startOk);
   var accountReady = loadAccount(startOk);
 }
 const boot = document.getElementById("boot"), panel = document.querySelector(".panel");
