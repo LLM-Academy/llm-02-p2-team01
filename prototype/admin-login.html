@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 구청 담당자 로그인</title>
+<!--
+  구청 담당자 로그인. 아이디는 Supabase Auth 이메일 칸에 "아이디@officer.sumgil.local"로 들어간다(backend/officers.py).
+  주민 로그인과 섞이지 않게 세션 저장 이름(storageKey)을 따로 쓴다. 담당자인지는 서버(/api/officer/me)가 확인한다.
+-->
+<style>
+  :root { --bg: #f7f8fa; --panel: #fff; --ink: #1f2328; --sub: #5b636e; --line: #e6e8ec; --accent: #1d5a78; --label: #1d3f8f; }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; margin: 0; }
+  body { display: grid; place-items: center; background: var(--bg); color: var(--ink); border-top: 3px solid #5b5bd6;
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; }
+  main { width: 360px; padding: 28px 28px 20px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
+  h1 { font-size: 22px; margin: 0; }
+  .sub { margin: 4px 0 20px; font-size: 12px; color: var(--sub); }
+  label { display: block; margin: 14px 0 6px; font-size: 12px; font-weight: 700; color: var(--label); }
+  input { width: 100%; padding: 11px 12px; font-size: 14px; color: var(--ink); border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+  input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+  button { width: 100%; margin-top: 20px; padding: 12px; font-size: 14px; font-weight: 700; border: 0; border-radius: 8px; cursor: pointer; background: var(--accent); color: #fff; }
+  button:disabled { opacity: 0.6; cursor: default; }
+  #msg { min-height: 1.4em; margin: 10px 0 0; font-size: 13px; color: #b3261e; }
+  .foot { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--line); text-align: center; font-size: 12px; color: var(--sub); }
+</style>
+</head>
+<body>
+<main>
+  <h1>숨길</h1>
+  <p class="sub">서구청 담당자 전용</p>
+  <form id="form" novalidate>
+    <label for="id">아이디</label>
+    <input id="id" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="예: seogu_env_01" required>
+    <label for="pw">비밀번호</label>
+    <input id="pw" type="password" autocomplete="current-password" required>
+    <button id="btn">로그인</button>
+    <p id="msg" role="alert"></p>
+  </form>
+  <p class="foot">계정은 관리자가 발급해요.</p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const OFFICER_DOMAIN = "officer.sumgil.local";  // backend/officers.py 와 같은 값
+const $ = (id) => document.getElementById(id);
+let sb;
+
+async function isOfficer() {
+  const { data } = await sb.auth.getSession();
+  if (!data.session) return false;
+  const r = await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+  return r.ok;
+}
+
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  const id = $("id").value.trim().toLowerCase(), pw = $("pw").value;
+  if (!id || !pw) { $("msg").textContent = "아이디와 비밀번호를 모두 넣어 주세요."; return; }
+  if (!/^[a-z0-9_]{3,30}$/.test(id)) { $("msg").textContent = "아이디나 비밀번호가 맞지 않아요."; return; }
+  $("btn").disabled = true; $("msg").textContent = "";
+  try {
+    const { error } = await sb.auth.signInWithPassword({ email: `${id}@${OFFICER_DOMAIN}`, password: pw });
+    if (error) throw new Error(error.status === 429 ? "시도가 너무 많아요. 잠시 뒤 다시 해 주세요." : "아이디나 비밀번호가 맞지 않아요.");
+    if (!(await isOfficer())) { await sb.auth.signOut(); throw new Error("구청 담당자 계정이 아니에요."); }
+    location.replace("admin.html");
+  } catch (err) {
+    $("msg").textContent = err.message || "잠시 뒤 다시 해 주세요.";
+    $("pw").value = "";
+  } finally { $("btn").disabled = false; }
+};
+
+(async () => {
+  try {
+    const c = await (await fetch("/api/config")).json();
+    sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
+    if (await isOfficer()) location.replace("admin.html");  // 이미 로그인했으면 바로 대시보드로
+  } catch { $("msg").textContent = "서버에 연결하지 못했어요. 잠시 뒤 다시 열어 주세요."; $("btn").disabled = true; }
+})();
+</script>
+</body>
+</html>

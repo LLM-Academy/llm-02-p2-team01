@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="ko">
+<html lang="ko" class="locked">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -9,7 +9,8 @@
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   - 제보는 가상 자료(virtual_reports.js)이고 화면에 "가상"이라고 적는다. 제보 상태는 규칙에 따라 정해지며 담당자가 바꾸지 않는다.
   - 사업장 이름은 넣지 않았다. 배출원은 종류 단위 "의심 후보"로만 보인다.
-  shortcut: 서버 없이 여는 미리보기다. 로그인·리포트 에이전트·제보 저장은 백엔드가 정해지면 연결한다.
+  - 구청 담당자로 로그인해야 열린다(admin-login.html). 서버(uvicorn)로 열어야 한다.
+  shortcut: 리포트 에이전트·제보 저장은 백엔드가 정해지면 연결한다.
 -->
 <style>
   :root {
@@ -115,6 +116,8 @@
   .feed b { font-weight: 600; }
   .report { white-space: pre-line; background: var(--chip); border-radius: 10px; padding: 12px 14px; font-size: 14px; line-height: 1.65; margin-top: 12px; }
   .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; }
+  html.locked body { visibility: hidden; }  /* 담당자 확인 전에는 아무것도 보이지 않게 */
+  #logout { border: 0; background: none; color: var(--sub); font-size: 14px; cursor: pointer; padding: 0; }
   #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; z-index: 10; display: none; max-width: 240px; line-height: 1.45; }
   @media (max-width: 1100px) { .grid, .grid2 { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } .group { grid-template-columns: 1fr; gap: 6px; } }
 </style>
@@ -124,6 +127,7 @@
   <h1><span>숨길</span> 구청 악취 대시보드</h1>
   <span class="tag warn"><b>시험판</b> · 보기 전용 · 단계는 농도가 아닌 상대 위험도 1~5(예측)</span>
   <a href="./">주민 화면 보기 →</a>
+  <button id="logout">로그아웃</button>
 </header>
 <main>
   <div class="viewrow">
@@ -196,6 +200,21 @@
 </main>
 <div id="tip"></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
+(async () => {
+  try {
+    const c = await (await fetch("/api/config")).json();
+    const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
+    const { data } = await sb.auth.getSession();
+    const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
+    if (!ok) return location.replace("admin-login.html");
+    document.documentElement.classList.remove("locked");
+    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("admin-login.html"); };
+  } catch { location.replace("admin-login.html"); }
+})();
+</script>
 <script src="data.js"></script>
 <script src="virtual_reports.js"></script>
 <script>
