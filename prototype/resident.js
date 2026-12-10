@@ -529,7 +529,7 @@ function renderRpMap() {
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
   if (note) note.innerHTML = done
-    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "예보 유지"} <span class="src">가상</span>`
+    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "아직 예보 그대로"} <span class="src">가상</span>`
     : `지도를 눌러 악취가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.`;
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
@@ -642,7 +642,7 @@ function renderDone() {
     ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span></div>
        <p class="muted dn-note">앞으로 3시간 예보를 한 단계 올렸어요.</p>`
     : x.now ? ""  // 이미 가장 높은 단계라 바뀐 게 없으면 예보 칸을 두지 않는다
-    : `<div class="fcrow"><span>지금 예보 ${x.count >= 3 && !x.old ? "반영 중" : "유지"}</span>${lvBadge(lvNow)}</div>`;
+    : `<div class="fcrow"><span>${zn} 지금 예보</span>${lvBadge(lvNow)}</div>`;
   el.innerHTML = `
     <div class="dcard">
       <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent}</span></div>
