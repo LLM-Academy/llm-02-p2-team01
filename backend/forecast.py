@@ -99,21 +99,33 @@ def fallback(z: dict) -> dict:
     return {"reason": f"{DIR_NAME[top['dir']]}풍 {top['ws']}m/s 바람 예보를 바탕으로 계산한 예측이에요.", "action": action}
 
 
-def explain(zones: list[dict], groups: dict) -> dict:
-    """동마다 {reason, action}. 앞으로 단계가 3 이상인 동만 LLM에 묻고 나머지는 정해진 문장."""
+def summary(z: dict, groups: list) -> dict:
+    """동 하나를 LLM에 보낼 한 줄로 줄인다(Groq 무료 한도: 분당 8,000토큰)."""
+    hs = z["hours"][:12]
+    top = max(h["risk"] for h in hs)
+    peak = [h for h in hs if h["risk"] == top]
+    src = dict(zip(groups, peak[0]["source"])) if peak[0]["source"] else {}
+    main = max(src, key=src.get) if src else None
+    return {"zone": z["id"], "name": z["name"], "peak_risk": top, "peak_hours": [h["hour"] for h in peak][:4],
+            "wind_from": DIR_NAME[peak[0]["dir"]], "wind_speed": peak[0]["ws"],
+            **({"main_source": main, "source_percent": src[main]} if main else {})}
+
+
+def explain(zones: list[dict], groups: list) -> dict:
+    """동마다 {reason, action}. 앞으로 12시간 단계가 3 이상인 동 중 높은 6곳만 LLM에 묻고 나머지는 정해진 문장."""
     out = {z["id"]: fallback(z) for z in zones}
-    busy = [z for z in zones if max(h["risk"] for h in z["hours"]) >= 3]
+    busy = sorted((z for z in zones if max(h["risk"] for h in z["hours"][:12]) >= 3),
+                  key=lambda z: -max(h["risk"] for h in z["hours"][:12]))[:6]
     if not busy:
         return out
-    data = {"zones": [{"zone": z["id"], "name": z["name"], "hours": [
-        {"hour": h["hour"], "risk": h["risk"], "wind_from": DIR_NAME[h["dir"]], "wind_speed": h["ws"],
-         "source_percent": dict(zip(groups, h["source"])) if h["source"] else None} for h in z["hours"][:12]]} for z in busy]}
-    allowed = {str(v) for z in data["zones"] for h in z["hours"] for v in (h["hour"], h["risk"], h["wind_speed"], *(h["source_percent"] or {}).values())}
+    data = {"zones": [summary(z, groups) for z in busy]}
+    allowed = {str(v) for d in data["zones"] for v in (d["peak_risk"], d["wind_speed"], d.get("source_percent"), *d["peak_hours"]) if v is not None}
     allowed |= {"1", "2", "3", "4", "5", "12"}
     ids = {z["id"] for z in busy}
-    task = ('동네마다 앞으로 12시간 악취 위험 단계(1~5, 예측)와 바람이 주어진다. 동네마다 왜 그 시간에 냄새가 심할 것으로 보이는지(reason, 1~2문장)와 '
-            '주민이 할 행동 하나(action: 창문·환기·외출·마스크 중)를 쓴다. 배출원은 source_percent 의 종류 이름만 쓰고 "때문"이라고 단정하지 말고 '
-            '"쪽에서 바람이 불어올 것으로 보여요"처럼 쓴다. 답: {"zones":[{"zone":"동 코드","reason":"...","action":"..."}]}')
+    task = ('동네마다 앞으로 12시간 중 악취 위험이 가장 높은 단계(peak_risk, 1~5, 예측)와 그 시각(peak_hours), 그때 바람, 가장 큰 배출원 종류가 주어진다. '
+            '동네마다 왜 그 시간에 냄새가 심할 것으로 보이는지(reason, 한 문장)와 주민이 할 행동(action: 창문·환기·외출·마스크 중, 한 문장)을 쓴다. '
+            '배출원은 main_source 이름만 쓰고 "때문"이라고 단정하지 말고 "쪽에서 바람이 불어올 것으로 보여요"처럼 쓴다. '
+            '답: {"zones":[{"zone":"동 코드","reason":"...","action":"..."}]}')
 
     def check(a):
         got = {z["zone"]: z for z in a["zones"] if z["zone"] in ids}
