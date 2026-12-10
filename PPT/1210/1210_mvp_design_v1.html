@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="ko"><head><meta charset="utf-8"><title>숨길 MVP 설계도</title>
+<style>
+@page{size:A4 landscape;margin:0}
+*{box-sizing:border-box}
+body{margin:0;font-family:'Noto Sans KR','Malgun Gothic',sans-serif;color:#222;font-size:13px;line-height:1.5;word-break:keep-all;-webkit-print-color-adjust:exact;print-color-adjust:exact}
+section{width:297mm;height:209.5mm;padding:9mm 12mm 10mm;break-after:page;position:relative;overflow:hidden}
+section:last-child{break-after:auto}
+h1{font-size:27px;margin:0;color:#17324A}h2{font-size:22px;margin:0 0 2px;color:#17324A}h3{font-size:14.5px;margin:0 0 6px;color:#17324A}
+p{margin:0}.sub{color:#555;margin-bottom:10px}
+footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-content:space-between;color:#777;font-size:9.5px}
+.b{display:inline-block;border-radius:10px;padding:0 7px;font-size:10.5px;font-weight:700;white-space:nowrap;vertical-align:middle}
+.done{background:#2E7D4F;color:#fff}.mvp{background:#2F6FA3;color:#fff}.next{background:#E3E8ED;color:#456}.ai{background:#C4532D;color:#fff}
+.lead{background:#17324A;color:#fff;border-radius:10px;padding:10px 16px;font-size:15px;margin:8px 0 12px}
+.grid{display:grid;gap:10px}
+.card{border:1.5px solid #cfd9e2;border-radius:10px;padding:10px 12px;background:#fff}
+.card .t{display:flex;justify-content:space-between;align-items:center;font-weight:800;color:#17324A;font-size:14.5px;margin-bottom:4px}
+.steps{display:flex;gap:0;align-items:stretch}
+.step{flex:1;background:#F4F6F8;border-radius:10px;padding:10px 12px;position:relative}
+.step .n{display:inline-block;width:24px;height:24px;border-radius:50%;background:#C4532D;color:#fff;text-align:center;font-weight:800;line-height:24px;margin-right:6px}
+.step b{color:#17324A}
+.arr{width:26px;display:flex;align-items:center;justify-content:center;color:#C4532D;font-size:22px;font-weight:800}
+.lane{border-radius:12px;padding:8px 10px}
+.lane h4{margin:0 0 6px;font-size:13px;color:#fff;background:#17324A;border-radius:6px;padding:3px 8px;display:inline-block}
+.box{border:2px solid #17324A;border-radius:9px;padding:6px 9px;background:#fff;margin-bottom:6px;font-size:12px}
+.box b{display:block;font-size:13px;color:#17324A}
+.box.aib{border-color:#C4532D;background:#FDF1EC}.box.aib b{color:#C4532D}
+.box.soft{border-style:dashed;border-color:#9AB3C8}
+.mono{font-family:Consolas,monospace;font-size:11px;color:#17324A}
+.legend{font-size:11.5px;color:#444;margin-top:6px}
+.scr{border:2px solid #17324A;border-radius:14px;background:#fff;padding:8px 10px;text-align:left}
+.scr .nm{font-weight:800;color:#17324A;font-size:14px}.scr .f{font-family:Consolas,monospace;font-size:10.5px;color:#777}
+.scr ul{margin:4px 0 0;padding-left:16px;font-size:11.5px}
+.edge{font-size:11px;color:#C4532D;font-weight:700;text-align:center;align-self:center}
+.rule{display:flex;gap:8px;align-items:flex-start;background:#F4F6F8;border-radius:8px;padding:7px 10px;margin-bottom:6px;font-size:12px}
+.rule .i{font-size:16px;line-height:1}
+table{width:100%;border-collapse:collapse;font-size:12px}th{background:#17324A;color:#fff;text-align:left;padding:4px 8px}td{border-bottom:1px solid #e1e7ec;padding:4px 8px;vertical-align:top}
+</style></head><body>
+
+<!-- 1. 한눈에 -->
+<section>
+<h1>숨길 — MVP 설계도</h1>
+<p class="sub">데이터1팀 (llm-02-p2-team01) · 2026.12.10 · MVP 시연 12/11(금)</p>
+<div class="lead"><b>MVP가 보여 줄 한 가지</b> — 로그인한 주민이 우리 동네의 <b>오늘 밤~내일 아침 악취 예보</b>를 보고, 가족 상황을 쓰면 <b>창문·환기·외출 시간표</b>를 받는다. 냄새를 제보하면 그 동네 예보에 반영된다.</div>
+<h3>시연 순서</h3>
+<div class="steps">
+<div class="step"><span class="n">1</span><b>첫 화면</b><br>로그인 없이 서구·북구 하단 3D 지도와 동네별 예보</div><div class="arr">›</div>
+<div class="step"><span class="n">2</span><b>로그인</b><br>이메일 또는 카카오. 처음이면 집 주소 입력(동·좌표만 저장)</div><div class="arr">›</div>
+<div class="step"><span class="n">3</span><b>우리 동네 예보</b><br>학습 예측 모델이 낸 시간대별 단계와 이유</div><div class="arr">›</div>
+<div class="step"><span class="n">4</span><b>숨쉬기 시간표</b><br>"6살 천식 아이, 내일 8시 등원" → 생활 코치가 시간표 작성</div><div class="arr">›</div>
+<div class="step"><span class="n">5</span><b>제보</b><br>위치 → 냄새 → 세기. 가상 주민 3명이면 예보에 "제보 반영"</div>
+</div>
+<h3 style="margin-top:14px">MVP 범위</h3>
+<div class="grid" style="grid-template-columns:repeat(4,1fr)">
+<div class="card"><div class="t">첫 화면·3D <span class="b done">완료</span></div>3D 지도, 위험도 격자, 기상청 현재 바람·단기예보, 오른쪽 예보 안내판</div>
+<div class="card"><div class="t">로그인·집 주소 <span class="b done">완료</span></div>이메일 회원가입, 카카오 로그인, 주소 찾기, 동·좌표만 저장, 구청 담당자 로그인</div>
+<div class="card"><div class="t">예보 <span class="b mvp">MVP</span></div><span class="b ai">AI</span> 학습 예측 모델 → 동네별·시간대별 단계, 현재/미래 구분</div>
+<div class="card"><div class="t">시간표 <span class="b mvp">MVP</span></div><span class="b ai">AI</span> 생활 코치가 가족 문장을 이해해 창문·환기·외출 시간표</div>
+<div class="card"><div class="t">제보 <span class="b mvp">MVP</span></div>제보 화면·API. 중복 규칙은 DB에 있음(시험 통과)</div>
+<div class="card"><div class="t">제보 반영 <span class="b next">12/14</span></div>같은 동 30분 안에 서로 다른 3명 → 위험도 고침</div>
+<div class="card"><div class="t">구청 화면 <span class="b next">12/14</span></div>보기 전용 대시보드, 의심 구역, <span class="b ai">AI</span> 리포트</div>
+<div class="card"><div class="t">알림 <span class="b next">12/14</span></div>우리 동네 단계가 기준을 넘으면 알림</div>
+</div>
+<p class="legend"><span class="b done">완료</span> 배포 주소에서 동작 &nbsp; <span class="b mvp">MVP</span> 12/11까지 &nbsp; <span class="b next">12/14</span> 중간 발표까지 &nbsp; <span class="b ai">AI</span> AI가 하는 부분 · 가상 제보에는 "가상" 표시</p>
+<footer><span>배포 주소: soomgil-daegu.vercel.app · 일정: GitHub 이슈 #28</span><span>1 / 4</span></footer>
+</section>
+
+<!-- 2. 시스템 구조 -->
+<section>
+<h2>시스템 구조</h2>
+<p class="sub">무료 서버·무료 API만 써요. 키는 서버 환경변수에만 두고, 화면은 서버 API만 불러요.</p>
+<div class="grid" style="grid-template-columns:1fr 26px 1.55fr 26px 1fr 26px 1fr;gap:4px;align-items:stretch">
+<div class="lane" style="background:#F4F6F8"><h4>외부 자료</h4>
+<div class="box"><b>기상청 AWS 846</b>대구서구 현재 바람 (10분)</div>
+<div class="box"><b>기상청 단기예보</b>앞으로의 풍향·풍속</div>
+<div class="box"><b>브이월드</b>주소 → 동·좌표, 지도</div>
+<div class="box"><b>카카오 로그인</b>Supabase Auth로 연결</div>
+<div class="box soft"><b>학습 정답 (확보 중)</b>악취 센서 시간별 값, 민원 원자료</div>
+</div>
+<div class="arr">›</div>
+<div class="lane" style="background:#EEF3F7"><h4>백엔드 · FastAPI (Vercel)</h4>
+<div class="box"><b>확산 계산 <span class="b done">완료</span></b>배출원(공장 155곳·처리 시설) × 바람 → 동네별 냄새 가능성 격자 · 이찬영</div>
+<div class="box aib"><b>학습 예측 모델 <span class="b mvp">MVP</span></b>확산 결과 + 기상 → 동네별·시간대별 위험 단계 · 이하영</div>
+<div class="box aib"><b>LLM 에이전트</b>① 예측 이유 설명 ② 생활 코치(시간표) ③ 리포트(구청)</div>
+<div class="box"><b>일반 코드</b>제보 중복·반영, 의심 구역, 알림 · 숫자는 코드와 모델이 만들고 LLM은 만들지 않음</div>
+</div>
+<div class="arr">›</div>
+<div class="lane" style="background:#F4F6F8"><h4>DB · Supabase</h4>
+<div class="box"><b>표 7개 <span class="b done">완료</span></b><span class="mono">zones · profiles · reports · wind_observations · forecasts · explanations · district_reports</span></div>
+<div class="box"><b>규칙</b>제보는 사람 수로 셈, 30분 안 같은 동·냄새는 중복 (DB 함수)</div>
+<div class="box"><b>보안</b>RLS 켬, 화면에서 직접 못 읽음. 서버 비밀 키로만</div>
+</div>
+<div class="arr">›</div>
+<div class="lane" style="background:#EEF3F7"><h4>화면 · HTML+JS</h4>
+<div class="box"><b>주민</b>첫 화면(3D), 로그인, 내 계정, 메인</div>
+<div class="box"><b>구청</b>담당자 로그인, 관제 화면(보기 전용)</div>
+<div class="box soft"><b>표시 규칙</b>"예측", "가상" 표시. 사업장 이름은 구청 화면에만</div>
+</div>
+</div>
+<h3 style="margin-top:12px">API</h3>
+<table>
+<tr><th style="width:27%">주소</th><th>하는 일</th><th style="width:10%">상태</th></tr>
+<tr><td class="mono">GET /wind.json · GET /api/zones</td><td>현재 바람·예보, 동네 21곳 목록</td><td><span class="b done">완료</span></td></tr>
+<tr><td class="mono">POST /api/signup · /api/address/search</td><td>이메일 회원가입(필수 약관 동의), 서비스 지역 주소 찾기</td><td><span class="b done">완료</span></td></tr>
+<tr><td class="mono">GET /api/me · PUT /api/me/home</td><td>로그인한 주민의 집 동·좌표 보기·저장 (주소 글자는 저장 안 함)</td><td><span class="b done">완료</span></td></tr>
+<tr><td class="mono">GET /api/officer/me</td><td>구청 담당자인지 확인. 담당자 전용 자료는 이걸로 막음</td><td><span class="b done">완료</span></td></tr>
+<tr><td>예보 · 제보 · 시간표 API (이름 가안)</td><td>동네별 현재·미래 예보, 제보 저장, 가족 문장 → 시간표</td><td><span class="b mvp">MVP</span></td></tr>
+<tr><td>리포트 · 의심 구역 · 알림 API</td><td>구청 화면용 (담당자만), 알림</td><td><span class="b next">12/14</span></td></tr>
+</table>
+<footer><span>코드: backend/, supabase/migrations, scripts/odor_model_v1.py · DB 자세히: docs/08_DB_ERD.pdf</span><span>2 / 4</span></footer>
+</section>
+
+<!-- 3. 화면 흐름 -->
+<section>
+<h2>화면 흐름</h2>
+<p class="sub">화면 하나에 파일 하나(prototype/screens). 아래 연결은 지금 코드에 들어가 있는 것이에요.</p>
+<div class="grid" style="grid-template-columns:1fr 70px 1fr 70px 1fr 70px 1fr;gap:4px;align-items:center">
+<div class="scr"><div class="nm">첫 화면</div><div class="f">/ (index.html)</div><ul><li>3D 지도·위험도 격자</li><li>큰 단계, 세로 시간표</li><li>"이렇게 하세요", 제보 단추</li></ul></div>
+<div class="edge">제보·시간표 누름<br>→ 로그인 필요</div>
+<div class="scr"><div class="nm">로그인 · 회원가입</div><div class="f">/screens/login.html</div><ul><li>이메일 / 카카오</li><li>회원가입 때 집 주소</li><li>약관 동의</li></ul></div>
+<div class="edge">집 주소 없음<br>(카카오 처음)</div>
+<div class="scr"><div class="nm">내 계정</div><div class="f">/screens/account.html</div><ul><li>집 주소 찾기·저장</li><li>동·좌표만 저장</li></ul></div>
+<div class="edge">저장하면<br>바로 이동</div>
+<div class="scr" style="border-color:#C4532D"><div class="nm">메인</div><div class="f">/screens/home.html</div><ul><li>우리 집 근처부터</li><li>예보·동네별 비교·상세</li><li>제보, 시간표</li></ul></div>
+</div>
+<p style="text-align:center;color:#C4532D;font-weight:700;font-size:12px;margin:6px 0">집 주소가 이미 있으면 로그인 → 메인으로 바로 · 메인의 "구청 담당자 로그인" ↓</p>
+<div class="grid" style="grid-template-columns:1fr 70px 1fr 1.3fr;gap:4px;align-items:center;margin-top:2px">
+<div class="scr"><div class="nm">구청 담당자 로그인</div><div class="f">/screens/admin-login.html</div><ul><li>아이디·비밀번호</li><li>스스로 가입 없음, 관리자가 계정 발급</li></ul></div>
+<div class="edge">담당자 확인<br>통과</div>
+<div class="scr" style="border-color:#17324A;background:#F4F6F8"><div class="nm">서구청 환경관제</div><div class="f">/screens/admin.html</div><ul><li>현재·미래 대시보드</li><li>의심 후보(사업장 이름은 여기만)</li><li>"리포트 작성" 버튼 하나</li></ul></div>
+<div style="padding-left:14px">
+<div class="rule"><span class="i">🔒</span><div><b>로그인 없이</b> 지도와 예보는 볼 수 있어요. 제보·시간표·알림은 로그인해야 써요.</div></div>
+<div class="rule"><span class="i">🏢</span><div><b>구청 화면은 보기 전용</b>. 승인·점검 등록·민원 처리 기능은 만들지 않아요.</div></div>
+<div class="rule"><span class="i">🧭</span><div>새 연결은 작업자에게 흐름을 확인받은 뒤 이 그림과 유저 플로우 문서(docs/06)에 더해요.</div></div>
+</div>
+</div>
+<footer><span>화면: prototype/index.html, prototype/screens/*.html · 유저 플로우: docs/06</span><span>3 / 4</span></footer>
+</section>
+
+<!-- 4. 데이터 흐름 -->
+<section>
+<h2>예보와 제보가 흐르는 길</h2>
+<p class="sub">제보가 없어도 예보가 나와요. 제보는 그 동네 예보를 고치는 데만 써요.</p>
+<h3>① 예보 만들기 (정해진 시간마다)</h3>
+<div class="steps">
+<div class="step"><b>바람 받기</b><br>기상청 현재 바람·단기예보, 캐시해서 호출 횟수 제한</div><div class="arr">›</div>
+<div class="step"><b>확산 계산</b><br>배출원 × 바람 → 동네별 냄새 가능성</div><div class="arr">›</div>
+<div class="step" style="background:#FDF1EC"><span class="b ai">AI</span> <b>학습 예측 모델</b><br>확산 결과 + 기상 → 동네별·시간대별 단계</div><div class="arr">›</div>
+<div class="step"><b>저장</b><br><span class="mono">forecasts</span>에 "예측"으로 저장, 화면에 바로 표시</div><div class="arr">›</div>
+<div class="step" style="background:#FDF1EC"><span class="b ai">AI</span> <b>이유 설명</b><br>LLM이 쉬운 말로. 실패하면 정해 둔 문장</div>
+</div>
+<h3 style="margin-top:14px">② 제보가 예보를 고치기</h3>
+<div class="steps">
+<div class="step"><b>제보</b><br>위치 → 냄새 종류 → 세기 (로그인 주민)</div><div class="arr">›</div>
+<div class="step"><b>중복 거르기</b><br>30분 안 같은 동·같은 냄새는 1건, 같은 집은 1명</div><div class="arr">›</div>
+<div class="step"><b>사람 수 세기</b><br>같은 동 30분 안 서로 다른 3명 이상?</div><div class="arr">›</div>
+<div class="step"><b>예보 고치기</b><br>그 동과 바람이 이어진 동의 현재·미래 단계</div><div class="arr">›</div>
+<div class="step"><b>함께 바뀜</b><br>주민·구청 화면에 "제보 반영", 목표 1분 이내</div>
+</div>
+<p class="legend">1~2명이면 예보는 그대로 두고 구역 단위로만 표시해요. 위험도를 얼마나, 몇 시간 고칠지는 정하는 중이에요.</p>
+<h3 style="margin-top:12px">③ 생활 코치 (주민이 문장을 쓸 때)</h3>
+<div class="steps">
+<div class="step" style="background:#FDF1EC"><span class="b ai">AI</span> <b>문장 이해</b><br>"6살 천식 아이, 내일 8시 등원" → 동·시각·민감군</div><div class="arr">›</div>
+<div class="step"><b>안전한 시간 찾기</b><br>코드가 예보에서 단계가 낮은 시간을 고름</div><div class="arr">›</div>
+<div class="step" style="background:#FDF1EC"><span class="b ai">AI</span> <b>시간표 쓰기</b><br>창문·환기·외출까지만. 진단·치료 조언은 안 함</div>
+</div>
+<div class="grid" style="grid-template-columns:repeat(3,1fr);margin-top:12px">
+<div class="rule"><span class="i">🔐</span><div>집·제보 위치, 가족 건강 정보는 <b>로그와 저장소에 남기지 않음</b></div></div>
+<div class="rule"><span class="i">📍</span><div>주민 화면·주민용 API에는 <b>구역 단위</b>만. 사업장 이름 없음</div></div>
+<div class="rule"><span class="i">⚠️</span><div>학습 정답 자료가 늦으면 가상 제보로 시연하고 <b>"가상"</b> 표시</div></div>
+</div>
+<footer><span>설계: docs/07_에이전트_설계.md, AGENTS.md 서비스 규칙</span><span>4 / 4</span></footer>
+</section>
+
+</body></html>
