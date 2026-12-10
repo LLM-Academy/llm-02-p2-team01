@@ -140,6 +140,37 @@ class IndustryWeightTest(unittest.TestCase):
             self.assertAlmostEqual(total[gid], v, places=6, msg=gid)
 
 
+class IndustryPointTest(unittest.TestCase):
+    """서대구산단 세기를 섬유 염색·가공 사업장 자리에만 두는지 본다(scripts/build_industry_points.py)."""
+
+    def setUp(self):
+        if M.PARK is None or not M.INDUSTRY_POINTS.exists():
+            self.skipTest("실제 지리 자료나 업체 위치 파일 없음")
+        import pandas as pd
+        self.pts = pd.read_csv(M.INDUSTRY_POINTS)
+
+    def test_file_has_no_business_names(self):
+        # 주민 화면 자료에 사업장 이름이 섞이지 않도록 파일에도 이름·주소를 두지 않는다
+        self.assertEqual(set(self.pts.columns),
+                         {"park", "industry", "grade", "lat", "lon", "op_hours", "op_days", "source"})
+
+    def test_only_dyeing_firms(self):
+        self.assertEqual(len(self.pts[self.pts["park"] == "서대구"]), 19)
+        self.assertTrue(self.pts["industry"].str.contains("염색").all())
+
+    def test_seodaegu_weight_sits_on_firm_points(self):
+        ps = M.industry_points("서대구")
+        want = {(round(float(x), 1), round(float(y), 1)) for x, y in ps}
+        got = [s for s in M.SOURCES if s[3] == M.GI["industry"] and (s[0], s[1]) in want]
+        self.assertEqual(len(got), 19)
+        self.assertAlmostEqual(sum(s[2] for s in got), M.INDUSTRY_WEIGHT["서대구"], places=9)
+
+    def test_third_complex_stays_area_source(self):
+        self.assertIsNone(M.industry_points("대구3"))
+        n = sum(1 for s in M.SOURCES if s[3] == M.GI["industry"])
+        self.assertGreater(n, 19 + 10)  # 제3산단은 150m 간격 점 여러 개로 고르게 퍼진다
+
+
 class DataJsTest(unittest.TestCase):
     """화면 자료(prototype/data/data.js)가 지금 모델의 세기로 계산한 것인지 본다.
     세기를 바꾸고 모델을 다시 돌리지 않으면 지도와 모델이 어긋나므로 여기서 막는다."""

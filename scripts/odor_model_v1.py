@@ -8,7 +8,7 @@
 결과: prototype/data/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
 
 범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 서구 법정동 9곳.
-배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구·제3산단(면 배출).
+배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구산단(섬유 염색·가공 사업장 19곳) · 제3산단(면 배출).
   세기는 염색산단 전체를 1로 둔 상대값이다. 처리 시설은 부지경계선 복합악취 측정값 비율로, 다른 산단은 주민 지역 조사 비율로 정했다
   (2026-12-10, research/1210/1210_weight_levels_model_range_note.md). 실제 배출량이 아니라 근거 있는 순서와 비율을 따르는 가정값이다.
   동네마다 냄새가 어느 종류에서 왔는지 비율(zoneSources)을 함께 저장한다.
@@ -71,7 +71,7 @@ GROUPS = [
     {"id": "industry", "label": "다른 산업단지", "night": True},
 ]
 GI = {g["id"]: i for i, g in enumerate(GROUPS)}
-INDUSTRY_WEIGHT = {"서대구": 0.08, "대구3": 0.08}  # 산단 전체 세기(위 근거), 산단 안에 고르게 나눈다
+INDUSTRY_WEIGHT = {"서대구": 0.08, "대구3": 0.08}  # 산단 전체 세기(위 근거). 서대구는 염색 업체 자리에, 제3산단은 산단 안에 고르게 나눈다
 FACILITY_TOTAL = 0.75  # 처리 시설 다섯 곳의 세기 합계. 처음 가정값의 합(하수·폐수 0.4 + 매립장 0.2 + 음식물 0.15)을 그대로 둔다
 
 # 배출원 (x, y, 상대 강도, 종류 번호). 가정값: 가상 배출원 — 실제 지리를 읽으면 바뀐다.
@@ -109,6 +109,22 @@ ZONE_MIN_COVER = 0.5         # 가정값: 동 넓이의 절반 이상이 계산 
 RIVER = []      # 금호강 근사선 [[x, y], ...] 목록
 GEO_LABEL = "가상"
 TERRAIN_LABEL = "가상 샘플(시험용 가정값)"
+
+
+INDUSTRY_POINTS = ROOT / "data" / "processed" / "industry_point_sources.csv"  # scripts/build_industry_points.py 결과
+
+
+def industry_points(park):
+    """다른 산단 안 섬유 염색·가공 사업장 위치(로컬 x, y). 파일이 없거나 그 산단 업체가 없으면 None(면 배출원으로 둔다).
+    논문(이명숙 외, 2021)이 서대구산단 주변 냄새의 원인으로 이 업체들을 들어서, 세기를 이 자리에만 같은 몫으로 나눈다."""
+    if not INDUSTRY_POINTS.exists():
+        return None
+    import pandas as pd
+    p = pd.read_csv(INDUSTRY_POINTS)
+    p = p[p["park"] == park]
+    if p.empty:
+        return None
+    return np.c_[G.to_local(p["lon"].values, p["lat"].values)]
 
 
 def load_real_geo():
@@ -181,12 +197,14 @@ def load_real_geo():
                 PARK, PARK_SRC = g, "공식 경계(브이월드 산업단지)"
             else:
                 OTHER_PARKS = g if OTHER_PARKS is None else OTHER_PARKS.union(g)
-            if name in INDUSTRY_WEIGHT:  # 면 배출원: 산단 안 150m 간격 점에 세기를 고르게 나눈다
-                import shapely
-                bx0, by0, bx1, by1 = g.bounds
-                gx_, gy_ = np.meshgrid(np.arange(bx0 + 75, bx1, 150), np.arange(by0 + 75, by1, 150))
-                inside = shapely.contains_xy(g, gx_, gy_)
-                ps = np.c_[gx_[inside], gy_[inside]]
+            if name in INDUSTRY_WEIGHT:
+                ps = industry_points(name)
+                if ps is None:  # 면 배출원: 염색 업체 위치가 없으면 산단 안 150m 간격 점에 세기를 고르게 나눈다
+                    import shapely
+                    bx0, by0, bx1, by1 = g.bounds
+                    gx_, gy_ = np.meshgrid(np.arange(bx0 + 75, bx1, 150), np.arange(by0 + 75, by1, 150))
+                    inside = shapely.contains_xy(g, gx_, gy_)
+                    ps = np.c_[gx_[inside], gy_[inside]]
                 SOURCES += [(round(float(x), 1), round(float(y), 1), INDUSTRY_WEIGHT[name] / len(ps), GI["industry"]) for x, y in ps]
             PARKS_OUT += rings(g, nice.get(name, name), dye="염색" in name, src=name in INDUSTRY_WEIGHT)
 
@@ -665,7 +683,7 @@ def main():
                 f"바람: 공개 데이터(기상청 {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
                 f"염색산단 배출원: 공개 데이터(한국산업단지공단 등록공장 {n_by['dye']}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
                 ("산단 밖 배출원: 공개 데이터(브이월드 장소·주소 검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
-                 ") · 서대구·제3산단은 산단 경계 안에 고르게 · 세기는 가정값(처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
+                 ") · 서대구산단은 섬유 염색·가공 사업장 자리(대구시 대기배출시설 자료 2025년 7월), 제3산단은 산단 경계 안에 고르게 · 세기는 가정값(처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
                  "다른 산단은 주민 지역 조사 2012~2018년 비율로 나눔)") if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
                 ("동 경계: 공개 데이터(브이월드 법정동 경계, " +
