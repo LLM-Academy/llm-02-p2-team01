@@ -158,8 +158,9 @@ function myOpen(r, from) {
       <div class="tile"><small>그때 ${esc(zn)} 예보</small><b>${myBadge(r.lv)}</b><span class="muted">예측</span></div>
     </div>
     <div class="myreflect ${met ? "met" : ""}">
-      <b>${met ? "지도와 예보에 반영됐어요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
-      <span>${PG.say(pst)}${met ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span>
+      <div><b>${met ? "지도에 반영했어요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
+      <span>${PG.say(pst)}${met ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
+      ${met ? `<a href="/?dong=${encodeURIComponent(r.zone)}">지도에서 보기</a>` : "" /* 첫 화면 3D 지도의 그 동으로 간다 */}
     </div>
     ${r.memo ? `<div class="mymemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
     <h3 class="pgh">진행 기록</h3>
