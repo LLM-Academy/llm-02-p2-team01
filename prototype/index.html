@@ -819,6 +819,9 @@ scene.add(terrainMesh);
 const DN_MAX = 30, DN_MIN = 8, DS = GS === 4096 ? 2048 : 1024, DET_FAR = 1500;  // DET_FAR(m)보다 멀어지면 끈다
 let detail = null, dView = null, dCenter = null, DN = DN_MAX;
 if (LY) {
+  // 그림이 오기 전에 동을 골랐으면(?dong= 으로 열 때 등) setDim 이 둘레 지도 위 막(ctxDim)을 꺼 둔 채라 지금 켠다.
+  // 그림은 이 페이지 스크립트가 다 돈 뒤에 오므로 아래에서 만드는 ctxDim·dimMesh 를 써도 된다.
+  ctxDim.visible = dimMesh.visible;
   const cv = document.createElement("canvas"); cv.width = cv.height = DS;
   const dtex = new THREE.CanvasTexture(cv); dtex.colorSpace = THREE.SRGBColorSpace; dtex.anisotropy = gtex.anisotropy;
   const n = (DN_MAX + 1) * (DN_MAX + 1), dg = new THREE.BufferGeometry();
