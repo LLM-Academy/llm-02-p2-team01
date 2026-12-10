@@ -626,12 +626,12 @@ function submitReport() {
   // 위치는 동까지만 남긴다. 메모는 이 화면(내 기록) 안에서만 쓰고 어디에도 보내지 않는다
   const other = R.kind === "기타" ? ($("rpOther").value || "").trim().slice(0, OTHER_MAX) : "";
   S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
-  if (typeof mySave === "function") mySave(S.reports.at(-1));  // 내 제보 내역에 동 단위로 남긴다
+  const rec = typeof mySave === "function" ? mySave(S.reports.at(-1)) : null;  // 내 제보 내역에 동 단위로 남긴다
   const now = people(R.zone);
   if (now >= 3 && was < 3) S.reflected = { zone: R.zone, from: S.idx };
   // 주소는 완료 화면에만 보여 주고 제보(S.reports)에는 넣지 않는다
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";
-  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30, now: now >= 3 && was < 3, addr, sent: clock(0) };
+  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30, now: now >= 3 && was < 3, addr, sent: clock(0), rec };
   S.mode = "done"; render();
 }
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -651,6 +651,8 @@ function renderDone() {
   el.innerHTML = `
     <div class="dcard">
       <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent} · ${zn}</span></div>
+      ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b><a href="/screens/myreports.html">내 제보 내역에서 계속 보기 →</a></div>
+        ${mySteps(x.rec)}<p class="muted pgnote">단계가 바뀌면 내 제보 내역에 시각이 남아요. ${PG.dept(r.zone)}에서 확인해요.</p></div>` : ""}
       <div class="tiles">
         <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
         <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10</b></div>

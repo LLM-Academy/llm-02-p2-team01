@@ -1,7 +1,7 @@
 // 내 제보 내역(screens/myreports.html)과 신고 자료 미리보기(screens/report-doc.html).
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, DIR, HOME, zoneName, esc, modal, $ 는 resident.js 에 있다.
 //
-// 지금은 가상 기록이다. 내 제보를 돌려주는 API가 아직 없다.
+// 지금은 가상 기록이다(progress.js 의 표). 내 제보를 돌려주는 API가 아직 없다.
 // 이 탭에서 방금 한 제보(report.html)는 sessionStorage 에 동 단위로만 남겨 맨 위에 더한다.
 // 개인정보 규칙: 주소·좌표는 담지 않고 동, 시각, 냄새, 세기만 둔다.
 // 신고 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
@@ -10,42 +10,48 @@ const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"]];
 const MY = { days: 30, sel: null };
 
-// 가상 기록: 며칠 전, 시각, 냄새, 세기, 실내·실외, 그때 바람(방향·초속), 그때 예측 단계,
-// 그때 같은 동에서 30분 안에 제보한 서로 다른 주민 수(나 포함), 메모, 동(없으면 우리 집 동)
-const MY_VIRTUAL = [
-  [2, "21:05", "다림질·탄 냄새", "심함", "out", 315, 1.2, 4, 4, "창문을 닫아도 냄새가 들어왔어요."],
-  [4, "23:40", "다림질·탄 냄새", "심함", "in", 315, 0.8, 5, 6, ""],
-  [5, "22:15", "화학약품 냄새", "보통", "out", 270, 1.5, 4, 2, "산책하다 맡았어요."],
-  [8, "20:30", "다림질·탄 냄새", "보통", "out", 315, 1.4, 3, 1, ""],
-  [11, "01:10", "다림질·탄 냄새", "심함", "in", 270, 0.6, 4, 3, "", "27170103"],
-  [15, "07:50", "분뇨·하수 냄새", "약함", "out", 225, 2.1, 2, 1, ""],
-  [19, "23:20", "화학약품 냄새", "보통", "out", 315, 1.0, 3, 2, ""],
-  [24, "00:35", "다림질·탄 냄새", "심함", "in", 270, 0.9, 5, 5, "자다가 냄새 때문에 깼어요."],
-  [27, "22:50", "다림질·탄 냄새", "보통", "out", 315, 1.3, 3, 1, ""],
-  [41, "21:40", "음식물 썩는 냄새", "약함", "out", 180, 2.4, 2, 1, ""],
-  [63, "23:05", "다림질·탄 냄새", "심함", "out", 315, 1.1, 4, 3, ""],
-];
-const myKst = () => new Date(Date.now() + 9 * 3600e3);   // 한국 시간 숫자를 UTC 칸에 담은 날짜
-function myAt(daysAgo, hm) {
-  const k = myKst(), [h, m] = hm.split(":").map(Number);
-  return Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - daysAgo, h, m) - 9 * 3600e3;
-}
+const PG = window.SUMGIL_PROGRESS;   // 진행 단계(progress.js). 가상 기록도 거기에 있어 구청 화면과 같은 묶음을 본다
 function myList() {
-  const home = HOME.zone;
-  const fake = MY_VIRTUAL.map(([d, hm, kind, power, place, dir, ws, lv, people, memo, zone], i) => ({
-    id: `v${i}`, at: myAt(d, hm), zone: D.zones.some(z => z.id === zone) ? zone : home, kind, power, place, dir, ws, lv, people, memo, src: "가상", virtual: true }));
+  const fake = PG.virtual().filter(r => r.mine && D.zones.some(z => z.id === r.zone)).map(r => ({ ...r, src: "가상" }));
   let mine = [];
   try { mine = JSON.parse(sessionStorage.getItem(MY_KEY) || "[]"); } catch { /* 없으면 가상 기록만 */ }
   return [...mine, ...fake].sort((a, b) => b.at - a.at);
 }
-// report.html 에서 제보를 마치면 부른다(동 단위만 남긴다. 메모는 이 탭 안에서 나만 본다)
+// report.html 에서 제보를 마치면 부른다(동 단위만 남긴다. 메모는 이 탭 안에서 나만 본다). 남긴 기록을 돌려준다
 function mySave(r) {
   let list = [];
   try { list = JSON.parse(sessionStorage.getItem(MY_KEY) || "[]"); } catch { }
-  const i = nowIdx(), t = S.timeline[i];
-  list.push({ id: `s${Date.now()}`, at: r.at, zone: r.zone, kind: r.kind === "기타" && r.other ? r.other : r.kind, power: r.power, place: r.place,
-    dir: t.dir, ws: t.ws ?? (t.obs && t.obs.ws) ?? t.speed, lv: lvl(r.zone, i), people: people(r.zone), memo: r.memo || "", src: S.live ? "실측" : "시험판" });
+  const i = nowIdx(), t = S.timeline[i], kind = r.kind === "기타" && r.other ? r.other : r.kind, n = people(r.zone);
+  const rec = { id: `s${Date.now()}`, at: r.at, zone: r.zone, kind, power: r.power, place: r.place,
+    dir: t.dir, ws: t.ws ?? (t.obs && t.obs.ws) ?? t.speed, lv: lvl(r.zone, i), people: n, memo: r.memo || "", src: S.live ? "실측" : "시험판",
+    key: PG.feed(r.zone, kind, r.at, n, lvl(r.zone, i)) };   // 구청 화면이 볼 묶음(동·냄새·시각·사람 수)
+  list.push(rec);
   sessionStorage.setItem(MY_KEY, JSON.stringify(list.slice(-50)));
+  return rec;
+}
+
+/* ---------- 진행 단계: 접수 → 담당자 확인 → 현장 점검 → 처리 완료 (구청 담당자가 누르면 채워진다) ---------- */
+// 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
+function mySteps(r) {
+  const st = PG.get(r);
+  return `<div class="pgsteps">${PG.STEPS.map((n, i) => { const c = i <= st.step ? "done" : i === st.step + 1 ? "now" : "later";
+    return `<div class="pgst ${c}"><i>${i <= st.step ? "✓" : ""}</i><b>${n}</b><small>${st.times[i] ? PG.stamp(st.times[i]) : c === "now" ? "기다리고 있어요" : "-"}</small></div>`; }).join("")}</div>`;
+}
+// 목록 줄: 점 4개와 지금 단계
+function myChip(r) {
+  const st = PG.get(r), s = st.step;
+  const txt = s === 3 ? `처리 완료 · ${PG.stamp(st.times[3]).slice(0, 5)}` : s === 0 ? "접수 · 확인 대기" : s === 1 ? "담당자 확인" : "현장 점검";
+  return `<span class="pgdots" aria-hidden="true">${PG.STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${s === 3 ? "end" : s === 0 ? "wait" : ""}">${txt}</span>`;
+}
+// 상세 창: 세로 기록. 단계마다 누른 시각과 부서(이름은 보여 주지 않는다), 담당자가 남긴 한 줄
+function myTimeline(r) {
+  const st = PG.get(r), dept = PG.dept(r.zone);
+  const say = ["제보가 저장됐어요.", `${dept}에서 확인했어요.`, `${dept}에서 현장을 점검했어요.`, `${dept}에서 처리를 마쳤어요.`];
+  const wait = ["", `${dept}의 확인을 기다리고 있어요.`, "현장 점검을 기다리고 있어요.", "처리 결과를 기다리고 있어요."];
+  return `<ol class="pgtl">${PG.STEPS.map((n, i) => { const c = i <= st.step ? "done" : i === st.step + 1 ? "now" : "later";
+    return `<li class="${c}"><i>${i <= st.step ? "✓" : ""}</i><b>${n}</b>${st.times[i] ? `<time>${PG.stamp(st.times[i])}</time>` : ""}
+      ${c === "done" ? `<p>${say[i]}</p>` : c === "now" ? `<p>${wait[i]}</p>` : ""}</li>`; }).join("")}</ol>
+    ${st.memo ? `<p class="pgmemo"><small>${dept}에서 남긴 말</small>${esc(st.memo)}</p>` : ""}`;
 }
 
 const myParts = ms => { const k = new Date(ms + 9 * 3600e3); return { y: k.getUTCFullYear(), mo: k.getUTCMonth() + 1, d: k.getUTCDate(), w: "일월화수목금토"[k.getUTCDay()], h: k.getUTCHours(), mi: k.getUTCMinutes() }; };
@@ -111,9 +117,9 @@ function renderMine() {
       </section>
       <ol class="mylist">${list.map(r => `<li class="myrow ${MY.sel.has(r.id) ? "on" : ""}">
         <label class="mychk"><input type="checkbox" data-id="${r.id}" ${MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
-        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myWhen(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${r.virtual ? "" : `<em class="mynew">방금 제보</em>`}</span>
+        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myWhen(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${r.virtual ? `<span class="vtag">가상</span>` : `<em class="mynew">방금 제보</em>`}</span>
           <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
-        <span class="myside"><small>${myWind(r)}</small><span class="vtag">${r.src}</span>${myBadge(r.lv)}${CHEV}</span></button></li>`).join("")}</ol>
+        <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`).join("")}</ol>
       ${list.length ? "" : `<p class="muted">기간을 늘려 보거나, 냄새가 나면 제보해 주세요.</p>`}
     </div>
     <aside class="myaside">
@@ -167,7 +173,9 @@ function myOpen(r, from) {
       <span>그때 ${esc(zn)}에서 30분 안에 제보한 주민 ${n}명${met ? "이 모여 예보를 고쳤어요." : ". 서로 다른 3명이 모이면 예보를 고쳐요."}</span>
     </div>
     ${r.memo ? `<div class="mymemo"><small>내 메모 · 나만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
-    <p class="muted mycap">위치는 동까지만 남겨요. 숨길이 대신 신고하지 않아요.</p>
+    <h3 class="pgh">진행 기록</h3>
+    ${myTimeline(r)}
+    <p class="muted mycap">위치는 동까지만 남겨요. 담당자 이름 대신 부서까지만 보여 줘요.</p>
     <footer class="mydf">
       <button class="sub-btn" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>
       <button class="sub-btn" data-d="fc">${esc(zn)} 예보 보기</button>
@@ -231,3 +239,6 @@ function renderDoc() {
   };
   $("docPdf").onclick = () => window.print();   // 인쇄 창에서 "PDF로 저장"을 고른다
 }
+
+// 구청 화면(다른 탭)에서 단계를 누르면 내 제보 내역을 바로 다시 그린다
+addEventListener("storage", e => { if (e.key === PG.KEY && S.view === "mine" && S.logged && !document.querySelector(".mydlg.on")) renderMine(); });

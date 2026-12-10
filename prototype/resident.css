@@ -591,3 +591,45 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mydf { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .mydf .cta { width: auto; min-height: 42px; padding: 0 18px; font-size: 15px; }
 .mydf .sub-btn { min-height: 42px; }
+
+/* 제보 진행 단계(접수 → 담당자 확인 → 현장 점검 → 처리 완료). 구청 담당자가 누르면 채워진다 */
+.pgbox { margin-top: 4px; padding: 12px 0 14px; border-bottom: 1px solid var(--rule); }
+.pgtop { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 15px; }
+.pgtop a { font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
+.pgtop a:hover { text-decoration: underline; }
+.pgnote { margin: 10px 0 0 !important; font-size: 13px !important; }
+.pgsteps { display: grid; grid-template-columns: repeat(4, 1fr); }
+.pgst { position: relative; text-align: center; }
+.pgst::before { content: ""; position: absolute; top: 13.5px; left: -50%; width: 100%; height: 3px; background: var(--rule); }
+.pgst:first-child::before { display: none; }
+.pgst.done::before, .pgst.now::before { background: var(--accent); }
+.pgst i { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 auto; border-radius: 50%; background: var(--white); border: 3px solid var(--rule); color: #fff; font-style: normal; font-size: 15px; font-weight: 800; }
+.pgst.done i { background: var(--accent); border-color: var(--accent); }
+.pgst.now i { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
+.pgst.now i::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+.pgst b { display: block; margin-top: 6px; font-size: 15px; }
+.pgst small { display: block; color: var(--sub); font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.pgst.later b { color: var(--faint); font-weight: 600; }
+.pgst.later small { color: var(--faint); }
+.pgdots { display: inline-flex; gap: 4px; }
+.pgdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--rule); }
+.pgdots i.on { background: var(--accent); }
+.pgchip { display: inline-block; border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 700; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+.pgchip.end { background: var(--accent); color: #fff; }
+.pgchip.wait { background: #f1f4f6; color: var(--sub); }
+.pgh { margin: 16px 0 8px; font-size: 15px; }
+.pgtl { list-style: none; margin: 0; padding: 0; }
+.pgtl li { position: relative; padding: 0 0 14px 32px; min-height: 22px; }
+.pgtl li::before { content: ""; position: absolute; left: 9px; top: 20px; bottom: 0; width: 2px; background: var(--rule); }
+.pgtl li:last-child { padding-bottom: 0; }
+.pgtl li:last-child::before { display: none; }
+.pgtl li.done::before { background: var(--accent); }
+.pgtl li i { position: absolute; left: 0; top: 1px; width: 20px; height: 20px; border-radius: 50%; border: 2.5px solid var(--rule); background: var(--white); display: grid; place-items: center; color: #fff; font-size: 11px; font-style: normal; font-weight: 800; }
+.pgtl li.done i { background: var(--accent); border-color: var(--accent); }
+.pgtl li.now i { border-color: var(--accent); box-shadow: 0 0 0 4px var(--accent-soft); }
+.pgtl li b { font-size: 15px; }
+.pgtl li.later b { color: var(--faint); font-weight: 600; }
+.pgtl li time { float: right; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
+.pgtl li p { margin: 1px 0 0; font-size: 13px; color: var(--sub); }
+.pgmemo { margin: 10px 0 0; border-radius: 8px; background: var(--accent-soft); padding: 9px 14px; font-size: 14px; }
+.pgmemo small { display: block; font-size: 12px; font-weight: 700; color: var(--accent); }
