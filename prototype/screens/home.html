@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숨길 · 우리 동네 냄새 예보 (주민 첫 화면 시안)</title>
-<link rel="icon" href="brand.png">
+<link rel="icon" href="/brand/character.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
   :root {
@@ -377,7 +377,7 @@
 <body>
 
 <header class="top">
-  <span class="logo"><img src="brand.png" alt="" width="36" height="40">숨길</span>
+  <span class="logo"><img src="/brand/character.png" alt="" width="36" height="40">숨길</span>
   <div class="place" id="place"></div>
   <div class="pop" id="pop" role="dialog" aria-label="동네 고르기" hidden></div>
   <nav class="ptabs" id="ptabs" aria-label="페이지">
@@ -411,7 +411,7 @@
 
   <aside class="right">
    <section class="mapwrap" aria-label="서구 3D 냄새 지도">
-    <iframe id="map" src="index.html?embed" title="서구 3D 냄새 예보 지도"></iframe>
+    <iframe id="map" src="/index.html?embed" title="서구 3D 냄새 예보 지도"></iframe>
     <div class="overlay note" id="note"></div>
     <div class="toast" id="toast" style="opacity:0" role="status"></div>
    </section>
@@ -427,7 +427,7 @@
 
 <div class="mock">시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
 
-<script src="data.js"></script>
+<script src="/data/data.js"></script>
 <script>
 const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
@@ -509,7 +509,7 @@ map.addEventListener("load", () => setTimeout(syncMap, 500));
 // 기상청 바람(wind.json)이 있으면 '지금 + 앞으로', 없으면 지난 밤 실측 바람으로 다시 본 기록
 async function loadLive() {
   try {
-    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     const d = await r.json();
     if (!d.timeline.length) throw new Error();
     const first = !S.live; S.live = true; S.timeline = d.timeline;

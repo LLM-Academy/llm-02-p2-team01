@@ -123,7 +123,7 @@
 <header>
   <h1><span>숨길</span> 구청 악취 대시보드</h1>
   <span class="tag warn"><b>시험판</b> · 보기 전용 · 단계는 농도가 아닌 상대 위험도 1~5(예측)</span>
-  <a href="./">주민 화면 보기 →</a>
+  <a href="/">주민 화면 보기 →</a>
 </header>
 <main>
   <div class="viewrow">
@@ -156,7 +156,7 @@
     <div class="side">
       <section class="card">
         <h2>작은 3D 지도 <small id="mapWhen"></small></h2>
-        <iframe id="map" src="./?embed=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
+        <iframe id="map" src="/?embed=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
       </section>
       <section class="card">
         <h2 id="dTitle">동네 설명</h2>
@@ -196,8 +196,8 @@
 </main>
 <div id="tip"></div>
 
-<script src="data.js"></script>
-<script src="virtual_reports.js"></script>
+<script src="/data/data.js"></script>
+<script src="/data/virtual_reports.js"></script>
 <script>
 const D = window.SUMGIL_DATA, VR = window.SUMGIL_VIRTUAL_REPORTS;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
@@ -424,7 +424,7 @@ $("map").addEventListener("load", () => setTimeout(syncMap, 500));
 
 async function loadLive() {
   try {
-    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     const d = await r.json();
     if (!d.timeline.length) throw new Error("바람 자료 없음");
     const first = !live; live = d; lost = false;

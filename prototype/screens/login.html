@@ -42,13 +42,15 @@
     </form>
     <button class="plain" id="logout">로그아웃</button>
   </section>
-  <p><a href="/">지도로 돌아가기</a></p>
+  <p><a href="/screens/home.html">메인으로 돌아가기</a></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let sb;
+const MAIN = "/screens/home.html";                                    // 주민 메인 화면
+const EDIT = new URLSearchParams(location.search).has("edit");  // login.html?edit 이면 넘어가지 않고 주소를 바꿀 수 있다
 
 async function api(path, opts = {}) {
   const { data } = await sb.auth.getSession();
@@ -59,24 +61,29 @@ async function api(path, opts = {}) {
 }
 
 function showHome(home) {
-  $("home").textContent = home ? `우리 집: ${home.gu} ${home.zone_name}. 주소를 바꾸려면 다시 입력해요.` : "우리 집 주소를 넣어 주세요.";
+  $("home").textContent = !home ? "우리 집 주소를 넣어 주세요."
+    : home.in_service ? `우리 집: ${home.gu} ${home.zone_name}. 주소를 바꾸려면 다시 입력해요.`
+    : "우리 집을 저장했어요. 숨길 예보는 지금 대구 서구와 북구 하단만 볼 수 있어요.";
 }
 
 async function render() {
   const { data } = await sb.auth.getSession();
   $("out").hidden = !!data.session;
   $("in").hidden = !data.session;
-  if (data.session) showHome((await api("/api/me")).home);
+  if (!data.session) return;
+  const { home } = await api("/api/me");
+  if (home && !EDIT) return location.replace(MAIN);  // 집을 저장한 회원은 로그인하면 바로 메인으로
+  showHome(home);
 }
 
-$("login").onclick = () => sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo: location.origin + location.pathname } });
+$("login").onclick = () => sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo: location.origin + location.pathname + location.search } });
 $("logout").onclick = async () => { await sb.auth.signOut(); render(); };
 $("form").onsubmit = async (e) => {
   e.preventDefault();
   $("msg").textContent = "";
   try {
-    showHome((await api("/api/me/home", { method: "PUT", body: JSON.stringify({ address: $("address").value, detail: $("detail").value }) })).home);
-    $("address").value = $("detail").value = "";
+    await api("/api/me/home", { method: "PUT", body: JSON.stringify({ address: $("address").value, detail: $("detail").value }) });
+    location.replace(MAIN);
   } catch (err) { $("msg").textContent = err.message; }
 };
 
