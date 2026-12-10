@@ -1,0 +1,136 @@
+"""제보 자리 캐릭터 연출(prototype/mascot.js) 테스트.
+
+실행: .venv/bin/python -m unittest discover -s tests
+상황 고르기 규칙은 node 로 mascot.js 를 직접 불러 확인한다. node 가 없는 컴퓨터에서는 그 테스트만 건너뛴다.
+"""
+import json
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+MASCOT = ROOT / "prototype" / "mascot.js"
+POSES = ["wave", "idle", "blow", "thank"]
+
+
+def find_node():
+    for c in (shutil.which("node"), str(Path.home() / ".local" / "node" / "bin" / "node")):
+        if c and Path(c).exists():
+            return c
+    return None
+
+
+NODE = find_node()
+
+
+def run_js(expr):
+    """mascot.js 를 불러 m 으로 두고 expr 의 값을 JSON 으로 돌려받는다."""
+    code = (
+        f"import({json.dumps(MASCOT.as_uri())}).then(m => {{"
+        f" process.stdout.write(JSON.stringify({expr})); }});"
+    )
+    out = subprocess.run([NODE, "--input-type=module", "-e", code], capture_output=True, text=True, timeout=30)
+    if out.returncode:
+        raise AssertionError(out.stderr)
+    return json.loads(out.stdout)
+
+
+@unittest.skipUnless(NODE, "node 가 없어 mascot.js 규칙 테스트를 건너뛴다")
+class PickScene(unittest.TestCase):
+    def pick(self, **kw):
+        return run_js(f"m.pickScene({json.dumps(kw)})")
+
+    def test_reflected_now_blows_even_where_flow_passes(self):
+        r = self.pick(reflectedNow=True, flowHere=True, count=3)
+        self.assertEqual((r["scene"], r["act"]), ("C", "blow"))
+        self.assertEqual(r["text"], "제보로 악취 흐름을 반영했어요!")
+
+    def test_flow_here_thanks_from_one_person(self):
+        r = self.pick(flowHere=True, count=1)
+        self.assertEqual((r["scene"], r["act"]), ("A", "thank"))
+        self.assertEqual(r["text"], "예측한 흐름이 맞다고 알려 주셔서 고마워요!")
+
+    def test_already_reflected_dong_thanks(self):
+        self.assertEqual(self.pick(alreadyOn=True, count=4)["scene"], "A")
+
+    def test_no_flow_shows_people_left(self):
+        one, two = self.pick(count=1), self.pick(count=2)
+        self.assertEqual((one["scene"], one["act"], one["left"]), ("B", "wave", 2))
+        self.assertEqual(one["text"].replace("\u00a0", " "), "제보 받았어요. 30분 안에 이 동에서 2명이 더 알려 주면 흐름에 반영해요!")
+        self.assertEqual(two["left"], 1)
+        self.assertIn("1명이 더", two["text"])
+
+    def test_held_or_full_but_not_reflected_does_not_count_down(self):
+        for kw in ({"held": True, "count": 1}, {"count": 3}):
+            r = self.pick(**kw)
+            self.assertEqual(r["scene"], "B")
+            self.assertNotIn("명이 더", r["text"])
+            self.assertIn("확인한 뒤", r["text"])
+
+    def test_old_smell_is_not_counted(self):
+        r = self.pick(old=True, count=1)
+        self.assertEqual(r["scene"], "B")
+        self.assertIn("30분보다 전", r["text"])
+
+
+@unittest.skipUnless(NODE, "node 가 없어 mascot.js 규칙 테스트를 건너뛴다")
+class FlowAndPlan(unittest.TestCase):
+    def test_flow_near_looks_one_cell_around(self):
+        # 4×4 격자, 가운데 (1,1) 칸 둘레 한 칸 안에 3단계가 있다
+        grid = [0] * 16
+        grid[2 * 4 + 2] = 3
+        self.assertEqual(run_js(f"m.flowNear({grid}, 4, 5)"), 3)
+        self.assertEqual(run_js(f"m.flowNear({grid}, 4, 0)"), 0)
+        self.assertEqual(run_js(f"m.flowNear({grid}, 4, 15, 0)"), 0)
+
+    def test_flow_near_does_not_wrap_rows(self):
+        grid = [0] * 16
+        grid[4] = 4  # 둘째 줄 첫 칸: 첫째 줄 끝 칸(3)과 붙어 있지 않다
+        self.assertEqual(run_js(f"m.flowNear({grid}, 4, 3)"), 0)
+
+    def test_plan_order_and_lengths_follow_the_guide(self):
+        for scene, act in (("A", "thank"), ("B", "wave"), ("C", "blow")):
+            steps = run_js(f"m.plan({{ scene: {json.dumps(scene)}, act: {json.dumps(act)} }})")
+            self.assertEqual([s["clip"] for s in steps], ["appear", act, "idle", "disappear"])
+            self.assertEqual([s["pose"] for s in steps][1], {"thank": "thank", "wave": "wave", "blow": "blow"}[act])
+        clip = run_js("m.CLIP")
+        self.assertEqual(clip, {"appear": 0.6, "idle": 1.5, "wave": 1.0, "blow": 1.0, "thank": 1.2, "disappear": 0.4})
+        self.assertAlmostEqual(run_js('m.total({ scene: "B", act: "wave" })'), 5.0)
+
+    def test_need_matches_progress_rule(self):
+        progress = (ROOT / "prototype" / "progress.js").read_text(encoding="utf-8")
+        self.assertEqual(run_js("m.NEED"), int(re.search(r"const MIN = (\d+);", progress).group(1)))
+
+
+class Files(unittest.TestCase):
+    def webp_size(self, path):
+        b = path.read_bytes()
+        self.assertEqual((b[:4], b[8:12]), (b"RIFF", b"WEBP"), path.name)
+        self.assertEqual(b[12:16], b"VP8X", f"{path.name}: 투명 배경(VP8X+알파)이어야 한다")
+        self.assertTrue(b[20] & 0x10, f"{path.name}: 알파가 없다")
+        w = int.from_bytes(b[24:27], "little") + 1
+        h = int.from_bytes(b[27:30], "little") + 1
+        return w, h
+
+    def test_pose_images_are_transparent_and_same_size(self):
+        sizes = {n: self.webp_size(ROOT / "brand" / "mascot" / f"{n}.webp") for n in POSES}
+        self.assertEqual(len(set(sizes.values())), 1, sizes)
+
+    def test_module_keeps_report_place_on_screen(self):
+        # 제보 자리 좌표를 저장하거나 밖으로 보내지 않는다
+        src = MASCOT.read_text(encoding="utf-8")
+        for word in ("fetch(", "XMLHttpRequest", "sendBeacon", "localStorage", "sessionStorage", "postMessage", "console.log"):
+            self.assertNotIn(word, src)
+
+    def test_report_screen_sends_counted_values(self):
+        src = (ROOT / "prototype" / "resident.js").read_text(encoding="utf-8")
+        line = next(l for l in src.splitlines() if '"sumgil-reported"' in l)
+        for key in ("zone: R.zone", "count: now", "reflected: R.result.now", "held", "old: R.result.old"):
+            self.assertIn(key, line)
+        self.assertIn("location.origin", line)
+
+
+if __name__ == "__main__":
+    unittest.main()
