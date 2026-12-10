@@ -11,7 +11,7 @@
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   - 제보는 가상 자료(virtual_reports.js, 지난 기록 기간)이고 화면에 "가상"이라고 적는다. 실시간 제보는 저장이 연결되면 보인다.
   - 사업장 이름은 넣지 않았다. 배출원은 종류 단위 "의심 후보"로만 보인다.
-  - 구청 담당자로 로그인해야 열린다(admin-login.html). 서버(uvicorn)로 열어야 한다.
+  - 구청 담당자로 로그인해야 열린다(login.html 관리자 로그인 탭). 서버(uvicorn)로 열어야 한다.
   shortcut: 리포트 에이전트·제보 저장·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
 <style>
@@ -220,10 +220,10 @@
 <script>
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
 (async () => {
-  // shortcut: 내 컴퓨터에서는 시험용 로그인(admin-login.html)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
+  // shortcut: 내 컴퓨터에서는 시험용 로그인(login.html 관리자 로그인 탭)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
   if (["localhost", "127.0.0.1"].includes(location.hostname) && sessionStorage.getItem("sumgil-officer-dev")) {
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/admin-login.html"); };
+    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/login.html?admin"); };
     return;
   }
   try {
@@ -231,10 +231,10 @@
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
     const { data } = await sb.auth.getSession();
     const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
-    if (!ok) return location.replace("/screens/admin-login.html?need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
+    if (!ok) return location.replace("/screens/login.html?admin&need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/admin-login.html"); };
-  } catch { location.replace("/screens/admin-login.html"); }
+    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/login.html?admin"); };
+  } catch { location.replace("/screens/login.html?admin"); }
 })();
 </script>
 <script src="/data/data.js"></script>
