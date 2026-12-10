@@ -109,9 +109,10 @@
   .zlabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; cursor: pointer; padding: 2px 4px;
     font-size: 14px; font-weight: 700; color: #3b424b; opacity: .72; display: flex; gap: 5px; align-items: center; user-select: none;
   }  /* 동 이름에는 흰 번짐(글자 그림자)을 두지 않는다 */
-  .zlabel .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+  .zlabel .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(255,255,255,.85); }
   .zlabel.sel { opacity: 1; color: var(--ink); font-size: 16px; z-index: 2; }
   .zlabel small { font-weight: 600; color: var(--sub); }
+  .zlabel.nb { cursor: default; font-size: 13px; font-weight: 600; color: #5b636e; opacity: .62; }  /* 예보 대상 밖 이웃 동: 누를 수 없고 옅게 */
   .zlabel .rf { font-style: normal; font-size: 11px; font-weight: 700; color: #fff; background: var(--ink); border-radius: 999px; padding: 1px 7px; margin-left: 2px; }
   .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 600; color: #4f6f86; opacity: .75;
     text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff; pointer-events: none; white-space: nowrap; }
@@ -494,6 +495,8 @@
 <script>document.write('<script src="data/data.js?v=' + Date.now() + '"><\/script>');</script>
 <!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
 <script>document.write('<script src="data/layers.js?v=' + Date.now() + '"><\/script>');</script>
+<!-- 예보 대상 밖 이웃 동 이름표(scripts/export_nearby.py). 없어도 화면은 그대로 뜬다 -->
+<script>document.write('<script src="data/nearby.js?v=' + Date.now() + '"><\/script>');</script>
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
 <script type="importmap">
@@ -1459,6 +1462,17 @@ D.zones.forEach(z => {
   zoneLabel[z.id] = addLabel("", lx, ly, 90, "zlabel", () => selectZone(z.id));
   labels[labels.length - 1].zone = z.id;  // 동 이름표는 서로 겹치면 뒤 순서(좁은 동)를 숨긴다
 });
+// 예보 대상 밖 이웃 동(달서구·중구 등): 냄새가 바람을 타고 퍼지는 곳이라 이름과 확산 계산 단계만 띄운다. 누를 수 없고,
+// 겹치면 예보 대상 동 이름표가 먼저 자리를 차지한다. 단계는 예보 대상 동과 같은 방법(동 안 칸의 95번째 백분위수)으로 구한다.
+const NB = window.SUMGIL_NEARBY && window.SUMGIL_NEARBY.meta.n === NG ? window.SUMGIL_NEARBY.dongs.filter(d => !zoneLabel[d.id]) : [];
+NB.forEach(d => { d.el = addLabel("", d.labelAt[0], d.labelAt[1], 90, "zlabel nb"); labels[labels.length - 1].zone = "nb" + d.id; });
+function nbLevel(f, cells) {
+  const cnt = new Array(10).fill(0); let n = 0;
+  for (let k = 0; k < cells.length; k += 2) for (let i = cells[k], e = i + cells[k + 1]; i < e; i++) { cnt[f[i]]++; n++; }
+  const at = Math.floor(0.95 * (n - 1));
+  for (let l = 0, acc = 0; l < 10; l++) { acc += cnt[l]; if (acc > at) return Math.min(l, 5); }
+  return 0;
+}
 if (D.parks && D.parks.length) {
   // 산업단지 공식 경계: 염색산단은 진하게, 다른 산단은 옅게. 이름표는 단지별로 가장 큰 조각에 하나만.
   const named = new Set();
@@ -1771,6 +1785,12 @@ function update() {
     el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 한 단계 올렸어요" : "");
     const lb = labels.find(q => q.zone === z.id); if (lb) lb.w = 0;  // 글자가 바뀌었으니 이름표 크기를 다시 잰다
     el.classList.toggle("sel", z.id === state.zone);
+  });
+
+  NB.forEach(d => {
+    const l = nbLevel(f, d.cells);
+    d.el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${d.name}`;
+    d.el.title = `${d.gu} ${d.name} · ${LEVELS[l].w} (확산 계산 · 예보 대상 밖)`;
   });
 
   const zrow = D.zones.find(z => z.id === state.zone);
