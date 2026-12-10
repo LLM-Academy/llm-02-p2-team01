@@ -446,3 +446,52 @@ body.logged .sec:first-child { padding-top: 0; }
 body.logged .todo div { padding: clamp(5px, 1vh, 12px) 0; }
 body.logged .famrow { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+
+/* 관측 이력(history.html): 한 판. 위 제목·주 고르기 → 왼쪽 날짜 목록 / 오른쪽 그날 요약과 시간대 표 */
+body[data-view="history"] .body { grid-template-columns: 1fr 0; }
+body[data-view="history"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(24px, 5vw, 96px); overflow-y: auto; }
+#hs { gap: 14px; width: 100%; max-width: 1320px; margin: 0 auto; flex: none; }
+.hshead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap; }
+.hshead h1 { margin: 0; font-size: clamp(24px, 3.2vh, 30px); letter-spacing: -.02em; line-height: 1.2; display: flex; align-items: center; gap: 8px; }
+.hshead h1 .vtag { font-size: 13px; font-weight: 600; letter-spacing: 0; }
+.hshead p { margin: 4px 0 0; font-size: 15px; }
+.hshead p b { color: var(--ink); }
+.hsweek { display: flex; align-items: center; gap: 10px; background: var(--white); border: 1px solid var(--rule); border-radius: 999px; padding: 6px 8px 6px 16px; }
+.hszone { font-size: 14px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 3px 12px; margin-right: 4px; }
+.hsweek b { font-size: 15px; }
+.hsnav { width: 32px; height: 32px; border-radius: 50%; border: 1px solid var(--rule); background: var(--white); display: grid; place-items: center; padding: 0; }
+.hsnav:disabled { opacity: .35; cursor: default; }
+.hsgrid { display: grid; grid-template-columns: minmax(300px, 360px) 1fr; gap: 16px; align-items: start; }
+.hsright { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.hsno { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--accent); color: #fff; font-size: 13px; margin-right: 8px; vertical-align: 1px; }
+.hsgrid .card h3 > span:first-child { display: flex; align-items: center; }
+.hslist { padding: 16px 0 6px; }
+.hslist h3 { padding: 0 18px; margin-bottom: 8px; }
+.hslist ol { list-style: none; margin: 0; padding: 0; }
+.hslist li + li { border-top: 1px solid var(--rule); }
+.hslist button { width: 100%; border: 0; background: none; text-align: left; display: flex; justify-content: space-between; align-items: center; gap: 10px; padding: 12px 18px; border-left: 3px solid transparent; }
+.hslist button:hover { background: var(--paper); }
+.hslist button[aria-current="true"] { background: var(--accent-soft); border-left-color: var(--accent); }
+.hslist button b { display: block; font-size: 16px; }
+.hslist button small { font-size: 13px; color: var(--sub); }
+.hslv { display: inline-flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 700; white-space: nowrap; }
+.hsdot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; flex: none; box-shadow: 0 0 0 1px rgba(0,0,0,.08); }
+.hssum { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 14px; }
+.hssum > div { background: var(--paper); border: 1px solid var(--rule); border-radius: 10px; padding: 14px 16px; display: flex; flex-direction: column; gap: 4px; }
+.hssum .lbl { font-size: 13px; color: var(--sub); font-weight: 600; }
+.hssum strong { font-size: 26px; font-weight: 800; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.hssum strong .hsdot { width: 14px; height: 14px; }
+.hssum strong em { font-style: normal; font-size: 15px; font-weight: 600; color: var(--sub); letter-spacing: 0; }
+.hssum small { font-size: 13px; color: var(--sub); }
+.hstable { padding: 16px 0 10px; }
+.hstable h3 { padding: 0 18px; }
+.hstable table { width: 100%; border-collapse: collapse; font-size: 15px; }
+.hstable th { text-align: left; font-size: 13px; font-weight: 600; color: var(--sub); background: var(--paper); padding: 8px 18px; border-top: 1px solid var(--rule); border-bottom: 1px solid var(--rule); }
+.hstable td { padding: 9px 18px; border-bottom: 1px solid var(--rule); }
+.hstable th:first-child, .hstable td:first-child { width: 34%; }
+.hstable th:nth-child(2), .hstable td:nth-child(2) { width: 28%; }
+.hstable tr.peak td { background: #f3f8fa; font-weight: 700; }
+.hstable td small { font-size: 12px; color: var(--accent); font-weight: 700; margin-left: 4px; }
+.hsbar { display: inline-block; vertical-align: middle; width: 140px; height: 8px; border-radius: 4px; background: var(--paper); margin-right: 10px; overflow: hidden; }
+.hsbar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
+.hstable .hsnote { margin: 10px 18px 0; font-size: 13px; }
