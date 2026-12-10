@@ -146,6 +146,7 @@
   .hm p { margin: 0; }
   /* 머리줄 */
   .top { position: relative; z-index: 30; height: 64px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 22px; padding: 0 32px; }
+  .logo a { color: inherit; text-decoration: none; }
   .logo { margin: 0; font-weight: 800; font-size: 24px; letter-spacing: -.03em; color: var(--accent); }
   /* 동네 고르기: 진한 테두리 상자. 누르면 서구·북구 아래쪽 동과 위치 단추가 펼쳐진다 */
   .pick { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; background: #fff; font-size: 19px; font-weight: 800; white-space: nowrap; }
@@ -255,6 +256,12 @@
   /* 로그인이 필요할 때, 자료와 가정을 볼 때 뜨는 작은 창 */
   .modal { position: fixed; inset: 0; background: rgba(22,32,42,.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
   .modal[hidden] { display: none; }
+  #boot { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: var(--bg); color: var(--sub); font-size: 15px; }
+  #boot img { width: 120px; height: auto; animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { #boot img { animation: none; } }
+  #boot[hidden] { display: none; }
   .modal .box { background: #fff; border-radius: 8px; padding: 28px; width: min(380px, 100%); }
   .modal .box.wide { width: min(680px, 100%); max-height: 84vh; overflow: auto; }
   .modal h3 { margin: 0 0 6px; font-size: 19px; }
@@ -317,8 +324,9 @@
 </style>
 </head>
 <body>
+<div id="boot" role="status"><img src="/brand/character.png" alt="">지금 바람으로 예측을 불러오고 있어요.</div>  <!-- 내장된 지난 기록이 먼저 보이지 않게, 첫 바람을 받을 때까지 가린다 -->
 <header class="top hm" id="top">
-  <h1 class="logo">숨길</h1>
+  <h1 class="logo"><a href="/" aria-label="숨길 홈">숨길</a></h1>
   <button class="pick" id="zonePick" aria-haspopup="dialog" aria-expanded="false" aria-controls="zonePop">
     <svg class="pin0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
     <span id="pickName"></span>
@@ -338,7 +346,6 @@
   </nav>
   <span class="sp"></span>
   <nav class="acct" id="acct" aria-label="내 메뉴"></nav>
-  <a class="officer" href="/screens/admin-login.html">구청 담당자 로그인</a>
 </header>
 <div class="app">
   <aside class="panel hm" aria-label="냄새 예보">
@@ -566,7 +573,8 @@ camera.position.set(L * 0.3, L * 0.55, L * 0.7);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0, 0);
 // 네이버 지도처럼 왼쪽 버튼(한 손가락)으로 끌면 지도가 움직인다. 돌리기·기울이기는 오른쪽 버튼, Ctrl·Shift + 끌기, 두 손가락.
-controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+// 가운데 버튼(휠 누르고 끌기)도 돌리기로 둔다. three.js r160 의 '끌어서 줌'은 아래 휠 줌과 같은 계산 오류가 있어 쓰지 않는다.
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.screenSpacePanning = false;  // 화면이 기울어도 땅 위를 따라 움직인다
 controls.enableDamping = true; controls.maxPolarAngle = 1.32; controls.minDistance = 300; controls.maxDistance = L * 2.1;
@@ -1559,7 +1567,7 @@ function update() {
   buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
 
   D.zones.forEach(z => {
-    const l = zoneLevel(key, z.id), el = zoneLabel[z.id];
+    const l = aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), el = zoneLabel[z.id];
     // 동이 21곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "");
     el.title = `${z.name} · ${LEVELS[l].w}`;
@@ -1568,7 +1576,8 @@ function update() {
   });
 
   const zrow = D.zones.find(z => z.id === state.zone);
-  const zl = state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone);
+  const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
+  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone));
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
@@ -1581,8 +1590,9 @@ function update() {
   // 냄새 원인 종류(동 단위, 예측): 10% 이상만 크게 보여 준다. 이름 없이 종류만.
   const zs = (D.zoneSources || {})[key] && D.zoneSources[key][state.zone];
   const parts = zs && zl >= 2 && (!state.me || state.meZone) ? zs.map((v, i) => [v, (D.meta.groups[i] || {}).label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
-  document.getElementById("sSrc").textContent = parts.length
-    ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요: ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")} (배출 세기를 가정한 예측).` : "";
+  const ex = zAi != null && AI[state.zone].ex;  // 악취 예측 에이전트가 쓴 이유와 행동(앞으로 12시간 기준)
+  document.getElementById("sSrc").textContent = ex ? `AI 예측 설명: ${ex.reason} ${ex.action}`
+    : parts.length ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요: ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")} (배출 세기를 가정한 예측).` : "";
   // 지도 범위에 일부만 든 동(북구 가장자리)은 계산한 넓이를 알려 준다
   document.getElementById("sCover").textContent = (!state.me || state.meZone) && zrow.cover && zrow.cover < 95
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
@@ -1616,7 +1626,8 @@ function renderSchedule() {
   bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, 1fr)`;
   D.timeline.forEach((t, i) => {
     const k = tlKey(t);
-    const l = state.me ? frame(k)[cellOf(state.me.x, state.me.y)] : zoneLevel(k, state.zone);
+    const a = !state.me || state.meZone ? aiLevel(state.zone, i) : null;
+    const l = a ?? (state.me ? frame(k)[cellOf(state.me.x, state.me.y)] : zoneLevel(k, state.zone));
     lvls.push(l);
     const btn = document.createElement("button");
     btn.style.background = lvColor(Math.max(l, 1));
@@ -1638,6 +1649,20 @@ function renderSchedule() {
   const early = run.length ? ranges([...(run[0] > 0 ? [run[0] - 1] : []), ...run])[0] : null;  // 첫 짙은 때보다 1시간 일찍
   const go = D.timeline.findIndex((t, i) => i > state.idx && t.hour === 8);
   const todoTitle = document.getElementById("todoTitle");
+  const famRow = document.getElementById("famRow");
+  if (COACH && atHome && view !== "past") {  // 생활 코치 에이전트(로그인 + 우리 집): 우리 동 예보로 만든 시간표
+    const sc = COACH.schedule.slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
+    const list = f => { const xs = sc.filter(f).map(hr); return xs.length ? xs.slice(0, 6).join(", ") + (xs.length > 6 ? " …" : "") : null; };
+    todoTitle.innerHTML = `우리 집 시간표 <small>AI 생활 코치 · 예측</small>`;
+    document.getElementById("todo").innerHTML =
+      `<div><dt>지금</dt><dd>${esc(COACH.message.now)}</dd></div>`
+      + (COACH.message.tip ? `<div><dt>앞으로</dt><dd>${esc(COACH.message.tip)}</dd></div>` : "")
+      + `<div><dt>창문 닫기</dt><dd>${list(h => h.window === "창문 닫기") || "닫지 않아도 돼요"}</dd></div>`
+      + `<div><dt>환기하기 좋은 때</dt><dd>${COACH.best_vent ? hr(COACH.best_vent) + "쯤" : "짧게만 해 주세요"}</dd></div>`
+      + `<div><dt>외출할 때 마스크</dt><dd>${list(h => h.mask) || "필요 없어 보여요"}</dd></div>`;
+    famRow.hidden = true; famRow.innerHTML = "";
+    renderActs();
+  } else {
   todoTitle.innerHTML = fam ? `우리 가족 시간표 <small>AI 생활 코치 · 시안</small>` : "이렇게 하세요";
   document.getElementById("todo").innerHTML =
     `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : fam ? `${early}<small>천식이 있는 아이가 있어 1시간 일찍 닫아요</small>` : bad.join(", ")}</dd></div>`
@@ -1645,12 +1670,12 @@ function renderSchedule() {
     + (fam && go >= 0
       ? `<div><dt>${hourLabel(go)} 등원</dt><dd>${lv1[go]}단계 ${LEVELS[lv1[go]].w}<small>${lv1[go] >= 4 ? "바깥에 오래 머물지 않게 해 주세요" : "평소처럼 다녀와도 괜찮아요"}</small></dd></div>`
       : `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`);
-  const famRow = document.getElementById("famRow");
   famRow.hidden = !atHome;
   famRow.innerHTML = !atHome ? "" : fam ? `<button class="plain" data-fam="edit">가족 상황 바꾸기</button>`
     : `<input id="famIn" aria-label="가족 상황" value="6살 아이가 천식이 있고, 내일 아침 8시에 등원해요"><button data-fam="set">가족에 맞추기</button>`;
   famRow.querySelectorAll("[data-fam]").forEach(b => b.onclick = () => { ACC.family = b.dataset.fam === "set"; update(); });
   renderActs();
+  }
   // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
   let nx = "";
   if (D.timeline.length > 1) {
@@ -1975,6 +2000,26 @@ function introFly() {
 const zoomBy = k => { autoFit = false; const c = camState(); flyTo({ ...c, r: THREE.MathUtils.clamp(c.r * k, controls.minDistance, controls.maxDistance) }, 300); };
 document.getElementById("zoomIn").onclick = () => zoomBy(0.6);
 document.getElementById("zoomOut").onclick = () => zoomBy(1 / 0.6);
+// 휠 줌은 여기서 직접 한다. three.js r160 OrbitControls 는 휠 한 번의 배율을 (devicePixelRatio | 0)으로 나눠 구하는데,
+// 브라우저 화면을 100%보다 작게 줄여 쓰는 컴퓨터(화면 배율이 1보다 작음)에서는 이 값이 0이 되어 0으로 나누게 된다.
+// 그러면 휠을 살짝만 굴려도 한 번에 끝까지 줌인(또는 줌아웃)되고, 새로고침해도 그대로다.
+// 휠 100px 에 거리 5%(three.js 기본과 같음). 화면 배율이 2 이상이면 그만큼 천천히 하되 1보다 작게는 치지 않는다.
+// 줄·쪽 단위로 오는 값(파이어폭스 등)은 px 로 바꾸고, 한 번에 600px 넘게는 치지 않아 갑자기 튀지 않게 한다.
+const wheelScale = e => {
+  const px = Math.min(600, Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1));
+  return Math.pow(0.95, px / (100 * Math.max(1, Math.floor(devicePixelRatio || 1))));
+};
+stage.addEventListener("wheel", e => {
+  if (e.target !== canvas) return;            // 지도 위에서 굴릴 때만(이름표·안내 상자 위는 전과 같이 그대로 둔다)
+  e.preventDefault(); e.stopPropagation();    // OrbitControls 의 휠 줌까지 가지 않게 막는다
+  const s = wheelScale(e);
+  if (!e.deltaY || !(s > 0 && s <= 1)) return;
+  camAnim = null; autoFit = false;            // 손으로 움직이면 자동 이동과 자동 맞춤을 멈춘다(아래 "start"와 같다)
+  const off = camera.position.clone().sub(controls.target), r = off.length();
+  const nr = THREE.MathUtils.clamp(e.deltaY < 0 ? r * s : r / s, controls.minDistance, controls.maxDistance);
+  if (r > 0) camera.position.copy(controls.target).addScaledVector(off, nr / r);
+  renderCompass(); refreshDetail();           // 아래 "end"와 같다
+}, { capture: true, passive: false });
 controls.addEventListener("start", () => { camAnim = null; autoFit = false; });  // 손으로 돌리기 시작하면 자동 이동과 자동 맞춤을 멈춘다
 controls.addEventListener("end", () => { renderCompass(); refreshDetail(); });
 // 보는 곳(가운데)이 둘레 지도의 진한 부분 밖으로 나가지 않게 막는다
@@ -2014,7 +2059,7 @@ function renderNote() {
   const tail = live && live.stale ? " 새 자료를 못 받아 일부가 없거나 늦은 값이에요. 냄새가 느껴지면 창문을 닫아 주세요."
     : lost ? " 연결이 끊겨 마지막으로 받은 값을 보여 주고 있어요." : "";
   note.classList.toggle("all", !!tail || view === "past");  // 평소에는 한 줄, 자료가 늦거나 끊겼거나 지난 기록이면 글을 다 보여 준다
-  note.textContent = view === "live" ? `기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${tail}`
+  note.textContent = view === "live" ? `${AI ? "AI 학습 모델(악취 센서 간이 측정값으로 학습)과 " : ""}기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${tail}`
     : view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
     : view === "next" ? `${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요.${tail}`
     : live ? (PAST.replay ? "지난 밤의 실제 바람으로 다시 본 기록이에요." : "시험용 가상 예보예요.")
@@ -2029,6 +2074,37 @@ function setView(v, idx = 0) {
   schedBox.hidden = v === "now";  // '지금'만 보내 온 끼워 넣은 지도는 한 장뿐이라 시간표를 접는다
   document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람`;
   renderNote(); update();
+}
+// ---------- AI 에이전트 (backend/forecast.py, backend/coach.py)
+// 악취 예측 에이전트: 동네 단계·시간표·이유는 학습 모델 결과(/api/forecast)를 쓴다. 지금+앞으로 시간표일 때만 쓰고,
+// 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도의 격자 색은 확산 결과(공간 분포) 그대로다.
+const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var AI = null, COACH = null;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+function aiLevel(zid, i) {
+  if (!AI || view === "past" || !AI[zid] || !D.timeline[i]) return null;
+  return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
+}
+async function loadAgent() {
+  try {
+    const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
+    if (!r.ok) return;
+    const d = await r.json();
+    AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { ex: z.explanation,
+      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])) }]));
+    renderNote(); update();
+  } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+}
+// 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
+async function loadCoach() {
+  if (!ACC.real || !sb) return;
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return;
+    const r = await fetch("/api/coach", { method: "POST", body: "{}", signal: AbortSignal.timeout(60000),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` } });
+    if (r.ok) { COACH = await r.json(); update(); }
+  } catch { /* 코치 없이 예보 시간표 그대로 */ }
 }
 async function loadLive() {
   try {
@@ -2130,7 +2206,7 @@ async function loadAccount(keepZone) {
     const { home } = await r.json();
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     const h = toLocal(home.lat, home.lon);
-    if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
+    if (inDomain(h.x, h.y)) { setLogin(h, true, keepZone); loadCoach(); }
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
@@ -2239,7 +2315,10 @@ if (!EMBED) {
   if (sessionStorage.getItem(MOCK_KEY) === "1") setLogin(MOCK_HOME, false, startOk);
   loadAccount(startOk);
 }
-loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
+const boot = document.getElementById("boot"), unboot = () => { boot.hidden = true; };
+setTimeout(unboot, 8000);  // 바람이 늦으면 8초 뒤에는 지난 기록이라도 보여 준다
+loadLive().then(() => { unboot(); setTimeout(introFly, 1200); }); setInterval(loadLive, 600000);
+loadAgent(); setInterval(() => { loadAgent(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints();
 loadPlaces();

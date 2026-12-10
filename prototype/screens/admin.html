@@ -11,7 +11,7 @@
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   - 제보는 가상 자료(virtual_reports.js, 지난 기록 기간)이고 화면에 "가상"이라고 적는다. 실시간 제보는 저장이 연결되면 보인다.
   - 사업장 이름은 넣지 않았다. 배출원은 종류 단위 "의심 후보"로만 보인다.
-  - 구청 담당자로 로그인해야 열린다(admin-login.html). 서버(uvicorn)로 열어야 한다.
+  - 구청 담당자로 로그인해야 열린다(login.html 관리자 로그인 탭). 서버(uvicorn)로 열어야 한다.
   shortcut: 리포트 에이전트·제보 저장·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
 <style>
@@ -28,7 +28,7 @@
 
   /* 맨 위 */
   .top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
   .brand b { font-size: 18px; }
   .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -171,7 +171,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>숨길</b><span>서구청 환경관제</span></div>
+  <a class="brand" href="/screens/admin.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
   <div class="right">
     <span class="tag">보기 전용</span><span class="tag pred">예측</span>
     <a href="/">주민 화면</a>
@@ -219,11 +219,12 @@
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
+var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에이전트 API를 부를 때 토큰을 꺼낸다
 (async () => {
-  // shortcut: 내 컴퓨터에서는 시험용 로그인(admin-login.html)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
+  // shortcut: 내 컴퓨터에서는 시험용 로그인(login.html 관리자 로그인 탭)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
   if (["localhost", "127.0.0.1"].includes(location.hostname) && sessionStorage.getItem("sumgil-officer-dev")) {
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/admin-login.html"); };
+    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/login.html?admin"); };
     return;
   }
   try {
@@ -231,10 +232,11 @@
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
     const { data } = await sb.auth.getSession();
     const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
-    if (!ok) return location.replace("/screens/admin-login.html?need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
+    if (!ok) return location.replace("/screens/login.html?admin&need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
+    OFFICER = sb;
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/admin-login.html"); };
-  } catch { location.replace("/screens/admin-login.html"); }
+    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/login.html?admin"); };
+  } catch { location.replace("/screens/login.html?admin"); }
 })();
 </script>
 <script src="/data/data.js"></script>
@@ -568,9 +570,11 @@ function renderWeekly() {
   $("title").textContent = "주간 리포트";
   $("sub").textContent = "매주 한 번 자동으로 만들어요 · 구청 화면에만 보여요";
   $("kpis").innerHTML = "";
+  if (REPORTS === null) { REPORTS = []; officerApi("/api/officer/reports").then(r => { REPORTS = r || []; if (S.view === "weekly") render(); }); }
   $("mainCard").innerHTML =
-    `<div class="card"><div class="cardhead"><h2>지난 주간 리포트</h2></div>` +
-    `<div class="empty">아직 만든 주간 리포트가 없어요. 리포트 에이전트와 7일치 저장 자료가 연결되면 매주 자동으로 여기에 쌓여요. 지금 시점의 현황은 오른쪽 위 "리포트 작성"으로 바로 만들 수 있어요.</div></div>` +
+    `<div class="card"><div class="cardhead"><h2>리포트 에이전트가 쓴 리포트</h2><span class="r">${TAG.pred}</span></div>` +
+    (REPORTS.length ? REPORTS.map(reportCard).join("")
+      : `<div class="empty">아직 만든 리포트가 없어요. 주간 리포트는 매주 월요일 9시에 리포트 에이전트가 자동으로 써요. 지금 시점의 현황은 오른쪽 위 "리포트 작성"으로 바로 만들 수 있어요.</div>`) + `</div>` +
     `<div class="card"><div class="cardhead"><h2>주간 리포트에 들어가는 내용</h2><span class="r">${TAG.pred}</span></div><ol class="items">` +
     `<li>7일 동안 동별 짙음(4단계) 이상 시간과 가장 짙었던 때</li>` +
     `<li>예측·제보 비교: 들어온 제보 묶음, 예측에 반영된 묶음, 예측과 어긋난 시각</li>` +
@@ -644,7 +648,59 @@ function reportText() {
     "※ 배출원 비율은 종류 단위 의심 후보이며 특정 사업장이 원인이라는 뜻이 아니에요.",
   ].filter((x, i, a) => !(x === "" && a[i - 1] === "")).join("\n");
 }
-$("reportBtn").onclick = () => { $("reportOut").textContent = reportText(); $("reportDlg").showModal(); };
+/* ── 리포트 에이전트 (backend/report.py): 숫자는 서버 코드가 집계하고, 글은 AI가 쓴다. 글이 없으면 집계표만 ── */
+var REPORTS = null;
+const KST_FMT = new Intl.DateTimeFormat("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const escH = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+async function officerApi(path, method = "GET") {
+  try {
+    if (!OFFICER) return null;  // 내 컴퓨터 시험용 로그인에는 토큰이 없다
+    const { data } = await OFFICER.auth.getSession();
+    if (!data.session) return null;
+    const r = await fetch(path, { method, headers: { Authorization: `Bearer ${data.session.access_token}` }, signal: AbortSignal.timeout(90000) });
+    return r.ok ? await r.json() : null;
+  } catch { return null; }
+}
+function statsText(s) {
+  const wk = s.this_week || s.last_7_days, nx = s.next_24_hours, out = [];
+  if (nx) { const e = Object.entries(nx); out.push(e.length ? `앞으로 24시간 보통(3단계) 이상 동: ${e.map(([n, v]) => `${n} 최고 ${v.max_risk}단계(짙음 이상 ${v.high_hours}시간)`).join(", ")}` : "앞으로 24시간 보통(3단계) 이상인 동이 없어요."); }
+  if (wk) {
+    const z = Object.entries(wk.zones || {}).sort((a, b) => b[1].high_hours - a[1].high_hours).slice(0, 5);
+    out.push(`${s.this_week ? "지난 7일" : "최근 7일"} 제보 ${wk.reports}건 · 제보한 사람 ${wk.people}명` + (wk.hit_percent != null ? ` · 예측과 제보가 맞은 비율 ${wk.hit_percent}%` : ""));
+    if (z.length) out.push(`짙음(4단계) 이상 시간이 많았던 동: ${z.map(([n, v]) => `${n} ${v.high_hours}시간`).join(", ")}`);
+  }
+  if (s.last_week) out.push(`그 전 7일 제보 ${s.last_week.reports}건 · ${s.last_week.people}명`);
+  return out;
+}
+function reportLines(rep) {
+  const c = rep.content, when = KST_FMT.format(new Date(rep.created_at));
+  return [
+    `${rep.kind === "weekly" ? "주간" : "현황"} 리포트 · ${when} · 리포트 에이전트`,
+    "",
+    ...(c ? [c.title, "", c.summary, "", ...(c.changes || []).map(x => `· ${x}`), "", c.now] : ["AI 글을 만들지 못해 서버가 집계한 표만 보여 줘요."]),
+    "",
+    "[집계 (코드 계산)]", ...statsText(rep.stats),
+    "",
+    ...(rep.has_virtual ? [`※ ${c && c.limits || "가상 제보가 들어 있어요."}`] : []),
+    "※ 단계는 농도가 아닌 상대 위험도이고 예측이라 실제와 다를 수 있어요.",
+  ];
+}
+function reportCard(rep) {
+  const c = rep.content;
+  return `<details class="card"><summary><b>${escH(c ? c.title : (rep.kind === "weekly" ? "주간 리포트" : "현황 리포트") + " (집계표만)")}</b> ` +
+    `<span class="note">${rep.kind === "weekly" ? "주간" : "현황"} · ${KST_FMT.format(new Date(rep.created_at))}</span> ${rep.has_virtual ? TAG.virt : ""}</summary>` +
+    `<pre class="report">${escH(reportLines(rep).join("\n"))}</pre></details>`;
+}
+$("reportBtn").onclick = async () => {
+  const btn = $("reportBtn"), virt = document.querySelector("#reportDlg .tag.virt");
+  btn.disabled = true;
+  $("reportOut").textContent = "리포트 에이전트가 지금 현황 리포트를 쓰고 있어요. 잠시만 기다려 주세요.";
+  $("reportDlg").showModal();
+  const rep = await officerApi("/api/officer/reports", "POST");
+  btn.disabled = false;
+  if (rep) { $("reportOut").textContent = reportLines(rep).join("\n"); virt.hidden = !rep.has_virtual; REPORTS = null; }
+  else { $("reportOut").textContent = reportText() + "\n\n※ 리포트 에이전트에 연결하지 못해 화면 값으로 만든 예시를 보여 줘요."; virt.hidden = false; }
+};
 $("closeBtn").onclick = () => $("reportDlg").close();
 $("copyBtn").onclick = async () => {
   try { await navigator.clipboard.writeText($("reportOut").textContent); $("copyBtn").textContent = "복사했어요"; }

@@ -51,6 +51,14 @@ class LlmCheckTest(unittest.TestCase):
         self.assertFalse(llm.text_ok("7시에 환기하세요.", {"3"}))          # 입력에 없는 숫자
         self.assertFalse(llm.text_ok("무조건 안전해요.", set()))            # 금지어
         self.assertFalse(llm.text_ok("", set()))
+        self.assertFalse(llm.text_ok("외출할 때 마스크를 착용하세요", set()))  # '~해요'체가 아님
+        self.assertTrue(llm.text_ok("외출할 때 마스크를 써 주세요.", set()))
+
+    def test_action_matches_level(self):
+        self.assertFalse(forecast.action_ok("창문을 닫고 환기해 주세요.", 5, set()))   # 높은 단계에 환기 권유는 어긋남
+        self.assertTrue(forecast.action_ok("창문을 닫고 환기는 하지 않는 게 좋아요.", 5, set()))
+        self.assertTrue(forecast.action_ok("창문을 닫고 환기 대신 마스크를 써 주세요.", 4, set()))
+        self.assertTrue(forecast.action_ok("지금 환기해 주세요.", 2, set()))
 
     def test_no_key_returns_none(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": ""}):

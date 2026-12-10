@@ -13,7 +13,7 @@
 <!-- 악취 제보: 로그인해야 쓴다. ?dong= 의 동을 골라 둔다. 마치면 /?dong=제보한동(3D 지도)으로 돌아간다 -->
 
 <header class="top">
-  <span class="logo">숨길</span>
+  <a class="logo" href="/" aria-label="숨길 홈">숨길</a>
   <div class="place" id="place"></div>
   <div class="pop" id="pop" role="dialog" aria-label="동네 고르기" hidden></div>
   <nav class="ptabs" id="ptabs" aria-label="페이지">
@@ -21,14 +21,13 @@
   </nav>
   <span class="sp"></span>
   <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
-  <a class="officer" href="/screens/admin-login.html">구청 담당자 로그인</a>
 </header>
 
 <!-- 왼쪽: 3D 지도(눌러서 제보 위치 찍기) / 오른쪽: 제보 입력 -->
 <main class="body">
   <section class="card rpmap" aria-label="제보 위치 지도">
    <div class="mh"><h2>대구 서구 · 북구 하단</h2><span class="lvchips" id="rpLegend"></span></div>
-   <p class="muted" style="font-size:13px">지도를 눌러 악취가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.</p>
+   <p class="muted" style="font-size:13px" id="rpMapNote">지도를 눌러 악취가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.</p>
    <div id="rpMap"><iframe id="map" src="/index.html?embed&amp;pick" title="제보 위치를 찍는 서구 3D 지도"></iframe></div>
   </section>
   <section class="card rpform" aria-label="악취 제보">

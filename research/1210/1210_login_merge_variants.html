@@ -1,0 +1,230 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 주민·관리자 로그인 합치기 시안 비교</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<style>
+/* 주민 로그인(screens/login.html)과 구청 담당자 로그인(screens/admin-login.html)을 한 화면으로 합치는 시안.
+   각 시안 안의 탭·링크를 눌러 일반 ↔ 관리자 화면을 바꿔 볼 수 있다. 회원가입은 일반 로그인 아래에 작게 둔다. */
+:root { --bg:#f6f8f7; --white:#fff; --ink:#16202a; --sub:#56626d; --faint:#8a949c; --rule:#dce3e3; --accent:#1e5a7a; --accent-soft:#e8f0f3;
+  --off:#2b3a67; --off-soft:#e9ecf5; }
+* { box-sizing: border-box; }
+body { margin: 0; background: #e9eeee; color: var(--ink); font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; -webkit-font-smoothing: antialiased; }
+button, input { font: inherit; color: inherit; }
+.page { max-width: 1520px; margin: 0 auto; padding: 28px 32px 60px; }
+.page > h1 { margin: 0; font-size: 24px; letter-spacing: -.02em; }
+.page > p { margin: 6px 0 0; color: var(--sub); font-size: 15px; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 28px; margin-top: 22px; }
+.opt h2 { margin: 0 0 4px; font-size: 18px; }
+.opt h2 span { color: var(--accent); margin-right: 6px; }
+.opt > p { margin: 0 0 10px; font-size: 14px; color: var(--sub); }
+.stage { height: 640px; background: var(--bg); border: 1px solid var(--rule); border-radius: 10px; display: grid; place-items: center; overflow: hidden; }
+
+/* 공통 로그인 상자 */
+.box { width: 380px; background: var(--white); border: 1px solid var(--rule); border-radius: 14px; padding: 28px 30px 22px; }
+.logo { display: flex; align-items: center; gap: 8px; font-size: 22px; font-weight: 800; color: var(--accent); letter-spacing: -.03em; }
+.logo small { font-size: 13px; font-weight: 500; color: var(--sub); letter-spacing: 0; margin-left: auto; }
+label.f { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 700; }
+input.t { width: 100%; padding: 11px 12px; border: 1px solid var(--rule); border-radius: 8px; font-size: 14px; background: #fff; }
+.keep { display: flex; align-items: center; gap: 7px; margin-top: 12px; font-size: 13px; color: var(--sub); }
+.keep input { accent-color: var(--accent); margin: 0; }
+.primary { width: 100%; margin-top: 18px; padding: 12px; border: 0; border-radius: 8px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 700; cursor: pointer; }
+.or { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 12px; color: var(--faint); }
+.or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--rule); }
+.kakao { width: 100%; display: flex; align-items: center; justify-content: center; gap: 8px; padding: 12px; border: 0; border-radius: 8px; background: #fee500; color: #191919; font-size: 14px; font-weight: 700; }
+.foot { margin: 16px 0 0; text-align: center; font-size: 13px; color: var(--sub); }
+.foot a, .lnk { color: var(--accent); font-weight: 700; text-decoration: none; cursor: pointer; border: 0; background: none; padding: 0; font-size: 13px; }
+.foot .dot { margin: 0 8px; color: var(--rule); }
+.note { margin: 12px 0 0; padding: 9px 12px; border-radius: 8px; background: var(--off-soft); color: var(--off); font-size: 12.5px; }
+[hidden] { display: none !important; }
+
+/* A. 위 탭 */
+.tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 0 4px; border-bottom: 1px solid var(--rule); }
+.tabs button { border: 0; background: none; padding: 10px 0; font-size: 14px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.tabs button[aria-selected="true"] { color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
+
+/* B. 아래 링크 */
+.back { display: inline-flex; gap: 4px; align-items: center; margin-bottom: 10px; }
+.btitle { margin: 16px 0 0; font-size: 18px; font-weight: 800; }
+.bsub { margin: 4px 0 0; font-size: 13px; color: var(--sub); }
+
+/* C. 토글 + 관리자 색 */
+.box.c { position: relative; overflow: hidden; padding-top: 32px; }
+.box.c::before { content: ""; position: absolute; inset: 0 0 auto; height: 4px; background: var(--accent); transition: background .2s; }
+.box.c.off::before { background: var(--off); }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; margin: 18px 0 2px; background: #eef2f3; border-radius: 10px; }
+.seg button { border: 0; background: none; padding: 8px 0; border-radius: 7px; font-size: 14px; color: var(--sub); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--white); color: var(--ink); font-weight: 800; box-shadow: 0 1px 3px rgba(22,32,42,.12); }
+.box.c.off .primary { background: var(--off); }
+.badge { display: inline-block; padding: 2px 9px; border-radius: 999px; background: var(--off-soft); color: var(--off); font-size: 12px; font-weight: 700; }
+
+/* D. 2단 + 캐릭터 */
+.two { display: grid; grid-template-columns: 300px 380px; background: var(--white); border: 1px solid var(--rule); border-radius: 14px; overflow: hidden; }
+.two .side { background: linear-gradient(180deg, #e8f0f3, #f4f8f9); padding: 30px 26px; display: flex; flex-direction: column; }
+.two .side b { font-size: 22px; letter-spacing: -.02em; line-height: 1.4; }
+.two .side p { margin: 8px 0 0; font-size: 13.5px; color: var(--sub); line-height: 1.6; }
+.two .side img { width: 190px; margin: auto auto 0; display: block; }
+.two .box { border: 0; border-radius: 0; }
+.krow { display: flex; justify-content: space-between; align-items: center; margin-top: 12px; }
+.krow .keep { margin: 0; }
+.fl { font-size: 13px; color: var(--sub); } .fl .dot { margin: 0 6px; color: var(--rule); }
+.lnk2 { border: 0; background: none; padding: 0; font-size: 13px; color: var(--sub); cursor: pointer; }
+.lnk2:hover { color: var(--ink); text-decoration: underline; }
+.logo ~ div .back { margin-top: 14px; }
+.ftitle { margin: 16px 0 0; font-size: 18px; font-weight: 800; }
+.fdesc { margin: 6px 0 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
+.ftabs { display: grid; grid-template-columns: 1fr 1fr; margin: 14px 0 0; border-bottom: 1px solid var(--rule); }
+.ftabs button { border: 0; background: none; padding: 8px 0; font-size: 13px; color: var(--sub); border-bottom: 2px solid transparent; margin-bottom: -1px; cursor: pointer; }
+.ftabs button[aria-selected="true"] { color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
+.tbd { display: inline-block; margin-left: 6px; padding: 0 7px; border-radius: 999px; background: #fff4e5; color: #9a5a12; font-size: 11.5px; font-weight: 700; }
+</style>
+</head>
+<body>
+<div class="page">
+  <h1>주민·관리자 로그인 합치기 — 시안 4가지</h1>
+  <p>로그인 화면 하나(<code>screens/login.html</code>)에서 일반 로그인과 관리자(구청 담당자) 로그인을 고르게 해요. 회원가입은 일반 로그인 아래에 작게, 아이디·비밀번호 찾기는 로그인 유지 옆에 두었어요. 시안 안의 탭과 링크를 눌러 보세요.</p>
+  <div class="grid">
+
+    <section class="opt" data-v="a">
+      <h2><span>A</span>위 탭형</h2>
+      <p>맨 위에 "일반 로그인 | 관리자 로그인" 탭 두 개. 지금 주민 로그인 화면의 탭 자리를 그대로 써서 가장 익숙해요.</p>
+      <div class="stage"><div class="box">
+        <div class="logo">숨길</div>
+        <div class="tabs" role="tablist"><button data-m="user" aria-selected="true">일반 로그인</button><button data-m="off" aria-selected="false">관리자 로그인</button></div>
+        <div data-show="user">
+          <label class="f">이메일</label><input class="t" placeholder="예: me@example.kr">
+          <label class="f">비밀번호</label><input class="t" type="password">
+          <div class="krow"><label class="keep"><input type="checkbox" checked> 로그인 유지</label><span class="fl"><button class="lnk2" data-m="fid">아이디 찾기</button><span class="dot">|</span><button class="lnk2" data-m="fpw">비밀번호 찾기</button></span></div>
+          <button class="primary">로그인</button>
+          <div class="or">또는</div><button class="kakao">카카오로 시작하기</button>
+          <p class="foot">아직 계정이 없나요? <a>회원가입</a></p>
+        </div>
+        <div data-show="off" hidden>
+          <label class="f">아이디</label><input class="t" placeholder="예: seogu_env_01">
+          <label class="f">비밀번호</label><input class="t" type="password">
+          <button class="primary">관리자 로그인</button>
+          <p class="foot"><button class="lnk2" data-m="foff">아이디·비밀번호를 잊었나요?</button></p>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="opt" data-v="b">
+      <h2><span>B</span>아래 링크형</h2>
+      <p>처음엔 주민 로그인만 보여요. 맨 아래 "회원가입 · 구청 담당자 로그인"을 작게. 주민이 대부분이라 관리자 입구는 눈에 덜 띄게 했어요.</p>
+      <div class="stage"><div class="box">
+        <div data-show="user">
+          <div class="logo">숨길</div>
+          <label class="f">이메일</label><input class="t" placeholder="예: me@example.kr">
+          <label class="f">비밀번호</label><input class="t" type="password">
+          <div class="krow"><label class="keep"><input type="checkbox" checked> 로그인 유지</label><span class="fl"><button class="lnk2" data-m="fid">아이디 찾기</button><span class="dot">|</span><button class="lnk2" data-m="fpw">비밀번호 찾기</button></span></div>
+          <button class="primary">로그인</button>
+          <div class="or">또는</div><button class="kakao">카카오로 시작하기</button>
+          <p class="foot"><a>회원가입</a><span class="dot">|</span><button class="lnk" data-m="off" style="color:var(--sub);font-weight:500">구청 담당자 로그인</button></p>
+        </div>
+        <div data-show="off" hidden>
+          <button class="lnk back" data-m="user">← 주민 로그인으로</button>
+          <div class="logo">숨길 <small>구청 담당자</small></div>
+          <label class="f">아이디</label><input class="t" placeholder="예: seogu_env_01">
+          <label class="f">비밀번호</label><input class="t" type="password">
+          <button class="primary">로그인</button>
+          <p class="foot"><button class="lnk2" data-m="foff">아이디·비밀번호를 잊었나요?</button></p>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="opt" data-v="c">
+      <h2><span>C</span>토글 + 색 구분형</h2>
+      <p>A처럼 위에서 고르되 알약 모양 토글로. 관리자로 바꾸면 위 띠와 버튼이 남색으로 바뀌고 "서구청 담당자 전용" 표시가 떠서 지금 어느 쪽인지 헷갈리지 않아요.</p>
+      <div class="stage"><div class="box c">
+        <div class="logo">숨길</div>
+        <div class="seg"><button data-m="user" aria-pressed="true">일반</button><button data-m="off" aria-pressed="false">관리자</button></div>
+        <div data-show="user">
+          <label class="f">이메일</label><input class="t" placeholder="예: me@example.kr">
+          <label class="f">비밀번호</label><input class="t" type="password">
+          <div class="krow"><label class="keep"><input type="checkbox" checked> 로그인 유지</label><span class="fl"><button class="lnk2" data-m="fid">아이디 찾기</button><span class="dot">|</span><button class="lnk2" data-m="fpw">비밀번호 찾기</button></span></div>
+          <button class="primary">로그인</button>
+          <div class="or">또는</div><button class="kakao">카카오로 시작하기</button>
+          <p class="foot">처음이에요? <a>회원가입</a></p>
+        </div>
+        <div data-show="off" hidden>
+          <p class="note"><span class="badge">서구청 담당자 전용</span> 발급받은 아이디로 로그인해요.</p>
+          <label class="f">아이디</label><input class="t" placeholder="예: seogu_env_01">
+          <label class="f">비밀번호</label><input class="t" type="password">
+          <button class="primary">관리자 로그인</button>
+          <p class="foot"><button class="lnk2" data-m="foff">아이디·비밀번호를 잊었나요?</button></p>
+        </div>
+      </div></div>
+    </section>
+
+    <section class="opt" data-v="d">
+      <h2><span>D</span>2단 + 캐릭터형</h2>
+      <p>왼쪽에 숨길 캐릭터와 한 줄 소개, 오른쪽에 A의 탭 로그인. 데스크톱 화면이 넓어서 첫인상이 가장 서비스다워요. 대신 상자가 커요.</p>
+      <div class="stage"><div class="two">
+        <div class="side"><b>냄새,<br>미리 알고 피해요</b><p>대구 서구·북구 하단 악취를<br>3시간 앞서 <b style="font-size:inherit">예측</b>해 알려 드려요.</p><img src="../../brand/character.png" alt="숨길 캐릭터"></div>
+        <div class="box">
+          <div class="logo">숨길</div>
+          <div class="tabs" role="tablist"><button data-m="user" aria-selected="true">일반 로그인</button><button data-m="off" aria-selected="false">관리자 로그인</button></div>
+          <div data-show="user">
+            <label class="f">이메일</label><input class="t" placeholder="예: me@example.kr">
+            <label class="f">비밀번호</label><input class="t" type="password">
+            <div class="krow"><label class="keep"><input type="checkbox" checked> 로그인 유지</label><span class="fl"><button class="lnk2" data-m="fid">아이디 찾기</button><span class="dot">|</span><button class="lnk2" data-m="fpw">비밀번호 찾기</button></span></div>
+            <button class="primary">로그인</button>
+            <div class="or">또는</div><button class="kakao">카카오로 시작하기</button>
+            <p class="foot">아직 계정이 없나요? <a>회원가입</a></p>
+          </div>
+          <div data-show="off" hidden>
+            <label class="f">아이디</label><input class="t" placeholder="예: seogu_env_01">
+            <label class="f">비밀번호</label><input class="t" type="password">
+            <button class="primary">관리자 로그인</button>
+            <p class="foot"><button class="lnk2" data-m="foff">아이디·비밀번호를 잊었나요?</button></p>
+          </div>
+        </div>
+      </div></div>
+    </section>
+
+  </div>
+</div>
+<script>
+// 찾기 화면: 일반(아이디·비밀번호 탭)과 관리자(발급자에게 요청) 두 가지
+const FIND_USER = (pw) => `
+  <button class="lnk back" data-m="user">← 로그인으로</button>
+  <p class="ftitle">계정 찾기</p>
+  <div class="ftabs"><button data-m="fid" aria-selected="${!pw}">아이디 찾기</button><button data-m="fpw" aria-selected="${pw}">비밀번호 찾기</button></div>
+  ${pw ? `<p class="fdesc">가입한 이메일을 넣으면 비밀번호를 새로 정하는 링크를 보내 드려요. 링크는 1시간 동안 쓸 수 있어요.</p>
+    <label class="f">가입한 이메일</label><input class="t" placeholder="예: me@example.kr">
+    <button class="primary">재설정 링크 보내기</button>
+    <p class="foot">카카오로 가입했다면 비밀번호 없이 <b>카카오로 시작하기</b>를 눌러 주세요.</p>`
+  : `<p class="fdesc">숨길 아이디는 가입할 때 쓴 <b>이메일</b>이에요. 어느 이메일인지 기억나지 않으면 자주 쓰는 이메일로 <b>비밀번호 찾기</b>를 해 보세요. 가입한 이메일이면 메일이 가요.</p>
+    <p class="fdesc">카카오로 가입했다면 아이디 없이 <b>카카오로 시작하기</b>로 들어올 수 있어요.</p>
+    <p class="fdesc">휴대폰 인증으로 아이디 찾기 <span class="tbd">방식 미정</span></p>
+    <button class="primary" data-m="fpw">비밀번호 찾기로 가기</button>`}`;
+const FIND_OFF = `
+  <button class="lnk back" data-m="off">← 관리자 로그인으로</button>
+  <p class="ftitle">담당자 계정 찾기</p>
+  <p class="fdesc">구청 담당자 계정은 숨길 관리자가 직접 발급해요. 아이디나 비밀번호를 잊었다면 관리자에게 <b>비밀번호 초기화</b>를 요청해 주세요.</p>
+  <p class="fdesc">요청할 곳: 숨길 운영팀 <span class="tbd">연락처 미정</span></p>
+  <button class="primary" data-m="off" style="background:var(--off)">관리자 로그인으로 돌아가기</button>`;
+document.querySelectorAll(".opt").forEach(opt => {
+  const host = opt.querySelector('[data-show="user"]').parentElement;
+  host.insertAdjacentHTML("beforeend", `<div data-show="fid" hidden></div><div data-show="fpw" hidden></div><div data-show="foff" hidden>${FIND_OFF}</div>`);
+});
+</script>
+<script>
+// 시안마다 일반 ↔ 관리자 바꾸기
+document.querySelectorAll(".opt").forEach(opt => {
+  const set = m => {
+    if (m === "fid" || m === "fpw") opt.querySelector(`[data-show="${m}"]`).innerHTML = FIND_USER(m === "fpw");
+    opt.querySelectorAll("[data-show]").forEach(el => el.hidden = el.dataset.show !== m);
+    opt.querySelectorAll(".tabs [data-m]").forEach(b => b.setAttribute("aria-selected", String(b.dataset.m === m)));
+    opt.querySelectorAll(".seg [data-m]").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.m === m)));
+    const c = opt.querySelector(".box.c"); if (c) c.classList.toggle("off", m === "off" || m === "foff");
+    // 찾기 화면에서는 위 탭·토글을 숨긴다
+    opt.querySelectorAll(".tabs, .seg").forEach(t => t.hidden = m.startsWith("f"));
+  };
+  opt.addEventListener("click", e => { const b = e.target.closest("[data-m]"); if (b) set(b.dataset.m); });
+});
+</script>
+</body>
+</html>
