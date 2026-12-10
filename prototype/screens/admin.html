@@ -231,7 +231,7 @@
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
     const { data } = await sb.auth.getSession();
     const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
-    if (!ok) return location.replace("/screens/admin-login.html");
+    if (!ok) return location.replace("/screens/admin-login.html?need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
     document.documentElement.classList.remove("locked");
     document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/admin-login.html"); };
   } catch { location.replace("/screens/admin-login.html"); }
