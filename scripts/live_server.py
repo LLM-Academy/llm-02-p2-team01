@@ -4,6 +4,7 @@
 필요: .env 의 KMA_AWS_KEY(기상청 API허브 'AWS 매분자료'), DATA_GO_KR_KEY(공공데이터포털 '단기예보')
 
 - 지금: AWS 846(대구서구) 10분 평균 실측. 앞으로: 단기예보 격자 88,91(염색산단).
+- 지난 9시간: 종관 143(대구) 시간자료 실측. AWS 매분자료는 최근 3시간쯤만 받아져서 지난 시간은 대구 관측소 값을 쓴다.
 - 확산은 다시 계산하지 않는다. prototype/data/data.js 에 미리 계산된 8방위 × 3풍속 중 가장 가까운 것을 화면이 고른다.
 - 기상청은 10분에 한 번만 부른다. 실패하면 마지막으로 받은 값을 그 시각과 함께 보여 준다.
 - 키는 이 서버에만 있고 화면으로 보내지 않는다.
@@ -38,6 +39,8 @@ def period_of(hour: int) -> str:
 KST = timezone(timedelta(hours=9))
 AWS_URL = "https://apihub.kma.go.kr/api/typ01/cgi-bin/url/nph-aws2_min"
 FCST_URL = "https://apis.data.go.kr/1360000/VilageFcstInfoService_2.0/getVilageFcst"
+ASOS_URL = "https://apihub.kma.go.kr/api/typ01/url/kma_sfctm3.php"  # 종관 시간자료(같은 API허브 키)
+PAST_HOURS = 9  # 화면 막대에서 지금 앞에 보여 줄 지난 시간 수
 
 
 def parse_aws(text: str) -> dict:
@@ -47,6 +50,16 @@ def parse_aws(text: str) -> dict:
         if len(f) > 8 and f[0].isdigit() and f[1] == "846" and 0 <= float(f[6]) <= 360 and 0 <= float(f[7]) < 90:
             return {"tm": datetime.strptime(f[0], "%Y%m%d%H%M").replace(tzinfo=KST), "wd": float(f[6]), "ws": float(f[7])}
     raise ValueError("AWS 값 없음")
+
+
+def parse_asos(text: str) -> list[dict]:
+    """종관 시간자료에서 정각마다의 바람. 풍향은 36방위(10도 단위)라 도(°)로 바꾼다. 값이 없는 줄(-9)은 뺀다."""
+    rows = []
+    for line in text.splitlines():
+        f = line.split()
+        if len(f) > 3 and len(f[0]) == 12 and f[0].isdigit() and f[1] == "143" and 0 <= float(f[2]) <= 36 and 0 <= float(f[3]) < 90:
+            rows.append({"tm": datetime.strptime(f[0], "%Y%m%d%H%M").replace(tzinfo=KST), "wd": float(f[2]) * 10 % 360, "ws": float(f[3])})
+    return rows
 
 
 def parse_fcst(items: list[dict]) -> list[dict]:
@@ -84,8 +97,30 @@ def fetch_fcst(now: datetime) -> dict:
     return {"base": b, "rows": parse_fcst(r.json()["response"]["body"]["items"]["item"])}
 
 
-def build(now: datetime, obs: dict | None, fcst: dict | None) -> dict:
-    """화면 시간표: 첫 칸은 실측, 나머지는 다음 정각부터의 예보. 모두 20칸."""
+def fetch_past(now: datetime) -> list[dict]:
+    h = now.replace(minute=0, second=0, microsecond=0)
+    r = requests.get(ASOS_URL, timeout=15, params={"tm1": f"{h - timedelta(hours=PAST_HOURS):%Y%m%d%H%M}", "tm2": f"{h:%Y%m%d%H%M}",
+                                                   "stn": 143, "help": 0, "authKey": os.environ["KMA_AWS_KEY"]})
+    r.raise_for_status()
+    return parse_asos(r.text)
+
+
+def past_rows(now: datetime, past: list[dict] | None) -> list[dict]:
+    """지난 시간 칸: 지금 시(hour)보다 앞선 정각만, 가까운 PAST_HOURS 개를 오래된 것부터."""
+    h = now.replace(minute=0, second=0, microsecond=0)
+    rows = sorted((r for r in past or [] if h - timedelta(hours=PAST_HOURS) <= r["tm"] < h), key=lambda r: r["tm"])
+    out, prev = [], 315
+    for r in rows:
+        if r["ws"] >= 0.5:  # build 와 같은 기준: 바람이 거의 없으면 직전 풍향을 잇는다
+            prev = DIRS[int(((r["wd"] + 22.5) % 360) // 45)]
+        day = {0: "오늘", -1: "어제"}.get((r["tm"].date() - now.date()).days, f"{r['tm'].month}/{r['tm'].day}")
+        out.append({"hour": r["tm"].hour, "dir": prev, "speed": min(SPEEDS, key=lambda v: abs(v - r["ws"])), "period": period_of(r["tm"].hour),
+                    "kind": "past", "ws": r["ws"], "label": f"{day} {r['tm'].hour}시"})
+    return out
+
+
+def build(now: datetime, obs: dict | None, fcst: dict | None, past: list[dict] | None = None) -> dict:
+    """화면 시간표: 첫 칸은 실측, 나머지는 다음 정각부터의 예보. 모두 20칸. 지난 시간(past)은 시간표와 따로 준다."""
     # 실측(AWS)에는 하늘 상태가 없어, 지금 칸의 날씨는 가장 가까운 앞 시각의 예보 값을 빌린다(화면에도 '예보'라고 적는다)
     wx = next(({k: r[k] for k in ("sky", "pty") if k in r} for r in (fcst["rows"] if fcst else []) if r["tm"] > now), {})
     rows = [{**obs, **wx, "kind": "obs"}] if obs else []
@@ -97,7 +132,7 @@ def build(now: datetime, obs: dict | None, fcst: dict | None) -> dict:
         day = {0: "오늘", 1: "내일"}.get((r["tm"].date() - now.date()).days, f"{r['tm'].month}/{r['tm'].day}")
         out.append({"hour": r["tm"].hour, "dir": prev, "speed": min(SPEEDS, key=lambda v: abs(v - r["ws"])), "period": period_of(r["tm"].hour),
                     "kind": r["kind"], "ws": r["ws"], **{k: r[k] for k in ("sky", "pty") if k in r}, "label": f"{day} {r['tm']:%H:%M}" if r["kind"] == "obs" else f"{day} {r['tm'].hour}시"})
-    return {"timeline": out, "stale": not obs or not fcst or now - obs["tm"] > timedelta(minutes=30) or now - fcst["base"] > timedelta(hours=4),
+    return {"timeline": out, "past": past_rows(now, past), "stale": not obs or not fcst or now - obs["tm"] > timedelta(minutes=30) or now - fcst["base"] > timedelta(hours=4),
             "obsAt": f"{obs['tm']:%m/%d %H:%M}" if obs else None, "fcstBase": f"{fcst['base']:%m/%d %H}시" if fcst else None}
 
 
@@ -117,11 +152,12 @@ def cached(name: str, fetch, now: datetime):
 
 
 def latest(now: datetime) -> dict:
-    """화면에 줄 바람 시간표. 실측(AWS)과 예보를 동시에 받아, 둘 중 느린 쪽만큼만 기다린다(차례로 받으면 두 배 걸렸다)."""
-    with _lock, ThreadPoolExecutor(2) as pool:
+    """화면에 줄 바람 시간표. 실측(AWS)·예보·지난 바람을 동시에 받아, 가장 느린 쪽만큼만 기다린다(차례로 받으면 그만큼 더 걸렸다)."""
+    with _lock, ThreadPoolExecutor(3) as pool:
         obs = pool.submit(cached, "현재 바람", fetch_now, now)
         fcst = pool.submit(cached, "예보", fetch_fcst, now)
-        return build(now, obs.result(), fcst.result())
+        past = pool.submit(cached, "지난 바람", fetch_past, now)
+        return build(now, obs.result(), fcst.result(), past.result())
 
 
 class Handler(SimpleHTTPRequestHandler):
