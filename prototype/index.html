@@ -10,9 +10,12 @@
   :root {
     --bg: #f4f2ee; --panel: #ffffff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da;
     --accent: #2f6f8f; --chip: #eef3f6;
-    /* 위험 단계 색: 초록은 쓰지 않는다(2026-12-10 팀 결정). 1단계는 회색이고 지도에는 칠하지 않는다. 2~5단계는 노랑→주황→빨강→검붉은색.
-       색 값은 research/1209/1209_risk_color_candidates.html 의 '다 안'(이웃 단계가 색각 이상 보기에서도 구분된다) */
-    --l0: #9aa5ad; --l1: #b3b8b1; --l2: #f7d35e; --l3: #ef8a34; --l4: #cb4429; --l5: #7c1727;
+    /* 위험 단계 색(2026-12-10 팀 결정): 초록은 쓰지 않고 1단계 노랑 → 2 주황 → 3 진한 주황 → 4 빨강 → 5 자주.
+       5단계 자주는 화학약품 냄새 느낌을 낸다. 이웃한 단계 색 차이(OKLab ΔE×100)는 일반 시각 15.4 이상,
+       색각 이상 흉내(적색약·녹색약·청색약) 13.1 이상으로 팀 기준(15 이상 · 8 이상)을 넘는다. 3단계까지 어두운 글자, 4·5단계는 흰 글자 */
+    --l0: #9aa5ad; --l1: #fce878; --l2: #f1a852; --l3: #e66024; --l4: #b12e30; --l5: #6d1a6a;
+    /* 흰 바탕 글자용 단계 색(대비 4.5:1 이상). 주민 첫 화면(screens/home.html)의 큰 숫자와 같은 쓰임 */
+    --t1: #7a6400; --t2: #9a5a12; --t3: #b4461a; --t4: #b12e30; --t5: #6d1a6a;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
@@ -37,6 +40,29 @@
   .find li[aria-selected="true"], .find li:hover { background: var(--chip); }
   .find li.none { cursor: default; color: var(--sub); font-size: 13px; } .find li.none:hover { background: none; }
   .tag.warn { background: #fff7e6; border-color: #f3d9a4; color: #7a5a12; }
+  /* 단계 안내: 지도 왼쪽 위 작은 단추(색 띠). 누르면 단계별 뜻과 할 일, 예보를 만드는 방법이 펼쳐진다. 구청·주민 첫 화면 안의 지도에도 똑같이 보인다 */
+  .lgWrap { position: relative; z-index: 2; order: 1; flex-basis: 100%; display: flex; }  /* 안내 줄 아래 한 줄을 따로 쓴다(찾기 칸 자리는 그대로). 펼친 카드는 찾기 칸 위로 */
+  .lgWrap > * { pointer-events: auto; }
+  .banner:has(.lgCard:not([hidden])) { z-index: 8; }  /* 펼쳤을 때는 왼쪽 아래 바람 카드보다 위에 */
+  .lgBtn { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+    background: rgba(255,255,255,.94); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 8px; }
+  .lgBtn[aria-expanded="true"] { border-color: var(--accent); }
+  .lgBar { display: flex; border-radius: 4px; overflow: hidden; }
+  .lgBar i { width: 14px; height: 10px; }
+  .lgCard { position: absolute; left: 0; top: calc(100% + 8px); width: 330px; max-width: calc(100vw - 24px); max-height: min(70vh, 560px); overflow: auto;
+    background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 14px 16px; font-size: 13px; line-height: 1.5; }
+  .lgCard h3 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .lgCard h3 button { border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--sub); padding: 0 4px; }
+  .lgCard p { margin: 4px 0 10px; color: var(--sub); }
+  .lgCard ol.lv { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+  .lgCard ol.lv li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; }
+  .lgCard ol.lv b.n { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 13px; }
+  .lgCard ol.lv span { color: var(--sub); }
+  .lgCard ol.lv strong { color: var(--ink); margin-right: 4px; }
+  .lgCard details { border-top: 1px solid var(--line); padding: 8px 0 2px; }
+  .lgCard summary { cursor: pointer; font-weight: 700; }
+  .lgCard details ol, .lgCard details ul { margin: 6px 0 4px; padding-left: 20px; color: var(--sub); }
+  .lgCard details li { margin: 3px 0; } .lgCard details li b { color: var(--ink); }
   /* 오른쪽 아래 지도 단추: 북쪽 맞추기 · 처음 화면 · 확대 · 축소 (네이버 지도처럼 세로로) */
   .banner, .ctrl, .wx { z-index: 6; }  /* 지도 위 이름표·기호보다 위에 둔다 */
   .ctrl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -98,7 +124,7 @@
   .nlabel.school { color: #4d6b8a; font-weight: 600; } .nlabel.hospital { color: #a3505a; font-weight: 600; }
   .nlabel.station { color: #2b3440; font-weight: 700; opacity: .95; } .nlabel.park { color: #4c7a43; font-weight: 600; }
   .nlabel.water { color: #3b7aa3; font-weight: 600; } .nlabel.theme { color: #7a5a8c; font-weight: 600; }
-  /* 역 이름 앞 호선 표시: 위험 단계 색(노랑·주황·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
+  /* 역 이름 앞 호선 표시: 위험 단계 색(노랑·주황·빨강·자주)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
   .nlabel[data-b]:not([data-b=""])::before { content: attr(data-b); display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 8px;
     background: #2b3440; color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-shadow: none; vertical-align: 1px; }
 
@@ -112,19 +138,52 @@
     cursor: pointer; font-family: inherit; color: var(--ink); }
   .chips .gu { flex-basis: 100%; font-size: 12px; color: var(--sub); margin-top: 2px; }
   .chip[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .status { border-radius: 18px; padding: 16px 16px 14px; color: #fff; margin-top: 12px; transition: background .3s; }
-  .status .when { font-size: 13px; opacity: .92; }
-  .status .lv { font-size: 30px; font-weight: 800; margin: 2px 0 6px; letter-spacing: -.5px; }
-  .status .act { font-size: 16px; font-weight: 500; line-height: 1.45; }
-  .status .wind { font-size: 13px; opacity: .92; margin-top: 10px; border-top: 1px solid rgba(255,255,255,.35); padding-top: 8px; }
-  .status.dark { color: #1f2328; }
-  .bar { display: grid; grid-template-columns: repeat(20, 1fr); gap: 2px; margin-top: 6px; }
-  .bar button { height: 34px; border: 0; border-radius: 4px; cursor: pointer; padding: 0; position: relative; }
-  .bar button.cur { outline: 3px solid var(--ink); outline-offset: 1px; z-index: 1; }
-  .hours { display: grid; grid-template-columns: repeat(20, 1fr); font-size: 10px; color: var(--sub); margin-top: 3px; }
-  .hours span { text-align: left; }
-  .tips { font-size: 14px; line-height: 1.6; margin-top: 10px; background: #f6f8f9; border-radius: 12px; padding: 10px 12px; }
-  .tips b.good { color: var(--accent); } .tips b.bad { color: var(--l5); }
+  /* 지금 단계: 주민 첫 화면처럼 흰 바탕에 큰 단계 숫자. 왼쪽 띠는 지도와 같은 단계 색(--lc), 글자는 진한 단계 색(--lt) */
+  .status { border: 1px solid var(--line); border-left: 8px solid var(--lc, var(--l1)); border-radius: 14px; padding: 14px 16px 14px; background: #fff; color: var(--ink); margin-top: 12px; transition: border-color .3s; }
+  .status .when { font-size: 14px; color: var(--sub); }
+  .lvbig { display: flex; align-items: baseline; gap: 10px; margin: 2px 0 4px; color: var(--lt, var(--ink)); }
+  .lvbig .n { font-size: 64px; font-weight: 800; line-height: .9; letter-spacing: -.04em; font-variant-numeric: tabular-nums; }
+  .lvbig .w { font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
+  .lvbig .of { font-size: 13px; color: var(--sub); }
+  .status .act { font-size: 18px; font-weight: 800; line-height: 1.45; letter-spacing: -.02em; margin-top: 6px; }
+  .status .next { font-size: 15px; font-weight: 600; margin-top: 4px; }
+  .status .next:empty { display: none; }
+  .status .wind { font-size: 13px; color: var(--sub); margin-top: 10px; border-top: 1px solid var(--line); padding-top: 8px; }
+  /* 시간별 예보: 단계만큼 높은 세로 막대 */
+  .bar { display: grid; grid-template-columns: repeat(20, 1fr); grid-auto-rows: 100%; gap: 3px; margin-top: 10px; height: 96px; align-items: end; }
+  .bar button { border: 0; border-radius: 3px 3px 0 0; cursor: pointer; padding: 0; position: relative; min-height: 8px; }
+  .bar button:hover { filter: brightness(.92); }
+  .bar button.cur { outline: 2.5px solid var(--ink); outline-offset: 1px; z-index: 1; }
+  .hours { display: grid; grid-template-columns: repeat(20, 1fr); gap: 3px; font-size: 11px; color: var(--sub); margin-top: 0; border-top: 1.5px solid var(--ink); padding-top: 4px; }
+  .hours span { text-align: center; white-space: nowrap; }
+  /* 이렇게 하세요 */
+  .todo { margin: 4px 0 0; }
+  .todo div { display: grid; grid-template-columns: 7.5em 1fr; gap: 10px; padding: 8px 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .todo div:first-child { border-top: 0; }
+  .todo dt { color: var(--sub); font-size: 14px; }
+  .todo dd { margin: 0; font-size: 16px; font-weight: 800; letter-spacing: -.01em; }
+  /* 제보·알림 */
+  .acts { margin-top: 18px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .acts .row { display: flex; gap: 8px; }
+  .cta { flex: 1; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 10px; padding: 12px 16px; min-height: 48px; font: inherit; font-size: 16px; font-weight: 700; background: var(--accent); color: #fff; cursor: pointer; text-decoration: none; }
+  .cta:hover { background: #255b76; }
+  .subbtn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 0 14px; min-height: 48px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
+  .subbtn:hover { border-color: var(--sub); }
+  .acts p { font-size: 13px; color: var(--sub); margin: 8px 0 0; line-height: 1.5; }
+  /* 화면 이동 탭: 예보(이 화면) · 동네별 비교 · 동네 상세(screens/home.html) */
+  .ptabs { display: flex; gap: 4px; margin: -4px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
+  .ptabs a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--sub); text-decoration: none; }
+  .ptabs a:hover { background: var(--chip); }
+  .ptabs a[aria-current="page"] { background: var(--chip); color: var(--accent); }
+  /* 로그인이 필요할 때 뜨는 작은 창 */
+  .modal { position: fixed; inset: 0; background: rgba(22,32,42,.45); display: grid; place-items: center; z-index: 50; padding: 16px; }
+  .modal[hidden] { display: none; }
+  .modal .box { background: #fff; border-radius: 16px; padding: 22px 22px 18px; width: min(420px, 100%); box-shadow: 0 18px 44px rgba(22,32,42,.25); }
+  .modal h3 { margin: 0 0 6px; font-size: 19px; }
+  .modal p { margin: 0; font-size: 15px; color: var(--sub); line-height: 1.5; }
+  .modal .mrow { display: flex; gap: 14px; justify-content: flex-end; align-items: center; margin-top: 20px; }
+  .modal .mrow .cta { flex: none; }
+  .plain { border: 0; background: none; color: var(--sub); font: inherit; font-size: 14px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
   .player { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
   .player button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 16px; cursor: pointer; }
   .player input { flex: 1; accent-color: var(--accent); }
@@ -134,7 +193,8 @@
   .seg button:disabled { opacity: .45; cursor: default; }
   .seg { display: flex; gap: 6px; margin: 8px 0; } .seg button { flex: 1; }
   .view button { padding: 10px 0; font-size: 15px; font-weight: 700; }
-  .status .src { font-size: 13px; opacity: .95; margin-top: 8px; line-height: 1.5; }
+  .status .src { font-size: 13px; color: var(--sub); margin-top: 8px; line-height: 1.5; }
+  .status .src:empty { display: none; }
   .loc { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
   .loc button { flex: 1; min-width: 120px; border: 1px solid var(--accent); background: #fff; color: var(--accent); border-radius: 10px;
     padding: 8px; font-family: inherit; font-size: 14px; cursor: pointer; }
@@ -177,6 +237,7 @@
     .ctrl { bottom: 8px; right: 8px; } .wx { bottom: 8px; left: 8px; }
     .tag { font-size: 11px; padding: 4px 9px; }
     .find { width: 100%; order: -1; margin-left: 0; }
+    .lgCard { max-height: calc(52vh - 190px); }  /* 지도 칸(52vh) 안에서 스크롤 */
   }
 </style>
 </head>
@@ -187,6 +248,35 @@
     <div class="banner">
       <div class="tag warn" id="dataTag"><b>시험판</b> · 건물·지형·동 위치·예보는 모두 가상 데이터</div>
       <div class="tag" id="modeTag"></div>
+      <div class="lgWrap">
+        <button class="lgBtn" id="lgBtn" aria-expanded="false" aria-controls="lgCard" title="누르면 색마다 무슨 뜻인지 보여요">
+          <span class="lgBar" aria-hidden="true"><i style="background:var(--l1)"></i><i style="background:var(--l2)"></i><i style="background:var(--l3)"></i><i style="background:var(--l4)"></i><i style="background:var(--l5)"></i></span>
+          색 단계 보기
+        </button>
+        <div class="lgCard" id="lgCard" role="dialog" aria-label="냄새 예측 단계 안내" hidden>
+          <h3>냄새 예측 단계 <button id="lgClose" aria-label="닫기">×</button></h3>
+          <p>색은 냄새의 실제 세기(농도)가 아니라, 서구 안에서 동네와 시간끼리 비교한 <b>예측 단계</b>예요. 숫자가 클수록 냄새가 날 수 있는 때와 곳이에요.</p>
+          <ol class="lv" id="lgList"></ol>
+          <details>
+            <summary>예보는 어떻게 만들어요?</summary>
+            <ol>
+              <li><b>바람을 받아요.</b> 서구 관측소의 지금 바람과 기상청 예보 바람을 10분마다 받아요.</li>
+              <li><b>냄새가 나올 수 있는 곳을 놓아요.</b> 산업단지, 하수·폐수 처리 시설, 음식물 처리 시설, 매립장이에요. 위치는 공개 자료로 확인했어요.</li>
+              <li><b>바람에 실려 퍼지는 길을 계산해요.</b> 건물과 언덕이 바람을 막는 것까지 넣어요.</li>
+              <li><b>동네끼리 비교해 1~5단계로 나눠요.</b> "냄새가 몇 배"가 아니라, 서구 안에서 어디가 더 냄새가 날 수 있는지예요.</li>
+            </ol>
+          </details>
+          <details>
+            <summary>얼마나 맞나요?</summary>
+            <ul>
+              <li>바람은 실제 관측과 기상청 예보를 써요.</li>
+              <li>시설마다 냄새가 얼마나 센지는 일부만 측정 자료가 있어서, 어림한 값이 섞여 있어요.</li>
+              <li>서구 악취 측정기 값과는 아직 맞춰 보지 않았어요. 맞춰 보면 여기에 알려 드릴게요.</li>
+              <li>예측이라 실제와 다를 수 있어요. 냄새가 느껴지면 단계와 상관없이 창문을 닫아 주세요.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
       <div class="find" role="search">
         <input id="findIn" type="search" placeholder="주소 찾아서 제보하기 →" aria-label="제보할 주소 찾기" autocomplete="off"
           role="combobox" aria-controls="findList" aria-expanded="false">
@@ -220,6 +310,9 @@
   </div>
 
   <aside class="panel">
+    <nav class="ptabs" aria-label="페이지">
+      <a href="/" aria-current="page">예보</a><a href="/screens/home.html#compare">동네별 비교</a><a href="/screens/home.html#detail">동네 상세</a>
+    </nav>
     <h1><span>숨길</span> 우리 동네 냄새 예보</h1>
     <p class="lead">서구와 북구 아래쪽 동네에 냄새가 언제·어디로 흐를지, 바람과 건물, 땅 모양을 따져 미리 알려 드려요.</p>
 
@@ -244,22 +337,29 @@
 
     <div class="status" id="status">
       <div class="when" id="sWhen"></div>
-      <div class="lv" id="sLv"></div>
+      <div class="lvbig"><span class="n" id="sNum"></span><span class="w" id="sLv"></span><span class="of">5단계 중 · 예측</span></div>
       <div class="act" id="sAct"></div>
+      <div class="next" id="sNext"></div>
       <div class="src" id="sSrc"></div>
       <div class="src" id="sCover"></div>
       <div class="wind" id="sWind"></div>
     </div>
 
     <div id="schedBox">
-      <div class="sec">숨쉬기 시간표 <small style="font-weight:400">(<span id="tlTitle">오늘 14시 ~ 내일 9시</span>, 칸을 누르면 그 시각으로 이동)</small></div>
+      <div class="sec">시간별 예보 <small style="font-weight:400">(<span id="tlTitle">오늘 14시 ~ 내일 9시</span>, 막대를 누르면 지도도 그 시각으로 바뀌어요)</small></div>
       <div class="bar" id="bar"></div>
       <div class="hours" id="hours"></div>
-      <div class="tips" id="tips"></div>
       <div class="player">
         <button id="play" aria-label="재생">▶</button>
         <input type="range" id="slider" min="0" max="19" value="8" aria-label="시각">
       </div>
+      <div class="sec">이렇게 하세요</div>
+      <dl class="todo" id="todo"></dl>
+    </div>
+
+    <div class="acts">
+      <div class="row"><button class="cta" id="repBtn">냄새 제보하기</button><button class="subbtn" id="alertBtn">알림 받기</button></div>
+      <p>로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요.</p>
     </div>
 
 
@@ -279,6 +379,11 @@
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
   </aside>
+  <div class="modal" id="needLogin" role="dialog" aria-modal="true" aria-labelledby="nlTitle" hidden><div class="box">
+    <h3 id="nlTitle">로그인이 필요한 기능이에요</h3>
+    <p id="nlDesc"></p>
+    <div class="mrow"><button class="plain" id="nlNo">취소</button><a class="cta" id="nlYes" href="/screens/login.html">로그인 · 회원가입</a></div>
+  </div></div>
 </div>
 
 <!-- 모델을 다시 돌리면 data.js가 바뀌므로 브라우저 캐시를 피해 항상 새로 읽는다 -->
@@ -306,6 +411,15 @@ const LEVELS = [
   { w: "매우 짙음", a: "환기와 바깥 활동을 이 시간 뒤로 미뤄 주세요.", c: "--l5" },
 ];
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+{  // 단계 안내 카드: 색·이름·할 일은 LEVELS 한 곳에서 가져온다(카드와 동네 상태 문구가 늘 같게)
+  const list = document.getElementById("lgList"), btn = document.getElementById("lgBtn"), card = document.getElementById("lgCard");
+  list.innerHTML = [1, 2, 3, 4, 5].map(l => `<li><b class="n" style="background:var(${LEVELS[l].c});color:${l <= 3 ? "#1f2328" : "#fff"}">${l}</b>`
+    + `<div><strong>${LEVELS[l].w}</strong><span>${LEVELS[l].a}</span></div></li>`).join("");
+  const open = v => { card.hidden = !v; btn.setAttribute("aria-expanded", v); };
+  btn.onclick = () => open(card.hidden);
+  document.getElementById("lgClose").onclick = () => { open(false); btn.focus(); };
+  addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { open(false); btn.focus(); } });
+}
 const lvColor = l => css(LEVELS[l].c);
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 const SPEEDNAME = { "1.0": "약한 바람", "2.5": "보통 바람", "5.0": "강한 바람" };
@@ -479,7 +593,7 @@ const gx = gcv.getContext("2d");
 const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-// 색: 위험 단계 색(노랑~검붉은색)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
+// 색: 위험 단계 색(노랑~자주)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
 let PL = null;  // 지하철역·지상철·공원·호수(places.json, scripts/export_places.py). 늦게 도착하며 없어도 지도는 그대로 뜬다
 const RAIL_COL = "#7f8791", RAIL_DASH = "#f4f5f7";  // 땅 위 철길: 회색 줄에 흰 토막(철도 기호)
 const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
@@ -692,7 +806,7 @@ overlay.renderOrder = 2; scene.add(overlay);
 const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
 const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
 shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
-const ALPHA = [0, 0, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 지도에 칠하지 않는다
+const ALPHA = [0, 60, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 옅게 칠한다
 
 // 건물
 const bl = D.buildings;
@@ -1067,7 +1181,7 @@ function stepParticles(dt) {
     pPos[i * 3] += wind.x * dt * 28 + (Math.random() - .5) * 2;
     pPos[i * 3 + 2] -= wind.y * dt * 28 + (Math.random() - .5) * 2;
     const lv = curFrame[cellOf(x, y)];
-    if (lv < 2) { spawn(i); continue; }  // 색을 칠하지 않는 1단계 칸에서는 입자도 띄우지 않는다
+    if (lv < 1) { spawn(i); continue; }
     tmpC.set(lvColor(lv)); pCol[i * 3] = tmpC.r; pCol[i * 3 + 1] = tmpC.g; pCol[i * 3 + 2] = tmpC.b;
   }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
@@ -1369,7 +1483,9 @@ function update() {
   const zl = state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone);
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
-  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl <= 3);  // 회색·노랑·주황 바탕에는 어두운 글자
+  const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
+  st.style.setProperty("--lc", lvColor(zl1)); st.style.setProperty("--lt", css(`--t${zl1}`));
+  document.getElementById("sNum").textContent = zl1;
   document.getElementById("sWhen").textContent = `${zname} · ${hourLabel(state.idx)} ${modeWord(state.idx)}`;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
@@ -1377,7 +1493,7 @@ function update() {
   const zs = (D.zoneSources || {})[key] && D.zoneSources[key][state.zone];
   const parts = zs && zl >= 2 && (!state.me || state.meZone) ? zs.map((v, i) => [v, (D.meta.groups[i] || {}).label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
   document.getElementById("sSrc").textContent = parts.length
-    ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요(예측): ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")}` : "";
+    ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요(예측): ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")}. 시설마다 냄새 세기를 어림해 계산했고, 측정 자료로 고치는 중이에요.` : "";
   // 지도 범위에 일부만 든 동(북구 가장자리)은 계산한 넓이를 알려 준다
   document.getElementById("sCover").textContent = (!state.me || state.meZone) && zrow.cover && zrow.cover < 95
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
@@ -1403,7 +1519,8 @@ function ranges(idxs) {
   const out = []; let s = null, p = null;
   idxs.forEach(i => { if (s === null) { s = p = i; } else if (i === p + 1) p = i; else { out.push([s, p]); s = p = i; } });
   if (s !== null) out.push([s, p]);
-  return out.map(([a, b]) => `${hourLabel(a)}~${D.timeline[b].hour + 1}시`);
+  // 끝 시각이 시작보다 이르면 자정을 넘긴 것이라 '내일'을 붙인다
+  return out.map(([a, b]) => { const e = (D.timeline[b].hour + 1) % 24; return `${hourLabel(a)}~${e <= D.timeline[a].hour && !/내일/.test(hourLabel(a)) ? (REPLAY ? "다음 날 " : "내일 ") : ""}${e}시`; });
 }
 function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
@@ -1415,18 +1532,29 @@ function renderSchedule() {
     lvls.push(l);
     const btn = document.createElement("button");
     btn.style.background = lvColor(Math.max(l, 1));
+    btn.style.height = `${Math.max(l, 1) * 20}%`;  // 단계만큼 높은 막대
     btn.title = `${hourLabel(i)} · ${LEVELS[l].w}`;
     btn.setAttribute("aria-label", btn.title);
     if (i === state.idx) btn.className = "cur";
     btn.onclick = () => { state.idx = i; stop(); update(); };
     bar.appendChild(btn);
   });
-  hours.innerHTML = D.timeline.map((t, i) => `<span>${i % 3 === 0 ? t.hour : ""}</span>`).join("");
+  hours.innerHTML = D.timeline.map((t, i) => `<span>${i % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
   const bad = ranges(lvls.map((l, i) => l >= 4 ? i : -1).filter(i => i >= 0));
   const good = ranges(lvls.map((l, i) => l <= 1 ? i : -1).filter(i => i >= 0));
-  document.getElementById("tips").innerHTML =
-    (bad.length ? `<b class="bad">창문 닫기</b> ${bad.join(", ")}<br>` : `<b class="good">${REPLAY ? "이 밤에는 짙은 냄새 단계가 없었어요" : "이 기간에는 짙은 냄새 예보가 없어요"}</b><br>`) +
-    (good.length ? `<b class="good">환기하기 좋은 때</b> ${good.slice(0, 3).join(", ")}` : "");
+  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1));
+  document.getElementById("todo").innerHTML =
+    `<div><dt>창문 닫기</dt><dd>${bad.length ? bad.join(", ") : REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요"}</dd></div>`
+    + `<div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).join(", ") : "짧게만 해 주세요"}</dd></div>`
+    + `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`;
+  // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
+  let nx = "";
+  if (D.timeline.length > 1) {
+    const at = lv1[state.idx], j = lv1.findIndex((v, i) => i > state.idx && v !== at);
+    nx = j < 0 ? (REPLAY ? "기록 끝까지 비슷했어요" : "예보 끝까지 지금과 비슷해요")
+      : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY ? "졌어요" : "져요"}`;
+  }
+  document.getElementById("sNext").textContent = nx;
 }
 
 // ---------- 조작
@@ -1802,6 +1930,18 @@ async function loadLive() {
     lost = true; renderNote();
   }
   tellParent();  // 끼워 넣은 지도라면 준비가 끝났다고 알려, 바깥 화면이 보던 시점을 다시 보내게 한다
+}
+// 제보·알림은 로그인해야 쓴다. 이 화면에서는 로그인 안내 창만 띄우고 로그인은 screens/login.html 에서 한다.
+{
+  const box = document.getElementById("needLogin"), desc = document.getElementById("nlDesc");
+  let back = null;
+  const open = (t, from) => { desc.textContent = t; box.hidden = false; back = from; document.getElementById("nlYes").focus(); };
+  const close = () => { box.hidden = true; if (back) back.focus(); };
+  document.getElementById("repBtn").onclick = e => open("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.", e.currentTarget);
+  document.getElementById("alertBtn").onclick = e => open("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.", e.currentTarget);
+  document.getElementById("nlNo").onclick = close;
+  box.onclick = e => { if (e.target === box) close(); };
+  addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
 // 두 화면이 같은 계산값을 보게 하려는 것이라 이 지도는 값을 새로 만들지 않는다.
