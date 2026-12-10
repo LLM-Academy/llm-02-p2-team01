@@ -573,7 +573,8 @@ camera.position.set(L * 0.3, L * 0.55, L * 0.7);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0, 0);
 // 네이버 지도처럼 왼쪽 버튼(한 손가락)으로 끌면 지도가 움직인다. 돌리기·기울이기는 오른쪽 버튼, Ctrl·Shift + 끌기, 두 손가락.
-controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+// 가운데 버튼(휠 누르고 끌기)도 돌리기로 둔다. three.js r160 의 '끌어서 줌'은 아래 휠 줌과 같은 계산 오류가 있어 쓰지 않는다.
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.screenSpacePanning = false;  // 화면이 기울어도 땅 위를 따라 움직인다
 controls.enableDamping = true; controls.maxPolarAngle = 1.32; controls.minDistance = 300; controls.maxDistance = L * 2.1;
@@ -1999,6 +2000,26 @@ function introFly() {
 const zoomBy = k => { autoFit = false; const c = camState(); flyTo({ ...c, r: THREE.MathUtils.clamp(c.r * k, controls.minDistance, controls.maxDistance) }, 300); };
 document.getElementById("zoomIn").onclick = () => zoomBy(0.6);
 document.getElementById("zoomOut").onclick = () => zoomBy(1 / 0.6);
+// 휠 줌은 여기서 직접 한다. three.js r160 OrbitControls 는 휠 한 번의 배율을 (devicePixelRatio | 0)으로 나눠 구하는데,
+// 브라우저 화면을 100%보다 작게 줄여 쓰는 컴퓨터(화면 배율이 1보다 작음)에서는 이 값이 0이 되어 0으로 나누게 된다.
+// 그러면 휠을 살짝만 굴려도 한 번에 끝까지 줌인(또는 줌아웃)되고, 새로고침해도 그대로다.
+// 휠 100px 에 거리 5%(three.js 기본과 같음). 화면 배율이 2 이상이면 그만큼 천천히 하되 1보다 작게는 치지 않는다.
+// 줄·쪽 단위로 오는 값(파이어폭스 등)은 px 로 바꾸고, 한 번에 600px 넘게는 치지 않아 갑자기 튀지 않게 한다.
+const wheelScale = e => {
+  const px = Math.min(600, Math.abs(e.deltaY) * (e.deltaMode === 1 ? 16 : e.deltaMode === 2 ? 100 : 1));
+  return Math.pow(0.95, px / (100 * Math.max(1, Math.floor(devicePixelRatio || 1))));
+};
+stage.addEventListener("wheel", e => {
+  if (e.target !== canvas) return;            // 지도 위에서 굴릴 때만(이름표·안내 상자 위는 전과 같이 그대로 둔다)
+  e.preventDefault(); e.stopPropagation();    // OrbitControls 의 휠 줌까지 가지 않게 막는다
+  const s = wheelScale(e);
+  if (!e.deltaY || !(s > 0 && s <= 1)) return;
+  camAnim = null; autoFit = false;            // 손으로 움직이면 자동 이동과 자동 맞춤을 멈춘다(아래 "start"와 같다)
+  const off = camera.position.clone().sub(controls.target), r = off.length();
+  const nr = THREE.MathUtils.clamp(e.deltaY < 0 ? r * s : r / s, controls.minDistance, controls.maxDistance);
+  if (r > 0) camera.position.copy(controls.target).addScaledVector(off, nr / r);
+  renderCompass(); refreshDetail();           // 아래 "end"와 같다
+}, { capture: true, passive: false });
 controls.addEventListener("start", () => { camAnim = null; autoFit = false; });  // 손으로 돌리기 시작하면 자동 이동과 자동 맞춤을 멈춘다
 controls.addEventListener("end", () => { renderCompass(); refreshDetail(); });
 // 보는 곳(가운데)이 둘레 지도의 진한 부분 밖으로 나가지 않게 막는다
