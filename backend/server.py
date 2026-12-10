@@ -10,6 +10,7 @@ from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
 from backend.db import get_db
+from backend.officers import router as officers
 from backend.residents import router as residents
 from scripts import live_server as wind
 
@@ -18,6 +19,7 @@ load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="숨길")
 app.include_router(residents)
+app.include_router(officers)
 
 
 @app.get("/wind.json")
