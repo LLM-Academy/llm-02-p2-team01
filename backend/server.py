@@ -9,8 +9,11 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 from fastapi.staticfiles import StaticFiles
 
+from backend.coach import router as coach
 from backend.db import get_db
+from backend.forecast import router as forecast
 from backend.officers import router as officers
+from backend.report import router as report
 from backend.residents import router as residents
 from scripts import live_server as wind
 
@@ -20,6 +23,8 @@ load_dotenv(ROOT / ".env")
 app = FastAPI(title="숨길")
 app.include_router(residents)
 app.include_router(officers)
+for agent in (forecast, report, coach):  # AI 에이전트 3개 (docs/07_에이전트_설계.md)
+    app.include_router(agent)
 
 
 @app.get("/wind.json")
