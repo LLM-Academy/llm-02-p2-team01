@@ -28,7 +28,7 @@ PACKAGES = [
     ("dotenv", ".env에서 키 읽기"),
 ]
 
-KEYS = ["DATA_GO_KR_KEY", "VWORLD_KEY", "KMA_AWS_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY"]
+KEYS = ["DATA_GO_KR_KEY", "VWORLD_KEY", "KMA_AWS_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "GROQ_API_KEY", "CRON_SECRET"]
 
 
 def main() -> None:
