@@ -18,7 +18,7 @@
     font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
   /* 주민 첫 화면: 위 머리줄(64px) + 왼쪽 예보 + 오른쪽 3D 지도. 예전 주민 첫 화면(home.html) 모양을 그대로 따른다 */
   body { display: flex; flex-direction: column; }
-  .app { display: grid; grid-template-columns: minmax(min(520px, 58%), 42%) 1fr; flex: 1; min-height: 0; }
+  .app { display: grid; grid-template-columns: minmax(min(380px, 45%), 28%) 1fr; flex: 1; min-height: 0; }
   .stage { position: relative; overflow: hidden; background: linear-gradient(#dfe9ef, #f1efe9); }
   #c { width: 100%; height: 100%; display: block; touch-action: none; }
   .banner { position: absolute; top: 12px; left: 12px; right: 12px; display: flex; gap: 8px; align-items: center;
@@ -182,7 +182,7 @@
   .officer { flex: none; margin-left: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .officer:hover { color: var(--ink); border-color: var(--sub); }
   /* 왼쪽 예보 칸: 한 화면에 들도록 글자와 막대가 화면 높이에 맞춰 커진다. 화면이 낮으면 이 칸만 스크롤한다 */
-  .panel { background: #fff; border-right: 1px solid var(--line); padding: clamp(16px, 2.8vh, 40px) clamp(28px, 2.6vw, 48px) clamp(12px, 1.8vh, 28px); display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; }
+  .panel { background: #fff; border-right: 1px solid var(--line); padding: clamp(16px, 2.8vh, 40px) clamp(20px, 1.8vw, 32px) clamp(12px, 1.8vh, 28px); word-break: keep-all; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; }
   .psec { flex: none; padding: clamp(8px, 1.5vh, 26px) 0; border-top: 1px solid var(--line); }
   .psec:first-child { padding-top: 0; border-top: 0; }
   .psec.last { margin-top: auto; padding-bottom: 0; }
@@ -190,16 +190,16 @@
   .psec[hidden] { display: none; }
   .rowb { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
   .ph { font-size: 18px; font-weight: 700; }
-  .ph small { font-size: 14px; font-weight: 400; color: var(--faint); margin-left: 8px; }
+  .ph small { display: block; font-size: 13px; font-weight: 400; color: var(--faint); }
   .muted { font-size: 14px; font-weight: 400; color: var(--sub); }
   /* 지금 단계: 큰 단계 숫자. 글자 색은 진한 단계 색(--lt) */
   .status .when { font-size: 16px; color: var(--sub); }
-  .lvbig { display: flex; align-items: baseline; gap: 14px; margin-top: 4px; color: var(--lt, var(--ink)); }
-  .lvbig .n { font-size: clamp(64px, 11.5vh, 150px); font-weight: 800; line-height: .85; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
-  .lvbig .w { font-size: clamp(24px, 3.6vh, 40px); font-weight: 800; letter-spacing: -.02em; }
+  .lvbig { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; margin-top: 4px; color: var(--lt, var(--ink)); }
+  .lvbig .n { font-size: clamp(56px, 9.5vh, 120px); font-weight: 800; line-height: .85; letter-spacing: -.05em; font-variant-numeric: tabular-nums; }
+  .lvbig .w { font-size: clamp(22px, 3vh, 32px); font-weight: 800; letter-spacing: -.02em; }
   .lvbig .of { font-size: 16px; color: var(--faint); }
-  .status .act { font-size: clamp(20px, 2.8vh, 28px); font-weight: 800; line-height: 1.4; letter-spacing: -.02em; margin: clamp(8px, 1.6vh, 22px) 0 4px; }
-  .status .next { font-size: clamp(16px, 2.1vh, 19px); font-weight: 600; margin: 0 0 8px; }
+  .status .act { font-size: clamp(18px, 2.3vh, 22px); font-weight: 800; line-height: 1.4; letter-spacing: -.02em; margin: clamp(8px, 1.6vh, 22px) 0 4px; }
+  .status .next { font-size: clamp(15px, 1.9vh, 17px); font-weight: 600; margin: 0 0 8px; }
   .status .next:empty { display: none; }
   .status .why { font-size: 14px; color: var(--sub); }
   .status .why span:empty { display: none; }
@@ -218,30 +218,30 @@
   .bar button { border: 0; border-radius: 3px 3px 0 0; padding: 0; min-height: 8px; }
   .bar button:hover { filter: brightness(.92); }
   .bar button.cur { box-shadow: 0 0 0 2.5px var(--ink); }
-  .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 14px; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
   .hours span { text-align: center; white-space: nowrap; }
   #liveNote { margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #liveNote.all { white-space: normal; }
   /* 이렇게 하세요 */
   .todo { margin: 8px 0 0; }
-  .todo div { display: grid; grid-template-columns: 9em 1fr; gap: 16px; padding: clamp(5px, 1vh, 16px) 0; border-top: 1px solid var(--line); align-items: baseline; }
+  .todo div { display: grid; grid-template-columns: 7em 1fr; gap: 10px; padding: clamp(5px, 1vh, 16px) 0; border-top: 1px solid var(--line); align-items: baseline; }
   .todo div:first-child { border-top: 0; }
-  .todo dt { color: var(--sub); font-size: 17px; }
-  .todo dd { margin: 0; font-size: clamp(18px, 2.4vh, 22px); font-weight: 800; letter-spacing: -.01em; }
+  .todo dt { color: var(--sub); font-size: 15px; }
+  .todo dd { margin: 0; font-size: clamp(16px, 2vh, 19px); font-weight: 800; letter-spacing: -.01em; }
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
   /* 제보·알림 */
   .acts .cnt { font-size: 14px; color: var(--sub); margin-bottom: 8px; }
   .acts .cnt b { color: var(--ink); font-variant-numeric: tabular-nums; }
   .btnrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .btnrow .sub-btn { min-height: 58px; padding: 0 26px; font-size: 18px; }
+  .btnrow .sub-btn { min-height: 58px; padding: 0 18px; font-size: 16px; }
   .cta { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 14px 20px; min-height: 58px; font: inherit; font-size: 18px; font-weight: 700; background: var(--accent, #1e5a7a); color: #fff; cursor: pointer; text-decoration: none; }
   .hm .cta { color: #fff; }
   .cta:hover { background: #174a65; }
   .acts .under { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 6px; }
   .plain { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
   /* 로그인한 뒤에는 제보 현황 줄이 더해져 위쪽을 조금 줄인다 */
-  body.logged .lvbig .n { font-size: clamp(60px, 10vh, 128px); }
-  body.logged .lvbig .w { font-size: clamp(24px, 3.4vh, 36px); }
+  body.logged .lvbig .n { font-size: clamp(52px, 8.5vh, 104px); }
+  body.logged .lvbig .w { font-size: clamp(22px, 2.8vh, 30px); }
   body.logged .status .act { margin-top: clamp(6px, 1.4vh, 16px); }
   body.logged .psec { padding: clamp(7px, 1.2vh, 22px) 0; }
   body.logged .psec:first-child { padding-top: 0; }
