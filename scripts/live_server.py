@@ -13,6 +13,7 @@ shortcut: 내 컴퓨터에서만 열리는 시험용 서버다. 배포할 때는
 import json
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -51,10 +52,11 @@ def parse_aws(text: str) -> dict:
 def parse_fcst(items: list[dict]) -> list[dict]:
     by = {}
     for i in items:
-        if i["category"] in ("VEC", "WSD"):
+        if i["category"] in ("VEC", "WSD", "SKY", "PTY"):  # 바람 + 하늘 상태(1 맑음, 3 구름 많음, 4 흐림)·강수 형태(0 없음, 1 비, 2 비/눈, 3 눈, 4 소나기)
             by.setdefault(i["fcstDate"] + i["fcstTime"], {})[i["category"]] = float(i["fcstValue"])
-    rows = [{"tm": datetime.strptime(k, "%Y%m%d%H%M").replace(tzinfo=KST), "wd": v["VEC"], "ws": v["WSD"]}
-            for k, v in sorted(by.items()) if len(v) == 2 and 0 <= v["VEC"] <= 360 and 0 <= v["WSD"] < 90]
+    rows = [{"tm": datetime.strptime(k, "%Y%m%d%H%M").replace(tzinfo=KST), "wd": v["VEC"], "ws": v["WSD"],
+             **{n: int(v[c]) for c, n in (("SKY", "sky"), ("PTY", "pty")) if c in v}}  # 날씨는 화면 배경 색에만 쓴다(없어도 된다)
+            for k, v in sorted(by.items()) if "VEC" in v and "WSD" in v and 0 <= v["VEC"] <= 360 and 0 <= v["WSD"] < 90]
     if not rows:
         raise ValueError("예보 값 없음")
     return rows
@@ -83,7 +85,9 @@ def fetch_fcst(now: datetime) -> dict:
 
 def build(now: datetime, obs: dict | None, fcst: dict | None) -> dict:
     """화면 시간표: 첫 칸은 실측, 나머지는 다음 정각부터의 예보. 모두 20칸."""
-    rows = [{**obs, "kind": "obs"}] if obs else []
+    # 실측(AWS)에는 하늘 상태가 없어, 지금 칸의 날씨는 가장 가까운 앞 시각의 예보 값을 빌린다(화면에도 '예보'라고 적는다)
+    wx = next(({k: r[k] for k in ("sky", "pty") if k in r} for r in (fcst["rows"] if fcst else []) if r["tm"] > now), {})
+    rows = [{**obs, **wx, "kind": "obs"}] if obs else []
     rows += [{**r, "kind": "fcst"} for r in (fcst["rows"] if fcst else []) if r["tm"] > now][:20 - len(rows)]
     out, prev = [], 315
     for r in rows:
@@ -91,7 +95,7 @@ def build(now: datetime, obs: dict | None, fcst: dict | None) -> dict:
             prev = DIRS[int(((r["wd"] + 22.5) % 360) // 45)]
         day = {0: "오늘", 1: "내일"}.get((r["tm"].date() - now.date()).days, f"{r['tm'].month}/{r['tm'].day}")
         out.append({"hour": r["tm"].hour, "dir": prev, "speed": min(SPEEDS, key=lambda v: abs(v - r["ws"])), "period": period_of(r["tm"].hour),
-                    "kind": r["kind"], "ws": r["ws"], "label": f"{day} {r['tm']:%H:%M}" if r["kind"] == "obs" else f"{day} {r['tm'].hour}시"})
+                    "kind": r["kind"], "ws": r["ws"], **{k: r[k] for k in ("sky", "pty") if k in r}, "label": f"{day} {r['tm']:%H:%M}" if r["kind"] == "obs" else f"{day} {r['tm'].hour}시"})
     return {"timeline": out, "stale": not obs or not fcst or now - obs["tm"] > timedelta(minutes=30) or now - fcst["base"] > timedelta(hours=4),
             "obsAt": f"{obs['tm']:%m/%d %H:%M}" if obs else None, "fcstBase": f"{fcst['base']:%m/%d %H}시" if fcst else None}
 
@@ -111,13 +115,20 @@ def cached(name: str, fetch, now: datetime):
     return _cache.get(name)
 
 
+def latest(now: datetime) -> dict:
+    """화면에 줄 바람 시간표. 실측(AWS)과 예보를 동시에 받아, 둘 중 느린 쪽만큼만 기다린다(차례로 받으면 두 배 걸렸다)."""
+    with _lock, ThreadPoolExecutor(2) as pool:
+        obs = pool.submit(cached, "현재 바람", fetch_now, now)
+        fcst = pool.submit(cached, "예보", fetch_fcst, now)
+        return build(now, obs.result(), fcst.result())
+
+
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] != "/wind.json":
             return super().do_GET()
         now = datetime.now(KST)
-        with _lock:
-            data = build(now, cached("현재 바람", fetch_now, now), cached("예보", fetch_fcst, now))
+        data = latest(now)
         body = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")

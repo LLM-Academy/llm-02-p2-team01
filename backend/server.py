@@ -9,19 +9,19 @@ from dotenv import load_dotenv
 from fastapi import FastAPI, Response
 
 from backend.db import get_db
+from backend.residents import router as residents
 from scripts import live_server as wind
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="숨길")
+app.include_router(residents)
 
 
 @app.get("/wind.json")
 def wind_json(response: Response):
-    now = datetime.now(wind.KST)
-    with wind._lock:
-        data = wind.build(now, wind.cached("현재 바람", wind.fetch_now, now), wind.cached("예보", wind.fetch_fcst, now))
+    data = wind.latest(datetime.now(wind.KST))  # 실측과 예보를 동시에 받는다
     # 서버가 여러 개 떠도 기상청을 자주 부르지 않게 Vercel이 1분 동안 같은 답을 준다
     response.headers["Cache-Control"] = "public, max-age=0, s-maxage=60"
     return data

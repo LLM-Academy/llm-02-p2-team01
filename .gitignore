@@ -226,7 +226,7 @@ __marimo__/
 .DS_Store
 output/
 # 월별 대용량 xlsx(약 950MB)는 저장소에 올리지 않고 공유 드라이브에 둔다
-data/rawdata/20*/
+data/raw/odor_sensor/20*/
 node_modules/
 .codex-team/
 .claude/settings.local.json
@@ -236,3 +236,5 @@ CLAUDE.local.md
 data/raw/aws_cache/
 # 지번 경계(연속지적도)는 60MB가 넘어 각자 컴퓨터에만 둔다 (scripts/fetch_parcels.py 가 다시 받는다)
 data/raw/parcels/
+# 3D 지도 둘레 평면 지도 원자료(브이월드, 수십 MB)는 각자 컴퓨터에만 둔다 (scripts/export_context.py 가 다시 받는다)
+data/raw/context/

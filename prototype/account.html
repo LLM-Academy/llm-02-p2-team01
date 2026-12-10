@@ -1,0 +1,93 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 내 계정</title>
+<style>
+  :root { --bg: #f4f2ee; --panel: #fff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da; --accent: #2f6f8f; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Sans KR", system-ui, sans-serif; }
+  main { max-width: 420px; margin: 48px auto; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { color: var(--sub); line-height: 1.6; }
+  label { display: block; margin: 16px 0 6px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; }
+  button { width: 100%; margin-top: 16px; padding: 14px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer;
+    background: var(--accent); color: #fff; }
+  button.kakao { background: #fee500; color: #191919; }
+  button.plain { background: none; color: var(--sub); font-weight: 400; }
+  #msg { min-height: 1.6em; color: #b3261e; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>내 계정</h1>
+  <p id="msg" role="status"></p>
+
+  <section id="out" hidden>
+    <p>로그인하면 우리 집 근처 예보부터 보여 드려요.</p>
+    <button class="kakao" id="login">카카오로 로그인</button>
+  </section>
+
+  <section id="in" hidden>
+    <p id="home"></p>
+    <form id="form">
+      <label for="address">우리 집 주소</label>
+      <input id="address" required minlength="4" maxlength="200" placeholder="예: 대구 서구 국채보상로 257" autocomplete="street-address">
+      <label for="detail">동·호 (선택)</label>
+      <input id="detail" maxlength="50" placeholder="예: 101동 1001호">
+      <p>주소 글자는 저장하지 않아요. 동과 대략적인 위치(약 100m)만 저장하고, 동·호는 같은 집인지 확인하는 데만 써요.</p>
+      <button>저장하기</button>
+    </form>
+    <button class="plain" id="logout">로그아웃</button>
+  </section>
+  <p><a href="/">지도로 돌아가기</a></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let sb;
+
+async function api(path, opts = {}) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "입력한 내용을 다시 확인해 주세요.");
+  return body;
+}
+
+function showHome(home) {
+  $("home").textContent = home ? `우리 집: ${home.gu} ${home.zone_name}. 주소를 바꾸려면 다시 입력해요.` : "우리 집 주소를 넣어 주세요.";
+}
+
+async function render() {
+  const { data } = await sb.auth.getSession();
+  $("out").hidden = !!data.session;
+  $("in").hidden = !data.session;
+  if (data.session) showHome((await api("/api/me")).home);
+}
+
+$("login").onclick = () => sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo: location.origin + location.pathname } });
+$("logout").onclick = async () => { await sb.auth.signOut(); render(); };
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("msg").textContent = "";
+  try {
+    showHome((await api("/api/me/home", { method: "PUT", body: JSON.stringify({ address: $("address").value, detail: $("detail").value }) })).home);
+    $("address").value = $("detail").value = "";
+  } catch (err) { $("msg").textContent = err.message; }
+};
+
+(async () => {
+  try {
+    const c = await (await fetch("/api/config")).json();
+    sb = supabase.createClient(c.supabaseUrl, c.publishableKey);
+    sb.auth.onAuthStateChange(() => setTimeout(render));  // 콜백 안에서 바로 auth를 부르면 멈출 수 있어 한 박자 미룬다
+    await render();
+  } catch { $("msg").textContent = "잠시 뒤 다시 열어 주세요."; }
+})();
+</script>
+</body>
+</html>

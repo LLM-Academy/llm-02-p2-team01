@@ -4,8 +4,8 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숨길 냄새 예보</title>
-<link rel="preconnect" href="https://fonts.googleapis.com">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+KR:wght@400;500;700;800&display=swap" rel="stylesheet">
+<link rel="preconnect" href="https://cdn.jsdelivr.net">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
     --bg: #f4f2ee; --panel: #ffffff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da;
@@ -14,7 +14,7 @@
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
-    font-family: "Noto Sans KR", system-ui, -apple-system, sans-serif; }
+    font-family: "Pretendard Variable", Pretendard, system-ui, -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; }
   .app { display: grid; grid-template-columns: 1fr 400px; height: 100vh; }
   .stage { position: relative; overflow: hidden; background: linear-gradient(#dfe9ef, #f1efe9); }
   #c { width: 100%; height: 100%; display: block; touch-action: none; }
@@ -23,23 +23,77 @@
   .tag { background: rgba(255,255,255,.92); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px;
     font-size: 13px; color: var(--sub); }
   .tag b { color: var(--ink); }
+  /* 장소 찾기: 지도 오른쪽 위. 검색어는 이 기기 안의 이름 목록에서만 찾는다 */
+  .find { margin-left: auto; position: relative; pointer-events: auto; width: 260px; }
+  .find input { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; padding: 8px 14px; border-radius: 999px;
+    border: 1px solid var(--line); background: rgba(255,255,255,.96); color: var(--ink); outline: none; }
+  .find input:focus { border-color: var(--accent); }
+  .find ul { list-style: none; margin: 6px 0 0; padding: 4px; position: absolute; left: 0; right: 0; top: 100%; background: #fff;
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 6px 20px rgba(0,0,0,.08); max-height: 300px; overflow: auto; }
+  .find li { padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
+  .find li span { color: var(--sub); font-size: 12px; flex: none; }
+  .find li[aria-selected="true"], .find li:hover { background: var(--chip); }
+  .find li.none { cursor: default; color: var(--sub); font-size: 13px; } .find li.none:hover { background: none; }
   .tag.warn { background: #fff7e6; border-color: #f3d9a4; color: #7a5a12; }
-  .hud { position: absolute; right: 14px; bottom: 14px; background: rgba(255,255,255,.94); border: 1px solid var(--line);
-    border-radius: 16px; padding: 10px 12px; display: flex; gap: 10px; align-items: center; font-size: 13px; }
-  .compass { width: 54px; height: 54px; position: relative; border-radius: 50%; background: #f3f6f8; border: 1px solid var(--line);
-    padding: 0; cursor: pointer; flex: none; font-family: inherit; }
+  /* 오른쪽 아래 지도 단추: 북쪽 맞추기 · 처음 화면 · 확대 · 축소 (네이버 지도처럼 세로로) */
+  .banner, .ctrl, .wx { z-index: 6; }  /* 지도 위 이름표·기호보다 위에 둔다 */
+  .ctrl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
+  .ctrl button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink);
+    box-shadow: 0 2px 6px rgba(0,0,0,.08); cursor: pointer; padding: 0; display: grid; place-items: center; font-family: inherit; position: relative; }
+  .ctrl button:hover { background: #f5f7f9; }
+  .ctrl svg { width: 20px; height: 20px; }
+  .ctrl .zoom { display: flex; flex-direction: column; border-radius: 20px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .ctrl .zoom button { border: 0; box-shadow: none; background: transparent; font-size: 22px; line-height: 1; }
+  .ctrl .zoom button + button { border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; }
+  .ctrl .zoom button:first-child { border-radius: 20px 20px 0 0; }
   .compass[aria-pressed="true"] { border: 2px solid var(--accent); background: #e6f0f5; }
-  .compass .n { position: absolute; left: 50%; top: 50%; width: 0; height: 0; }
-  .compass .n span { position: absolute; transform: translate(-50%, -50%); font-size: 10px; font-weight: 700; color: var(--l5); }
-  .compass svg { position: absolute; inset: 0; transition: transform .3s; }
-  .zlabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; cursor: pointer;
-    background: #fff; border: 2px solid var(--line); border-radius: 12px; padding: 4px 10px; font-size: 13px; font-weight: 700;
-    box-shadow: 0 2px 6px rgba(0,0,0,.12); display: flex; gap: 6px; align-items: center; user-select: none; }
-  .zlabel .dot { width: 10px; height: 10px; border-radius: 50%; }
-  .zlabel.sel { border-color: var(--ink); transform: translate(-50%, -100%) scale(1.08); z-index: 2; }
-  .zlabel small { font-weight: 500; color: var(--sub); }
-  .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 12px; color: #4a4f57; background: rgba(255,255,255,.8);
-    padding: 2px 8px; border-radius: 8px; pointer-events: none; white-space: nowrap; }
+  .compass .n { position: absolute; left: 50%; top: 50%; width: 0; height: 0; transition: transform .3s; }
+  .compass .n span { position: absolute; transform: translate(-50%, -50%); font-size: 11px; font-weight: 800; color: var(--l5); }
+  /* 왼쪽 아래 바람·날씨 카드: 작게 접혀 있다가 누르면 시간대별 바람이 펼쳐진다 */
+  .wx { position: absolute; left: 14px; bottom: 14px; font-size: 13px; }
+  /* 왼쪽 동그라미 = 나침반(바람 화살표 + N, 누르면 북쪽이 위로), 오른쪽 = 날씨(누르면 시간대별 바람) */
+  .wxBar { display: flex; align-items: center; gap: 4px; background: #fff; border: 1px solid var(--line); border-radius: 16px; padding: 5px;
+    box-shadow: 0 2px 6px rgba(0,0,0,.08); }
+  .wxBar:has([aria-expanded="true"]) { border-color: var(--accent); }
+  .wxBtn { display: flex; align-items: center; gap: 8px; background: none; border: 0; border-radius: 12px; padding: 4px 10px 4px 4px;
+    cursor: pointer; font-family: inherit; color: var(--ink); text-align: left; }
+  .wxBtn:hover { background: #f5f7f9; }
+  .wxBar .compass { width: 46px; height: 46px; border: 1px solid transparent; padding: 0; cursor: pointer; }
+  .wxBar .compass:hover { border-color: var(--line); }
+  .wxBtn b { font-size: 14px; display: block; } .wxBtn small { color: var(--sub); font-size: 11px; }
+  .wdial { width: 38px; height: 38px; border-radius: 50%; background: #f1f5f8; position: relative; flex: none; }
+  .wdial svg { position: absolute; inset: 3px; transition: transform .3s; }
+  .wico { width: 26px; height: 26px; flex: none; color: #6b7682; }
+  .wxCard { position: absolute; left: 0; bottom: calc(100% + 8px); width: 300px; max-width: calc(100vw - 90px); background: #fff; border: 1px solid var(--line);
+    border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); overflow: hidden; }
+  .wxCard header { display: flex; justify-content: space-between; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 15px; }
+  .wxCard header button { border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--sub); padding: 0 4px; }
+  .wxNow { display: flex; gap: 12px; align-items: center; padding: 14px; }
+  .wxNow .wdial { width: 56px; height: 56px; } .wxNow .wico { width: 30px; height: 30px; }
+  .wxNow b { font-size: 20px; display: block; } .wxNow div { color: var(--sub); line-height: 1.6; }
+  .wxNow div b { color: var(--ink); }
+  .wxHours { display: flex; gap: 2px; overflow-x: auto; padding: 4px 10px 10px; border-top: 1px solid var(--line); }
+  .wxHours button { flex: none; width: 46px; border: 0; background: none; border-radius: 10px; padding: 6px 0; cursor: pointer; font-family: inherit;
+    display: flex; flex-direction: column; align-items: center; gap: 3px; color: var(--ink); font-size: 12px; }
+  .wxHours button[aria-current="true"] { background: var(--chip); font-weight: 700; }
+  .wxHours .hd { color: var(--sub); font-size: 11px; } .wxHours .wico { width: 20px; height: 20px; }
+  .wxHours .ar { width: 20px; height: 20px; transition: transform .3s; }
+  .wxCard footer { font-size: 11px; color: var(--sub); padding: 8px 14px 12px; line-height: 1.5; }
+  /* 동네·강·산단 이름: 칩 대신 지도 위에 깔리는 반투명 글자(흰 테두리로 읽히게). 동 이름은 누르면 그 동을 고른다 */
+  .zlabel { position: absolute; transform: translate(-50%, -100%); white-space: nowrap; cursor: pointer; padding: 2px 4px;
+    font-size: 14px; font-weight: 700; color: #3b424b; opacity: .72; display: flex; gap: 5px; align-items: center; user-select: none;
+  }  /* 동 이름에는 흰 번짐(글자 그림자)을 두지 않는다 */
+  .zlabel .dot { width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 0 2px rgba(255,255,255,.85); }
+  .zlabel.sel { opacity: 1; color: var(--ink); font-size: 16px; z-index: 2; }
+  .zlabel small { font-weight: 600; color: var(--sub); }
+  .plabel { position: absolute; transform: translate(-50%, -100%); font-size: 12px; font-weight: 600; color: #4f6f86; opacity: .75;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 4px #fff; pointer-events: none; white-space: nowrap; }
+
+  /* 가까이 볼 때 뜨는 이름표: 길 이름(길 방향으로 눕힌다), 공동주택 이름, 누른 건물 정보 */
+  .nlabel { position: absolute; left: 0; top: 0; white-space: nowrap; pointer-events: none; font-size: 11px; color: #6a7079; letter-spacing: -.2px; opacity: .8;
+    text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff; will-change: transform; }
+  .nlabel.apt { color: #7b5f43; font-weight: 600; }
+  .nlabel.school { color: #4d6b8a; font-weight: 600; } .nlabel.hospital { color: #a3505a; font-weight: 600; }
 
   .panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 20px 18px 28px; }
   h1 { font-size: 22px; margin: 0; letter-spacing: -.5px; }
@@ -73,10 +127,6 @@
   .seg button:disabled { opacity: .45; cursor: default; }
   .seg { display: flex; gap: 6px; margin: 8px 0; } .seg button { flex: 1; }
   .view button { padding: 10px 0; font-size: 15px; font-weight: 700; }
-  .legend { display: grid; gap: 6px; font-size: 13px; }
-  .legend div { display: flex; gap: 8px; align-items: center; }
-  .legend i { width: 16px; height: 16px; border-radius: 4px; flex: none; }
-  .legend b { flex: none; white-space: nowrap; }
   .status .src { font-size: 13px; opacity: .95; margin-top: 8px; line-height: 1.5; }
   .loc { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
   .loc button { flex: 1; min-width: 120px; border: 1px solid var(--accent); background: #fff; color: var(--accent); border-radius: 10px;
@@ -87,48 +137,39 @@
     padding: 3px 9px; font-size: 12px; font-weight: 700; pointer-events: none; white-space: nowrap; box-shadow: 0 2px 6px rgba(0,0,0,.2); z-index: 3; }
   .stage.picking #c { cursor: crosshair; }
   .loc button:disabled { opacity: .45; cursor: default; }
-  /* 냄새가 나올 수 있는 곳 핀: 위험 단계 색과 헷갈리지 않게 어두운 회색 한 가지. 이름 없이 종류만 */
-  .pin { position: absolute; transform: translate(-50%, calc(-100% - 7px)); display: flex; align-items: center; gap: 5px; background: #3d4650; color: #fff;
-    border-radius: 999px; padding: 3px 10px 3px 4px; font-size: 12px; font-weight: 700; white-space: nowrap; pointer-events: none;
-    box-shadow: 0 2px 6px rgba(0,0,0,.25); }
-  .pin.solo { padding: 3px 4px; }
-  .pin::after { content: ""; position: absolute; left: 50%; bottom: -6px; transform: translateX(-50%);
-    border: 6px solid transparent; border-top-color: #3d4650; border-bottom: 0; }
-  .pin i, .pinkey i { width: 18px; height: 18px; border-radius: 50%; background: #fff; color: #3d4650; display: grid; place-items: center;
-    font-style: normal; font-size: 11px; font-weight: 800; flex: none; }
-  .pinkey { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 13px; }
-  .pinkey span { display: flex; gap: 6px; align-items: center; }
-  .pinkey i { background: #3d4650; color: #fff; }
+  /* 냄새가 나올 수 있는 곳 기호: 글자 없이 둥근 기호만 둔다. 산업단지는 짙은 회색, 처리 시설·매립장은 청록 한 가지. 누르면 종류(산업단지는 단지 이름)가 뜬다 */
+  .pin { position: absolute; transform: translate(-50%, -50%); width: 24px; height: 24px; border-radius: 50%; background: #3d4650; color: #fff;
+    display: grid; place-items: center; cursor: pointer; border: 2px solid rgba(255,255,255,.9); box-shadow: 0 1px 4px rgba(0,0,0,.3); user-select: none; }
+  .pin.fac { background: #2f7f8c; } .pin.fac.water { background: #2f7fa8; } .pin.fac.food { background: #7a5ea8; } .pin.fac.landfill { background: #8a5a32; }
+  .pin svg { width: 14px; height: 14px; fill: currentColor; display: block; pointer-events: none; }
+  .pin b { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); background: rgba(31,35,40,.92); color: #fff;
+    font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
+  .pin.open { z-index: 3; } .pin.open b { display: block; }
+  .status.flash { animation: flash 1.2s ease-out; }
+  @keyframes flash { 0% { box-shadow: 0 0 0 4px rgba(47,111,143,.55); } 100% { box-shadow: 0 0 0 0 rgba(47,111,143,0); } }
   .foot { font-size: 12px; color: var(--sub); line-height: 1.6; margin-top: 16px; }
   /* 지도 바탕(도로, 공원·녹지) 켜고 끄기: 지도 왼쪽 아래 */
-  .base { position: absolute; left: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 6px; }
-  .base button { border: 1px solid var(--line); background: rgba(255,255,255,.94); color: var(--sub); border-radius: 999px;
-    padding: 6px 12px; font-family: inherit; font-size: 13px; cursor: pointer; display: flex; gap: 6px; align-items: center; }
-  .base button i { width: 12px; height: 12px; border-radius: 3px; flex: none; opacity: .35; }
-  .base button[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-color: #b9c0c7; }
-  .base button[aria-pressed="true"] i { opacity: 1; }
   .basekey i { border-radius: 4px; }
   /* 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 지도만 보인다 */
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
-  body.embed .panel, body.embed #dataTag, body.embed .base { display: none; }
+  body.embed .panel, body.embed #dataTag { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
-  body.embed .pin, body.embed .plabel { display: none !important; }  /* 작은 지도에서는 동 이름표만 남긴다 */
-  /* 주민 동네 상세에서 시설 종류를 고르면 그 종류 핀만 남색으로 깜빡인다 */
-  body.embed .pin.fac-on { display: flex !important; background: #3b5bdb; animation: pinBlink .75s ease-in-out 4 alternate; z-index: 4; }
-  body.embed .pin.fac-on::after { border-top-color: #3b5bdb; }
-  body.embed .pin.fac-on i { color: #3b5bdb; }
-  @keyframes pinBlink { from { opacity: 1; } to { opacity: .25; } }
+  body.embed .ctrl { transform: scale(0.85); transform-origin: bottom right; }
+  body.embed .wx { transform: scale(0.85); transform-origin: bottom left; }
+  /* 주민 동네 상세에서 시설 종류를 고르면 그 종류 기호만 남색으로 깜빡이고 종류 글자가 뜬다 */
+  body.embed .pin.fac-on { background: #3b5bdb; box-shadow: 0 0 0 4px rgba(59, 91, 219, .3); animation: pinBlink .75s ease-in-out 4 alternate; z-index: 4; }
+  body.embed .pin.fac-on b { display: block; }
+  @keyframes pinBlink { from { opacity: 1; } to { opacity: .3; } }
   @media (prefers-reduced-motion: reduce) { body.embed .pin.fac-on { animation: none; } }
-  body.embed .hud { transform: scale(0.78); transform-origin: bottom right; }
   @media (max-width: 820px) {
     .app { grid-template-columns: 1fr; grid-template-rows: 52vh auto; height: auto; }
     .stage { height: 52vh; }
     .panel { border-left: 0; border-top: 1px solid var(--line); padding: 16px; }
-    .zlabel { font-size: 11px; padding: 3px 7px; }
-    .pin { font-size: 10px; padding: 2px 7px 2px 3px; } .pin i { width: 15px; height: 15px; font-size: 9px; }
-    .hud { bottom: 8px; right: 8px; padding: 6px 8px; }
-    .base { left: 8px; bottom: 8px; } .base button { font-size: 11px; padding: 4px 9px; }
+    .zlabel { font-size: 12px; } .zlabel.sel { font-size: 13px; }
+    .pin { width: 20px; height: 20px; } .pin svg { width: 12px; height: 12px; }
+    .ctrl { bottom: 8px; right: 8px; } .wx { bottom: 8px; left: 8px; }
     .tag { font-size: 11px; padding: 4px 9px; }
+    .find { width: 100%; order: -1; margin-left: 0; }
   }
 </style>
 </head>
@@ -139,17 +180,35 @@
     <div class="banner">
       <div class="tag warn" id="dataTag"><b>시험판</b> · 건물·지형·동 위치·예보는 모두 가상 데이터</div>
       <div class="tag" id="modeTag"></div>
+      <div class="find" role="search">
+        <input id="findIn" type="search" placeholder="주소 찾아서 제보하기 →" aria-label="제보할 주소 찾기" autocomplete="off"
+          role="combobox" aria-controls="findList" aria-expanded="false">
+        <ul id="findList" role="listbox" hidden></ul>
+      </div>
     </div>
-    <div class="base" id="baseBtns" role="group" aria-label="지도 바탕" hidden>
-      <button data-ly="road" aria-pressed="true" title="누르면 도로를 켜고 꺼요"><i style="background:#8f96a3"></i>도로</button>
-      <button data-ly="green" aria-pressed="true" title="누르면 공원·녹지를 켜고 꺼요"><i style="background:#8fb087"></i>공원·녹지</button>
+    <div class="wx">
+      <div class="wxCard" id="wxCard" hidden>
+        <header><span id="wxTitle">서구 바람·날씨</span><button id="wxClose" aria-label="닫기">×</button></header>
+        <div class="wxNow"><span class="wdial"><svg id="arrowBig" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 8 L35 30 L29 28 L29 46 L25 46 L25 28 L19 30 Z" fill="#2f6f8f"/></svg></span><span class="wico" id="wxIcoBig"></span><div id="wxNowText"></div></div>
+        <div class="wxHours" id="wxHours" role="list" aria-label="시간대별 바람"></div>
+        <footer id="wxFoot"></footer>
+      </div>
+      <div class="wxBar">
+        <button class="compass wdial" id="compassBtn" aria-pressed="false" title="누르면 북쪽이 위로 와요" aria-label="나침반. 누르면 북쪽이 위로 와요">
+          <svg id="arrow" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 8 L35 30 L29 28 L29 46 L25 46 L25 28 L19 30 Z" fill="#2f6f8f"/></svg>
+          <span class="n" id="north"><span>N</span></span>
+        </button>
+        <button class="wxBtn" id="wxBtn" aria-expanded="false" aria-controls="wxCard" title="누르면 시간대별 바람이 보여요">
+          <span class="wico" id="wxIco"></span>
+          <span id="hudText"></span>
+        </button>
+      </div>
     </div>
-    <div class="hud">
-      <button class="compass" id="compassBtn" aria-pressed="false" title="누르면 북쪽이 위로 와요" aria-label="나침반. 누르면 북쪽이 위로 와요">
-        <svg id="arrow" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 8 L35 30 L29 28 L29 46 L25 46 L25 28 L19 30 Z" fill="#2f6f8f"/></svg>
-        <span class="n" id="north"><span>N</span></span>
+    <div class="ctrl">
+      <button id="homeView" title="처음 화면으로 돌아가요" aria-label="처음 화면으로 돌아가기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
       </button>
-      <div id="hudText"></div>
+      <div class="zoom"><button id="zoomIn" aria-label="확대" title="확대">+</button><button id="zoomOut" aria-label="축소" title="축소">−</button></div>
     </div>
   </div>
 
@@ -196,21 +255,7 @@
       </div>
     </div>
 
-    <div class="sec">색이 뜻하는 것</div>
-    <div class="legend" id="legend"></div>
 
-    <div class="sec">지도 핀이 뜻하는 것 <small style="font-weight:400">(냄새가 나올 수 있는 곳, 종류만 표시)</small></div>
-    <div class="pinkey" id="pinKey"></div>
-
-    <div id="bldSec" hidden>
-      <div class="sec">건물 색 <small style="font-weight:400">(건축물대장의 용도와 지붕, 예보하는 동네만)</small></div>
-      <div class="pinkey basekey" id="bldKey"></div>
-    </div>
-
-    <div id="baseSec" hidden>
-      <div class="sec">지도 바탕 <small style="font-weight:400">(지도 왼쪽 아래 단추로 켜고 꺼요)</small></div>
-      <div class="pinkey basekey" id="baseKey"></div>
-    </div>
 
     <p class="foot">
       색은 냄새의 실제 농도가 아니라 동네끼리 비교한 <b>상대 단계</b>이며, 예측이라 실제와 다를 수 있어요.<br>
@@ -218,6 +263,9 @@
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
       건물 모양은 공개 데이터(국토교통부 GIS건물통합정보), 예보하는 동네의 건물 높이·용도·지붕은 공개 데이터(국토교통부 건축물대장)예요. 대장에 높이가 없으면 층수로 어림했어요.<br>
+      지도 배경 색은 보고 있는 시각의 시간대(해 뜨고 지는 때는 달마다 어림)와 기상청 단기예보의 하늘 상태에 따라 바뀌어요. 날씨가 연결되지 않으면 시간대만 반영해요.<br>
+      3D 범위 밖 둘레의 평면 지도는 큰길·하천·녹지(브이월드)와 산 음영(Copernicus 지형)만 그린 배경이에요. 냄새 예측은 3D 범위 안에서만 해요.<br>
+      지도를 가까이 당기면 길 이름(브이월드 표준노드링크)과 공동주택 단지 이름(건축물대장)이 보여요. 가게·공장 같은 사업장 이름은 싣지 않아요.<br>
       <span id="baseSrc"></span>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
@@ -254,7 +302,7 @@ const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 
 const SPEEDNAME = { "1.0": "약한 바람", "2.5": "보통 바람", "5.0": "강한 바람" };
 
 // me: 지금 보고 있는 위치(지도 좌표 m). 서버로 보내지 않는다. '우리 집으로 저장'을 누를 때만 이 기기(localStorage)에 남는다.
-const state = { idx: 6, zone: D.meta.defaultZone || "bisan7", e: "1", me: null, meZone: null, meHow: null, picking: false };
+const state = { idx: 6, zone: D.meta.defaultZone || "bisan7", e: "1", me: null, meZone: null, meHow: null, picking: false, focus: false };  // focus: 고른 동만 밝게 보는 중
 
 // ---------- 데이터 도우미
 // 밤 배출 가정(공장 조업 시간 확인 전): "1" = 24시간 같음, "0.5" = 밤 절반, "1.5" = 밤 1.5배
@@ -277,7 +325,15 @@ function frame(key) {
   }
   return frameCache[key];
 }
-const terr = D.terrain;
+// 둘레 평면 지도와 이어지도록 3D 범위 가장자리 EDGE_RAMP(m)는 높이를 평지 높이(BASE_H)로 서서히 낮춘다.
+// 화면에 보이는 높이만 바꾸고, 냄새 계산(data.js)은 원래 지형으로 한 것이다. 산 색(HILL_M)도 원래 높이로 칠한다.
+const terr0 = D.terrain, EDGE_RAMP = 700;
+const BASE_H = [...terr0].sort((a, b) => a - b)[Math.floor(terr0.length * 0.25)];  // 낮은 땅 높이(하위 25%)
+const terr = terr0.map((h, i) => {
+  const r = Math.floor(i / NG), c = i % NG, d = Math.min(r, c, NG - 1 - r, NG - 1 - c) * RES;
+  let t = Math.min(1, d / EDGE_RAMP); t = t * t * (3 - 2 * t);
+  return BASE_H + (h - BASE_H) * t;
+});
 function cellOf(x, y) {
   const c = Math.min(NG - 1, Math.max(0, Math.floor((x + L / 2) / RES)));
   const r = Math.min(NG - 1, Math.max(0, Math.floor((y + L / 2) / RES)));
@@ -300,15 +356,71 @@ if (REPLAY) {
 const canvas = document.getElementById("c"), stage = document.getElementById("stage");
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xe6edf1, L * 1.8, L * 3.4);
 const camera = new THREE.PerspectiveCamera(45, 1, 10, L * 6);
 camera.position.set(L * 0.3, L * 0.55, L * 0.7);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0, 0);
+// 네이버 지도처럼 왼쪽 버튼(한 손가락)으로 끌면 지도가 움직인다. 돌리기·기울이기는 오른쪽 버튼, Ctrl·Shift + 끌기, 두 손가락.
+controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.DOLLY, RIGHT: THREE.MOUSE.ROTATE };
+controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
+controls.screenSpacePanning = false;  // 화면이 기울어도 땅 위를 따라 움직인다
 controls.enableDamping = true; controls.maxPolarAngle = 1.32; controls.minDistance = 300; controls.maxDistance = L * 2.1;
-scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b2a5, 1.6));
-const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-1200, 2200, 900); scene.add(sun);
+const hemi = new THREE.HemisphereLight(0xffffff, 0xe4e0d8, 1.6); scene.add(hemi);
+const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-1200, 2200, 900); scene.add(sun); scene.add(sun.target);
+// 그림자: 해는 보고 있는 시각의 대구 하늘 위치(방위·높이)에 둔다. 그림자 범위는 보고 있는 곳 둘레만 잡아 가까이 볼수록 또렷하게 한다.
+sun.castShadow = true;
+sun.shadow.mapSize.set(innerWidth >= 820 ? 4096 : 2048, innerWidth >= 820 ? 4096 : 2048);
+sun.shadow.bias = -0.0004; sun.shadow.normalBias = 1.5;
+let sunDir = new THREE.Vector3(-0.4, 0.75, 0.3).normalize(), shadowSpan = 0;
+// 해의 방위·높이(어림 공식, 1° 안팎). 대구 북위 35.87°, 동경 128.6°. doy: 1월 1일 = 1, h: 한국 시각(시)
+function sunPos(doy, h) {
+  const rad = Math.PI / 180, g = 2 * Math.PI / 365 * (doy - 1 + (h - 12) / 24);
+  const decl = 0.006918 - 0.399912 * Math.cos(g) + 0.070257 * Math.sin(g) - 0.006758 * Math.cos(2 * g) + 0.000907 * Math.sin(2 * g) - 0.002697 * Math.cos(3 * g) + 0.00148 * Math.sin(3 * g);
+  const eqt = 229.18 * (0.000075 + 0.001868 * Math.cos(g) - 0.032077 * Math.sin(g) - 0.014615 * Math.cos(2 * g) - 0.040849 * Math.sin(2 * g));
+  const ha = ((h * 60 + eqt + 4 * 128.6 - 540) / 4 - 180) * rad, lat = 35.87 * rad;
+  const el = Math.asin(Math.sin(lat) * Math.sin(decl) + Math.cos(lat) * Math.cos(decl) * Math.cos(ha));
+  const az = Math.atan2(Math.sin(ha), Math.cos(ha) * Math.sin(lat) - Math.tan(decl) * Math.cos(lat)) + Math.PI;  // 북쪽에서 시계 방향
+  return { el, az };
+}
+function setSun(doy, h) {
+  const { el, az } = sunPos(doy, h);
+  const e = Math.max(el, 4 * Math.PI / 180);  // 해가 아주 낮으면 그림자가 끝없이 길어져 4°에서 멈춘다
+  sunDir.set(Math.sin(az) * Math.cos(e), Math.sin(e), -Math.cos(az) * Math.cos(e));  // 화면 좌표: x 동, y 위, -z 북
+  sun.castShadow = el > 0;  // 해가 진 뒤에는 그림자를 그리지 않는다
+}
+function placeSun() {  // 보고 있는 곳을 따라 해와 그림자 범위를 옮긴다(매 화면마다)
+  const t = controls.target, r = camera.position.distanceTo(t), span = Math.min(L * 0.7, Math.max(450, r * 1.1));
+  sun.position.copy(t).addScaledVector(sunDir, 6000); sun.target.position.copy(t);
+  if (Math.abs(span - shadowSpan) > shadowSpan * 0.08) {
+    const c = sun.shadow.camera; c.left = -span; c.right = span; c.top = span; c.bottom = -span; c.near = 100; c.far = 12000;
+    c.updateProjectionMatrix(); shadowSpan = span;
+  }
+}
+// 배경(하늘) 색: 보고 있는 시각의 시간대(새벽·낮·해 질 녘·밤)와 날씨(구름·비·눈)에 따라 바꾼다.
+// 해 뜨고 지는 때는 대구의 달마다 어림값(시)이다. 날씨는 기상청 단기예보의 하늘 상태(SKY)·강수 형태(PTY)이고, 연결되지 않았거나 지난 기록이면 시간대만 반영한다.
+// 위험 단계 색이 달라 보이지 않도록 땅을 비추는 빛은 조금만 줄인다.
+const SUN_RISE = [7.6, 7.2, 6.6, 5.9, 5.3, 5.1, 5.3, 5.7, 6.1, 6.5, 7.0, 7.4], SUN_SET = [17.5, 18.0, 18.5, 18.9, 19.3, 19.6, 19.6, 19.2, 18.5, 17.8, 17.2, 17.1];
+const SKY = {  // [하늘 위, 하늘 아래(안개 색), 흐릴 때 섞는 회색, 하늘빛 세기, 햇빛 세기]
+  day: ["#b9dcf5", "#eef5f9", "#c4cace", 1.45, 2.0], dawn: ["#f1d6c8", "#f2ece6", "#c9c5c6", 1.4, 1.5],
+  dusk: ["#f0c3a0", "#f1e6dc", "#c6bfbd", 1.5, 1.1], night: ["#232d45", "#56617b", "#343a47", 1.25, 0.55],
+};
+const skyPhase = (h, month) => {
+  const r = SUN_RISE[month], s = SUN_SET[month];
+  return h < r - 0.7 || h > s + 0.7 ? "night" : h < r + 0.7 ? "dawn" : h > s - 1 ? "dusk" : "day";
+};
+const SKY_WORD = { 1: "맑음", 3: "구름 많음", 4: "흐림" }, PTY_WORD = { 1: "비", 2: "비 또는 눈", 3: "눈", 4: "소나기" };
+function applySky(h, month, sky, pty) {
+  const [top, bottom, gray, hi, si] = SKY[skyPhase(h, month)];
+  const cloud = pty ? 0.85 : sky === 4 ? 0.65 : sky === 3 ? 0.35 : 0;  // 날씨가 흐릴수록 회색을 더 섞는다
+  const mix = c => "#" + new THREE.Color(c).lerp(new THREE.Color(gray), cloud).getHexString();
+  stage.style.background = `linear-gradient(${mix(top)}, ${mix(bottom)})`;
+  scene.fog.color.set(mix(bottom));
+  hemi.intensity = hi; sun.intensity = si * (1 - 0.35 * cloud);
+  shade.material.opacity = 0.28 * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
+}
 
 // 지형
 // 강: 실제 지리 모드면 금호강 근사선에서 70m 안쪽, 아니면 가상 riverY 북쪽
@@ -329,6 +441,7 @@ function inRing(x, y, r) {  // 점이 다각형 안에 있는지(짝홀 규칙)
 }
 const isWater = (x, y) => (D.water && D.water.length) ? D.water.some(w => inRing(x, y, w.poly))
   : (D.river && D.river.length) ? riverDist(x, y) < 70 : y > D.riverY + 40;
+const EDGE_FADE = 900;
 const g = new THREE.PlaneGeometry(L, L, NG - 1, NG - 1);
 g.rotateX(-Math.PI / 2);
 const pos = g.attributes.position, colors = [];
@@ -336,34 +449,41 @@ for (let i = 0; i < pos.count; i++) {
   const r = Math.floor(i / NG), c = i % NG, gr = NG - 1 - r;
   const h = terr[gr * NG + c];
   pos.setY(i, h * EXAG);
-  const s = Math.min(1.1, 0.86 + h / 900);  // 높을수록 조금 밝게. 땅·물·녹지·도로 색은 아래 바닥 그림이 맡는다
-  colors.push(s, s, s);
+  const s = Math.min(1.04, 0.97 + h / 3000);  // 높을수록 아주 조금 밝게(낮은 땅이 회색으로 탁해지지 않게). 땅·물·녹지·도로 색은 아래 바닥 그림이 맡는다
+  // 가장자리 EDGE_FADE(m) 안쪽에서는 3D 바닥을 점점 투명하게 해 밑의 둘레 평면 지도와 이어 붙인다(네모 경계가 보이지 않게)
+  let a = Math.min(1, Math.min(r, c, NG - 1 - r, NG - 1 - c) * RES / EDGE_FADE); a = a * a * (3 - 2 * a);
+  colors.push(s, s, s, a);
 }
-g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3));
+g.setAttribute("color", new THREE.Float32BufferAttribute(colors, 4));
 g.computeVertexNormals();
 
 // 바닥 그림: 땅·물·공원·녹지·도로를 그림 한 장에 그려 지형에 입힌다(지형 굴곡을 그대로 따라가고, 겹쳐 깜빡이지 않는다).
 // 도로·공원·녹지는 layers.js(브이월드 공개 데이터, scripts/export_layers.py)에서 온다. 파일이 없으면 땅과 물만 그린다.
 const LY = window.SUMGIL_LAYERS || null;
-const show = { road: true, green: true };
+const show = { road: true, green: true };  // 도로와 공원·녹지는 언제나 그린다(켜고 끄는 단추는 없앴다)
 // 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면과 끼워 넣은 작은 지도는 2048(약 4m)
-const GS = innerWidth >= 820 && !new URLSearchParams(location.search).has("embed") && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
+const IS_EMBED = new URLSearchParams(location.search).has("embed");
+const GS = innerWidth >= 820 && !IS_EMBED && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
 const gcv = document.createElement("canvas"); gcv.width = gcv.height = GS;
 const gx = gcv.getContext("2d");
+// 그릴 범위: 그림(cv, x), 한 변 크기(px), 왼쪽 위 모서리의 지도 좌표(west, north), 한 변 길이(span m). FULL 은 계산 범위 전체.
+const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 // 색: 위험 단계 색(초록~빨강)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
-const BASE_COL = { land: "#f3f1ea", water: "#d6ecf7", green: "#e2e8d6", greenDot: "#b3c2a2", park: "#a9c3a0", parkDot: "#86a57f" };
+const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
 // 도로 등급별 [색, 너비(m)] — 0 고속도로, 1 국도·큰길, 2 시내 길, 3 동네 길. ROAD_MAX 등급까지 그린다(지금은 전부).
-const ROAD_STYLE = [["#8f96a3", 26], ["#a4a9b3", 18], ["#c3c5c9", 8], ["#d2d2d0", 5]];
+const HILL_M = 75;  // 이 높이(m, 해발) 이상이면 산으로 보고 녹지 색을 칠한다(어림)
+const ROAD_COL = "#99a0aa";  // 도로는 등급과 상관없이 한 가지 색(굵기만 다르다)
+const ROAD_STYLE = [[ROAD_COL, 26], [ROAD_COL, 18], [ROAD_COL, 8], [ROAD_COL, 5]];
 const ROAD_MAX = 3;
 // 예보하는 곳: 계산 범위(8km 네모)는 그대로 다 보여 주고, 예보하는 동네(서구 + 북구 아래쪽 동)와 냄새가 나올 수 있는 곳(산업단지·시설)
 // 둘레에 굵은 경계선을 긋는다. 경계 밖은 땅을 조금 뿌옇게 해서 안쪽이 도드라지게 한다(밖도 계산은 하지만 동네 예보는 하지 않는 곳).
 // 면을 그림에 칠하고 굵은 둥근 선으로 한 번 더 둘러(EDGE m 만큼 넓힘) 틈을 메우고 모서리를 둥글게 한다.
-const EDGE = 90, FAC_R = 380, BORDER = 22;  // BORDER: 경계선 굵기(m)
-function areaCanvas(grow) {  // 예보하는 곳을 흰색으로 칠한 그림. grow(m)만큼 더 넓힌다
-  const cv = document.createElement("canvas"); cv.width = cv.height = GS;
-  const k = GS / L, mx = cv.getContext("2d"), X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
+const EDGE = 90, FAC_R = 380;
+function areaCanvas(grow, V = FULL) {  // 예보하는 곳을 흰색으로 칠한 그림. grow(m)만큼 더 넓힌다
+  const cv = document.createElement("canvas"); cv.width = cv.height = V.size;
+  const k = V.size / V.span, mx = cv.getContext("2d"), X = x => (x - V.west) * k, Y = y => (V.north - y) * k;
   mx.fillStyle = mx.strokeStyle = "#fff"; mx.lineJoin = mx.lineCap = "round"; mx.lineWidth = (EDGE + grow) * 2 * k;
   const blob = ring => { mx.beginPath(); ring.forEach(([x, y], i) => i ? mx.lineTo(X(x), Y(y)) : mx.moveTo(X(x), Y(y))); mx.closePath(); mx.fill(); mx.stroke(); };
   D.zones.forEach(z => z.poly && blob(z.poly));
@@ -374,32 +494,38 @@ function areaCanvas(grow) {  // 예보하는 곳을 흰색으로 칠한 그림. 
 }
 const HAS_AREA = D.zones.some(z => z.poly);  // 동 경계가 없는 가상 지리에서는 경계선을 긋지 않는다
 const areaCv = HAS_AREA ? areaCanvas(0) : null;
-function tinted(src, color, cut) {  // src 모양을 color 로 칠하고 cut 모양만큼 도려낸 그림
-  const cv = document.createElement("canvas"); cv.width = cv.height = GS; const c = cv.getContext("2d");
-  if (src) c.drawImage(src, 0, 0); else { c.fillStyle = "#fff"; c.fillRect(0, 0, GS, GS); }
-  c.globalCompositeOperation = "source-in"; c.fillStyle = color; c.fillRect(0, 0, GS, GS);
+function tinted(src, color, cut, n = GS) {  // src 모양을 color 로 칠하고 cut 모양만큼 도려낸 그림(한 변 n px)
+  const cv = document.createElement("canvas"); cv.width = cv.height = n; const c = cv.getContext("2d");
+  if (src) c.drawImage(src, 0, 0); else { c.fillStyle = "#fff"; c.fillRect(0, 0, n, n); }
+  c.globalCompositeOperation = "source-in"; c.fillStyle = color; c.fillRect(0, 0, n, n);
   c.globalCompositeOperation = "destination-out"; c.drawImage(cut, 0, 0);
   return cv;
 }
-const borderCv = HAS_AREA ? tinted(areaCanvas(BORDER), "#1f2328", areaCv) : null;      // 경계선(안쪽 모양 바로 바깥의 띠)
-const veilCv = HAS_AREA ? tinted(null, "rgba(244,242,238,0.55)", areaCv) : null;        // 경계 밖을 덮는 옅은 막
-function dots(fill, dot, tile, r) {  // 점무늬(나무 기호처럼 보이게 엇갈린 점 두 개)
-  const k = GS / L, n = Math.max(6, Math.round(tile * k)), c = document.createElement("canvas"); c.width = c.height = n;
+const VEIL_COL = "rgba(250,249,246,0.45)";
+const veilCv = HAS_AREA ? tinted(null, VEIL_COL, areaCv) : null;                        // 경계 밖을 덮는 옅은 막
+function dots(fill, dot, tile, r, V) {  // 점무늬(나무 기호처럼 보이게 엇갈린 점 두 개)
+  const gx = V.x, k = V.size / V.span, n = Math.max(6, Math.round(tile * k)), c = document.createElement("canvas"); c.width = c.height = n;
   const x = c.getContext("2d"); x.fillStyle = fill; x.fillRect(0, 0, n, n); x.fillStyle = dot;
   [[0.25, 0.25], [0.75, 0.75]].forEach(([u, v]) => { x.beginPath(); x.arc(u * n, v * n, Math.max(1, r * k), 0, 7); x.fill(); });
   return gx.createPattern(c, "repeat");
 }
-function paintGround() {
-  const k = GS / L, X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;  // 지도 좌표(m) → 그림 좌표(위가 북쪽)
+function paintGround(V = FULL) {
+  const gx = V.x, GS = V.size, k = GS / V.span, X = x => (x - V.west) * k, Y = y => (V.north - y) * k;  // 지도 좌표(m) → 그림 좌표(위가 북쪽)
   const path = rings => {  // [x0, y0, x1, y1, ...] 고리 여러 개(첫째가 바깥, 나머지는 구멍)
     gx.beginPath();
     rings.forEach(r => { for (let i = 0; i < r.length; i += 2) i ? gx.lineTo(X(r[i]), Y(r[i + 1])) : gx.moveTo(X(r[i]), Y(r[i + 1])); gx.closePath(); });
   };
   gx.fillStyle = BASE_COL.land; gx.fillRect(0, 0, GS, GS);
-  if (LY && show.green) {
-    gx.fillStyle = dots(BASE_COL.green, BASE_COL.greenDot, 44, 5); LY.green.forEach(p => { path(p); gx.fill("evenodd"); });
-    gx.fillStyle = dots(BASE_COL.park, BASE_COL.parkDot, 26, 4); LY.parks.forEach(p => { path(p); gx.fill("evenodd"); });
+  // 예보하는 곳 밖은 맨땅만 뿌옇게 한다. 녹지·물·도로는 그 위에 그려 안팎 색이 같게 한다. 경계선은 긋지 않는다.
+  if (HAS_AREA && V === FULL) gx.drawImage(veilCv, 0, 0);
+  else if (HAS_AREA) gx.drawImage(tinted(null, VEIL_COL, areaCanvas(0, V), GS), 0, 0);
+  gx.fillStyle = BASE_COL.green;
+  // 산: 높이가 HILL_M 이상인 칸(지형 자료)을 녹지와 같은 색으로 칠한다
+  for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) if (terr0[r * NG + c] >= HILL_M) {
+    const x = (c + 0.5) * RES - L / 2, y = (r + 0.5) * RES - L / 2;
+    if (x > V.west - RES && x < V.west + V.span + RES && y < V.north + RES && y > V.north - V.span - RES) { gx.beginPath(); gx.arc(X(x), Y(y), RES * 0.8 * k, 0, 7); gx.fill(); }
   }
+  if (LY && show.green) { LY.green.forEach(p => { path(p); gx.fill("evenodd"); }); LY.parks.forEach(p => { path(p); gx.fill("evenodd"); }); }
   gx.fillStyle = BASE_COL.water;
   if (D.water && D.water.length) D.water.forEach(w => { path([w.poly.flat()]); gx.fill(); });
   else for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) {  // 하천 면 자료가 없을 때: 칸 단위로 칠한다
@@ -408,30 +534,128 @@ function paintGround() {
   }
   if (LY && show.road) {
     gx.lineCap = gx.lineJoin = "round";
-    for (let cls = ROAD_MAX; cls >= 0; cls--) {  // 작은 길부터 그려 큰길이 위에 오게
-      const [col, w] = ROAD_STYLE[cls];
+    // 길은 가까이서나 멀리서나 같은 색 한 가지로 칠한다. 길 너비는 등급별로 정한 값이다(실제 폭 자료가 아니다).
+    const near = k >= 0.8, m = V.span * 0.02, inView = rd => {  // 그릴 범위 밖의 길은 건너뛴다
+      for (let i = 1; i < rd.length; i += 2) if (rd[i] > V.west - m - 400 && rd[i] < V.west + V.span + m + 400 && rd[i + 1] < V.north + m + 400 && rd[i + 1] > V.north - V.span - m - 400) return true;
+      return false;
+    };
+    const rds = V === FULL ? LY.roads : LY.roads.filter(inView);
+    const stroke = (cls, col, w) => {
       gx.strokeStyle = col; gx.lineWidth = Math.max(1.5, w * k); gx.beginPath();
-      LY.roads.forEach(rd => { if (rd[0] !== cls) return; for (let i = 1; i < rd.length; i += 2) i > 1 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
+      rds.forEach(rd => { if (rd[0] !== cls) return; for (let i = 1; i < rd.length; i += 2) i > 1 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
       gx.stroke();
-    }
+    };
+    for (let cls = ROAD_MAX; cls >= 0; cls--) stroke(cls, ROAD_STYLE[cls][0], ROAD_STYLE[cls][1]);  // 작은 길부터 그려 큰길이 위에 오게
   }
-  if (HAS_AREA) { gx.drawImage(veilCv, 0, 0); gx.drawImage(borderCv, 0, 0); }  // 예보하는 곳 밖은 뿌옇게, 둘레에는 경계선
-  gtex.needsUpdate = true;
+  if (V === FULL) gtex.needsUpdate = true;
 }
 paintGround();
 if (LY) {
-  const bb = document.getElementById("baseBtns"); bb.hidden = false;
-  bb.querySelectorAll("button").forEach(b => b.onclick = () => {
-    show[b.dataset.ly] = !show[b.dataset.ly]; b.setAttribute("aria-pressed", show[b.dataset.ly]); paintGround();
-  });
-  document.getElementById("baseSec").hidden = false;
-  document.getElementById("baseKey").innerHTML = [[ROAD_STYLE[0][0], "고속도로"], [ROAD_STYLE[1][0], "큰길"], [BASE_COL.park, "공원"], [BASE_COL.green, "녹지지역"]]
-    .map(([c, n]) => `<span><i style="background:${c}"></i>${n}</span>`).join("") +
-    (HAS_AREA ? `<span><i style="background:none;border:3px solid #1f2328"></i>굵은 선 안쪽이 예보하는 곳이에요</span>` : "");
   document.getElementById("baseSrc").innerHTML = "도로·공원·녹지는 공개 데이터(브이월드)예요. 공원은 다 만들었거나 일부 만든 곳을 넣었고, 녹지지역은 도시계획으로 정한 구역이라 실제 숲·풀밭과 다를 수 있어요.<br>";
 }
-const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: gtex }));
+const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: gtex, transparent: true }));  // 꼭짓점 색의 네 번째 값 = 가장자리 투명도
+terrainMesh.receiveShadow = true; terrainMesh.castShadow = true;  // 산 그림자도 진다
+// 둘레 대구 평면 지도(scripts/export_context.py 가 만든 context.webp, 한 변 CONTEXT_L, 가장자리는 점점 투명).
+// 3D 범위 밑에도 깔려 있지만 지형에 가려 보이지 않는다. 끌거나 멀리 봐도 화면이 비어 보이지 않게 하려는 배경이다.
+const CONTEXT_L = 28000;
+const ctxMat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, color: 0xf8f8f8 });
+const ctxPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L).rotateX(-Math.PI / 2), ctxMat);
+ctxPlane.position.y = BASE_H * EXAG - 0.5; ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
+scene.add(ctxPlane);
+new THREE.TextureLoader().load("context.webp", t => {
+  t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
+  ctxMat.map = t; ctxMat.needsUpdate = true; ctxPlane.visible = true;
+});
 scene.add(terrainMesh);
+
+// 가까이 볼 때 선명한 바닥: 전체 바닥 그림은 한 점이 2~4m 라 가까이 가면 도로 가장자리가 흐려진다.
+// 그래서 보고 있는 곳 둘레(지형 DN칸, 약 1.2km)만 같은 자료로 더 촘촘하게(한 점 0.6~1.2m) 다시 그려 지형 위에 덧입힌다.
+// 꼭짓점·음영을 지형에서 그대로 가져와 이음매가 보이지 않고, 가장자리는 서서히 투명해진다. 새 자료를 받지 않는다.
+// 가까이 갈수록 조각을 작게 잡아(지형 DN_MIN~DN_MAX 칸, 약 0.3~1.2km) 같은 그림 크기로 더 촘촘히 그린다 — 가장 가까이에서 한 점 약 0.15~0.3m.
+const DN_MAX = 30, DN_MIN = 8, DS = GS === 4096 ? 2048 : 1024, DET_FAR = 1500;  // DET_FAR(m)보다 멀어지면 끈다
+let detail = null, dView = null, dCenter = null, DN = DN_MAX;
+if (LY) {
+  const cv = document.createElement("canvas"); cv.width = cv.height = DS;
+  const dtex = new THREE.CanvasTexture(cv); dtex.colorSpace = THREE.SRGBColorSpace; dtex.anisotropy = gtex.anisotropy;
+  const n = (DN_MAX + 1) * (DN_MAX + 1), dg = new THREE.BufferGeometry();
+  ["position", "normal", "color"].forEach(k => { const w = g.attributes[k].itemSize; dg.setAttribute(k, new THREE.BufferAttribute(new Float32Array(n * w), w)); });  // 색은 지형과 같이 4개(RGB+투명도)
+  dg.setAttribute("uv", new THREE.BufferAttribute(new Float32Array(n * 2), 2));
+  dg.setIndex(new THREE.BufferAttribute(new Uint16Array(DN_MAX * DN_MAX * 6), 1));
+  detail = new THREE.Mesh(dg, new THREE.MeshLambertMaterial({ vertexColors: true, map: dtex, transparent: true, depthWrite: false,
+    polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  detail.renderOrder = 1; detail.visible = false; detail.frustumCulled = false; detail.receiveShadow = true; scene.add(detail);
+  dView = { cv, x: cv.getContext("2d"), size: DS, west: 0, north: 0, span: 0, tex: dtex };
+}
+const dnFor = r => Math.max(DN_MIN, Math.min(DN_MAX, 2 * Math.ceil(r * 1.7 / (L / (NG - 1)) / 2)));  // 카메라 거리 r 에 맞는 조각 칸 수(짝수)
+function placeDetail(tx, tz, r) {  // (tx, tz) 둘레의 지형 칸에 조각을 맞추고 그 범위를 다시 그린다
+  DN = dnFor(r);
+  const step = L / (NG - 1), clamp = v => Math.max(0, Math.min(NG - 1 - DN, v));
+  const c0 = clamp(Math.round((tx + L / 2) / step) - DN / 2), r0 = clamp(Math.round((tz + L / 2) / step) - DN / 2);
+  const a = detail.geometry.attributes, ix = detail.geometry.index.array;
+  for (let j = 0; j <= DN; j++) for (let i = 0; i <= DN; i++) {
+    const s = (r0 + j) * NG + c0 + i, d = j * (DN + 1) + i;
+    ["position", "normal", "color"].forEach(k => { const w = a[k].itemSize; for (let q = 0; q < w; q++) a[k].array[d * w + q] = g.attributes[k].array[s * w + q]; });  // 값 개수(itemSize)는 지형에서 그대로
+    a.uv.array[d * 2] = i / DN; a.uv.array[d * 2 + 1] = 1 - j / DN;
+  }
+  let q = 0;
+  for (let j = 0; j < DN; j++) for (let i = 0; i < DN; i++) {  // 지형(PlaneGeometry)과 같은 삼각형 나눔
+    const p = j * (DN + 1) + i, b = p + DN + 1; ix.set([p, b, p + 1, b, b + 1, p + 1], q); q += 6;
+  }
+  detail.geometry.setDrawRange(0, q); detail.geometry.index.needsUpdate = true;
+  a.position.needsUpdate = a.normal.needsUpdate = a.color.needsUpdate = a.uv.needsUpdate = true;
+  dView.west = -L / 2 + c0 * step; dView.north = L / 2 - r0 * step; dView.span = DN * step;
+  paintGround(dView);
+  const x = dView.x, f = DS * 0.07; x.globalCompositeOperation = "destination-out";  // 가장자리를 서서히 투명하게
+  [[0, 0, f, 0, 0, 0, f, DS], [DS, 0, DS - f, 0, DS - f, 0, f, DS], [0, 0, 0, f, 0, 0, DS, f], [0, DS, 0, DS - f, 0, DS - f, DS, f]].forEach(([x0, y0, x1, y1, rx, ry, rw, rh]) => {
+    const gr = x.createLinearGradient(x0, y0, x1, y1); gr.addColorStop(0, "rgba(0,0,0,1)"); gr.addColorStop(1, "rgba(0,0,0,0)");
+    x.fillStyle = gr; x.fillRect(rx, ry, rw, rh);
+  });
+  x.globalCompositeOperation = "source-over";
+  dView.tex.needsUpdate = true; dCenter = [tx, tz, r]; detail.visible = true;
+}
+// 보는 곳(tx, tz)과 카메라 거리 r 에 맞춰 조각을 켜고 끄거나 옮긴다. force: 도로·녹지 단추를 눌러 다시 그려야 할 때
+function refreshDetail(force, tx = controls.target.x, tz = controls.target.z, r = camera.position.distanceTo(controls.target)) {
+  refreshNames(tx, tz, r);
+  if (!detail) return;
+  if (r > DET_FAR) { detail.visible = false; dCenter = null; return; }
+  // 다시 그릴 때: 조각 너비의 1/5 넘게 옮겼거나, 거리가 달라져 맞는 칸 수가 바뀌었을 때
+  const move = dCenter ? DN * (L / (NG - 1)) / 5 : 0;
+  if (force || !dCenter || Math.abs(tx - dCenter[0]) > move || Math.abs(tz - dCenter[1]) > move || dnFor(r) !== DN) placeDetail(tx, tz, r);
+}
+
+// 가까이 볼 때 이름표: 길 이름(layers.js 의 roadNames)과 공동주택 단지 이름(bldnames.json, 단지마다 하나). 카메라가 NAME_FAR(m) 안일 때만, 보는 곳 둘레 것만 띄운다.
+// 주민 화면에는 사업장 이름을 싣지 않으므로 가게·공장·사무실 이름은 자료에 없다(scripts/export_buildings.py 의 name_of).
+const NAME_FAR = 1700, NAME_MAX = 90, NAME_EVERY = 320;  // NAME_EVERY: 같은 길에서 이름을 다시 쓰는 간격(m)
+const roadPts = [];  // [x, y, 방향 dx, dy, 이름, 등급]
+((LY && LY.roadNames) || []).forEach(rd => {
+  const [name, cls] = rd; let acc = 0, next = NAME_EVERY / 2; const segs = [];
+  for (let i = 2; i + 3 < rd.length; i += 2) segs.push([rd[i], rd[i + 1], rd[i + 2], rd[i + 3]]);
+  const total = segs.reduce((t, [a, b, c, d]) => t + Math.hypot(c - a, d - b), 0);
+  if (total < NAME_EVERY) next = total / 2;
+  segs.forEach(([a, b, c, d]) => {
+    const len = Math.hypot(c - a, d - b);
+    while (len > 0 && next <= acc + len) { const t = (next - acc) / len; roadPts.push([a + (c - a) * t, b + (d - b) * t, (c - a) / len, (d - b) / len, name, cls]); next += NAME_EVERY; }
+    acc += len;
+  });
+});
+let aptPts = [];     // [x, y, 높이, 단지 이름, 동 수] — 건물 자료를 읽은 뒤 채운다
+const namePool = []; let nameSet = [];
+function refreshNames(tx, tz, r) {
+  nameSet = [];
+  if (r <= NAME_FAR) {
+    const R = Math.max(350, r * 1.4), cx = tx, cy = -tz, near = (x, y) => Math.abs(x - cx) < R && Math.abs(y - cy) < R;
+    const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6, dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + Math.hypot(q[0] - cx, q[1] - cy) / R }));
+    const ap = aptPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2] + 8, text: q[3], apt: true, kind: q[5], rank: (q[4] >= 3 ? 0 : 0.35) + Math.hypot(q[0] - cx, q[1] - cy) / R }));  // 여러 동짜리 단지를 먼저
+    nameSet = rd.concat(ap).sort((a, b) => a.rank - b.rank).slice(0, NAME_MAX);
+  }
+  nameSet.forEach((n, i) => {
+    const el = namePool[i] || (namePool[i] = stage.appendChild(Object.assign(document.createElement("div"), { className: "nlabel" })));
+    el.textContent = n.text; el.className = "nlabel" + (n.apt ? " " + (n.kind || "apt") : ""); n.el = el;
+    n.v = new THREE.Vector3(n.x, zAt(n.x, n.y) + n.h, -n.y); n.w = n.text.length * 11 + 6;
+    if (!n.apt) n.v2 = new THREE.Vector3(n.x + n.dx * 30, n.v.y, -(n.y + n.dy * 30));
+  });
+  for (let i = nameSet.length; i < namePool.length; i++) namePool[i].style.display = "none";
+}
 
 // 냄새 단계 덮개
 const texData = new Uint8Array(NG * NG * 4);
@@ -441,13 +665,17 @@ const og = g.clone(); const op = og.attributes.position;
 for (let i = 0; i < op.count; i++) op.setY(i, op.getY(i) + 2.5);
 const overlay = new THREE.Mesh(og, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
 overlay.renderOrder = 2; scene.add(overlay);
+// 그림자 층: 냄새 색 덮개가 땅의 그림자를 가리지 않도록, 덮개 위에 그림자만 옅게 얹는다(건물·산 그림자)
+const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
+const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
 const ALPHA = [0, 70, 95, 130, 160, 185];
 
 // 건물
 const bl = D.buildings;
 const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
 const bMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), bl.length);
-const BASE = { factory: new THREE.Color(0x8d97a5), house: new THREE.Color(0xf2eee6), apartment: new THREE.Color(0xfbfaf7) };
+const BASE = { factory: new THREE.Color(0x6c7480), house: new THREE.Color(0xf2eee6), apartment: new THREE.Color(0xfbfaf7) };
 const m4 = new THREE.Matrix4();
 const YAX = new THREE.Vector3(0, 1, 0);
 bl.forEach(([x, y, w, d, h, k, a], i) => {
@@ -455,7 +683,7 @@ bl.forEach(([x, y, w, d, h, k, a], i) => {
   m4.compose(new THREE.Vector3(x, zAt(x, y) - 1, -y), new THREE.Quaternion().setFromAxisAngle(YAX, a || 0), new THREE.Vector3(w, h * 1.4 + 1, d));
   bMesh.setMatrixAt(i, m4); bMesh.setColorAt(i, BASE[k]);
 });
-scene.add(bMesh);
+bMesh.castShadow = bMesh.receiveShadow = true; scene.add(bMesh);
 
 // 건물을 실제 바닥 모양대로 세우기: buildings.bin(scripts/export_buildings.py, 국토교통부 GIS건물통합정보의 바닥 모양)을 받으면
 // 위 상자 대신 바닥 모양을 위로 밀어 올린 덩어리로 바꾼다. 종류와 냄새 단계 색은 상자와 같은 값(data.js)을 쓴다.
@@ -465,11 +693,11 @@ scene.add(bMesh);
 // 좁은 화면과 끼워 넣은 작은 지도는 가볍게 상자 그대로 둔다. 파일이 없거나 건물 수가 다르면 역시 상자로 둔다.
 // 색은 위험 단계 색과 헷갈리지 않게 모두 무채색에 가깝게 둔다. 번호는 export_buildings.py 의 USE·ROOF 와 같다.
 const USE_WALL = [null, BASE.house, BASE.apartment, new THREE.Color(0xe2e6ea), new THREE.Color(0xa7aeb8), new THREE.Color(0xece2d0)];  // 모름·단독주택·공동주택·가게·공장·학교
-const ROOF_COL = [null, null, new THREE.Color(0x8b807b), new THREE.Color(0x9da6ac)];  // 모름·콘크리트(벽과 같은 색)·기와·슬레이트
 let fMesh = null, fRange = null, fRoof = null;  // i번째 건물의 꼭짓점: fRange[i] ~ fRoof[i] 벽, fRoof[i] ~ fRange[i + 1] 지붕
-let bWall = null, bRoof = null;                 // 건물마다 건축물대장에서 온 벽·지붕 색(없으면 null)
+let bWall = null;                 // 건물마다 건축물대장 용도에서 온 벽 색(없으면 null). 지붕 재료 색은 쓰지 않는다
 async function loadFootprints() {
-  if (innerWidth < 820 || new URLSearchParams(location.search).has("embed")) return;
+  // 건물을 실제 모양으로 세우는 것은 넓은 화면에서만(끼워 넣은 작은 지도는 바깥 화면 너비로 본다). 좁은 화면은 상자 그대로 두고 대장 정보만 읽는다.
+  const wide = Math.max(innerWidth, IS_EMBED ? screen.width : 0) >= 820;
   let dv;
   try {
     const r = await fetch("buildings.bin?v=" + Date.now()); if (!r.ok) return;
@@ -482,7 +710,16 @@ async function loadFootprints() {
   for (let i = 0; i < NB; i++) { const n = dv.getUint16(o, true); o += 2 + n * 4; nv += n * 3; if (n >= 3) ni += n * 6 + (n - 2) * 3; }
   // 건축물대장 꼬리표: "INFO" + 건물마다 높이(0.1m)·용도·지붕
   const info = o + 4 + NB * 4 <= dv.byteLength && dv.getUint32(o, true) === 0x4f464e49 ? o + 4 : 0;
-  if (info) { bWall = new Array(NB).fill(null); bRoof = new Array(NB).fill(null); }
+  try {  // 공동주택 단지 이름(없어도 지도는 그대로 보인다): [이름, x, y, 높이 m, 동 수], 동 많은 단지부터
+    const r = await fetch("bldnames.json?v=" + Date.now());
+    if (r.ok) {
+      const j = await r.json();
+      aptPts = (j.complexes || []).map(([n, x, y, h, k]) => [x, y, h * 1.4, n, k, "apt"])
+        .concat((j.places || []).map(([n, x, y, h, kind]) => [x, y, h * 1.4, n, 9, kind]));  // 학교·병원은 단지보다 먼저 보여 준다
+    }
+  } catch { /* 이름 없이 진행 */ }
+  if (!wide) { refreshDetail(); return; }
+  if (info) bWall = new Array(NB).fill(null);
   const P = new Float32Array(nv * 3), C = new Uint8Array(nv * 3), I = new Uint32Array(ni);
   fRange = new Uint32Array(NB + 1); fRoof = new Uint32Array(NB);
   let v = 0, q = 0; o = 4;
@@ -491,7 +728,7 @@ async function loadFootprints() {
     let h = bl[i][4];
     if (info) {
       const hr = dv.getUint16(info + i * 4, true) / 10; if (hr > 0) h = hr;
-      bWall[i] = USE_WALL[dv.getUint8(info + i * 4 + 2)] || null; bRoof[i] = ROOF_COL[dv.getUint8(info + i * 4 + 3)] || null;
+      bWall[i] = USE_WALL[dv.getUint8(info + i * 4 + 2)] || null;
     }
     const z = zAt(bl[i][0], bl[i][1]), y0 = z - 4, y1 = z + h * 1.4, ring = [], top = v + n * 2;
     fRange[i] = v; fRoof[i] = top;
@@ -514,13 +751,8 @@ async function loadFootprints() {
   fg.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
   // 벽 꼭짓점을 이웃 벽이 함께 쓰므로 면마다 각진 음영(flatShading)으로 그린다
   fMesh = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
-  scene.add(fMesh); bMesh.visible = false;
-  if (info) {
-    document.getElementById("bldSec").hidden = false;
-    document.getElementById("bldKey").innerHTML = [[USE_WALL[1], "주택"], [USE_WALL[3], "가게·사무실"], [USE_WALL[4], "공장·창고"], [USE_WALL[5], "학교·공공"], [ROOF_COL[2], "기와 지붕"], [ROOF_COL[3], "슬레이트 지붕"]]
-      .map(([c, n]) => `<span><i style="background:#${c.getHexString()};border:1px solid var(--line)"></i>${n}</span>`).join("");
-  }
-  update();
+  fMesh.castShadow = fMesh.receiveShadow = true; scene.add(fMesh); bMesh.visible = false;
+  update(); refreshDetail();
 }
 function paintBuilding(i, c, rc) {  // i번째 건물 색 바꾸기(상자든 바닥 모양이든). c 벽, rc 지붕
   if (!fMesh) return bMesh.setColorAt(i, c);
@@ -529,27 +761,56 @@ function paintBuilding(i, c, rc) {  // i번째 건물 색 바꾸기(상자든 �
   for (let k = mid, e = fRange[i + 1] * 3; k < e; k += 3) { a[k] = rc.r * 255; a[k + 1] = rc.g * 255; a[k + 2] = rc.b * 255; }
 }
 
-// 굴뚝(구역 표시용, 이름 없음)
-D.sources.forEach(([x, y]) => {
-  const ch = new THREE.Mesh(new THREE.CylinderGeometry(4, 6, 55, 12), new THREE.MeshLambertMaterial({ color: 0xc9c4bb }));
-  ch.position.set(x, zAt(x, y) + 27, -y); scene.add(ch);
-  const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.2, 8, 12), new THREE.MeshLambertMaterial({ color: 0xc0504d }));
-  cap.position.set(x, zAt(x, y) + 52, -y); scene.add(cap);
-});
+// 굴뚝은 그리지 않는다: 공장마다 굴뚝이 실제로 있는지, 어디에 얼마나 높은지 알려 주는 자료가 없다(전에는 업체 주소 자리에 똑같은 모양을 세웠다).
+// 실제 배출구 자료를 받으면(정보공개청구) 그 위치에만 세운다.
 
 // 산단 밖 악취원(시설 종류만 표시, 이름 없음): 하수·폐수 처리 시설 = 둥근 수조, 매립장 = 낮은 언덕, 음식물 처리 시설 = 높은 소화조
 const GLABEL = Object.fromEntries((D.meta.groups || []).map(g => [g.id, g.label]));
+// 종류마다 색을 나눈다: 하수·폐수 = 파랑, 음식물 = 보라, 매립장 = 갈색(기호 색과 같다). 위험 단계 색(노랑~빨강)과 겹치지 않게 골랐다.
+const FAC_COL = { water: 0x5f9fc2, food: 0x8e78b8, landfill: 0x9a6b42 };
 (D.facilities || []).forEach(({ group, x, y }) => {
   const m = group === "landfill"
-    ? new THREE.Mesh(new THREE.CylinderGeometry(160, 260, 30, 24), new THREE.MeshLambertMaterial({ color: 0xa89a7c }))
+    ? new THREE.Mesh(new THREE.CylinderGeometry(160, 260, 30, 24), new THREE.MeshLambertMaterial({ color: FAC_COL[group] || 0x7fa3b5 }))
     : group === "food"
-      ? new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 40, 20), new THREE.MeshLambertMaterial({ color: 0xb59a5a }))
-      : new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 14, 24), new THREE.MeshLambertMaterial({ color: 0x7fa3b5 }));
+      ? new THREE.Mesh(new THREE.CylinderGeometry(28, 28, 40, 20), new THREE.MeshLambertMaterial({ color: FAC_COL[group] || 0x7fa3b5 }))
+      : new THREE.Mesh(new THREE.CylinderGeometry(45, 45, 14, 24), new THREE.MeshLambertMaterial({ color: FAC_COL[group] || 0x7fa3b5 }));
   m.position.set(x, zAt(x, y) + (group === "landfill" ? 15 : group === "food" ? 20 : 7), -y); scene.add(m);
 });
-// 핀 글자: 산 = 산업단지, 수 = 하수·폐수 처리 시설, 매 = 매립장
-const PINCH = { dye: "산", industry: "산", water: "수", landfill: "매", food: "음" };
-const pinHtml = (gid, text) => `<i>${PINCH[gid] || "·"}</i>${text || ""}`;
+// 기호: 산업단지 = 공장, 하수·폐수 처리 시설 = 물방울, 매립장 = 흙더미, 음식물 처리 시설 = 통. 이름은 누를 때만 보인다.
+const PINSVG = {
+  industry: '<path d="M1 14V7l4 2.5V7l4 2.5V2h3v12z"/>',
+  water: '<path d="M8 1.5C8 1.5 3.5 7 3.5 10a4.5 4.5 0 0 0 9 0C12.500 7 8 1.500 8 1.500z"/>',
+  landfill: '<path d="M1 13.500 5.500 5l3 4.500 2-2.500 4.500 6.500z"/>',
+  food: '<path d="M3 4h10l-1 10H4zM2 2h12v1.500H2z"/>',
+};
+PINSVG.dye = PINSVG.industry;
+const pinHtml = (gid, text) => `<svg viewBox="0 0 16 16" aria-hidden="true">${PINSVG[gid] || PINSVG.industry}</svg><b>${text || ""}</b>`;
+// 기호를 누르면 이름이 뜨고, 한 번 더 누르거나 다른 곳을 누르면 닫힌다
+function addPin(gid, text, x, y, h) {
+  const el = addLabel(pinHtml(gid, text), x, y, h, PINSVG[gid] && gid !== "dye" && gid !== "industry" ? `pin fac ${gid}` : "pin", e => {
+    e.stopPropagation(); const was = el.classList.contains("open");
+    document.querySelectorAll(".pin.open").forEach(q => q.classList.remove("open")); el.classList.toggle("open", !was);
+  });
+  el.setAttribute("role", "button"); el.setAttribute("aria-label", text); el.title = text;
+  return el;
+}
+document.addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest(".pin")) document.querySelectorAll(".pin.open").forEach(q => q.classList.remove("open")); });
+
+// 랜드마크 탑: 건물 자료에 높이가 없는(0으로 적힌) 높은 탑만 직접 세운다. 이름표는 달지 않는다.
+// 83타워: 대구 달서구 두류공원로 200(브이월드 주소 좌표 → 지도 좌표), 탑 높이 202m(공개 소개 자료). 모양은 단순화한 가정이다.
+// 화면에만 세우고 확산 계산에는 넣지 않는다(지름 10m 남짓이라 바람길에 주는 영향이 아주 작다).
+const LANDMARKS = [{ x: 1713, y: -2545, h: 202 }];
+LANDMARKS.forEach(({ x, y, h }) => {
+  const g = new THREE.Group(), mat = new THREE.MeshLambertMaterial({ color: 0xeef0f2 }), z0 = zAt(x, y);
+  const part = (rt, rb, hh, y0, m = mat, seg = 24) => { const o = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, hh, seg), m); o.position.y = y0 + hh / 2; o.castShadow = o.receiveShadow = true; g.add(o); };
+  part(9, 14, 12, 0);                       // 받침
+  part(5, 7, h * 0.72, 12);                 // 기둥
+  part(17, 12, 10, h * 0.66);               // 전망대 아래
+  part(17, 17, 16, h * 0.66 + 10, new THREE.MeshLambertMaterial({ color: 0x9fb4c2 }));  // 전망대 유리
+  part(12, 17, 6, h * 0.66 + 26);           // 전망대 지붕
+  part(1.2, 3, h - (h * 0.66 + 32), h * 0.66 + 32, mat, 8);  // 안테나
+  g.position.set(x, z0, -y); scene.add(g);
+});
 
 // 서구 경계
 if (D.seogu) {
@@ -569,8 +830,48 @@ D.zones.forEach(z => {
   const ring = z.poly || (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]])(z.rect);
   for (let i = 1; i < ring.length; i++) edge(ring[i - 1][0], ring[i - 1][1], ring[i][0], ring[i][1]);
   const line = new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), new THREE.LineBasicMaterial({ color: 0x2f6f8f, transparent: true, opacity: 0.35 }));
+  line.visible = false;  // 동끼리 나누는 얇은 선은 보이지 않게 둔다(고른 동만 아래 굵은 띠로 보여 준다)
   scene.add(line); zoneLines[z.id] = line;
 });
+// 동을 고르면 그 동만 밝게 두고 나머지를 어둡게 덮는다(선은 긋지 않는다). 처음 열었을 때는 덮지 않고, 같은 동을 한 번 더 누르면 걷힌다.
+// 땅과 냄새 색 위에는 어두운 막(dimMesh)을 얹고, 건물은 색을 직접 어둡게 한다(update 의 건물 색 칠하기).
+const DIM = 0.45, DIM_BLD = 0.62;  // 막의 짙기, 동 밖 건물 색에 곱하는 값
+const dimCv = document.createElement("canvas"); dimCv.width = dimCv.height = 2048;
+const dimTex = new THREE.CanvasTexture(dimCv);
+const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3.5); }
+const dimMesh = new THREE.Mesh(dimGeo, new THREE.MeshBasicMaterial({ map: dimTex, transparent: true, depthWrite: false }));
+dimMesh.renderOrder = 2.5; dimMesh.visible = false; scene.add(dimMesh);
+// 둘레 평면 지도 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(L 정사각형)는 비워 두어 dimMesh 와 경계가 딱 맞물리고,
+// 바깥 가장자리는 둘레 지도처럼 점점 투명해진다(context.webp 의 FADE_M = 3000m 와 같다).
+const ctxDim = (() => {
+  const n = 560, cv = document.createElement("canvas"); cv.width = cv.height = n;
+  const c = cv.getContext("2d"), px = CONTEXT_L / n, fadePx = 3000 / px, img = c.createImageData(n, n);
+  for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) {
+    let t = Math.min(1, Math.min(r, q, n - 1 - r, n - 1 - q) / fadePx); t = t * t * (3 - 2 * t);
+    const i = (r * n + q) * 4; img.data[i] = 18; img.data[i + 1] = 22; img.data[i + 2] = 30; img.data[i + 3] = 255 * DIM * t;
+  }
+  c.putImageData(img, 0, 0);
+  const h = L / 2 / px; c.clearRect(n / 2 - h, n / 2 - h, 2 * h, 2 * h);  // 3D 범위는 dimMesh 가 맡는다
+  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter;  // 가운데 네모 구멍 경계가 번지지 않게
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  m.position.y = ctxPlane.position.y + 1; m.renderOrder = -0.5; m.visible = false; scene.add(m);
+  return m;
+})();
+const inZoneCache = {};  // 동마다: 건물이 그 동 안에 있는지(1/0)
+let dimKey = null;
+function setDim(id) {  // id: 밝게 둘 동(null 이면 걷는다)
+  if (dimKey === id) return;
+  dimKey = id;
+  const z = id && D.zones.find(q => q.id === id), ring = z && (z.poly || (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])(z.rect));
+  if (!ring) { dimMesh.visible = ctxDim.visible = false; dimKey = null; return; }
+  const c = dimCv.getContext("2d"), n = dimCv.width, k = n / L, X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
+  c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, n, n); c.fillStyle = `rgba(18,22,30,${DIM})`; c.fillRect(0, 0, n, n);
+  c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000"; c.beginPath();
+  [ring, ...(z.holes || [])].forEach(r => { r.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); });
+  c.fill("evenodd");
+  dimTex.needsUpdate = true; dimMesh.visible = true; ctxDim.visible = ctxPlane.visible;
+  if (!inZoneCache[id]) inZoneCache[id] = Uint8Array.from(bl, ([x, y]) => inRing(x, y, ring) && !(z.holes || []).some(h => inRing(x, y, h)) ? 1 : 0);
+}
 
 // 냄새 안개 입자
 const NP = 4000;
@@ -622,7 +923,7 @@ const labels = [];
 function addLabel(html, x, y, h, cls, onClick) {
   const el = document.createElement("div"); el.className = cls; el.innerHTML = html; stage.appendChild(el);
   if (onClick) el.addEventListener("click", onClick);
-  labels.push({ el, v: new THREE.Vector3(x, zAt(x, y) + h, -y) }); return el;
+  labels.push({ el, v: new THREE.Vector3(x, zAt(x, y) + h, -y), pin: /^pin/.test(cls) }); return el;
 }
 const zoneLabel = {};
 D.zones.forEach(z => {
@@ -639,7 +940,7 @@ if (D.parks && D.parks.length) {
       new THREE.LineBasicMaterial({ color: pk.dye ? 0x6b6f76 : 0x9aa0a8, transparent: true, opacity: pk.dye ? 0.7 : 0.45 })));
     if (!named.has(pk.name)) {
       named.add(pk.name);
-      if (pk.dye || pk.src) addLabel(pinHtml(pk.dye ? "dye" : "industry", pk.name), pk.labelAt[0], pk.labelAt[1], 60, "pin").dataset.g = pk.dye ? "dye" : "industry";  // 배출원으로 넣은 산단만 핀
+      if (pk.dye || pk.src) addPin(pk.dye ? "dye" : "industry", pk.name, pk.labelAt[0], pk.labelAt[1], 40).dataset.g = pk.dye ? "dye" : "industry";  // 배출원으로 넣은 산단만 기호
       else addLabel(pk.name, pk.labelAt[0], pk.labelAt[1], 30, "plabel");
     }
   });
@@ -650,15 +951,8 @@ if (D.parks && D.parks.length) {
   scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pp), new THREE.LineBasicMaterial({ color: 0x6b6f76, transparent: true, opacity: 0.6 })));
 } else addLabel("염색산단 (산업 구역)", -450, 900, 70, "plabel");
 {
-  // 산단 밖 시설 핀: 시설마다 하나. 같은 종류가 가까이 모여 있으면 글자는 첫 핀에만 붙인다.
-  const seen = new Set();
-  (D.facilities || []).forEach(({ group, x, y }) => {
-    const first = !seen.has(group); seen.add(group);
-    const el = addLabel(pinHtml(group, first ? GLABEL[group] : ""), x, y, 40, first ? "pin" : "pin solo");
-    el.title = GLABEL[group] || ""; el.dataset.g = group;
-  });
-  const kinds = [["산", "산업단지"], ...[...seen].map(g => [PINCH[g], GLABEL[g]])];
-  document.getElementById("pinKey").innerHTML = kinds.map(([c, n]) => `<span><i>${c}</i>${n}</span>`).join("");
+  // 산단 밖 시설 기호: 시설마다 하나. 이름 없이 종류만(누르면 종류가 뜬다).
+  (D.facilities || []).forEach(({ group, x, y }) => { addPin(group, GLABEL[group] || "", x, y, 45).dataset.g = group; });
 }
 if (D.water && D.water.length) {
   const named = new Set();
@@ -680,7 +974,12 @@ function placeLabels() {
     v.copy(p).project(camera);
     let vis = !lb.hidden && v.z < 1 && Math.abs(v.x) < 1.1 && Math.abs(v.y) < 1.1;
     const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
-    if (vis) {
+    if (vis && lb.pin) {
+      // 기호는 숨기지도 띄우지도 않는다(겹쳐도 제자리에 둔다)
+      if (!lb.w) { el.style.display = ""; lb.w = el.offsetWidth; lb.h = el.offsetHeight; }
+      const box = [x - lb.w / 2 - 2, y - lb.h / 2 - 2, x + lb.w / 2 + 2, y + lb.h / 2 + 2];
+      placed.push(box);
+    } else if (vis) {
       if (!lb.w) { el.style.display = ""; lb.w = el.offsetWidth; lb.h = el.offsetHeight; }
       const box = [x - lb.w / 2 - 2, y - lb.h - 8, x + lb.w / 2 + 2, y + 2];
       // 핀·강 이름·내 위치와 고른 동은 언제나 보이고, 나머지 동 이름표만 자리가 겹치면 숨긴다
@@ -690,11 +989,36 @@ function placeLabels() {
     el.style.display = vis ? "" : "none";
     el.style.left = `${x}px`; el.style.top = `${y}px`;
   });
+  // 가까이 볼 때 이름표: 먼저 놓인 이름표와 겹치거나 같은 이름이 가까이 있으면 숨긴다. 길 이름은 화면에서 길이 뻗은 방향으로 눕힌다.
+  const shown = [];
+  nameSet.forEach(n => {
+    v.copy(n.v).project(camera);
+    let vis = v.z < 1 && Math.abs(v.x) < 1 && Math.abs(v.y) < 1, ang = 0;
+    const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+    if (vis && n.v2) {
+      v.copy(n.v2).project(camera);
+      ang = Math.atan2((1 - v.y) / 2 * h - y, (v.x + 1) / 2 * w - x);
+      if (ang > Math.PI / 2) ang -= Math.PI; else if (ang < -Math.PI / 2) ang += Math.PI;  // 글자가 뒤집히지 않게
+    }
+    if (vis) {
+      const bw = (n.w * Math.abs(Math.cos(ang)) + 14 * Math.abs(Math.sin(ang))) / 2 + 3, bh = (n.w * Math.abs(Math.sin(ang)) + 14 * Math.abs(Math.cos(ang))) / 2 + 3;
+      const box = [x - bw, y - bh, x + bw, y + bh];
+      if (placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1]) || shown.some(q => q[0] === n.text && Math.hypot(q[1] - x, q[2] - y) < 260)) vis = false;
+      else { placed.push(box); shown.push([n.text, x, y]); }
+    }
+    n.el.style.display = vis ? "" : "none";
+    if (vis) n.el.style.transform = `translate(${x}px, ${y}px) translate(-50%, -50%) rotate(${ang}rad)`;
+  });
   const az = THREE.MathUtils.radToDeg(controls.getAzimuthalAngle());
   const toB = (frameKey().dir + 180) % 360;
-  document.getElementById("arrow").style.transform = `rotate(${toB + az}deg)`;
-  const n = document.getElementById("north"), rr = 20, a = THREE.MathUtils.degToRad(az);
-  n.style.transform = `translate(${Math.sin(a) * rr}px, ${-Math.cos(a) * rr}px)`;
+  // 바람 화살표(냄새가 흘러가는 쪽)와 나침반 바늘은 지도를 돌린 만큼 같이 돈다
+  if (az !== lastAz || toB !== lastToB) {
+    lastAz = az; lastToB = toB;
+    for (const id of ["arrow", "arrowBig"]) document.getElementById(id).style.transform = `rotate(${toB + az}deg)`;
+    const a = THREE.MathUtils.degToRad(az);
+    document.getElementById("north").style.transform = `translate(${Math.sin(a) * 17}px, ${-Math.cos(a) * 17}px)`;
+    wxHours.querySelectorAll(".ar").forEach(el => { el.style.transform = `rotate(${+el.dataset.to + az}deg)`; });
+  }
 }
 
 // ---------- 내 위치 (브라우저 위치 기능, 지도에서 찍기, 저장해 둔 우리 집)
@@ -723,7 +1047,7 @@ const meLabel = labels[labels.length - 1]; meLabel.hidden = true;
 const locMsg = document.getElementById("locMsg"), pickBtn = document.getElementById("pickBtn");
 const homeBtn = document.getElementById("homeBtn"), homeDel = document.getElementById("homeDel");
 const HOME_KEY = "sumgil.home", LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.";
-const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"] };
+const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
 function readHome() {
   try {
     const h = JSON.parse(localStorage.getItem(HOME_KEY));
@@ -744,8 +1068,10 @@ function setMe(x, y, how) {
   const z = zoneAt(x, y);
   state.meZone = z ? z.id : null;
   if (z) state.zone = z.id;
-  const dx = x - controls.target.x, dz = -y - controls.target.z;  // 그 위치가 화면 가운데 오도록 카메라를 옮긴다
-  controls.target.x += dx; controls.target.z += dz; camera.position.x += dx; camera.position.z += dz;
+  state.focus = !!z;  // 내 위치가 든 동만 밝게(동 밖이면 덮지 않는다)
+  // 그 위치로 부드럽게 날아가며 우리 동네가 크게 보이도록 당긴다. 이미 더 가까이 보고 있으면 거리는 그대로 둔다.
+  const cur = camState();
+  flyTo({ ...cur, r: Math.min(cur.r, ME_R), target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
   const [who, josa] = WHO[how];
   locMsg.textContent = (z ? `${z.name} 안의 ${who} 한 칸(${RES}m)의 예측을 보여 드려요.`
     : inSeogu(x, y) ? `${who}${josa} 서구 안의 산업단지·하천 구역이라 동 구역에 들지 않아요. 그 한 칸(${RES}m)의 예측만 보여 드려요.`
@@ -771,7 +1097,7 @@ homeBtn.onclick = () => {
 };
 homeDel.onclick = () => {
   try { localStorage.removeItem(HOME_KEY); } catch { /* 저장이 막힌 브라우저 */ }
-  if (state.meHow === "home") selectZone(state.zone); else renderHome();
+  if (state.meHow === "home") { state.focus = false; selectZone(state.zone); } else renderHome();
   locMsg.textContent = "우리 집 위치를 이 기기에서 지웠어요.";
 };
 document.getElementById("locBtn").onclick = () => {
@@ -798,31 +1124,77 @@ pickBtn.onclick = () => {
   if (state.picking) locMsg.textContent = "지도에서 확인하고 싶은 곳을 한 번 눌러 주세요.";
 };
 const ray = new THREE.Raycaster();
+// '확대한 상태': 카메라가 처음 화면(fitR)보다 30% 넘게 가까이 왔을 때. 화면 크기마다 처음 거리가 달라 비율로 본다.
+let fitR = 9000;
+// 고른 동의 안내 상자로 눈을 옮긴다: 좁은 화면은 지도 아래 안내로 내려가고, 넓은 화면은 옆 패널 안에서 보이게 한 뒤 잠깐 테두리를 밝힌다
+function showGuide() {
+  const st = document.getElementById("status");
+  st.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "nearest" });
+  st.classList.remove("flash"); void st.offsetWidth; st.classList.add("flash");
+}
 let downXY = null;
 canvas.addEventListener("pointerdown", e => { downXY = [e.clientX, e.clientY]; });
 canvas.addEventListener("pointerup", e => {
-  if (!state.picking || !downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 6) return;  // 끌기(회전)는 무시
+  if (!downXY || Math.hypot(e.clientX - downXY[0], e.clientY - downXY[1]) > 6) return;  // 끌기(회전)는 무시
   const r = canvas.getBoundingClientRect();
   ray.setFromCamera(new THREE.Vector2((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1), camera);
+  if (!state.picking) {
+    // 가까이 확대한 채로 건물이나 땅을 누르면 그 자리가 든 동을 고르고 그 동 안내를 보여 준다.
+    // 멀리서 보거나 동 밖(산단·하천·계산 범위 밖)을 누르면 전처럼 '고른 동만 밝게'를 걷는다.
+    const hit = camState().r < fitR * 0.7 ? ray.intersectObjects([terrainMesh, fMesh && fMesh.visible ? fMesh : bMesh])[0] : null;
+    const z = hit ? zoneAt(hit.point.x, -hit.point.z) : null;
+    if (z) {
+      if (!(state.focus && state.zone === z.id && !state.me)) { state.focus = false; selectZone(z.id); }
+      showGuide();
+    } else if (state.focus) { state.focus = false; update(); }
+    return;
+  }
   const hit = ray.intersectObject(terrainMesh)[0];
   if (hit && inDomain(hit.point.x, -hit.point.z)) setMe(hit.point.x, -hit.point.z, "pick");
 });
 
 // ---------- 화면 갱신
+// 냄새 색 그림: 칸마다 단계 색을 칠한 뒤, 화면에서만 옆 칸과 부드럽게 섞는다(입자 계산 때문에 옅은 가장자리가 점처럼 흩어져 보이는 것을 줄인다).
+// 섞는 것은 보이는 색뿐이다. 위험 단계 숫자(f)와 동네·칸 예보는 계산 결과 그대로 쓴다.
+const LV_RGBA = ALPHA.map((a, l) => { const c = new THREE.Color(lvColor(Math.max(l, 1))); return [c.r * 255, c.g * 255, c.b * 255, a]; });
+const SMOOTH_K = [1, 4, 6, 4, 1].map(v => v / 16), SMOOTH_KEEP = 0.3;  // 5칸(200m) 가우스 흐림, 원래 칸을 30% 남긴다
+const pm = new Float32Array(NG * NG * 4), pm2 = new Float32Array(NG * NG * 4);
+function blurPass(src, dst, dx, dy) {
+  for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) {
+    let v0 = 0, v1 = 0, v2 = 0, v3 = 0;
+    for (let k = -2; k <= 2; k++) {
+      const rr = Math.min(NG - 1, Math.max(0, r + k * dy)), cc = Math.min(NG - 1, Math.max(0, c + k * dx)), j = (rr * NG + cc) * 4, w = SMOOTH_K[k + 2];
+      v0 += src[j] * w; v1 += src[j + 1] * w; v2 += src[j + 2] * w; v3 += src[j + 3] * w;
+    }
+    const i = (r * NG + c) * 4; dst[i] = v0; dst[i + 1] = v1; dst[i + 2] = v2; dst[i + 3] = v3;
+  }
+}
+function paintOdor(f) {
+  for (let i = 0; i < f.length; i++) {  // 투명도를 곱한 색(premultiplied)으로 섞어야 투명한 칸의 색이 번지지 않는다
+    const [r, g, b, a] = LV_RGBA[f[i]], k = a / 255;
+    pm[i * 4] = r * k; pm[i * 4 + 1] = g * k; pm[i * 4 + 2] = b * k; pm[i * 4 + 3] = a;
+  }
+  blurPass(pm, pm2, 1, 0); blurPass(pm2, pm, 0, 1);  // 가로로 한 번, 세로로 한 번
+  for (let i = 0; i < f.length; i++) {
+    const [r, g, b, a] = LV_RGBA[f[i]], k = a / 255, j = i * 4, q = SMOOTH_KEEP, p = 1 - q;
+    const A = a * q + pm[j + 3] * p, R = r * k * q + pm[j] * p, G = g * k * q + pm[j + 1] * p, B = b * k * q + pm[j + 2] * p, u = A > 0 ? 255 / A : 0;
+    texData[j] = R * u; texData[j + 1] = G * u; texData[j + 2] = B * u; texData[j + 3] = A;
+  }
+  tex.needsUpdate = true;
+}
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
 function update() {
   const { key, dir, sp, pe } = frameKey();
   const f = frame(key); curFrame = f;
-  for (let i = 0; i < f.length; i++) {
-    const l = f[i]; tmpC.set(lvColor(Math.max(l, 1)));
-    texData[i * 4] = tmpC.r * 255; texData[i * 4 + 1] = tmpC.g * 255; texData[i * 4 + 2] = tmpC.b * 255; texData[i * 4 + 3] = ALPHA[l];
-  }
-  tex.needsUpdate = true;
+  paintOdor(f);
+  setDim(state.focus ? state.zone : null);
+  const lit = state.focus && dimKey ? inZoneCache[dimKey] : null;  // 고른 동 안 건물만 밝게
   bl.forEach(([x, y, , , , k], i) => {
     const l = f[cellOf(x, y)], hot = k !== "factory" && l >= 3, tint = hot ? new THREE.Color(lvColor(l)) : null, amt = 0.25 + 0.12 * (l - 3);
-    const c = (k !== "factory" && fMesh && bWall && bWall[i] || BASE[k]).clone();  // 산업단지 안 건물은 전처럼 짙은 회색 if (hot) c.lerp(tint, amt);
-    let rc = c; if (fMesh && bRoof && bRoof[i]) { rc = bRoof[i].clone(); if (hot) rc.lerp(tint, amt); }
-    paintBuilding(i, c, rc);
+    const c = (k !== "factory" && fMesh && bWall && bWall[i] || BASE[k]).clone();  // 산업단지 안 건물은 전처럼 짙은 회색
+    if (hot) c.lerp(tint, amt);
+    if (lit && !lit[i]) c.multiplyScalar(DIM_BLD);
+    paintBuilding(i, c, c);  // 지붕은 따로 칠하지 않고 벽과 같은 색
   });
   if (fMesh) fMesh.geometry.attributes.color.needsUpdate = true; else bMesh.instanceColor.needsUpdate = true;
   const to = THREE.MathUtils.degToRad(dir + 180);
@@ -836,8 +1208,6 @@ function update() {
     el.title = `${z.name} · ${LEVELS[l].w}`;
     const lb = labels.find(q => q.zone === z.id); if (lb) lb.w = 0;  // 글자가 바뀌었으니 이름표 크기를 다시 잰다
     el.classList.toggle("sel", z.id === state.zone);
-    zoneLines[z.id].material.opacity = z.id === state.zone ? 1 : 0.3;
-    zoneLines[z.id].material.color.set(z.id === state.zone ? 0x1f2328 : 0x2f6f8f);
   });
 
   const zrow = D.zones.find(z => z.id === state.zone);
@@ -860,7 +1230,15 @@ function update() {
   document.getElementById("sWind").textContent =
     `${DIRNAME[dir]}풍 · ${SPEEDNAME[sp.toFixed(1)]}(${sp}m/s) · ${pe === "night" ? "밤" : "낮"} → 냄새가 ${toName}쪽으로 흘러요`;
   const cur = D.timeline[state.idx], ws = cur.ws ?? cur.obs?.ws;
-  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${sp}m/s</b>${ws !== undefined ? ` <small>(${cur.kind === "fcst" ? "예보" : "실측"} ${ws}m/s)</small>` : ""}<br>${pe === "night" ? "밤 · 공기가 가라앉음" : "낮 · 공기가 잘 섞임"}`;
+  {  // 배경 색: '지금'은 실제 시각, 그 밖에는 보고 있는 칸의 시각
+    const kst = new Date(Date.now() + 9 * 3600e3), md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
+    const nowView = cur.kind === "obs";
+    const hh = nowView ? kst.getUTCHours() + kst.getUTCMinutes() / 60 : cur.hour, mo = md && !nowView ? +md[1] - 1 : kst.getUTCMonth(), dd = md && !nowView ? +md[2] : kst.getUTCDate();
+    applySky(hh, mo, cur.sky, cur.pty);
+    setSun(Math.round(mo * 30.44 + dd), hh);
+  }
+  const wx = cur.pty ? PTY_WORD[cur.pty] : SKY_WORD[cur.sky];
+  renderWx(cur, dir, sp, ws, pe, wx);
   document.getElementById("modeTag").innerHTML = `<b>${hourLabel(state.idx)}</b> ${modeWord(state.idx)}`;
   document.getElementById("slider").value = state.idx;
   renderSchedule();
@@ -908,10 +1286,120 @@ D.zones.forEach(z => {
   b.onclick = () => selectZone(z.id); zc.appendChild(b);
 });
 function selectZone(id) {
+  state.focus = !(state.focus && state.zone === id && !state.me);  // 고른 동을 한 번 더 누르면 어둡게 덮은 것을 걷는다
   state.zone = id; clearMe();
   zc.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id));
   update();
 }
+// ---------- 장소 찾기: 도로명·지번 주소(address.json), 동, 공동주택 단지·학교·병원(bldnames.json), 길 이름(layers.js).
+// 목록을 화면이 통째로 받아 이 기기 안에서 찾는다. 사람이 친 검색어(집 주소일 수 있다)는 서버로 보내지 않는다.
+const findIn = document.getElementById("findIn"), findList = document.getElementById("findList");
+const KIND_WORD = { addr: "주소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로" };
+const KIND_RANK = { addr: -1, zone: 0, school: 1, hospital: 1, apt: 2, road: 3 };
+const norm = t => t.replace(/\s+/g, "").toLowerCase();
+let findIdx = null, findHits = [], findSel = 0;
+let addr = null, addrRoad = null, addrLoading = null;  // 주소 목록(약 1MB)은 찾기 칸을 처음 누를 때 받는다
+function loadAddr() {
+  addrLoading = addrLoading || fetch("address.json").then(r => r.ok ? r.json() : null).then(j => {
+    if (!j) return;
+    addr = j; addrRoad = new Map(Object.keys(j.road).map(k => [norm(k), k]));
+    if (findIn.value.trim()) renderFind();
+  }).catch(() => { /* 주소 없이 이름만 찾는다 */ });
+}
+// "대구 서구 평리로 157", "평리로12길 5-3", "평리동 1351-1", "원대동3가 산 12" 를 읽어 그 자리를 돌려준다
+function findAddr(q) {
+  if (!addr) return [];
+  const k = norm(q).replace(/\(.*$/, "").replace(/^(대구광역시|대구시|대구)?(서구|북구)?/, "");
+  const out = [], pick = (list, main, sub, label) => {
+    let hit = list.filter(e => e[0] === main && (sub == null || e[1] === sub)), exact = hit.length > 0;
+    if (!exact) {  // 없는 번지면 가까운 번지를 보여 주고 그렇다고 적는다
+      const near = [...list].sort((a, b) => Math.abs(a[0] - main) - Math.abs(b[0] - main))[0];
+      if (near) hit = list.filter(e => e[0] === near[0]);
+    }
+    hit.slice(0, 5).forEach(e => { const o = label(e); if (!exact) o.n += " · 가까운 번지"; out.push(o); });
+  };
+  let m = k.match(/^(.+?(?:로|길))(\d+)(?:-(\d+))?$/);
+  if (m && addrRoad.has(m[1])) {
+    const road = addrRoad.get(m[1]);
+    pick(addr.road[road], +m[2], m[3] == null ? null : +m[3], e => ({
+      n: `${road} ${e[0]}${e[1] ? "-" + e[1] : ""} (${addr.dongs[e[4]] || ""})`, k: "addr", x: e[2], y: e[3] }));
+  }
+  m = k.match(/^(.+?동(?:\d가)?)(산)?(\d+)(?:-(\d+))?$/);
+  if (m) {
+    const emd = Object.keys(addr.dongs).find(e => norm(addr.dongs[e]) === m[1]);
+    if (emd) {
+      const san = m[2] ? 1 : 0, list = addr.jibun[emd].filter(e => e[2] === san).map(e => [e[0], e[1], e[3], e[4]]);
+      pick(list, +m[3], m[4] == null ? null : +m[4], e => ({
+        n: `${addr.dongs[emd]} ${san ? "산 " : ""}${e[0]}${e[1] ? "-" + e[1] : ""}`, k: "addr", x: e[2], y: e[3] }));
+    }
+  }
+  return out;
+}
+function buildFindIdx() {
+  const out = D.zones.filter(z => z.poly).map(z => {
+    let sx = 0, sy = 0; z.poly.forEach(([x, y]) => { sx += x; sy += y; });
+    return { n: z.name, k: "zone", id: z.id, x: sx / z.poly.length, y: sy / z.poly.length };
+  });
+  const seen = new Set();
+  aptPts.forEach(([x, y, , n, , kind]) => { if (!seen.has(n)) { seen.add(n); out.push({ n, k: kind, x, y }); } });
+  // 길은 같은 이름 조각이 여럿이라 가장 긴 조각의 가운데 점 하나만 쓴다
+  const roads = new Map();
+  ((LY && LY.roadNames) || []).forEach(([n, , ...c]) => {
+    let len = 0; for (let i = 2; i < c.length; i += 2) len += Math.hypot(c[i] - c[i - 2], c[i + 1] - c[i - 1]);
+    const m = Math.floor(c.length / 4) * 2;
+    if (!roads.has(n) || roads.get(n).len < len) roads.set(n, { n, k: "road", x: c[m], y: c[m + 1], len });
+  });
+  roads.forEach(r => { if (inDomain(r.x, r.y)) out.push(r); });
+  out.forEach(o => { o.key = norm(o.n); });
+  return out;
+}
+function findSearch(q) {
+  if (!findIdx || findIdx.aptN !== aptPts.length) { findIdx = buildFindIdx(); findIdx.aptN = aptPts.length; }  // 단지 이름은 늦게 도착할 수 있다
+  const k = norm(q); if (!k) return [];
+  const byAddr = findAddr(q);
+  return byAddr.concat(findIdx.filter(o => o.key.includes(k))
+    .sort((a, b) => (b.key.startsWith(k) - a.key.startsWith(k)) || (KIND_RANK[a.k] - KIND_RANK[b.k]) || (a.n.length - b.n.length))
+    .slice(0, 8 - byAddr.length));
+}
+function renderFind() {
+  const q = findIn.value.trim();
+  findHits = findSearch(q); findSel = 0;
+  findList.innerHTML = "";
+  if (!q) { findList.hidden = true; findIn.setAttribute("aria-expanded", false); return; }
+  if (!findHits.length) {
+    findList.innerHTML = `<li class="none">${addr ? "찾는 곳이 없어요. '평리로 157'이나 '평리동 1351'처럼 써 보세요. 서구와 북구 아래쪽만 찾을 수 있어요."
+      : "찾는 곳이 없어요. 주소 목록을 받는 중이면 잠시 뒤 다시 써 보세요."}</li>`;
+  }
+  findHits.forEach((o, i) => {
+    const li = document.createElement("li"); li.setAttribute("role", "option"); li.id = "find" + i;
+    li.setAttribute("aria-selected", i === findSel);
+    li.textContent = o.n; const sp = document.createElement("span"); sp.textContent = KIND_WORD[o.k] || ""; li.appendChild(sp);
+    li.onpointerdown = e => { e.preventDefault(); goFind(o); };
+    findList.appendChild(li);
+  });
+  findList.hidden = false; findIn.setAttribute("aria-expanded", true);
+}
+function goFind(o) {
+  findIn.value = o.n; findList.hidden = true; findIn.setAttribute("aria-expanded", false); findIn.blur();
+  if (o.k === "zone") {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다
+    state.focus = false; selectZone(o.id); state.focus = true; autoFit = false; update();
+    const cur = camState();
+    flyTo({ ...cur, r: Math.min(cur.r, ME_R * 3), target: new THREE.Vector3(o.x, zAt(o.x, o.y), -o.y) }, FLY_MS);
+  } else setMe(o.x, o.y, "find");
+}
+findIn.addEventListener("input", renderFind);
+findIn.addEventListener("focus", () => { loadAddr(); if (findIn.value.trim()) renderFind(); });
+findIn.addEventListener("blur", () => { findList.hidden = true; findIn.setAttribute("aria-expanded", false); });
+findIn.addEventListener("keydown", e => {
+  if (e.key === "Enter" && findHits[findSel]) { e.preventDefault(); goFind(findHits[findSel]); }
+  else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && findHits.length) {
+    e.preventDefault(); findSel = (findSel + (e.key === "ArrowDown" ? 1 : findHits.length - 1)) % findHits.length;
+    findList.querySelectorAll("li").forEach((li, i) => li.setAttribute("aria-selected", i === findSel));
+    findIn.setAttribute("aria-activedescendant", "find" + findSel);
+  } else if (e.key === "Escape") { findIn.value = ""; renderFind(); findIn.blur(); }
+});
+for (const t of ["pointerdown", "wheel", "keydown"]) findIn.parentElement.addEventListener(t, e => e.stopPropagation());
+
 document.getElementById("slider").oninput = e => { state.idx = +e.target.value; update(); };
 let timer = null;
 const playBtn = document.getElementById("play");
@@ -921,8 +1409,6 @@ playBtn.onclick = () => {
   playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", "멈춤");
   timer = setInterval(() => { state.idx = (state.idx + 1) % D.timeline.length; update(); }, 1300);
 };
-document.getElementById("legend").innerHTML = [5, 4, 3, 2, 1].map(l =>
-  `<div><i style="background:${lvColor(l)}"></i><b>${LEVELS[l].w}</b>&nbsp;— ${LEVELS[l].a}</div>`).join("");
 document.getElementById("gen").textContent = `계산 ${D.meta.generated}`;
 
 // ---------- 그리기
@@ -946,7 +1432,7 @@ function fitZones() {
   // 여백(px): 위는 안내 띠와 동 이름표 자리, 아래는 좁은 화면에서 바람 안내 상자 자리
   const sr = stage.getBoundingClientRect();
   const padTop = document.querySelector(".banner").getBoundingClientRect().bottom - sr.top + 36;
-  const padBottom = w < 700 ? document.querySelector(".hud").offsetHeight + 18 : 28, padSide = 22;
+  const padBottom = w < 700 ? document.querySelector(".wx").offsetHeight + 18 : 28, padSide = 22;
   const mx = 1 - 2 * padSide / w, top = 1 - 2 * padTop / h, bottom = -(1 - 2 * padBottom / h);
   const fits = r => {
     camera.position.copy(c).addScaledVector(dir, r); camera.lookAt(c); camera.updateMatrixWorld();
@@ -954,7 +1440,7 @@ function fitZones() {
   };
   let lo = L * 0.3, hi = L * 4.5;  // 4.5배보다 멀면 먼 쪽 땅이 그려지는 범위(L * 6)를 벗어난다
   for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
-  controls.target.copy(c); fits(hi);
+  controls.target.copy(c); fits(hi); fitR = hi;
   controls.maxDistance = Math.max(controls.maxDistance, hi * 1.15);
   scene.fog.near = Math.max(L * 1.8, hi * 1.3); scene.fog.far = Math.max(L * 3.4, hi * 2.5);
 }
@@ -967,15 +1453,69 @@ function camState() {
   return { r: s.radius, phi: s.phi, theta: s.theta, target: controls.target.clone() };
 }
 const northUp = () => Math.abs(controls.getAzimuthalAngle()) < 0.02;  // 약 1도 안쪽이면 북쪽이 위
-function flyTo(to) { camAnim = { from: camState(), to, t0: performance.now() }; }
+// ME_R: 내 위치를 볼 때 카메라 거리(m). 화면 세로로 약 750m 가 보인다. FLY_MS: 날아가는 시간. '움직임 줄이기'를 켠 기기는 바로 옮긴다.
+const ME_R = 900, FLY_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 900;
+function flyTo(to, ms = 450) {
+  camAnim = { from: camState(), to, t0: performance.now(), ms };
+  refreshDetail(false, to.target.x, to.target.z, to.r);  // 도착할 곳의 선명한 바닥을 미리 그려 둔다
+}
 function stepCamera(now) {
   if (!camAnim) return;
-  const k = Math.min(1, (now - camAnim.t0) / 450), e = k * k * (3 - 2 * k), { from: a, to: b } = camAnim;
+  const k = Math.min(1, (now - camAnim.t0) / camAnim.ms), e = k * k * (3 - 2 * k), { from: a, to: b } = camAnim;
   let dth = b.theta - a.theta; dth = Math.atan2(Math.sin(dth), Math.cos(dth));  // 가까운 쪽으로 돈다
   controls.target.lerpVectors(a.target, b.target, e);
   camera.position.setFromSpherical(new THREE.Spherical(a.r + (b.r - a.r) * e, a.phi + (b.phi - a.phi) * e, a.theta + dth * e)).add(controls.target);
   if (k >= 1) camAnim = null;
 }
+let lastAz = null, lastToB = null;
+// ---------- 바람·날씨 카드 (네이버 지도 날씨 카드처럼 작게 접혀 있다가 누르면 펼친다)
+const wxBtn = document.getElementById("wxBtn"), wxCard = document.getElementById("wxCard"), wxHours = document.getElementById("wxHours");
+const WICO = {  // 하늘 상태 기호(선 그림). 낮 맑음 = 해, 밤 맑음 = 달
+  sun: '<circle cx="12" cy="12" r="4.5"/><path d="M12 2v2.5M12 19.5V22M2 12h2.5M19.5 12H22M4.9 4.9l1.8 1.8M17.3 17.3l1.8 1.8M4.9 19.1l1.8-1.8M17.3 6.7l1.8-1.8"/>',
+  moon: '<path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.5 10.5z"/>',
+  part: '<path d="M8 3.5v1.5M3.5 8H5M4.8 4.8l1 1M12 7a4 4 0 0 0-7 3"/><path d="M7 19h10a4 4 0 0 0 0-8 5.5 5.5 0 0 0-10.5 1.5A3.3 3.3 0 0 0 7 19z"/>',
+  cloud: '<path d="M6.5 19h11a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 6.5 19z"/>',
+  rain: '<path d="M6.5 15h11a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 6.5 15z"/><path d="M8 18l-1 3M12 18l-1 3M16 18l-1 3"/>',
+  snow: '<path d="M6.5 15h11a4.5 4.5 0 0 0 0-9 6 6 0 0 0-11.6 1.6A3.8 3.8 0 0 0 6.5 15z"/><path d="M8 19h.01M12 21h.01M16 19h.01" stroke-width="3"/>',
+};
+function wxIcon(t, night) {
+  const k = t.pty ? (t.pty === 3 ? "snow" : "rain") : t.sky === 4 ? "cloud" : t.sky === 3 ? "part" : t.sky === 1 ? (night ? "moon" : "sun") : night ? "moon" : "sun";
+  return `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${WICO[k]}</svg>`;
+}
+const ARW = '<svg class="ar" viewBox="0 0 54 54" aria-hidden="true"><path d="M27 8 L35 30 L29 28 L29 46 L25 46 L25 28 L19 30 Z" fill="#2f6f8f"/></svg>';
+let wxHoursKey = "";
+function renderWx(cur, dir, sp, ws, pe, wx) {
+  const night = pe === "night", kind = cur.kind === "fcst" ? "예보" : "실측", v = ws ?? sp;
+  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b><small>${night ? "밤 · 공기가 가라앉음" : "낮 · 공기가 잘 섞임"}</small>`;
+  document.getElementById("wxIco").innerHTML = document.getElementById("wxIcoBig").innerHTML = wxIcon(cur, night);
+  document.getElementById("wxTitle").textContent = `서구 바람·날씨 · ${hourLabel(state.idx)}`;
+  document.getElementById("wxNowText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>${SPEEDNAME[sp.toFixed(1)]}(${kind})${wx ? ` · ${wx}` : ""}<br>${night ? "밤이라 공기가 가라앉아요" : "낮이라 공기가 잘 섞여요"} · 냄새는 ${DIRNAME[(dir + 180) % 360]}쪽으로`;
+  const key = D.timeline.map(t => t.label || t.hour).join();
+  if (key !== wxHoursKey) {  // 시간표가 바뀔 때만 다시 그린다
+    wxHoursKey = key; wxHours.innerHTML = "";
+    D.timeline.forEach((t, i) => {
+      const b = document.createElement("button"); b.setAttribute("role", "listitem");
+      const w = t.ws ?? t.obs?.ws ?? t.speed;
+      b.innerHTML = `<span class="hd">${t.hour}시</span><span class="wico">${wxIcon(t, t.period === "night")}</span>${ARW}<span>${w}</span>`;
+      b.querySelector(".ar").dataset.to = (t.dir + 180) % 360;
+      b.title = `${hourLabel(i)} ${DIRNAME[t.dir]}풍 ${w}m/s`;
+      b.onclick = () => { state.idx = i; update(); };
+      wxHours.appendChild(b);
+    });
+    lastAz = null;  // 새 화살표도 지도 방향에 맞춘다
+  }
+  wxHours.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", i === state.idx));
+  document.getElementById("wxFoot").textContent = view === "now" && live ? `${live.obsAt} 기상청 서구 관측소 실측 · 숫자는 바람(m/s)`
+    : view === "next" && live ? `${live.fcstBase} 발표 기상청 단기예보 · 숫자는 바람(m/s)`
+    : "지난 기록: 기상청 관측소 실측 바람 · 숫자는 바람(m/s)";
+}
+function openWx(open) {
+  wxCard.hidden = !open; wxBtn.setAttribute("aria-expanded", open);
+  if (open) { const cur = wxHours.querySelector('[aria-current="true"]'); if (cur) cur.scrollIntoView({ block: "nearest", inline: "center" }); }
+}
+wxBtn.onclick = () => openWx(wxCard.hidden);
+document.getElementById("wxClose").onclick = () => openWx(false);
+for (const t of ["pointerdown", "wheel"]) document.querySelector(".wx").addEventListener(t, e => e.stopPropagation());
 function renderCompass() {
   const back = !!savedView && (northUp() || !!camAnim);
   compassBtn.setAttribute("aria-pressed", back);
@@ -988,24 +1528,74 @@ compassBtn.onclick = () => {
   else { savedView = camState(); flyTo({ ...camState(), theta: 0 }); }     // 지금 화면을 기억하고 북쪽을 위로(기울기·거리·보던 곳은 그대로)
   renderCompass();
 };
+// 초점 단추: 처음 접속했을 때 화면(서구와 북구 아래쪽이 다 보이는 방향·거리)으로 날아간다
+const INIT_DIR = camera.position.clone().sub(controls.target).normalize();
+document.getElementById("homeView").onclick = () => {
+  const from = camState(), fog = [scene.fog.near, scene.fog.far];
+  camera.position.copy(controls.target).addScaledVector(INIT_DIR, from.r);
+  fitZones(); const to = camState();
+  controls.target.copy(from.target); camera.position.setFromSpherical(new THREE.Spherical(from.r, from.phi, from.theta)).add(from.target);
+  [scene.fog.near, scene.fog.far] = fog;
+  savedView = null; autoFit = true; flyTo(to, FLY_MS); renderCompass();
+};
+// 첫 접속 날아 들어가기: 동 전체가 보이는 처음 화면을 잠깐 보여 준 뒤, 냄새가 가장 짙은 곳으로 낮게 날아 들어간다.
+// 카메라는 냄새가 흘러가는 쪽(바람 아래쪽)에 서서 냄새가 화면 앞으로 흘러오게 본다. 북쪽이 너무 아래로 가지 않게
+// 처음 방향에서 INTRO_TURN 안쪽으로만 돈다. 사람이 먼저 지도를 움직였거나 우리 집을 저장해 둔 사람, '움직임 줄이기'를 켠 기기는 하지 않는다.
+const INTRO_MS = 2600, INTRO_ELEV = 26, INTRO_TURN = 60;  // 날아가는 시간(ms), 내려다보는 각도(°), 처음 방향에서 돌 수 있는 각도(°)
+let introDone = false;
+function introFly() {
+  if (introDone) return;
+  introDone = true;
+  if (!autoFit || camAnim || state.me || FLY_MS < 10 || !curFrame) return;
+  let sx = 0, sy = 0, sw = 0;  // 2단계 이상 칸의 가운데. 짙은 칸일수록 무겁게((단계-1)²) 쳐서 가장 짙은 곳 쪽으로 간다
+  for (let i = 0; i < curFrame.length; i++) {
+    const l = curFrame[i]; if (l < 2) continue;
+    const w = (l - 1) * (l - 1); sx += ((i % NG) + 0.5) * RES * w; sy += (Math.floor(i / NG) + 0.5) * RES * w; sw += w;
+  }
+  if (!sw) return;  // 냄새가 거의 없으면 처음 화면 그대로 둔다
+  const lim = L * 0.4, x = THREE.MathUtils.clamp(sx / sw - L / 2, -lim, lim), y = THREE.MathUtils.clamp(sy / sw - L / 2, -lim, lim);
+  const b = ((frameKey().dir + 180) % 360) * Math.PI / 180, init = Math.atan2(INIT_DIR.x, INIT_DIR.z);  // b: 냄새가 흘러가는 방위
+  let d = Math.atan2(Math.sin(b), -Math.cos(b)) - init; d = Math.atan2(Math.sin(d), Math.cos(d));
+  const turn = INTRO_TURN * Math.PI / 180, theta = init + THREE.MathUtils.clamp(d, -turn, turn);
+  autoFit = false;
+  flyTo({ r: THREE.MathUtils.clamp(fitR * 0.45, 2500, 4500), phi: (90 - INTRO_ELEV) * Math.PI / 180, theta, target: new THREE.Vector3(x, zAt(x, y), -y) }, INTRO_MS);
+  renderCompass();
+}
+const zoomBy = k => { autoFit = false; const c = camState(); flyTo({ ...c, r: THREE.MathUtils.clamp(c.r * k, controls.minDistance, controls.maxDistance) }, 300); };
+document.getElementById("zoomIn").onclick = () => zoomBy(0.6);
+document.getElementById("zoomOut").onclick = () => zoomBy(1 / 0.6);
 controls.addEventListener("start", () => { camAnim = null; autoFit = false; });  // 손으로 돌리기 시작하면 자동 이동과 자동 맞춤을 멈춘다
-controls.addEventListener("end", renderCompass);
+controls.addEventListener("end", () => { renderCompass(); refreshDetail(); });
+// 보는 곳(가운데)이 둘레 지도의 진한 부분 밖으로 나가지 않게 막는다
+const PAN_MAX = CONTEXT_L / 2 - 4000;
+controls.addEventListener("change", () => {
+  const t = controls.target, cx = THREE.MathUtils.clamp(t.x, -PAN_MAX, PAN_MAX), cz = THREE.MathUtils.clamp(t.z, -PAN_MAX, PAN_MAX);
+  if (cx !== t.x || cz !== t.z) { camera.position.x += cx - t.x; camera.position.z += cz - t.z; t.x = cx; t.z = cz; }
+});
+
+// 지도 위의 선(동 구획, 서구 경계, 산업단지 둘레, 하천 줄기)은 모두 보이지 않게 둔다. 면(물·공원·산단 바닥 색)과 이름은 그대로다.
+scene.traverse(o => { if (o.isLine) o.visible = false; });
 
 let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); renderer.render(scene, camera); placeLabels();
-  if (moving && !camAnim) renderCompass();
+  stepCamera(now); controls.update(); stepParticles(dt); placeSun(); renderer.render(scene, camera); placeLabels();
+  if (moving && !camAnim) { renderCompass(); refreshDetail(); }
+  if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
+    const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
+    pin.scale.setScalar(sc); meLabel.v.y = pin.position.y + 150 * sc;
+  }
   requestAnimationFrame(loop);
 }
 
 // ---------- 보는 시점: 지금 / 앞으로 / 지난 기록
-// '지금'과 '앞으로'는 scripts/live_server.py 로 열었을 때만 기상청 바람이 연결된다(wind.json).
+// '지금'과 '앞으로'는 숨길 서버(backend/server.py, 배포 사이트)나 scripts/live_server.py 로 열었을 때만 기상청 바람이 연결된다(wind.json).
+// python -m http.server 처럼 화면 파일만 주는 서버에는 wind.json 이 없어 지난 기록만 보인다.
 // 지금 = 서구 관측소의 방금 바람으로 계산한 예측 한 장, 앞으로 = 기상청 예보 바람으로 계산한 시간표, 지난 기록 = 지난 밤 실측 바람.
 const PAST = { timeline: D.timeline, replay: REPLAY, title: document.getElementById("tlTitle").textContent };
 const vs = document.getElementById("viewSeg"), note = document.getElementById("liveNote"), schedBox = document.getElementById("schedBox");
-let live = null, view = "past", lost = false;
+let live = null, view = "past", lost = false, noServer = false;  // noServer: 화면 파일만 주는 서버라 wind.json 이 아예 없다
 const liveRows = kind => (live ? live.timeline.filter(t => t.kind === kind) : []);
 const TL = { now: () => liveRows("obs"), next: () => liveRows("fcst"), past: () => PAST.timeline };
 function renderNote() {
@@ -1014,6 +1604,7 @@ function renderNote() {
   note.textContent = view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
     : view === "next" ? `${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요.${tail}`
     : live ? (PAST.replay ? "지난 밤의 실제 바람으로 다시 본 기록이에요." : "시험용 가상 예보예요.")
+    : noServer ? "이 주소는 화면 파일만 열어 기상청 바람을 받을 수 없어요. 지난 기록을 보여 주고 있어요(숨길 서버로 열면 '지금'·'앞으로'가 떠요)."
     : lost ? "기상청 바람이 연결되지 않아 지난 기록을 보여 주고 있어요." : "기상청 바람을 불러오고 있어요.";
 }
 function setView(v, idx = 0) {
@@ -1031,6 +1622,8 @@ vs.querySelectorAll("button").forEach(b => b.onclick = () => setView(b.dataset.v
 async function loadLive() {
   try {
     const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    noServer = r.status === 404;
+    if (!r.ok) throw new Error("wind.json " + r.status);
     const d = await r.json();
     if (!d.timeline.length) throw new Error("바람 자료 없음");
     const first = !live, label = view === "next" ? D.timeline[state.idx].label : null;
@@ -1054,8 +1647,8 @@ if (EMBED) {
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
     const { view: v, idx, zone, focus } = e.data;
-    if (zone && D.zones.some(z => z.id === zone)) { state.zone = zone; clearMe(); }
-    // focus: 주민 첫 화면(home.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
+    if (zone && D.zones.some(z => z.id === zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
+    // focus: 주민 화면(home.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
     const fz = focus && D.zones.find(z => z.id === zone);
     if (fz) {
       const [lx, ly] = fz.labelAt || [(fz.rect[0] + fz.rect[2]) / 2, (fz.rect[1] + fz.rect[3]) / 2], c = camState();
@@ -1077,9 +1670,9 @@ if (EMBED) {
     const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
     const save = { p: camera.position.clone(), t: controls.target.clone() };
     const dir = camera.position.clone().sub(controls.target).normalize(), v = new THREE.Vector3();
-    const sr = stage.getBoundingClientRect(), ban = document.querySelector(".banner"), hud = document.querySelector(".hud");
+    const sr = stage.getBoundingClientRect(), ban = document.querySelector(".banner"), low = [...document.querySelectorAll(".ctrl, .wx")].filter(o => o.offsetHeight);
     const padTop = (ban && ban.offsetHeight ? ban.getBoundingClientRect().bottom - sr.top : 0) + 44;  // 핀 글자는 점보다 위로 솟는다
-    const padBottom = (hud && hud.offsetHeight ? sr.bottom - hud.getBoundingClientRect().top : 0) + 16, padSide = Math.min(80, w * 0.18);
+    const padBottom = Math.max(0, ...low.map(o => sr.bottom - o.getBoundingClientRect().top)) + 16, padSide = Math.min(80, w * 0.18);
     const mx = 1 - 2 * padSide / w, top = 1 - 2 * padTop / h, bottom = -(1 - 2 * padBottom / h);
     const fits = r => {
       camera.position.copy(c).addScaledVector(dir, r); camera.lookAt(c); camera.updateMatrixWorld();
@@ -1119,10 +1712,11 @@ if (EMBED) {
   });
 }
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
-selectZone(state.zone);
+selectZone(state.zone); state.focus = false; update();  // 처음에는 어느 동도 어둡게 덮지 않는다
 setView("past", state.idx);
 if (!EMBED) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로
-loadLive(); setInterval(loadLive, 600000);
+loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
+setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints();
 resize();  // 우리 집을 저장해 둔 사람은 집 근처가 바로 보이고, 아니면 동 구역 전체가 보이게 맞춰진다(fitZones)
 requestAnimationFrame(loop);
