@@ -1,5 +1,6 @@
-// 주민 화면(screens/home.html 예보, compare.html 동네별 비교, detail.html 동네 상세)이 같이 쓰는 코드.
-// 어느 화면인지는 <body data-view="home|compare|detail">로 정한다. 화면을 옮길 때는 주소(?dong=)로 동을 넘긴다.
+// 주민 화면(screens/compare.html 동네별 비교, detail.html 동네 상세, report.html 냄새 제보)이 같이 쓰는 코드.
+// 예보(로그인 전·후 모두)는 3D 지도 첫 화면(/, index.html)이 맡는다.
+// 어느 화면인지는 <body data-view="compare|detail|report">로 정한다. 화면을 옮길 때는 주소(?dong=)로 동을 넘긴다.
 const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
 const ACT = ["", "평소처럼 창문을 열고 환기하셔도 좋아요.", "환기는 괜찮아요. 냄새가 느껴지면 창문을 닫아 주세요.", "천식·비염이 있는 가족은 창문을 닫아 두세요.",
@@ -9,11 +10,11 @@ const T = ["", "var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
 const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 // 시연용 가상 집 (실제 주소 아님)
 // 시안 보기("로그인 후")용 가짜 집. 진짜 로그인하면 서버에서 받은 우리 집(동과 약 100m 좌표)으로 바뀐다
-const MOCK_HOME = { zone: "27170102", x: 1880, y: 460, addr: "비산동 원대로 123" };
+const MOCK_HOME = { zone: "27170102", x: 1942, y: 620, addr: "비산동 원대로 123" };  // 비산동 가운데(index.html 의 가상 집과 같은 곳)
 let HOME = MOCK_HOME;
 const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다
 
-const S = { view: document.body.dataset.view || "home", grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
+const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["잘 모르겠어요", "어떤 냄새인지 모르겠지만 불쾌해요"]];
@@ -37,15 +38,6 @@ const zoneOpts = cur => [["27170", "서구"], ["27230", "북구 하단"]].map(([
   const zs = D.zones.filter(z => z.id.startsWith(p));
   return zs.length ? `<optgroup label="${g}">${zs.map(z => `<option value="${z.id}" ${z.id === cur ? "selected" : ""}>${z.name}</option>`).join("")}</optgroup>` : "";
 }).join("");
-// 지금 본 시각 뒤로 단계가 처음 바뀌는 때
-function nextChange() {
-  const now = lvl(S.zone, S.idx);
-  for (let i = S.idx + 1; i < S.timeline.length; i++) {
-    const v = lvl(S.zone, i);
-    if (v !== now) return `${hourOf(i)}시쯤 ${v}단계 ${WORD[v]}으로 ${v > now ? "짙어져요" : "옅어져요"}`;
-  }
-  return "예보 끝까지 지금과 비슷해요";
-}
 const isHome = () => S.logged && S.zone === HOME.zone;
 // 현재 시각 칸: 기상청 바람이 있으면 실측(지금) 칸, 없으면 시험판의 기준 칸(6)
 const nowIdx = () => S.live ? Math.max(0, S.timeline.findIndex(t => t.kind === "obs")) : 6;
@@ -106,8 +98,6 @@ function render() {
     ? `<button class="nav" data-act="need" data-t="(시안) 내 냄새 기록으로 이동">내 냄새 기록</button><button class="nav" data-act="need" data-t="(시안) 알림 설정으로 이동">알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
-  if (S.view === "home") renderForecast();
-
   // 지도 위 안내 (3D 지도가 있는 화면만)
   if ($("note")) {
   $("note").innerHTML = `<div class="scale">거의 없음<span class="ramp">${[1,2,3,4,5].map(v => `<i style="background:${F[v]}"></i>`).join("")}</span>매우 짙음</div>
@@ -117,61 +107,14 @@ function render() {
   if (!S.logged && gh) gh.remove();
   }
 
-  const fc = S.mode === "fc", v = S.view;
+  const v = S.view;
   document.body.dataset.view = v;
   $("ptabs").querySelectorAll("a").forEach(a => { a.href = pageHref(a.dataset.view); a.setAttribute("aria-current", a.dataset.view === v ? "page" : "false"); });
-  if (v === "home") { $("fc").hidden = !fc; $("rp").hidden = fc; }
   if (v === "compare") renderCompare();
   if (v === "detail") renderDetail();
+  if (v === "report" && S.mode === "fc") renderNeedLogin();
   bind();
   if (S.mode !== "fc") renderReport();
-}
-
-/* ---------- 예보 칸 (home.html) ---------- */
-function renderForecast() {
-  const n = S.timeline.length, l = lvl(S.zone, S.idx), t = S.timeline[S.idx];
-  // 지금 단계
-  $("when").textContent = `${stamp(S.idx)}, ${isHome() ? "우리 집 주변" : zoneName(S.zone)}`;
-  $("lv").innerHTML = `<span class="n num" style="color:${T[l]}">${l}</span><span class="w" style="color:${T[l]}">${WORD[l]}</span><span class="of">5단계 중</span>`;
-  $("act").textContent = ACT[l];
-  $("next").textContent = nextChange();
-  const zs = (D.zoneSources[key(t)] || {})[S.zone];
-  const main = zs && l >= 2 ? zs.map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
-  const ws = t.ws ?? (t.obs && t.obs.ws);
-  $("why").innerHTML = (main.length ? `냄새는 주로 ${main[0][1]} 쪽에서 와요(${main[0][0]}%). ` : "")
-    + `${DIR[t.dir]}풍 초속 ${ws ?? t.speed}m <span class="src">${S.live ? "예보" : "실측"}</span>, 냄새는 <span class="src">예측</span>`
-    + (S.reflected && S.reflected.zone === S.zone ? `. <b style="color:var(--ink)">30분 안에 주민 3명이 제보해 앞으로 3시간 예보를 한 단계 올렸어요.</b> <span class="src">제보 반영</span>` : "");
-
-  // 시간별 띠
-  $("bars").style.gridTemplateColumns = $("axis").style.gridTemplateColumns = `repeat(${n}, 1fr)`;
-  const ni = nowIdx();
-  $("bars").innerHTML = `<i class="nowline" style="left:calc(${(ni + .5) / n * 100}% - 1px)"><span>지금</span></i>` + S.timeline.map((_, i) => { const v = lvl(S.zone, i);
-    return `<button data-i="${i}" class="${i === S.idx ? "cur" : ""} ${i < ni ? "past" : ""}" style="height:${v * 20}%;background:${F[v]}" aria-label="${stamp(i)} ${v}단계 ${WORD[v]}" title="${stamp(i)} · ${v}단계 ${WORD[v]}"></button>`; }).join("");
-  $("axis").innerHTML = S.timeline.map((_, i) => `<span>${S.timeline[i].kind === "obs" ? "지금" : i % 3 === 0 ? hourOf(i) + "시" : ""}</span>`).join("");
-
-  // 오늘 할 일
-  const lv = S.timeline.map((_, i) => lvl(S.zone, i));
-  const bad = ranges(lv.map((v, i) => v >= 4 ? i : -1).filter(i => i >= 0));
-  const good = ranges(lv.map((v, i) => v <= 1 ? i : -1).filter(i => i >= 0));
-  const worst = lv.indexOf(Math.max(...lv));
-  const early = bad.length ? [Math.max(0, bad[0][0] - 1), bad[0][1]] : null;
-  const fam = isHome() && S.family;
-  $("todoSec").innerHTML = `<div class="rowb"><p class="h">${fam ? "우리 가족 시간표" : "이렇게 하세요"}</p>${fam ? `<p class="muted src">AI 생활 코치</p>` : ""}</div>
-    <dl class="todo">
-      <div><dt>창문 닫기</dt><dd>${bad.length ? (fam ? fmt(early) : bad.map(fmt).join(", ")) : "닫지 않아도 돼요"}${fam && bad.length ? "<small>천식이 있는 아이가 있어 1시간 일찍 닫아요</small>" : ""}</dd></div>
-      <div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).map(fmt).join(", ") : "오늘은 짧게만 해 주세요"}</dd></div>
-      <div><dt>${fam ? "내일 8시 등원" : "가장 짙은 때"}</dt><dd>${fam ? `${lvl(S.zone, n - 2)}단계 ${WORD[lvl(S.zone, n - 2)]}<small>마스크 없이 다녀와도 괜찮아요</small>` : `${hourOf(worst)}시, ${lv[worst]}단계 ${WORD[lv[worst]]}`}</dd></div>
-    </dl>
-    ${!S.logged ? ""
-      : isHome() && !S.family ? `<div class="famrow"><input id="fam" aria-label="가족 상황" value="6살 아이가 천식이 있고, 내일 아침 8시에 등원해요"><button data-act="family">가족에 맞추기</button></div>`
-      : isHome() ? `<div class="under"><span></span><button class="plain" data-act="familyEdit">가족 상황 바꾸기</button></div>` : ""}`;
-
-  // 제보·알림
-  const cnt = S.zone === HOME.zone ? 2 : 0;
-  $("actSec").innerHTML = `${S.logged ? `<p class="muted" style="margin-bottom:10px">${zoneName(S.zone)} 최근 30분 제보 <b class="num" style="color:var(--ink)">${cnt}/3명</b> <span class="src">가상</span>. ${cnt ? "1명 더 제보하면 예보에 반영돼요." : "3명이 모이면 예보에 반영돼요."}</p>` : ""}
-    <div class="btnrow"><button class="cta" data-act="report">냄새 제보하기</button><button class="sub-btn" data-act="alert" aria-pressed="${S.logged && S.alert}">${S.logged && S.alert ? "알림 받는 중" : "알림 받기"}</button></div>
-    <p class="muted" style="margin-top:8px">${S.logged ? (S.alert ? `${isHome() ? "우리 집 주변" : zoneName(S.zone)}에 짙음 이상이 예상되면 1시간 전에 알려 드려요.` : "짙음 이상이 예상되면 1시간 전에 알려 드려요.")
-      : "로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요."}</p>`;
 }
 
 /* ---------- 동네 고르기 ---------- */
@@ -230,11 +173,12 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button>
   <button class="sub-btn" data-act="now">현재 시각</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(로그인 후 home.html, 로그인 전 3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 냄새 제보(report.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
-  : S.logged ? `/screens/home.html?dong=${zid}` : `/?dong=${zid}`;
+  : v === "report" ? `/screens/report.html?dong=${zid}`
+  : `/?dong=${zid}`;
 const gotoView = (v, zid) => { location.href = pageHref(v, zid); };
 
 /* ---------- 작은 평면 지도: 동 경계에 기준 시각 단계 색을 칠한다(계산은 예보 값 그대로) ---------- */
@@ -453,11 +397,16 @@ function openReport() {
   R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, power: null, picking: false, err: "", out: false };
   S.mode = "rp"; send({ type: "reportPin", x: R.x, y: R.y }); render();
 }
+// 닫기: 온 화면으로 돌아간다(바로 열었으면 3D 지도). 제보를 마친 뒤 "예보로 돌아가기"는 제보한 동의 3D 지도로 간다
 function closeReport() {
-  S.mode = "fc"; R = null;
-  if (S.logged) send({ type: "home", zone: S.zone === HOME.zone ? HOME.zone : S.zone, x: HOME.x, y: HOME.y });
-  if (S.zone !== HOME.zone) send({ type: "zone", id: S.zone });
-  render();
+  if (document.referrer.startsWith(location.origin + "/") && history.length > 1) history.back();
+  else gotoView("home");
+}
+// 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
+function renderNeedLogin() {
+  $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>냄새 제보하기</h2></div>
+    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요."}</p>
+    ${S.checking ? "" : `<div class="btnrow" style="margin-top:18px"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">3D 지도로 가기</button></div>`}</div>`;
 }
 const segBtns = (list, cur, name, cls = "") => list.map(([v, t, s], i) =>
   `<button type="button" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}" class="${cls && i === list.length - 1 ? cls : ""}">${t}${s ? `<small>${s}</small>` : ""}</button>`).join("");
@@ -556,12 +505,11 @@ function renderDone() {
       <button class="text-btn" data-r="mine">내 냄새 기록 보기</button>
     </div>
     <div class="sec last"><button class="cta" data-r="back">예보로 돌아가기</button></div>`;
-  el.querySelector("[data-r=back]").onclick = () => { S.zone = r.zone; closeReport(); };
+  el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
   el.querySelector("[data-r=mine]").onclick = () => alert("(시안) 내 냄새 기록으로 이동");
 }
 
 function bind() {
-  document.querySelectorAll("#bars button").forEach(b => b.onclick = () => { S.idx = +b.dataset.i; send({ type: "idx", idx: S.idx }); render(); });
   $("pick").onclick = e => { e.stopPropagation(); $("pop").hidden ? openPop() : closePop(); };
   document.querySelectorAll("[data-act]").forEach(b => b.onclick = () => act(b.dataset.act, b.dataset.t));
 }
@@ -570,13 +518,7 @@ function act(a, t) {
   if (a === "home") { goZone(HOME.zone); toast("우리 집으로 이동했어요"); }
   else if (a === "login") location.href = "/screens/login.html";
   else if (a === "logout") logout();
-  else if (a === "family") { S.family = true; toast("가족 상황에 맞춰 시간표를 바꿨어요"); render(); }
-  else if (a === "familyEdit") { S.family = false; render(); }
-  else if (a === "report") S.logged ? openReport() : modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
-  else if (a === "alert") {
-    if (!S.logged) return modal("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.");
-    S.alert = !S.alert; toast(S.alert ? "알림을 켰어요" : "알림을 껐어요"); render();
-  }
+  else if (a === "toMap") gotoView("home");
   else if (a === "zoneAlert") {
     if (!S.logged) return modal(`로그인하면 ${zoneName(S.zone)}에 냄새가 짙어지기 1시간 전에 알려 드려요.`);
     const on = S.alertZones.includes(S.zone);
@@ -585,7 +527,7 @@ function act(a, t) {
   }
   else if (a === "reportHere") {
     if (!S.logged) return modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
-    location.href = `/screens/home.html?dong=${S.zone}&report=1`;  // 제보 창은 예보 화면(home.html)에 있다
+    gotoView("report");
   }
   else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
   else if (a === "need") S.logged ? alert(t) : modal(t);
@@ -595,12 +537,12 @@ $("mNo").onclick = () => $("modal").classList.remove("on");
 $("mYes").onclick = () => { location.href = "/screens/login.html"; };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
 function setLogged(v, zone) {
-  S.logged = v; document.body.classList.toggle("logged", v); S.family = false; S.alert = false; S.mode = "fc"; R = null; S.idx = nowIdx();
+  S.logged = v; document.body.classList.toggle("logged", v); S.mode = "fc"; R = null; S.idx = nowIdx();
   document.querySelectorAll(".mock button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.l === "1") === v));
   if (v) {
     if (zone) goZone(zone); else act("home");
-    // 동네 상세에서 "냄새 제보하기"를 눌러 왔으면 바로 제보 창을 연다
-    if (WANT_REPORT && S.view === "home") { WANT_REPORT = false; openReport(); if (zone && zone !== HOME.zone) { R.where = "map"; R.zone = zone; renderReport(); } }
+    // 제보 화면: 로그인을 확인하면 바로 제보 칸을 연다. 우리 집이 아닌 동에서 왔으면 그 동을 골라 둔다
+    if (S.view === "report") { openReport(); if (zone && zone !== HOME.zone) { R.where = "map"; R.zone = zone; renderReport(); } }
   }
   else { S.zone = D.meta.defaultZone || D.zones[0].id; send({ type: "clearHome" }); send({ type: "zone", id: S.zone }); render(); }
 }
@@ -622,6 +564,7 @@ async function loadAccount() {
     document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
     setLogged(true, START_ZONE);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
+  finally { S.checking = false; if (S.view === "report" && S.mode === "fc") render(); }
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
@@ -629,11 +572,9 @@ async function logout() {
   document.querySelector(".mock").style.display = "";
   setLogged(false);
 }
-// 처음 열 때: ?dong= 으로 받은 동을 보여 준다. home.html?report=1 이면 로그인을 확인한 뒤 바로 제보 창을 연다
+// 처음 열 때: ?dong= 으로 받은 동을 보여 준다
 const QS = new URLSearchParams(location.search);
 const START_ZONE = D.zones.some(z => z.id === QS.get("dong")) ? QS.get("dong") : null;
-let WANT_REPORT = S.view === "home" && QS.has("report");
-if (WANT_REPORT) history.replaceState(null, "", location.pathname + (START_ZONE ? `?dong=${START_ZONE}` : ""));  // 새로 고침해도 다시 열리지 않게
 if (START_ZONE) S.zone = START_ZONE;
 render(); loadLive();
 if (sessionStorage.getItem(MOCK_KEY) === "1") setLogged(true, START_ZONE);

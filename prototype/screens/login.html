@@ -139,7 +139,7 @@ async function afterLogin(sb) {
   const { data } = await sb.auth.getSession();
   const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
   const me = r.ok ? await r.json() : {};
-  location.replace(me.home ? "/screens/home.html" : "/screens/account.html");
+  location.replace(me.home ? "/" : "/screens/account.html");
 }
 
 /* ── 탭 ── */
@@ -234,7 +234,7 @@ $("signup").onsubmit = async (e) => {
     const sb = await sumgilAuth();
     const { error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setTab("login"); $("lEmail").value = email; return say("가입했어요. 로그인해 주세요.", true); }
-    location.replace("/screens/home.html");
+    location.replace("/");
   } catch (err) {
     say(err.message === "Failed to fetch" ? "서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요." : err.message);
   } finally { updateSignup(); }
