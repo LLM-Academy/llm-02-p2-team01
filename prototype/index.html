@@ -220,6 +220,13 @@
   .bar button { border: 0; border-radius: 3px 3px 0 0; padding: 0; min-height: 8px; }
   .bar button:hover { filter: brightness(.92); }
   .bar button.cur { box-shadow: 0 0 0 2.5px var(--ink); }
+  .bar button.old { opacity: .5; }  /* 지난 시간 */
+  .bar button.old.cur { opacity: .8; }
+  /* 지난 시간 + 지금 + 앞으로: 지금이 가운데 오게 19칸만 보이고 나머지는 옆으로 민다 */
+  .strip { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 3px 3px 2px; margin: 0 -3px; scrollbar-width: none; }
+  .strip::-webkit-scrollbar { display: none; }
+  .stripIn { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
+  .hours span.nowmark { color: var(--ink); font-weight: 700; }
   .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
   .hours span { text-align: center; white-space: nowrap; }
   #liveNote { margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -380,7 +387,7 @@
         <p class="ph">시간별 예보 <span class="muted">막대를 누르면 지도도 그 시각으로 바뀌어요</span></p>
         <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="sub-btn" id="nowBtn">현재 시각</button></span>
       </div>
-      <div class="band"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div>
+      <div class="band"><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
       <p class="muted" id="liveNote" role="status">기상청 바람을 불러오고 있어요.</p>
       <span id="tlTitle" hidden>오늘 14시 ~ 내일 9시</span>
     </div>
@@ -569,6 +576,8 @@ function cellOf(x, y) {
 }
 const zAt = (x, y) => terr[cellOf(x, y)] * EXAG;
 let REPLAY = !!D.meta.replay;
+let NOW = 0, wantCenter = true, shownIdx = -1;  // NOW: 시간표에서 '지금' 칸의 자리(그 앞은 지난 시간). 지난 기록·끼워 넣은 지도는 0
+const VIS = 19;  // 한 번에 보이는 막대 수: 지난 9 + 지금 + 앞으로 9
 const modeWord = i => D.timeline[i].kind === "fcst" || (!D.timeline[i].kind && !REPLAY) ? "예보" : "실측 바람";
 const hourLabel = i => { const t = D.timeline[i]; return t.label ? t.label : t.obs ? t.obs.label : `${i >= 10 ? "내일" : "오늘"} ${t.hour}시`; };
 if (REPLAY) {
@@ -1067,7 +1076,7 @@ function viewClock() {  // 보고 있는 날의 요일 종류와 시각(분)
   const c = D.timeline[state.idx], k = new Date(Date.now() + 9 * 3600e3);
   if (c.kind === "obs") return { day: k.getUTCDay(), min: k.getUTCHours() * 60 + k.getUTCMinutes() };
   const md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
-  if (!md) return { day: (k.getUTCDay() + (hourLabel(state.idx).startsWith("내일") ? 1 : 0)) % 7, min: c.hour * 60 };
+  if (!md) { const lb = hourLabel(state.idx); return { day: (k.getUTCDay() + (lb.startsWith("내일") ? 1 : lb.startsWith("어제") ? 6 : 0)) % 7, min: c.hour * 60 }; }
   const yr = k.getUTCFullYear() - (+md[1] > k.getUTCMonth() + 7 ? 1 : 0);  // 날짜에 해가 없다: 지금보다 반년 넘게 뒤의 달이면 지난해로 본다
   return { day: new Date(Date.UTC(yr, +md[1] - 1, +md[2])).getUTCDay(), min: c.hour * 60 };
 }
@@ -1568,7 +1577,7 @@ function paintOdor(f) {
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
 // 숨길이 지도에 반영한 제보(progress.js)가 최근 3시간 안에 있는 동. 지난 기록을 볼 때는 쓰지 않는다
-const reflectedZones = () => { try { return view !== "past" && window.SUMGIL_PROGRESS ? SUMGIL_PROGRESS.live() : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && window.SUMGIL_PROGRESS ? SUMGIL_PROGRESS.live() : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // 관리자 화면(다른 탭)에서 반영하거나 보류하면 지도를 바로 다시 그린다
 addEventListener("storage", e => { if (window.SUMGIL_PROGRESS && e.key && e.key.startsWith("sumgil-")) { SUMGIL_PROGRESS.live.at = 0; update(); } });
 const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
@@ -1670,6 +1679,8 @@ function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
   bar.innerHTML = "";
   bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, 1fr)`;
+  const strip = document.getElementById("strip"), stripIn = document.getElementById("stripIn");
+  stripIn.style.width = D.timeline.length > VIS ? `${D.timeline.length / VIS * 100}%` : "";
   D.timeline.forEach((t, i) => {
     const k = tlKey(t);
     const a = !state.me || state.meZone ? aiLevel(state.zone, i) : null;
@@ -1681,14 +1692,24 @@ function renderSchedule() {
     btn.style.setProperty("--i", i);
     btn.title = `${hourLabel(i)} · ${LEVELS[l].w}`;
     btn.setAttribute("aria-label", btn.title);
-    if (i === state.idx) btn.className = "cur";
+    btn.className = (i < NOW ? "old" : "") + (i === state.idx ? " cur" : "");
     btn.onclick = () => { state.idx = i; stop(); update(); };
     bar.appendChild(btn);
   });
-  hours.innerHTML = D.timeline.map((t, i) => `<span>${i % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
-  const bad = ranges(lvls.map((l, i) => l >= 4 ? i : -1).filter(i => i >= 0));
-  const good = ranges(lvls.map((l, i) => l <= 1 ? i : -1).filter(i => i >= 0));
-  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1));
+  hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
+  {  // 막대 줄 위치: 시간표가 바뀌거나 '현재 시각'을 누르면 지금을 가운데로, 칸을 옮기면 그 칸이 보이게만
+    const col = stripIn.scrollWidth / D.timeline.length, c = bar.children[state.idx];
+    if (wantCenter && col) { strip.scrollLeft = Math.max(0, (NOW + .5) * col - strip.clientWidth / 2); wantCenter = false; }
+    else if (c && shownIdx !== state.idx) {
+      if (c.offsetLeft < strip.scrollLeft) strip.scrollLeft = c.offsetLeft - 4;
+      else if (c.offsetLeft + c.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = c.offsetLeft + c.offsetWidth - strip.clientWidth + 4;
+    }
+    shownIdx = state.idx;
+  }
+  // 할 일(창문·환기·가장 짙은 때)은 지금부터 앞으로만 본다. 지난 시간은 막대로만 보여 준다
+  const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW ? i : -1).filter(i => i >= 0));
+  const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
+  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW)), NOW);
   const atHome = ACC.logged && state.meHow === "home";
   const todoTitle = document.getElementById("todoTitle");
   if (COACH && atHome && view !== "past") {  // 생활 코치 에이전트(로그인 + 우리 집): 우리 동 예보로 만든 시간표
@@ -1715,7 +1736,7 @@ function renderSchedule() {
   if (D.timeline.length > 1) {
     const at = lv1[state.idx], j = lv1.findIndex((v, i) => i > state.idx && v !== at);
     nx = j < 0 ? (REPLAY ? "기록 끝까지 비슷했어요" : "예보 끝까지 지금과 비슷해요")
-      : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY ? "졌어요" : "져요"}`;
+      : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY || (state.idx < NOW && j <= NOW) ? "졌어요" : "져요"}`;
   }
   document.getElementById("sNext").textContent = nx;
 }
@@ -1871,8 +1892,8 @@ for (const t of ["pointerdown", "wheel", "keydown"]) findIn.parentElement.addEve
 let timer = null;
 const playBtn = document.getElementById("play");
 function stop() { clearInterval(timer); timer = null; playBtn.textContent = "▶"; playBtn.setAttribute("aria-label", "재생"); }
-// 현재 시각: 기상청 바람이면 맨 앞(지금) 칸, 지난 기록이면 기준 칸(6)
-document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : 0, D.timeline.length - 1); update(); };
+// 현재 시각: 기상청 바람이면 지금 칸(막대 줄 가운데), 지난 기록이면 기준 칸(6)
+document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); };
 playBtn.onclick = () => {
   if (timer) return stop();
   playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", "멈춤");
@@ -1975,7 +1996,8 @@ function renderWx(cur, dir, sp, ws, pe, wx) {
   }
   wxHours.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", i === state.idx));
   const curKind = (D.timeline[state.idx] || {}).kind;
-  document.getElementById("wxFoot").textContent = view !== "past" && live && curKind === "obs" ? `${live.obsAt} 기상청 서구 관측소 실측 · 숫자는 바람(m/s)`
+  document.getElementById("wxFoot").textContent = view !== "past" && live && curKind === "past" ? "지난 시간: 기상청 대구 관측소 실측 바람(1시간 간격) · 숫자는 바람(m/s)"
+    : view !== "past" && live && curKind === "obs" ? `${live.obsAt} 기상청 서구 관측소 실측 · 숫자는 바람(m/s)`
     : view !== "past" && live ? `${live.fcstBase} 발표 기상청 단기예보 · 숫자는 바람(m/s)`
     : "지난 기록: 기상청 관측소 실측 바람 · 숫자는 바람(m/s)";
 }
@@ -2088,25 +2110,27 @@ const PAST = { timeline: D.timeline, replay: REPLAY, title: document.getElementB
 const note = document.getElementById("liveNote"), schedBox = document.getElementById("schedBox");
 let live = null, view = "past", lost = false, noServer = false;  // noServer: 화면 파일만 주는 서버라 wind.json 이 아예 없다
 const liveRows = kind => (live ? live.timeline.filter(t => t.kind === kind) : []);
-const TL = { now: () => liveRows("obs"), next: () => liveRows("fcst"), live: () => [...liveRows("obs"), ...liveRows("fcst")], past: () => PAST.timeline };
+const pastRows = () => (live && live.past) || [];  // 지난 몇 시간(대구 관측소 실측). 홈 화면의 '지금+앞으로' 시간표 앞에만 붙인다
+const TL = { now: () => liveRows("obs"), next: () => liveRows("fcst"), live: () => [...pastRows(), ...liveRows("obs"), ...liveRows("fcst")], past: () => PAST.timeline };
 function renderNote() {
   const tail = live && live.stale ? " 새 자료를 못 받아 일부가 없거나 늦은 값이에요. 냄새가 느껴지면 창문을 닫아 주세요."
     : lost ? " 연결이 끊겨 마지막으로 받은 값을 보여 주고 있어요." : "";
   note.classList.toggle("all", !!tail || view === "past");  // 평소에는 한 줄, 자료가 늦거나 끊겼거나 지난 기록이면 글을 다 보여 준다
-  note.textContent = view === "live" ? `${AI ? "AI 학습 모델(악취 센서 간이 측정값으로 학습)과 " : ""}기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${tail}`
+  note.textContent = view === "live" ? `${AI ? "AI 학습 모델(악취 센서 간이 측정값으로 학습)과 " : ""}기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${NOW ? " 지난 시간 막대는 대구 관측소 실측 바람으로 계산했어요." : ""}${tail}`
     : view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
     : view === "next" ? `${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요.${tail}`
     : live ? (PAST.replay ? "지난 밤의 실제 바람으로 다시 본 기록이에요." : "시험용 가상 예보예요.")
     : noServer ? "이 주소는 화면 파일만 열어 기상청 바람을 받을 수 없어요. 지난 기록을 보여 주고 있어요(숨길 서버로 열면 기상청 바람으로 계산한 지금과 앞으로의 예측이 떠요)."
     : lost ? "기상청 바람이 연결되지 않아 지난 기록을 보여 주고 있어요." : "기상청 바람을 불러오고 있어요.";
 }
-function setView(v, idx = 0) {
+function setView(v, idx) {
   view = v; stop();
   D.timeline = TL[v]();
+  NOW = v === "live" ? pastRows().length : 0; wantCenter = true;
   REPLAY = v === "past" ? PAST.replay : false;
-  state.idx = Math.min(idx, D.timeline.length - 1);
+  state.idx = Math.min(idx ?? NOW, D.timeline.length - 1);  // 따로 정하지 않으면 지금 칸
   schedBox.hidden = v === "now";  // '지금'만 보내 온 끼워 넣은 지도는 한 장뿐이라 시간표를 접는다
-  document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람`;
+  document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람${NOW ? " · 지난 시간 → 지금 → 앞으로" : ""}`;
   renderNote(); update();
 }
 // ---------- AI 에이전트 (backend/forecast.py, backend/coach.py)
@@ -2116,7 +2140,7 @@ const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var AI = null, COACH = null;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
 function aiLevel(zid, i) {
-  if (!AI || view === "past" || !AI[zid] || !D.timeline[i]) return null;
+  if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
 }
 async function loadAgent() {
@@ -2151,7 +2175,7 @@ async function loadLive() {
     live = d; lost = false;
     if (first) setView("live");                                                  // 처음 연결되면 '지금'부터 앞으로까지
     else if (view !== "past" && !TL[view]().length) setView("past", 6);          // 보던 자료가 사라지면 지난 기록으로
-    else if (view === "live" && !timer) setView("live", Math.max(0, TL.live().findIndex(t => t.label === label)));  // 보던 칸을 지킨다(지금 칸은 새 관측값으로)
+    else if (view === "live" && !timer) { const j = TL.live().findIndex(t => t.label === label), keep = strip.scrollLeft; setView("live", j < 0 ? undefined : j); if (j >= 0) { wantCenter = false; strip.scrollLeft = keep; } }  // 보던 칸을 지킨다(지금 칸은 새 관측값으로)
     else if (view === "now") setView("now");                                     // 새 관측값으로 바꾼다
     else if (view === "next" && !timer) setView("next", Math.max(0, TL.next().findIndex(t => t.label === label)));
     else renderNote();
