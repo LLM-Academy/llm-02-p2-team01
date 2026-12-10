@@ -50,16 +50,22 @@ class ResidentsTest(unittest.TestCase):
         self.assertEqual(set(saved), {"id", "home_zone_id", "home_lat", "home_lon", "household_key"})  # 주소와 role은 저장하지 않음
         self.assertNotIn("국채보상로", str(saved))
 
-    def test_address_search_only_service_area(self):
-        found = (("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9"),
-                 ("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9"),   # 같은 주소 건물이 여럿이면 하나만
-                 ("대구광역시 중구 국채보상로 100 (동인동)", "동인동 1-1"),      # 서비스 지역 밖
-                 ("", "대구광역시 북구 노원동3가 100"))
+    def test_address_search_nationwide_with_service_flag(self):
+        found = (("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9", ""),
+                 ("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9", ""),   # 같은 주소 건물이 여럿이면 하나만
+                 ("대구광역시 중구 국채보상로 100 (동인동)", "동인동 1-1", ""),      # 서비스 지역 밖도 보여 준다
+                 ("", "", "주소 없는 장소"))                                         # 주소가 없으면 뺀다
         with patch.object(residents, "all_zones", return_value=ZONES), patch.object(residents, "search_vworld", return_value=found):
             r = TestClient(server.app).post("/api/address/search", json={"q": "국채보상로"})
-        self.assertEqual(r.json()["items"], [
-            {"address": "대구 서구 국채보상로 257", "road": "대구 서구 국채보상로 257", "parcel": "평리동 1230-9"},
-            {"address": "대구 북구 노원동3가 100", "road": "", "parcel": "대구 북구 노원동3가 100"}])
+        items = r.json()["items"]
+        self.assertEqual([(x["road"], x["in_service"]) for x in items],
+                         [("대구 서구 국채보상로 257", True), ("대구 중구 국채보상로 100", False)])
+        self.assertEqual(items[0]["address"], "대구광역시 서구 국채보상로 257 (평리동)")  # 가입할 때 그대로 보내 위치를 찾는다
+
+    def test_address_search_order(self):
+        self.assertEqual(residents.search_order("비산동 1708")[0], ("address", "parcel"))
+        self.assertEqual(residents.search_order("국채보상로 257")[0], ("address", "road"))
+        self.assertIn(("place", ""), residents.search_order("평리푸르지오"))  # 아파트 이름으로도 찾는다
 
     @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
     def test_signup(self):
