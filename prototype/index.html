@@ -1559,7 +1559,7 @@ function update() {
   buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
 
   D.zones.forEach(z => {
-    const l = zoneLevel(key, z.id), el = zoneLabel[z.id];
+    const l = aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), el = zoneLabel[z.id];
     // 동이 21곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "");
     el.title = `${z.name} · ${LEVELS[l].w}`;
@@ -1568,7 +1568,8 @@ function update() {
   });
 
   const zrow = D.zones.find(z => z.id === state.zone);
-  const zl = state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone);
+  const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
+  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone));
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
@@ -1581,8 +1582,9 @@ function update() {
   // 냄새 원인 종류(동 단위, 예측): 10% 이상만 크게 보여 준다. 이름 없이 종류만.
   const zs = (D.zoneSources || {})[key] && D.zoneSources[key][state.zone];
   const parts = zs && zl >= 2 && (!state.me || state.meZone) ? zs.map((v, i) => [v, (D.meta.groups[i] || {}).label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
-  document.getElementById("sSrc").textContent = parts.length
-    ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요: ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")} (배출 세기를 가정한 예측).` : "";
+  const ex = zAi != null && AI[state.zone].ex;  // 악취 예측 에이전트가 쓴 이유와 행동(앞으로 12시간 기준)
+  document.getElementById("sSrc").textContent = ex ? `AI 예측 설명: ${ex.reason} ${ex.action}`
+    : parts.length ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요: ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")} (배출 세기를 가정한 예측).` : "";
   // 지도 범위에 일부만 든 동(북구 가장자리)은 계산한 넓이를 알려 준다
   document.getElementById("sCover").textContent = (!state.me || state.meZone) && zrow.cover && zrow.cover < 95
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
@@ -1616,7 +1618,8 @@ function renderSchedule() {
   bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, 1fr)`;
   D.timeline.forEach((t, i) => {
     const k = tlKey(t);
-    const l = state.me ? frame(k)[cellOf(state.me.x, state.me.y)] : zoneLevel(k, state.zone);
+    const a = !state.me || state.meZone ? aiLevel(state.zone, i) : null;
+    const l = a ?? (state.me ? frame(k)[cellOf(state.me.x, state.me.y)] : zoneLevel(k, state.zone));
     lvls.push(l);
     const btn = document.createElement("button");
     btn.style.background = lvColor(Math.max(l, 1));
@@ -1638,6 +1641,20 @@ function renderSchedule() {
   const early = run.length ? ranges([...(run[0] > 0 ? [run[0] - 1] : []), ...run])[0] : null;  // 첫 짙은 때보다 1시간 일찍
   const go = D.timeline.findIndex((t, i) => i > state.idx && t.hour === 8);
   const todoTitle = document.getElementById("todoTitle");
+  const famRow = document.getElementById("famRow");
+  if (COACH && atHome && view !== "past") {  // 생활 코치 에이전트(로그인 + 우리 집): 우리 동 예보로 만든 시간표
+    const sc = COACH.schedule.slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
+    const list = f => { const xs = sc.filter(f).map(hr); return xs.length ? xs.slice(0, 6).join(", ") + (xs.length > 6 ? " …" : "") : null; };
+    todoTitle.innerHTML = `우리 집 시간표 <small>AI 생활 코치 · 예측</small>`;
+    document.getElementById("todo").innerHTML =
+      `<div><dt>지금</dt><dd>${esc(COACH.message.now)}</dd></div>`
+      + (COACH.message.tip ? `<div><dt>앞으로</dt><dd>${esc(COACH.message.tip)}</dd></div>` : "")
+      + `<div><dt>창문 닫기</dt><dd>${list(h => h.window === "창문 닫기") || "닫지 않아도 돼요"}</dd></div>`
+      + `<div><dt>환기하기 좋은 때</dt><dd>${COACH.best_vent ? hr(COACH.best_vent) + "쯤" : "짧게만 해 주세요"}</dd></div>`
+      + `<div><dt>외출할 때 마스크</dt><dd>${list(h => h.mask) || "필요 없어 보여요"}</dd></div>`;
+    famRow.hidden = true; famRow.innerHTML = "";
+    renderActs();
+  } else {
   todoTitle.innerHTML = fam ? `우리 가족 시간표 <small>AI 생활 코치 · 시안</small>` : "이렇게 하세요";
   document.getElementById("todo").innerHTML =
     `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : fam ? `${early}<small>천식이 있는 아이가 있어 1시간 일찍 닫아요</small>` : bad.join(", ")}</dd></div>`
@@ -1645,12 +1662,12 @@ function renderSchedule() {
     + (fam && go >= 0
       ? `<div><dt>${hourLabel(go)} 등원</dt><dd>${lv1[go]}단계 ${LEVELS[lv1[go]].w}<small>${lv1[go] >= 4 ? "바깥에 오래 머물지 않게 해 주세요" : "평소처럼 다녀와도 괜찮아요"}</small></dd></div>`
       : `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`);
-  const famRow = document.getElementById("famRow");
   famRow.hidden = !atHome;
   famRow.innerHTML = !atHome ? "" : fam ? `<button class="plain" data-fam="edit">가족 상황 바꾸기</button>`
     : `<input id="famIn" aria-label="가족 상황" value="6살 아이가 천식이 있고, 내일 아침 8시에 등원해요"><button data-fam="set">가족에 맞추기</button>`;
   famRow.querySelectorAll("[data-fam]").forEach(b => b.onclick = () => { ACC.family = b.dataset.fam === "set"; update(); });
   renderActs();
+  }
   // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
   let nx = "";
   if (D.timeline.length > 1) {
@@ -2014,7 +2031,7 @@ function renderNote() {
   const tail = live && live.stale ? " 새 자료를 못 받아 일부가 없거나 늦은 값이에요. 냄새가 느껴지면 창문을 닫아 주세요."
     : lost ? " 연결이 끊겨 마지막으로 받은 값을 보여 주고 있어요." : "";
   note.classList.toggle("all", !!tail || view === "past");  // 평소에는 한 줄, 자료가 늦거나 끊겼거나 지난 기록이면 글을 다 보여 준다
-  note.textContent = view === "live" ? `기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${tail}`
+  note.textContent = view === "live" ? `${AI ? "AI 학습 모델(악취 센서 간이 측정값으로 학습)과 " : ""}기상청 바람으로 계산한 예측이에요. ${TL.now().length ? `관측 ${live.obsAt} · ` : ""}예보 ${live.fcstBase} 발표 · 10분마다 새로 받아요.${tail}`
     : view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
     : view === "next" ? `${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요.${tail}`
     : live ? (PAST.replay ? "지난 밤의 실제 바람으로 다시 본 기록이에요." : "시험용 가상 예보예요.")
@@ -2029,6 +2046,37 @@ function setView(v, idx = 0) {
   schedBox.hidden = v === "now";  // '지금'만 보내 온 끼워 넣은 지도는 한 장뿐이라 시간표를 접는다
   document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람`;
   renderNote(); update();
+}
+// ---------- AI 에이전트 (backend/forecast.py, backend/coach.py)
+// 악취 예측 에이전트: 동네 단계·시간표·이유는 학습 모델 결과(/api/forecast)를 쓴다. 지금+앞으로 시간표일 때만 쓰고,
+// 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도의 격자 색은 확산 결과(공간 분포) 그대로다.
+const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
+const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+var AI = null, COACH = null;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+function aiLevel(zid, i) {
+  if (!AI || view === "past" || !AI[zid] || !D.timeline[i]) return null;
+  return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
+}
+async function loadAgent() {
+  try {
+    const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
+    if (!r.ok) return;
+    const d = await r.json();
+    AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { ex: z.explanation,
+      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])) }]));
+    renderNote(); update();
+  } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+}
+// 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
+async function loadCoach() {
+  if (!ACC.real || !sb) return;
+  try {
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return;
+    const r = await fetch("/api/coach", { method: "POST", body: "{}", signal: AbortSignal.timeout(60000),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` } });
+    if (r.ok) { COACH = await r.json(); update(); }
+  } catch { /* 코치 없이 예보 시간표 그대로 */ }
 }
 async function loadLive() {
   try {
@@ -2130,7 +2178,7 @@ async function loadAccount(keepZone) {
     const { home } = await r.json();
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     const h = toLocal(home.lat, home.lon);
-    if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
+    if (inDomain(h.x, h.y)) { setLogin(h, true, keepZone); loadCoach(); }
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
@@ -2240,6 +2288,7 @@ if (!EMBED) {
   loadAccount(startOk);
 }
 loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
+loadAgent(); setInterval(() => { loadAgent(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints();
 loadPlaces();

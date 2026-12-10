@@ -13,6 +13,7 @@ import requests
 URL = "https://api.groq.com/openai/v1/chat/completions"
 FORBIDDEN = ("무조건", "100%", "확실히", "보장", "반드시 안전")
 RULES = ("너는 대구 서구 악취 예보 서비스 '숨길'의 글쓴이다. 쉬운 한국어 '~해요'체로 짧게 쓴다. "
+         "'~하세요'로 끝내지 말고 '~해 주세요', '~하는 게 좋아요'처럼 쓴다. "
          "입력으로 받은 숫자만 쓰고 새 숫자를 만들지 않는다. 사업장 이름을 쓰지 않는다. "
          "'무조건', '100%', '확실히', '보장'을 쓰지 않는다. 예측은 '예측돼요', '보여요'처럼 쓴다. "
          "건강 안내는 창문·환기·외출·마스크까지만 하고 진단·약·치료는 말하지 않는다. "
@@ -24,8 +25,14 @@ def numbers_ok(text: str, allowed: set[str]) -> bool:
     return all(n in allowed for n in re.findall(r"\d+(?:\.\d+)?", text))
 
 
+def haeyo_ok(text: str) -> bool:
+    """'~해요'체인가: '착용하세요'·'마세요'처럼 '세요'로 끝나는 문장이 없다('~해 주세요'는 된다)."""
+    return not re.search(r"(?<!주)세요[.!]?(\s|$)", text)
+
+
 def text_ok(text: str, allowed: set[str]) -> bool:
-    return isinstance(text, str) and len(text.strip()) >= 8 and not any(w in text for w in FORBIDDEN) and numbers_ok(text, allowed)
+    return (isinstance(text, str) and len(text.strip()) >= 8 and not any(w in text for w in FORBIDDEN)
+            and numbers_ok(text, allowed) and haeyo_ok(text))
 
 
 def ask_json(task: str, data: dict, check) -> dict | None:
