@@ -229,11 +229,6 @@
   .todo dt { color: var(--sub); font-size: 17px; }
   .todo dd { margin: 0; font-size: clamp(18px, 2.4vh, 22px); font-weight: 800; letter-spacing: -.01em; }
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
-  .famrow { display: flex; gap: 8px; margin-top: 8px; }
-  .famrow[hidden] { display: none; }
-  .famrow input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 6px; padding: 9px 11px; font-size: 14px; }
-  .famrow button { border: 1px solid var(--accent); background: #fff; color: var(--accent); border-radius: 6px; padding: 0 12px; font-size: 14px; font-weight: 600; white-space: nowrap; }
-  .famrow button.plain { border: 0; margin-left: auto; }
   /* 제보·알림 */
   .acts .cnt { font-size: 14px; color: var(--sub); margin-bottom: 8px; }
   .acts .cnt b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -244,7 +239,7 @@
   .cta:hover { background: #174a65; }
   .acts .under { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-top: 6px; }
   .plain { border: 0; background: none; color: var(--sub); font: inherit; font-size: 13px; padding: 4px 0; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; white-space: nowrap; }
-  /* 로그인한 뒤에는 가족 입력칸과 제보 현황 줄이 더해져 위쪽을 조금 줄인다 */
+  /* 로그인한 뒤에는 제보 현황 줄이 더해져 위쪽을 조금 줄인다 */
   body.logged .lvbig .n { font-size: clamp(60px, 10vh, 128px); }
   body.logged .lvbig .w { font-size: clamp(24px, 3.4vh, 36px); }
   body.logged .status .act { margin-top: clamp(6px, 1.4vh, 16px); }
@@ -371,7 +366,6 @@
     <div class="psec">
       <p class="ph" id="todoTitle">이렇게 하세요</p>
       <dl class="todo" id="todo"></dl>
-      <div class="famrow" id="famRow" hidden></div>
     </div>
 
     <div class="psec last acts">
@@ -1408,7 +1402,7 @@ new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textC
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
 // 로그인한 주민(screens/login.html)은 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다.
 // 시안 보기 "로그인 후"는 가상 집을 쓴다. 로그인하면 이 기기에 저장한 우리 집 대신 계정의 우리 집을 보여 준다.
-const ACC = { logged: false, real: false, home: null, family: false, alert: false };
+const ACC = { logged: false, real: false, home: null, alert: false };
 const MOCK_HOME = { x: 1942, y: 620 };  // 시연용 가상 집(비산동 가운데, 실제 주소 아님)
 const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다(주민 화면 resident.js와 같은 이름)
 function readHome() {
@@ -1642,14 +1636,8 @@ function renderSchedule() {
   const bad = ranges(lvls.map((l, i) => l >= 4 ? i : -1).filter(i => i >= 0));
   const good = ranges(lvls.map((l, i) => l <= 1 ? i : -1).filter(i => i >= 0));
   const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1));
-  // 로그인하고 우리 집을 보고 있으면 가족 상황에 맞춘 시간표(시안: AI 생활 코치 자리, 수치는 위 예보 그대로)
-  const atHome = ACC.logged && state.meHow === "home", fam = atHome && ACC.family;
-  const badI = lvls.map((l, i) => l >= 4 ? i : -1).filter(i => i >= 0), run = badI.slice(0, 1);
-  for (let k = 1; k < badI.length && badI[k] === badI[k - 1] + 1; k++) run.push(badI[k]);
-  const early = run.length ? ranges([...(run[0] > 0 ? [run[0] - 1] : []), ...run])[0] : null;  // 첫 짙은 때보다 1시간 일찍
-  const go = D.timeline.findIndex((t, i) => i > state.idx && t.hour === 8);
+  const atHome = ACC.logged && state.meHow === "home";
   const todoTitle = document.getElementById("todoTitle");
-  const famRow = document.getElementById("famRow");
   if (COACH && atHome && view !== "past") {  // 생활 코치 에이전트(로그인 + 우리 집): 우리 동 예보로 만든 시간표
     const sc = COACH.schedule.slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
     const list = f => { const xs = sc.filter(f).map(hr); return xs.length ? xs.slice(0, 6).join(", ") + (xs.length > 6 ? " …" : "") : null; };
@@ -1660,20 +1648,13 @@ function renderSchedule() {
       + `<div><dt>창문 닫기</dt><dd>${list(h => h.window === "창문 닫기") || "닫지 않아도 돼요"}</dd></div>`
       + `<div><dt>환기하기 좋은 때</dt><dd>${COACH.best_vent ? hr(COACH.best_vent) + "쯤" : "짧게만 해 주세요"}</dd></div>`
       + `<div><dt>외출할 때 마스크</dt><dd>${list(h => h.mask) || "필요 없어 보여요"}</dd></div>`;
-    famRow.hidden = true; famRow.innerHTML = "";
     renderActs();
   } else {
-  todoTitle.innerHTML = fam ? `우리 가족 시간표 <small>AI 생활 코치 · 시안</small>` : "이렇게 하세요";
+  todoTitle.innerHTML = "이렇게 하세요";
   document.getElementById("todo").innerHTML =
-    `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : fam ? `${early}<small>천식이 있는 아이가 있어 1시간 일찍 닫아요</small>` : bad.join(", ")}</dd></div>`
+    `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : bad.join(", ")}</dd></div>`
     + `<div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).join(", ") : "짧게만 해 주세요"}</dd></div>`
-    + (fam && go >= 0
-      ? `<div><dt>${hourLabel(go)} 등원</dt><dd>${lv1[go]}단계 ${LEVELS[lv1[go]].w}<small>${lv1[go] >= 4 ? "바깥에 오래 머물지 않게 해 주세요" : "평소처럼 다녀와도 괜찮아요"}</small></dd></div>`
-      : `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`);
-  famRow.hidden = !atHome;
-  famRow.innerHTML = !atHome ? "" : fam ? `<button class="plain" data-fam="edit">가족 상황 바꾸기</button>`
-    : `<input id="famIn" aria-label="가족 상황" value="6살 아이가 천식이 있고, 내일 아침 8시에 등원해요"><button data-fam="set">가족에 맞추기</button>`;
-  famRow.querySelectorAll("[data-fam]").forEach(b => b.onclick = () => { ACC.family = b.dataset.fam === "set"; update(); });
+    + `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`;
   renderActs();
   }
   // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
@@ -2180,7 +2161,7 @@ function renderAcct() {
 // 로그인 상태 바꾸기. home: 우리 집 지도 좌표(null 이면 로그아웃), keepZone: 다른 화면에서 ?dong= 으로 고른 동을 그대로 둘지
 function setLogin(home, real = false, keepZone = false) {
   const wasHome = state.meHow === "home";
-  Object.assign(ACC, { logged: !!home, real: !!home && real, home, family: false, alert: false });
+  Object.assign(ACC, { logged: !!home, real: !!home && real, home, alert: false });
   renderAcct();
   const hz = home && zoneAt(home.x, home.y);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
