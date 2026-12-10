@@ -110,14 +110,14 @@ function render() {
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
   // 지도 위 안내 (3D 지도가 있는 화면만)
   if ($("note")) {
   $("note").innerHTML = `<div class="scale">거의 없음<span class="ramp">${[1,2,3,4,5].map(v => `<i style="background:${F[v]}"></i>`).join("")}</span>매우 짙음</div>
-    <div style="margin-top:4px">${S.live ? "기상청 예보 바람으로 계산한 예측이에요." : `시험판: ${D.meta.timelineTitle} 실측 바람으로 다시 보기`}</div>`;
+    <div style="margin-top:4px">${S.live ? "기상청 예보 바람으로 계산한 예측이에요." : `${D.meta.timelineTitle} 실측 바람으로 다시 보기`}</div>`;
   let gh = document.querySelector(".gohome");
   if (S.logged && !gh) { gh = document.createElement("button"); gh.className = "overlay gohome"; gh.dataset.act = "home"; gh.textContent = "우리 집으로 돌아가기"; document.querySelector(".mapwrap").appendChild(gh); }
   if (!S.logged && gh) gh.remove();
@@ -125,7 +125,7 @@ function render() {
 
   const v = S.view;
   document.body.dataset.view = v;
-  $("ptabs").querySelectorAll("a").forEach(a => { a.href = pageHref(a.dataset.view); a.setAttribute("aria-current", a.dataset.view === v ? "page" : "false"); });
+  $("ptabs").querySelectorAll("a").forEach(a => { a.href = pageHref(a.dataset.view); a.setAttribute("aria-current", a.dataset.view === (v === "detail" ? "compare" : v) ? "page" : "false"); });  // 동네 상세는 동네별 비교 아래 화면이다
   if (v === "compare") renderCompare();
   if (v === "detail") renderDetail();
   if (v === "history") renderHistory();
@@ -194,7 +194,7 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button>
   <button class="sub-btn" data-act="now">현재 시각</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 내 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
@@ -427,7 +427,7 @@ function closeReport() {
 // 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
 function renderNeedLogin() {
   $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>악취 제보하기</h2></div>
-    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요."}</p>
+    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요."}</p>
     ${S.checking ? "" : `<div class="btnrow" style="margin-top:18px"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">3D 지도로 가기</button></div>`}</div>`;
 }
 const segBtns = (list, cur, name, cls = "") => list.map(([v, t, s], i) =>
@@ -562,7 +562,7 @@ addEventListener("message", e => {
 });
 // 지도에 찍은 곳: 예보하는 동 안인지 보고, 동과 주소를 채운다
 function pickLocal(x, y) {
-  if (!R || S.mode !== "rp") return S.logged ? null : modal("악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.");
+  if (!R || S.mode !== "rp") return S.logged ? null : modal("악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요.");
   const z = zoneAt(x, y);
   K.seq++;
   if (!z) { Object.assign(R, { where: "map", err: "그곳은 예보하는 동(서구·북구 하단) 밖이에요. 동 안을 찍어 주세요.", out: true, addr: "" }); return renderReport(); }
@@ -661,14 +661,14 @@ function renderDone() {
     : `<div class="fcrow"><span>${zn} 지금 예보</span>${lvBadge(lvNow)}</div>`;
   el.innerHTML = `
     <div class="dcard">
-      <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent} · ${zn}</span></div>
-      ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b><a href="/screens/myreports.html">내 제보 내역에서 계속 보기 →</a></div>
-        ${mySteps(x.rec)}<p class="muted pgnote">제보는 숨길이 받아요. 단계가 바뀌면 내 제보 내역에 시각이 남아요.</p></div>` : ""}
+      <div class="dn-head"><div class="dn-title"><img class="dn-char" src="/brand/character.png" alt=""><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2></div><span class="muted dn-at">접수 시각 ${x.sent} · ${zn}</span></div>
+      ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b><a href="/screens/myreports.html">제보 내역에서 계속 보기 →</a></div>
+        ${mySteps(x.rec)}<p class="muted pgnote">제보는 숨길이 받아요. 단계가 바뀌면 제보 내역에 시각이 남아요.</p></div>` : ""}
       <div class="tiles">
         <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
         <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10</b></div>
         <div class="tile"><small>발생 시각 · 장소</small><b>${r.time}${x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`} · ${PLACES.find(p => p[0] === r.place)[1]}</b></div>
-        <div class="tile"><small>저장 상태</small><b>숨길에 접수됨 · 내 제보 내역에 저장됨</b></div>
+        <div class="tile"><small>저장 상태</small><b>숨길에 접수됨 · 제보 내역에 저장됨</b></div>
         ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나와 숨길 관리자만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
       </div>
       <p class="muted dn-note">위치는 동까지만 저장해요. 숨길이 대신 신고하지 않아요.</p>
@@ -683,7 +683,7 @@ function renderDone() {
     <div class="dn-act">
       <button class="cta" data-r="back">${zn} 예보 보기</button>
       <button class="sub-btn" data-r="again">다른 냄새 또 제보하기</button>
-      <button class="sub-btn" data-r="mine">내 제보 내역</button>
+      <button class="sub-btn" data-r="mine">제보 내역</button>
     </div>`;
   el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
   el.querySelector("[data-r=mine]").onclick = () => { location.href = "/screens/myreports.html"; };
@@ -712,7 +712,7 @@ function act(a, t) {
     toast(on ? `${zoneName(S.zone)} 알림을 껐어요` : `${zoneName(S.zone)} 알림을 켰어요`); render();
   }
   else if (a === "reportHere") {
-    if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.");
+    if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요.");
     gotoView("report");
   }
   else if (a === "alerts") S.logged ? location.href = "/screens/alerts.html" : modal("로그인하면 우리 집 주변에 냄새가 짙어지기 전에 알려 드려요.");
@@ -745,7 +745,8 @@ async function loadAccount() {
     if (!data.session) return;
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!r.ok) return;
-    const { home } = await r.json();
+    const me = await r.json(), { home } = me;
+    if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     const g = D.meta.geo, dl = home.lon - g.lon0, dp = home.lat - g.lat0;  // 위경도 → 지도 좌표(m), index.html 의 toLocal 과 같은 식
     HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: `${home.gu} ${home.zone_name}` };
@@ -753,7 +754,7 @@ async function loadAccount() {
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { S.noConsent = data.session.user.id; return; }
     S.token = data.session.access_token;
     setLogged(true, START_ZONE);
-    // 내 제보: 새 소식 점과 내 제보 내역·신고 자료 화면이 쓴다
+    // 내 제보: 새 소식 점과 제보 내역·신고 자료 화면이 쓴다
     SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; render(); });
     setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
