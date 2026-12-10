@@ -98,6 +98,9 @@
 
   .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .pane[hidden] { display: none; }
+  /* 구청 담당자만 쓰는 길이라 왼쪽 칸 맨 아래에 작게 둔다 */
+  .officer { flex: none; align-self: flex-end; margin-top: 10px; font-size: 12px; color: var(--faint); text-decoration: none; }
+  .officer:hover { color: var(--sub); text-decoration: underline; }
 
   /* 머리줄 페이지 탭: 예보 / 동네별 비교 / 동네 상세 */
   .ptabs { display: flex; align-self: stretch; gap: 26px; margin-left: 10px; }
@@ -405,6 +408,7 @@
     <div class="sec" id="todoSec"></div>
     <div class="sec last" id="actSec"></div>
    </div>
+   <a class="officer" href="admin-login.html">구청 담당자 로그인</a>
   </section>
 
   <aside class="right">
