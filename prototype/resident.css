@@ -429,9 +429,6 @@ body[data-view="report"] .body { grid-template-columns: minmax(340px, 1fr) minma
 .modal h3 { margin: 0 0 6px; font-size: 19px; }
 
 /* 시안 조작 (서비스 화면 아님) */
-.mock { position: fixed; left: 50%; top: 16px; transform: translateX(-50%); z-index: 50; background: #1b232b; color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
-.mock button { border: 0; border-radius: 6px; padding: 5px 10px; font-size: 12px; background: #323c46; color: #fff; }
-.mock button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; }
 
 /* 낮은 화면에서도 스크롤 없이 */
 @media (max-height: 820px) {
@@ -561,7 +558,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 /* PDF로 저장(인쇄): 신고 자료 종이만 남긴다 */
 @media print {
   html, body { height: auto; overflow: visible; background: #fff; }
-  .top, .mock, .toast, .modal, .myback, .doctail, .docact { display: none !important; }
+  .top, .toast, .modal, .myback, .doctail, .docact { display: none !important; }
   .body { display: block; height: auto; }
   body[data-view="doc"] .left { padding: 0; background: #fff; overflow: visible; }
   .docpaper { border: 0; padding: 0; }
@@ -580,8 +577,11 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myx:hover { background: var(--paper); color: var(--ink); }
 .mybox .tile b { display: block; }
 .mybox .tile .lvbadge { margin-top: 2px; }
-.myreflect { margin-top: 12px; border-radius: 8px; padding: 11px 14px; background: var(--paper); border: 1px solid var(--rule); display: flex; flex-direction: column; gap: 2px; font-size: 14px; }
+.myreflect { margin-top: 12px; border-radius: 8px; padding: 11px 14px; background: var(--paper); border: 1px solid var(--rule); display: flex; align-items: center; gap: 12px; font-size: 14px; }
+.myreflect > div { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .myreflect b { font-size: 15px; }
+.myreflect a { margin-left: auto; flex: none; border-radius: 8px; padding: 8px 14px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; }
+.myreflect a:hover { filter: brightness(1.08); }
 .myreflect span { color: var(--sub); }
 .myreflect.met { background: var(--accent-soft); border-color: #c9dbe3; }
 .myreflect.met b { color: var(--accent); }

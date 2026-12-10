@@ -217,7 +217,7 @@ def score_live(db, now: datetime, ref: dict) -> list[dict]:
 
 @router.get("/cron/verify")
 def cron_verify(authorization: str | None = Header(None)):
-    """1시간마다(GitHub Actions). 예보 새로 만들기 → 센서 받기 → 지난 예보 칸 채점 → 지난 7일로 검증 에이전트 실행."""
+    """1시간마다(GitHub Actions). 예보 새로 만들기 → 센서 받기 → 지난 예보 칸 채점 → 지난 7일로 검증 에이전트 실행 → 주민 알림."""
     secret = os.getenv("CRON_SECRET")
     if not secret or authorization != f"Bearer {secret}":
         raise HTTPException(401, "예약 실행만 부를 수 있어요.")
@@ -236,7 +236,12 @@ def cron_verify(authorization: str | None = Header(None)):
     rows = [{**c, "target_at": datetime.fromisoformat(c["target_at"]).astimezone(wind.KST)} for c in checks]
     result = run(rows, "live", start, now)
     db.table("verification_runs").insert(result).execute()
-    return {"sensor_rows": got, "new_checks": len(new), "grade": result["meta"]["rule_grade"]}
+    try:  # 새 예보로 주민 알림을 보낸다(backend/alerts.py). 알림이 실패해도 검증 결과는 남긴다
+        from backend.alerts import send_due
+        sent = send_due(now)
+    except Exception as e:
+        sent = {"error": type(e).__name__}
+    return {"sensor_rows": got, "new_checks": len(new), "grade": result["meta"]["rule_grade"], "alerts": sent}
 
 
 @router.get("/verification")

@@ -3,15 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
 <title>숨길 · 관리자 · 주민 제보</title>
 <link rel="stylesheet" href="/admin.css">
 <!--
-  숨길 관리자 화면(시안) · 주민 제보. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
-  - 제보는 구청이 아니라 여기로 온다. 3명 이상 모인 묶음은 코드가 바로 지도에 반영하고,
-    내용이 이상한 묶음은 보류로 와서 관리자가 반영하거나 반영하지 않는다(progress.js, 가상). 반영된 묶음만 구청 리포트에 들어간다.
-  - 보류를 판단할 때 보는 자료: 그때 바람, 그 바람일 때 가까운 동의 예측 단계(data.js 계산값), 같은 때 다른 동 제보.
-  공통 모양은 /admin.css, 위쪽 메뉴와 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
-  shortcut: 관리자 로그인이 아직 없어서 내 컴퓨터(localhost)에서만 열린다.
+  숨길 관리자 화면 · 주민 제보. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
+  - 제보는 구청이 아니라 여기로 온다. 목록은 GET /api/admin/reports, 처리는 POST /api/admin/reports/handle (backend/odor_reports.py).
+  - 같은 동에서 30분 안에 서로 다른 3명이 모이면 서버가 바로 예보에 반영한다. AI가 보류하거나 걸러 낸 제보는 관리자가 반영, 반영 안 함, 되살리기로 처리한다.
+  - 처리 단계: ① 접수 → ② AI 확인(근거와 이유) → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영(접수 때 단계 → 지금 단계).
+  - 제보한 사람의 계정·주소·좌표는 서버가 주지 않고 화면에도 넣지 않는다. 제보 내용은 이 화면에만 보이고 구청 화면에는 넣지 않는다.
+  공통 모양은 /admin.css, 관리자 확인·위쪽 메뉴·제보 API는 /admin.js 에 있다.
+  shortcut: 내 컴퓨터에서 시험용으로 들어오면 서버 대신 브라우저의 가상 제보 묶음(progress.js)을 같은 모양으로 보여 준다("가상" 표시).
 -->
 </head>
 <body>
@@ -24,16 +26,18 @@
 </header>
 <nav class="bar" aria-label="화면 고르기"><div class="seg" id="nav"></div></nav>
 
-<div id="lock"><p class="empty">관리자 로그인이 아직 준비되지 않았어요. 지금은 내 컴퓨터에서 서버를 켰을 때만 열려요.</p></div>
+<div id="lock"><p class="empty">관리자 계정을 확인하고 있어요.</p></div>
 
 <main>
   <p class="alert" id="alert" role="status" hidden></p>
-  <div><h1>주민 제보</h1><span class="sub">3명 이상 모이면 바로 지도에 반영돼요. 내용이 이상한 묶음만 보류로 와서 여기서 정해요.</span></div>
+  <div><h1>주민 제보</h1><span class="sub">같은 동에서 30분 안에 서로 다른 <span id="need">3</span>명이 모이면 바로 예보에 반영돼요. AI가 보류하거나 걸러 낸 제보는 여기서 정해요.</span></div>
   <div class="kpis" id="kpis"></div>
   <section class="card">
-    <div class="cardhead"><h2>제보 묶음</h2><span class="tag virt">가상</span>
-      <span class="sub">같은 동 · 30분 안 · 같은 냄새가 한 묶음이에요.</span>
-      <span class="r"><div class="seg" id="rf"></div></span></div>
+    <div class="cardhead"><h2>제보</h2>
+      <span class="sub" id="listNote"></span>
+      <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option></select>
+        <button class="btn ghost small" id="reload">새로 고침</button></span></div>
+    <div class="seg" id="rf" style="margin-bottom:10px"></div>
     <div class="two"><div id="rlist"></div><div class="side" id="rside"></div></div>
   </section>
 </main>
@@ -42,77 +46,114 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const R = { f: "hold", key: null, ask: false };   // 고른 분류, 고른 묶음, 반영하지 않는 이유를 고르는 중인지
-const DIRW = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
-const dirName = d => DIRW[Math.round(d / 45) % 8], flowTo = d => DIRW[(Math.round(d / 45) + 4) % 8];
-const stTag = st => `<span class="tag ${st.state === "on" ? "on" : st.state === "hold" ? "hold" : ""}">${PG.label(st)}</span>` + (st.step === 3 ? ` <span class="tag rep" title="구청 리포트에 들어갔어요">리포트</span>` : "");
-const mid = z => z.labelAt || z.poly[0];
-// 그 바람일 때 모델이 계산해 둔 동별 단계(data.js). 바람 세기는 가장 가까운 계산 칸으로, 낮은 7~18시
-function modelKey(b) {
-  if (b.dir == null) return null;
-  const sp = [1, 2.5, 5].reduce((a, v) => Math.abs(v - b.ws) < Math.abs(a - b.ws) ? v : a, 1), h = new Date(b.at + 9 * 3600e3).getUTCHours();
-  const k = `d${Math.round(b.dir / 45) % 8 * 45}_s${sp.toFixed(1)}_${h >= 7 && h < 19 ? "day" : "night"}_b1_t1`;
-  return D.zoneLevels[k] ? k : null;
+const R = { f: "open", id: null, sel: new Set(), busy: false, msg: "", ok: false, level: "", note: "" };  // 고른 분류, 보고 있는 제보, 체크한 제보, 처리 중, 안내, 반영 단계, 메모
+const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "반영 안 함" };
+const STCLS = { held: "hold", filtered: "filt", applied: "on" };
+const VERDICT = { ok: ["믿을 만함", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
+const STRENGTH = ["", "약함", "보통", "강함"];
+const KST = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const when = t => { if (!t) return "-"; const p = Object.fromEntries(KST.formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${+p.month}/${+p.day} ${p.hour}:${p.minute}`; };  // 한국 시간
+const smell = r => SMELL[r.smell] || r.smell;
+const zoneOf = r => (r.zones && r.zones.name) || zname(r.zone_id);
+const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status] || esc(r.status)}</span>`;
+const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
+const lv = n => (n ? `${n}단계` : "-");
+
+// 지금 예보 단계(⑤ 예보 반영에서 접수 때 단계와 견준다). /api/forecast 는 누구나 보는 동 단위 예측이다
+let NOWLV = null;
+async function loadNow() {
+  try {
+    const d = await (await fetch("/api/forecast", { signal: AbortSignal.timeout(60000) })).json(), now = Date.now();
+    NOWLV = Object.fromEntries(d.zones.map(z => { const past = z.hours.filter(h => new Date(h.target_at) <= now); return [z.zone_id, (past.at(-1) || z.hours[0] || {}).risk]; }));
+    render();
+  } catch { /* 지금 단계 없이 접수 때 단계만 보여 준다 */ }
 }
-// 보류를 판단할 때 볼 자료 세 줄: 바람, 가까운 동 예측, 같은 때 다른 동 제보
-function facts(b, all) {
-  const z = D.zones.find(q => q.id === b.zone), k = modelKey(b), rows = [];
-  rows.push(["그때 바람", b.dir == null ? "기록이 없어요" : `${dirName(b.dir)}풍 ${b.ws}m/s <small>· 냄새가 ${flowTo(b.dir)}쪽으로 흘러요</small>`]);
-  if (z && k) {
-    const [x, y] = mid(z), near = D.zones.filter(q => q.id !== z.id).map(q => { const [a, c] = mid(q); return { q, d: Math.hypot(a - x, c - y) }; }).sort((a, c) => a.d - c.d).slice(0, 3);
-    rows.push(["가까운 동 예측", near.map(n => `${n.q.name} ${Math.max(1, D.zoneLevels[k][n.q.id] ?? 1)}단계`).join(" · ") + ` <small>· 그 바람일 때 계산값</small>`]);
-  }
-  const same = all.filter(o => o.key !== b.key && o.zone !== b.zone && Math.abs(o.at - b.at) <= 3600e3);
-  rows.push(["같은 때 다른 동", same.length ? same.map(o => `${zname(o.zone)} ${o.people}명`).join(" · ") + " <small>· 앞뒤 1시간</small>" : "앞뒤 1시간 안에 다른 동 제보는 없었어요"]);
-  return `<ul class="facts">${rows.map(([h, v]) => `<li><small>${h}</small><span>${v}</span></li>`).join("")}</ul>`;
+
+function factsHtml(f) {
+  if (!f) return "";
+  const rows = [];
+  if (f.sensor) rows.push(["악취 센서", esc(f.sensor)]);
+  if (f.wind) rows.push(["그때 바람", esc(f.wind)]);
+  if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · ") + " <small>· 종류별 비율</small>"]);
+  if (f.forecast_level_now != null) rows.push(["그때 예보", `${esc(f.forecast_level_now)}단계 <small>· 예측</small>`]);
+  if (f.data_support) rows.push(["자료와 맞는지", esc(f.data_support)]);
+  return rows.length ? `<ul class="facts">${rows.map(([h, v]) => `<li><small>${h}</small><span>${v}</span></li>`).join("")}</ul>` : "";
+}
+function stepsHtml(r) {
+  const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", byAdmin = r.handled_by === "admin", applied = r.status === "applied";
+  const now = NOWLV && NOWLV[r.zone_id];
+  const S = [
+    ["접수", true, when(r.created_at), `냄새가 난 시각 ${when(r.occurred_at)}`],
+    ["AI 확인", ai, "", ai ? factsHtml(r.ai_facts) + (r.ai_reason ? `<p>${esc(r.ai_reason)}</p>` : "") : `<p>AI가 확인한 기록이 없어요.</p>`],
+    ["판정", judged, "", `<p>${stTag(r)}${r.ai_verdict ? ` <small class="sub">AI 판단</small> ${vTag(r)}` : ""}</p>`],
+    ["관리자 처리", byAdmin, byAdmin ? when(r.handled_at) : "", byAdmin ? `<p>관리자가 처리했어요.${r.handle_note ? ` 메모: ${esc(r.handle_note)}` : ""}</p>`
+      : r.handled_by === "auto" ? `<p>기준을 채워 자동으로 처리됐어요(${when(r.handled_at)}). 관리자가 할 일은 없어요.</p>`
+      : `<p>${OPEN.includes(r.status) ? "아직 처리하지 않았어요." : "-"}${r.handle_note ? ` ${esc(r.handle_note)}` : ""}</p>`],
+    ["예보 반영", applied, "", applied ? `<p>접수 때 ${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <small class="sub">· 예측 · 반영하면 2시간 동안 올려요</small></p>`
+      : `<p>예보에 반영되지 않았어요. 접수 때 예보는 ${lv(r.forecast_risk)}(예측)였어요.</p>`],
+  ];
+  return `<ol class="steps5">${S.map(([n, done, t, body], i) => `<li class="${done ? "done" : ""}"><i>${i + 1}</i><div><b>${n}${t ? `<time>${t}</time>` : ""}</b>${body.startsWith("<") ? body : `<p>${body}</p>`}</div></li>`).join("")}</ol>`;
 }
 window.render = function () {
-  const all = PG.bundles().map(b => ({ ...b, st: PG.get(b), days: Math.floor((Date.now() - b.at) / DAY) }));
-  const grp = { hold: x => x.st.state === "hold", on: x => x.st.state === "on", off: x => x.st.state === "off", few: x => ["wait", "few"].includes(x.st.state), all: () => true };
-  const hold = all.filter(grp.hold), late = hold.filter(x => x.days >= 1), on = all.filter(grp.on);
-  $("kpis").innerHTML = kpi("보류한 제보", hold.length + "묶음", hold.length ? "확인하고 반영할지 정해 주세요" : "모두 처리했어요", "가상") +
-    kpi("하루 넘게 기다린 보류", late.length + "묶음", late.length ? `가장 오래된 것은 ${Math.max(...late.map(x => x.days))}일 지났어요` : "하루를 넘긴 것은 없어요", "가상") +
-    kpi("지도에 반영된 제보", on.length + "묶음", `다음 리포트에 들어갈 묶음 ${on.filter(x => x.st.step === 2).length}`, "가상") +
-    kpi("3명이 안 모인 제보", all.filter(grp.few).length + "묶음", "지도에는 반영하지 않고 기록만 해요", "가상");
-  $("rf").innerHTML = [["hold", "보류"], ["on", "지도에 반영"], ["off", "반영 안 함"], ["few", "3명 미만"], ["all", "전체"]]
-    .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${all.filter(grp[k]).length}</button>`).join("");
-  // 보류는 오래 기다린 것부터, 나머지는 새것부터
-  const list = all.filter(grp[R.f]).sort((a, b) => R.f === "hold" ? a.at - b.at : b.at - a.at), cur = list.find(x => x.key === R.key) || list[0];
-  R.key = cur ? cur.key : null;
-  const lateTag = x => x.st.state === "hold" && x.days >= 1 ? ` <span class="tag late">${x.days}일 지남</span>` : "";
-  $("rlist").innerHTML = list.length ? `<table><thead><tr><th>동 · 냄새</th><th>제보</th><th>그때 예측</th><th>상태</th></tr></thead><tbody>${list.map(x =>
-    `<tr class="pick ${x.key === R.key ? "sel" : ""}" data-rk="${esc(x.key)}"><td>${zname(x.zone)}<small>${esc(x.kind)}</small></td>
-     <td>주민 ${x.people}명<small>${PG.stamp(x.at)}${x.fresh ? " · 새 제보" : ""}</small></td><td>${x.lv ? x.lv + "단계" : "-"}</td><td>${stTag(x.st)}${lateTag(x)}</td></tr>`).join("")}</tbody></table>`
-    : `<p class="empty">${R.f === "hold" ? "보류한 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보 묶음이 없어요."}</p>`;
-  if (!cur) { $("rside").innerHTML = `<p class="sub" style="margin:0">왼쪽에서 제보 묶음을 고르면 여기서 처리해요.</p>`; return; }
-  const st = cur.st, s = st.state, sent = st.step === 3;
-  const acts = sent ? `<p class="note">이미 구청 리포트에 들어가서 바꿀 수 없어요.</p>`
-    : R.ask ? `<h4>반영하지 않는 이유 <span class="sub">· 주민에게 보여요</span></h4><div class="chips">${PG.NOTES.map(t => `<button data-rno="${esc(t)}">${t}</button>`).join("")}</div>
-        <div class="acts"><button class="btn ghost small" data-rcancel="1">취소</button></div>`
-    : s === "hold" ? `<div class="acts"><button class="btn" data-ron="1">지도에 반영</button><button class="btn ghost" data-rask="1">반영하지 않기</button></div>`
-    : s === "on" ? `<div class="acts"><button class="btn ghost" data-rhold="1">보류로 돌리기</button></div><p class="note">돌리면 지도와 구청 리포트에서 빠져요.</p>`
-    : s === "off" ? `<div class="acts"><button class="btn" data-ron="1">지도에 반영</button><button class="btn ghost" data-rhold="1">보류로 돌리기</button></div>`
-    : `<p class="note">${PG.MIN}명이 모이지 않아 지도에 반영하지 않는 묶음이에요. 따로 할 일은 없어요.</p>`;
-  $("rside").innerHTML = `<h3>${zname(cur.zone)} · ${esc(cur.kind)}${lateTag(cur)}</h3>
-    <span class="sub">${PG.stamp(cur.at)}부터 30분 · 주민 ${cur.people}명 · 그때 예측 ${cur.lv ? cur.lv + "단계" : "-"} · 위치는 동까지만</span>
-    ${st.why && s !== "on" ? `<p class="why"><b>보류한 까닭</b> · ${esc(st.why)}</p>` : st.manual ? `<p class="why">관리자가 보류로 돌렸어요.</p>` : ""}
-    ${s === "hold" || s === "off" ? facts(cur, all) : ""}
-    <ol class="steps">${PG.STEPS.map((n, i) => `<li class="${i <= st.step ? "done" : ""}"><i></i>${n}${i <= st.step ? `<time>${PG.stamp(st.times[i])}${i && st.auto ? " 자동" : ""}</time>` : ""}</li>`).join("")}</ol>
-    ${s === "on" ? `<p class="repline ${sent ? "in" : ""}">${sent ? `<b>구청 리포트에 들어감</b> · ${PG.stamp(st.times[3])}` : "아직 구청 리포트에 안 들어갔어요. 구청이 리포트를 쓰면 들어가요."}</p>` : ""}
-    ${st.memo ? `<p class="note">주민에게 보이는 말: ${esc(st.memo)}</p>` : ""}${acts}
-    <p class="note">주민의 내 제보 내역에는 "${PG.label(st)}"로 보여요.${s === "on" ? " 리포트에 들어갔는지는 주민에게 보이지 않아요." : ""}</p>`;
+  const all = REPS.rows, grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
+    applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", all: () => true };
+  const n = k => all.filter(grp[k]).length, late = holds().filter(x => x.days >= 1), ap = all.filter(grp.applied), tag = "";
+  $("need").textContent = REPS.need; $("days").value = REPS.days;
+  $("listNote").textContent = REPS.err || "위치는 동까지만 있어요. 제보한 사람의 계정과 주소는 보이지 않아요.";
+  $("kpis").innerHTML = kpi("처리할 제보", n("open") + "건", n("open") ? "대기 · 보류 · AI가 걸러 낸 제보" : "모두 처리했어요", tag) +
+    kpi("보류", n("held") + "건", late.length ? `${late.length}건이 하루를 넘겼어요` : "하루를 넘긴 것은 없어요", tag) +
+    kpi("AI가 걸러 낸 제보", n("filtered") + "건", "사람 수에 넣지 않았어요. 되살릴 수 있어요", tag) +
+    kpi("예보에 반영된 제보", ap.length + "건", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`, tag);
+  $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "반영 안 함"], ["all", "전체"]]
+    .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${n(k)}</button>`).join("");
+  const list = all.filter(grp[R.f]), cur = list.find(x => String(x.id) === String(R.id)) || list[0];
+  R.id = cur ? cur.id : null;
+  R.sel = new Set([...R.sel].filter(id => list.some(x => String(x.id) === id && OPEN.includes(x.status))));
+  $("rlist").innerHTML = list.length ? `<table><thead><tr><th class="ck"></th><th>동 · 냄새</th><th>세기</th><th>접수</th><th>그때 예보 <small>예측</small></th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x =>
+    `<tr class="pick ${String(x.id) === String(R.id) ? "sel" : ""}" data-rk="${esc(x.id)}"><td class="ck">${OPEN.includes(x.status) ? `<input type="checkbox" data-ck="${esc(x.id)}" aria-label="함께 처리하려고 고르기" ${R.sel.has(String(x.id)) ? "checked" : ""}>` : ""}</td>
+     <td>${esc(zoneOf(x))}<small>${esc(smell(x))}</small></td><td>${x.strength ? STRENGTH[x.strength] : x.people ? `주민 ${x.people}명` : "-"}</td>
+     <td>${when(x.created_at)}</td><td>${lv(x.forecast_risk)}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="empty">${REPS.err ? esc(REPS.err) : R.f === "open" ? "처리할 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보가 없어요."}</p>`;
+  if (!cur) { $("rside").innerHTML = `<p class="sub" style="margin:0">왼쪽에서 제보를 고르면 여기서 내용을 보고 처리해요.</p>`; return; }
+  const d = cur.report_details || {}, open = OPEN.includes(cur.status), ids = R.sel.size ? [...R.sel] : [String(cur.id)], many = R.sel.size > 1 || (R.sel.size === 1 && !R.sel.has(String(cur.id)));
+  const kv = [["세기", cur.strength ? `${STRENGTH[cur.strength]} (${cur.strength}/3)` : ""], ["불쾌한 정도", d.score ? `${d.score}/10` : ""], ["장소", d.place === "out" ? "실외" : d.place === "in" ? "실내" : ""],
+    ["직접 적은 냄새", d.other_smell], ["메모", d.memo], ["사람 수", cur.people ? `서로 다른 주민 ${cur.people}명 (묶음)` : ""]].filter(([, v]) => v);
+  $("rside").innerHTML = `<h3>${esc(zoneOf(cur))} · ${esc(smell(cur))}</h3>
+    <span class="sub">접수 ${when(cur.created_at)} · 위치는 동까지만</span>
+    ${kv.length ? `<dl class="kv">${kv.map(([h, v]) => `<dt>${h}</dt><dd>${esc(v)}</dd>`).join("")}</dl>` : ""}
+    ${stepsHtml(cur)}
+    ${open ? `<div class="acts2"><b>${many || R.sel.size ? `고른 ${ids.length}건 처리` : "이 제보 처리"}</b>
+      <label>반영할 단계 <select id="level">${[["", "제보 세기에 맞춰 정하기"], ...[1, 2, 3, 4, 5].map(l => [String(l), `${l}단계`])].map(([v, w]) => `<option value="${v}" ${R.level === v ? "selected" : ""}>${w}</option>`).join("")}</select></label>
+      <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="처리한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
+      <div class="acts"><button class="btn" data-do="apply" ${R.busy ? "disabled" : ""}>예보에 반영</button><button class="btn ghost" data-do="dismiss" ${R.busy ? "disabled" : ""}>반영 안 함</button>
+        ${["held", "filtered"].includes(cur.status) ? `<button class="btn ghost" data-do="restore" ${R.busy ? "disabled" : ""}>되살리기</button>` : ""}</div>
+      <p class="note" style="margin:0">반영하면 그 동 예보를 지금부터 2시간 동안 올려요(내리지는 않아요). 되살리면 사람 수에 다시 넣고 자동 기준으로 다시 봐요.</p></div>`
+      : `<p class="note">이미 처리된 제보라 바꿀 수 없어요.</p>`}
+    <p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p>`;
 };
-document.addEventListener("click", e => {
-  const el = e.target.closest("[data-rf],[data-rk],[data-ron],[data-rask],[data-rcancel],[data-rno],[data-rhold]"); if (!el) return;
-  const d = el.dataset, b = PG.bundles().find(x => x.key === R.key);
-  if (d.rf) { R.f = d.rf; R.key = null; R.ask = false; }
-  else if (d.rk) { R.key = d.rk; R.ask = false; }
-  else if (d.rask) R.ask = true;
-  else if (d.rcancel) R.ask = false;
-  else if (b) { d.ron ? PG.reflect(b) : d.rno ? PG.reject(b, d.rno) : PG.hold(b); R.ask = false; if (R.f !== "all") R.key = null; }
+document.addEventListener("input", e => { if (e.target.id === "note") R.note = e.target.value; });
+document.addEventListener("change", async e => {
+  const t = e.target;
+  if (t.id === "level") R.level = t.value;
+  else if (t.dataset.ck) { t.checked ? R.sel.add(t.dataset.ck) : R.sel.delete(t.dataset.ck); render(); }
+  else if (t.id === "days") { R.msg = ""; await loadReports(+t.value); adminChrome(); render(); }
+});
+document.addEventListener("click", async e => {
+  const el = e.target.closest("[data-rf],[data-rk],[data-do],#reload"); if (!el || e.target.closest("[data-ck]")) return;
+  const d = el.dataset;
+  if (d.rf) { R.f = d.rf; R.id = null; R.sel.clear(); R.msg = ""; return render(); }
+  if (d.rk) { R.id = d.rk; R.msg = ""; return render(); }
+  if (el.id === "reload") { REPS.at = 0; R.msg = ""; return redraw(); }
+  if (R.busy || R.id == null) return;
+  const ids = (R.sel.size ? [...R.sel] : [String(R.id)]).map(Number);
+  R.busy = true; R.msg = "처리하고 있어요."; R.ok = true; render();
+  const r = await handleReports(ids, d.do, R.level ? +R.level : null, R.note.trim());
+  R.busy = false; R.ok = r.ok;
+  R.msg = r.ok ? `${ids.length}건을 ${{ apply: "예보에 반영했어요", dismiss: "반영하지 않기로 했어요", restore: "되살렸어요" }[d.do]}.` : (r.msg || "처리하지 못했어요. 목록을 새로 불러왔어요.");
+  if (r.ok) { R.sel.clear(); R.note = ""; R.level = ""; if (d.do === "apply") loadNow(); }
   redraw();
 });
-adminStart();
+adminStart().then(loadNow);
 </script>
 </body>
 </html>
