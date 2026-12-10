@@ -2569,7 +2569,8 @@ if (PICK) addEventListener("message", async e => {
     count: Number(d.count) || 0, held: !!d.held, old: !!d.old,
   });
   if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
-  if (choice.scene === "C" && zone) { holdZone = zone; update(); }
+  // 반영됨: 서버 예보를 다시 받아 둔다(반영된 동은 예보에서 읽는다). 후~ 부는 순간까지는 그 동을 반영 전으로 그린다
+  if (choice.scene === "C" && zone) { holdZone = zone; update(); loadAgent(); }
   buddy.play(x, y, choice);
   pin.visible = false; meLabel.hidden = true;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_BUDDY = buddy;  // 내 컴퓨터에서만: 확인용
