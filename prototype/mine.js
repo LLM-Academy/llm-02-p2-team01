@@ -32,11 +32,10 @@ function mySave(r) {
 }
 
 /* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
-   구청 리포트에 전달(4번째 단계)은 주민에게 보여 주지 않는다.
+   구청 리포트에 들어갔는지는 주민에게 보여 주지 않는다.
    3명이 모이면 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
 // 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
-const MY_STEPS = PG.STEPS.slice(0, 3);
-const myLabel = st => st.state === "on" ? "지도에 반영" : PG.label(st);
+const MY_STEPS = PG.STEPS, myLabel = PG.label;
 const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off"].includes(st.state) ? "now" : "later";
 const myWait = st => st.state === "wait" ? `${PG.MIN}명을 기다려요` : "확인하고 있어요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
