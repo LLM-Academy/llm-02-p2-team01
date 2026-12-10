@@ -9,6 +9,7 @@
 import bisect
 import json
 import math
+import re
 from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
@@ -111,6 +112,11 @@ def summary(z: dict, groups: list) -> dict:
             **({"main_source": main, "source_percent": src[main]} if main else {})}
 
 
+def action_ok(action: str, risk: int, allowed: set[str]) -> bool:
+    """4단계 이상인데 환기를 권하는 글('창문을 닫고 환기하세요')은 서로 어긋나서 버린다. '환기하지 마세요'·'환기 대신'은 된다."""
+    return text_ok(action, allowed) and not (risk >= 4 and re.search(r"환기(하세요|해 주세요|해요|하기 좋|를 하|를 해)", action))
+
+
 def explain(zones: list[dict], groups: list) -> dict:
     """동마다 {reason, action}. 앞으로 12시간 단계가 3 이상인 동 중 높은 6곳만 LLM에 묻고 나머지는 정해진 문장."""
     out = {z["id"]: fallback(z) for z in zones}
@@ -122,14 +128,17 @@ def explain(zones: list[dict], groups: list) -> dict:
     allowed = {str(v) for d in data["zones"] for v in (d["peak_risk"], d["wind_speed"], d.get("source_percent"), *d["peak_hours"]) if v is not None}
     allowed |= {"1", "2", "3", "4", "5", "12"}
     ids = {z["id"] for z in busy}
+    peak = {d["zone"]: d["peak_risk"] for d in data["zones"]}
     task = ('동네마다 앞으로 12시간 중 악취 위험이 가장 높은 단계(peak_risk, 1~5, 예측)와 그 시각(peak_hours), 그때 바람, 가장 큰 배출원 종류가 주어진다. '
             '동네마다 왜 그 시간에 냄새가 심할 것으로 보이는지(reason, 한 문장)와 주민이 할 행동(action: 창문·환기·외출·마스크 중, 한 문장)을 쓴다. '
+            'peak_risk가 4 이상이면 환기하라고 쓰지 말고 창문을 닫아 두라고 쓴다. '
             '배출원은 main_source 이름만 쓰고 "때문"이라고 단정하지 말고 "쪽에서 바람이 불어올 것으로 보여요"처럼 쓴다. '
             '답: {"zones":[{"zone":"동 코드","reason":"...","action":"..."}]}')
 
     def check(a):
         got = {z["zone"]: z for z in a["zones"] if z["zone"] in ids}
-        return len(got) == len(ids) and all(text_ok(z["reason"], allowed) and text_ok(z["action"], allowed) for z in got.values())
+        return len(got) == len(ids) and all(text_ok(z["reason"], allowed) and action_ok(z["action"], peak[k], allowed)
+                                            for k, z in got.items())
     answer = ask_json(task, data, check)
     for z in (answer or {}).get("zones", []):
         if z["zone"] in ids:
