@@ -127,7 +127,7 @@ class Files(unittest.TestCase):
     def test_report_screen_sends_counted_values(self):
         src = (ROOT / "prototype" / "resident.js").read_text(encoding="utf-8")
         line = next(l for l in src.splitlines() if '"sumgil-reported"' in l)
-        for key in ("zone: R.zone", "count: now", "reflected: R.result.now", "held", "old: R.result.old"):
+        for key in ("zone: R.zone", "count: R.result.count", "reflected: R.result.now", "held", "old: R.result.old"):
             self.assertIn(key, line)
         self.assertIn("location.origin", line)
 

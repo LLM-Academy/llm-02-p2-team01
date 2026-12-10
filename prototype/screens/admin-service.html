@@ -6,12 +6,11 @@
 <title>숨길 · 관리자 · 서비스 상태 · 계정</title>
 <link rel="stylesheet" href="/admin.css">
 <!--
-  숨길 관리자 화면(시안) · 서비스 상태와 구청 담당자 계정. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
+  숨길 관리자 화면 · 서비스 상태와 구청 담당자 계정. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
   - 서비스 상태: 서버 주소를 실제로 불러 보고 응답과 걸린 시간을 보여 준다(진짜 값).
-  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용. 지금은 이 브라우저에만 남는 가상 명단이다.
-    실제 계정은 scripts/create_officer.py, scripts/manage_officers.py 로 만든다.
-  공통 모양은 /admin.css, 위쪽 메뉴와 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
-  shortcut: 관리자 로그인이 아직 없어서 내 컴퓨터(localhost)에서만 열린다.
+  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용(서버 /api/admin/officers). 지우지는 않는다.
+    처음 비밀번호는 관리자가 정해 담당자에게 따로 알려 준다. 이 화면과 서버는 비밀번호를 남기거나 다시 보여 주지 않는다.
+  공통 모양은 /admin.css, 로그인과 위쪽 메뉴, 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
 -->
 </head>
 <body>
@@ -24,7 +23,7 @@
 </header>
 <nav class="bar" aria-label="화면 고르기"><div class="seg" id="nav"></div></nav>
 
-<div id="lock"><p class="empty">관리자 로그인이 아직 준비되지 않았어요. 지금은 내 컴퓨터에서 서버를 켰을 때만 열려요.</p></div>
+<div id="lock"><p class="empty">관리자 계정을 확인하고 있어요.</p></div>
 
 <main>
   <p class="alert" id="alert" role="status" hidden></p>
@@ -38,32 +37,34 @@
   </section>
 
   <section class="card">
-    <div class="cardhead"><h2>구청 담당자 계정</h2><span class="tag virt">가상</span>
+    <div class="cardhead"><h2>구청 담당자 계정</h2>
       <span class="r"><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></span></div>
     <table><thead><tr><th>아이디</th><th>이름</th><th>부서</th><th>만든 날</th><th>상태</th><th></th></tr></thead><tbody id="off"></tbody></table>
-    <form class="form" id="addForm" autocomplete="off">
+    <form class="form" id="addForm" autocomplete="off" style="grid-template-columns:1.2fr 1fr 1fr 1fr auto">
       <label>아이디 (영어 소문자, 숫자, _ 로 3~30자)<input id="fId" placeholder="예: seogu_env_03" maxlength="30"></label>
+      <label>처음 비밀번호 (10자 이상)<input id="fPw" type="password" autocomplete="new-password" maxlength="72"></label>
       <label>이름<input id="fName" placeholder="예: 김담당" maxlength="20"></label>
       <label>부서<select id="fDept"><option>서구청 환경과</option><option>북구청 환경과</option></select></label>
       <button class="btn" type="submit">계정 만들기</button>
     </form>
     <p class="msg" id="msg" role="status"></p>
-    <p class="note">지금은 이 브라우저에만 남는 가상 명단이에요. 실제 계정은 <code>scripts/create_officer.py</code>로 만들고 <code>scripts/manage_officers.py</code>로 사용을 멈춰요. 비밀번호는 이 화면에 보이지 않아요.</p>
+    <p class="note">처음 비밀번호는 담당자에게 따로 알려 주세요. 이 화면은 비밀번호를 다시 보여 주지 않아요. 사용 중지한 계정은 지우지 않고 막기만 해요.</p>
   </section>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/data/data.js"></script>
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const KEY = "sumgil-admin-officers";
-const SEED = [  // 가상 명단
-  { id: "seogu_env_01", name: "김담당", dept: "서구청 환경과", made: "2026-12-08", on: true },
-  { id: "seogu_env_02", name: "박담당", dept: "서구청 환경과", made: "2026-12-08", on: true },
-  { id: "bukgu_env_01", name: "이담당", dept: "북구청 환경과", made: "2026-12-09", on: false },
-];
-let OFF; try { OFF = JSON.parse(localStorage.getItem(KEY)) || SEED; } catch { OFF = SEED; }
-const save = () => localStorage.setItem(KEY, JSON.stringify(OFF));
+// 구청 담당자 명단(서버). 로그인한 뒤와 바꾼 뒤에 다시 받는다
+let OFF = [], OFF_ERR = "";
+async function loadOfficers() {
+  try { OFF = (await PG.api("/api/admin/officers", await token())).officers.map(o => ({ id: o.login_id, name: o.name, dept: o.department || "-", made: (o.created_at || "").slice(0, 10), on: o.active })); OFF_ERR = ""; }
+  catch (e) { OFF_ERR = e.message; }
+  render();
+}
+window.afterLogin = () => { loadOfficers(); check(); };
 
 // 서비스 상태: 서버 주소를 실제로 불러 본다
 const CHECKS = [
@@ -88,32 +89,40 @@ window.render = function () {
   const good = RES.filter(r => r && r.ok).length, done = RES.every(Boolean), slow = Math.max(0, ...RES.filter(Boolean).map(r => r.ms));
   $("kpis").innerHTML = kpi("서비스 상태", done ? `${good} / ${CHECKS.length}` : "확인 중", done ? (good === CHECKS.length ? "모두 정상이에요" : "안 되는 기능이 있어요") : "", "") +
     kpi("가장 느린 응답", done ? (slow / 1000).toFixed(2) + "초" : "확인 중", "네 가지 가운데 가장 오래 걸린 것", "") +
-    kpi("사용 중인 담당자", OFF.filter(o => o.on).length + "명", `전체 ${OFF.length}명`, "가상") +
-    kpi("사용 중지한 담당자", OFF.filter(o => !o.on).length + "명", "구청 화면에 못 들어가요", "가상");
+    kpi("사용 중인 담당자", OFF.filter(o => o.on).length + "명", `전체 ${OFF.length}명`, "") +
+    kpi("사용 중지한 담당자", OFF.filter(o => !o.on).length + "명", "구청 화면에 못 들어가요", "");
   $("chk").innerHTML = CHECKS.map((c, i) => { const r = RES[i]; return `<tr><td>${c.name}<small>${c.url}</small></td>
     <td>${!r ? '<span class="tag">확인 중</span>' : r.ok ? '<span class="tag ok">정상</span>' : `<span class="tag bad">안 돼요 (${esc(r.code)})</span>`}</td>
     <td>${r ? (r.ms / 1000).toFixed(2) + "초" : "-"}</td><td class="sub">${c.fail}</td></tr>`; }).join("");
-  $("off").innerHTML = OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td>${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
+  $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td>${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
     <td>${o.on ? '<span class="tag ok">사용 중</span>' : '<span class="tag">사용 중지</span>'}</td>
     <td class="act"><button class="btn ghost small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
 };
-$("off").onclick = e => {
+$("off").onclick = async e => {
   const b = e.target.closest("[data-toggle]"); if (!b) return;
-  const o = OFF[b.dataset.toggle]; o.on = !o.on; save(); render();
-  $("msg").style.color = "var(--sub)"; $("msg").textContent = `${o.id} 계정을 ${o.on ? "다시 쓸 수 있게 했어요" : "사용 중지했어요. 지우지는 않았어요"}.`;
+  const o = OFF[b.dataset.toggle], msg = $("msg"); b.disabled = true;
+  try { await PG.api("/api/admin/officers/active", await token(), { login_id: o.id, active: !o.on });
+    msg.style.color = "var(--sub)"; msg.textContent = `${o.id} 계정을 ${o.on ? "사용 중지했어요. 지우지는 않았어요" : "다시 쓸 수 있게 했어요"}.`; }
+  catch (err) { msg.style.color = ""; msg.textContent = err.message; }
+  loadOfficers();
 };
-$("addForm").onsubmit = e => {
+$("addForm").onsubmit = async e => {
   e.preventDefault();
-  const id = $("fId").value.trim().toLowerCase(), msg = $("msg"); msg.style.color = "";
+  const id = $("fId").value.trim().toLowerCase(), pw = $("fPw").value, msg = $("msg"), btn = e.submitter; msg.style.color = "";
   if (!/^[a-z0-9_]{3,30}$/.test(id)) { msg.textContent = "아이디는 영어 소문자, 숫자, _ 로 3~30자예요. 예: seogu_env_03"; return $("fId").focus(); }
+  if (pw.length < 10) { msg.textContent = "처음 비밀번호는 10자 이상이에요."; return $("fPw").focus(); }
   if (OFF.some(o => o.id === id)) { msg.textContent = "이미 있는 아이디예요. 다른 아이디를 써 주세요."; return $("fId").focus(); }
-  const d = new Date(), made = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
-  OFF.push({ id, name: $("fName").value.trim(), dept: $("fDept").value, made, on: true }); save();
-  $("fId").value = $("fName").value = ""; render();
-  msg.style.color = "var(--sub)"; msg.textContent = `${id} 계정을 명단에 넣었어요(가상).`;
+  if (btn) btn.disabled = true;
+  try {
+    await PG.api("/api/admin/officers", await token(), { login_id: id, password: pw, name: $("fName").value.trim() || null, department: $("fDept").value });
+    $("fId").value = $("fName").value = $("fPw").value = "";
+    msg.style.color = "var(--sub)"; msg.textContent = `${id} 계정을 만들었어요. 처음 비밀번호를 담당자에게 따로 알려 주세요.`;
+  } catch (err) { msg.textContent = err.message; }
+  if (btn) btn.disabled = false;
+  loadOfficers();
 };
 $("chkBtn").onclick = check;
-adminStart(); check();
+adminStart();
 </script>
 </body>
 </html>

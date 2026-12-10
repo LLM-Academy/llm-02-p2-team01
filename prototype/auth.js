@@ -9,7 +9,7 @@ window.sumgilAuth = async function () {
 
 // 위치정보 수집·이용 동의(시연용). 집 위치(동과 약 100m 좌표)와 제보 위치(동)를 하나로 묶어 받는다.
 // 회원가입 때 받고, 로그인했는데 동의 기록이 없는 사람에게는 화면을 열 때 한 번 묻는다. 동의하지 않으면 로그인 전처럼 지도와 예보만 본다.
-// shortcut: 서버에 동의 칸이 아직 없어서 이 브라우저(localStorage)에만 { 계정: { at, ver } } 로 남긴다. 서버가 생기면 has·give 를 API로 바꾼다.
+// 동의 기록은 서버(profiles.location_consent_*)가 원본이고, 이 브라우저(localStorage)에는 { 계정: { at, ver } } 로 빠르게 다시 보려고 남긴다.
 window.SUMGIL_CONSENT = (() => {
   const KEY = "sumgil-loc-consent", ASKED = "sumgil-loc-asked", VER = "2026-12-10";  // 약관이 바뀌면 VER 을 올려 모두에게 다시 묻는다
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
@@ -34,7 +34,7 @@ window.SUMGIL_CONSENT = (() => {
           <button type="button" data-v="0" style="font:inherit;font-size:15px;cursor:pointer;border:1px solid #d5dbe0;background:#fff;color:#1b2430;border-radius:10px;padding:11px 16px">동의하지 않고 지도만 보기</button>
           <button type="button" data-v="1" style="font:inherit;font-size:15px;font-weight:700;cursor:pointer;border:0;background:#1d5a78;color:#fff;border-radius:10px;padding:11px 18px">동의하고 계속</button>
         </div>
-        <p style="margin:12px 0 0;font-size:12px;color:#8b95a1">시안: 지금은 동의 기록이 이 브라우저에만 남아요.</p></div>`;
+        </div>`;
       box.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; box.remove(); done(b.dataset.v === "1"); });
       document.body.appendChild(box); box.querySelector('[data-v="1"]').focus();
     });
@@ -42,10 +42,15 @@ window.SUMGIL_CONSENT = (() => {
   // 로그인한 사람(uid) 확인: 동의했으면 true. 아직이면 이 탭에서 한 번만 묻고, again 이면 다시 묻는다
   async function gate(uid, again) {
     if (has(uid)) return true;
+    let token = null;
+    try { const { data } = await (await sumgilAuth()).auth.getSession(); token = data.session && data.session.access_token; } catch {}
+    const auth = token ? { Authorization: `Bearer ${token}` } : null;
+    // 다른 기기에서 이미 동의했으면 서버 기록을 따른다
+    if (auth) { try { const r = await fetch("/api/me", { headers: auth }); if (r.ok && (await r.json()).consent_ok) { give(uid); return true; } } catch {} }
     if (!again && sessionStorage.getItem(ASKED) === uid) return false;
     const ok = await ask();
     sessionStorage.setItem(ASKED, uid);
-    if (ok) give(uid);
+    if (ok) { give(uid); if (auth) fetch("/api/me/consent", { method: "POST", headers: auth }).catch(() => {}); }
     return ok;
   }
   return { VER, has, give, gate, forget };

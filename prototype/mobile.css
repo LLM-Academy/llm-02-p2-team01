@@ -1,0 +1,36 @@
+/* 휴대전화(폭 720px 아래) 공통 머리줄: 위는 로고·동네·메뉴(☰) 한 줄, 화면 탭 네 개는 아래 고정 탭바.
+   첫 화면(index.html)과 주민 화면(screens/*)이 같이 쓴다. ☰ 단추는 /mobile.js 가 만든다 */
+.mbtn { display: none; }
+@media screen and (max-width: 720px) {
+  body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  .top { position: sticky; top: 0; z-index: 40; flex-wrap: nowrap; height: 56px; min-height: 0; gap: 8px; padding: 0 8px 0 14px; }
+  .top > * { min-height: 0; }
+  .top .logo, .top .logo a { font-size: 21px; white-space: nowrap; margin: 0; }
+  .top .place { min-width: 0; }
+  .top .pick { height: 38px; min-height: 0; font-size: 16px; padding: 0 10px; gap: 6px; min-width: 0; max-width: 58vw; overflow: hidden; }
+  .top .pick small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
+  .top .sp { display: block; flex: 1; height: auto; }
+  .pop { position: fixed; left: 8px !important; right: 8px; top: 60px; width: auto; max-height: calc(100vh - 140px); overflow: auto; }
+  .pop .grid { grid-template-columns: repeat(3, 1fr); }
+
+  /* 아래 탭바 */
+  .top .ptabs { position: fixed; left: 0; right: 0; bottom: 0; z-index: 40; margin: 0; display: grid; grid-template-columns: repeat(4, 1fr); gap: 0;
+    height: calc(60px + env(safe-area-inset-bottom)); padding-bottom: env(safe-area-inset-bottom); background: #fff; border-top: 1px solid #dce3e3; box-shadow: 0 -2px 10px rgba(22,32,42,.06); }
+  .top .ptabs a { flex-direction: column; justify-content: center; gap: 3px; padding: 0; font-size: 12px; font-weight: 600; color: #56626d; border: 0; white-space: nowrap; }
+  .top .ptabs a::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
+  .top .ptabs a[aria-current="page"] { color: var(--accent, #1e5a7a); font-weight: 800; }
+  .top .ptabs a:nth-child(1) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%208h11a3%203%200%201%200-3-3%22/%3E%3Cpath%20d%3D%22M3%2012h16a3%203%200%201%201-3%203%22/%3E%3Cpath%20d%3D%22M3%2016h7%22/%3E%3C/svg%3E"); }  /* 예보: 바람 물결 */
+  .top .ptabs a:nth-child(2) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a8%208%200%200%201-11.6%207.1L4%2020l1-4.6A8%208%200%201%201%2021%2012z%22/%3E%3Cpath%20d%3D%22M12%208v6M9%2011h6%22/%3E%3C/svg%3E"); }  /* 제보: 말풍선 */
+  .top .ptabs a:nth-child(3) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020V10M10%2020V4M16%2020v-7M22%2020H2%22/%3E%3C/svg%3E"); }  /* 비교: 막대 */
+  .top .ptabs a:nth-child(4) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22/%3E%3C/svg%3E"); }  /* 이력: 시계 */
+
+  /* 내 메뉴: 항목이 하나(로그인)면 그대로 두고, 둘 이상이면 ☰ 단추 아래 펼침 목록으로 접는다 */
+  .top :is(#nav, #acct) { gap: 8px !important; }
+  .top :is(#nav, #acct) .nav { font-size: 15px; white-space: nowrap; }
+  .top:has(.nav + .nav) .mbtn { display: grid; place-items: center; width: 42px; height: 42px; border: 0; background: none; border-radius: 8px; color: #16202a; flex: none; }
+  .top:has(.nav + .nav) :is(#nav, #acct) { display: none !important; position: absolute; top: 52px; right: 8px; z-index: 50; flex-direction: column; align-items: stretch; gap: 0 !important;
+    min-width: 180px; padding: 6px; background: #fff; border: 1px solid #dce3e3; border-radius: 12px; box-shadow: 0 14px 36px rgba(22,32,42,.16); }
+  .top.menu-open:has(.nav + .nav) :is(#nav, #acct) { display: flex !important; }
+  .top:has(.nav + .nav) :is(#nav, #acct) .nav { text-align: left; padding: 12px 14px; font-size: 16px; border-radius: 8px; }
+  .top:has(.nav + .nav) :is(#nav, #acct) .nav:hover { background: #f6f8f7; }
+}
