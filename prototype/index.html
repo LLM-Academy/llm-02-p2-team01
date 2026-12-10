@@ -166,7 +166,7 @@
   .subbtn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 0 14px; min-height: 48px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .subbtn:hover { border-color: var(--sub); }
   .acts p { font-size: 13px; color: var(--sub); margin: 8px 0 0; line-height: 1.5; }
-  /* 화면 이동 탭: 예보(이 화면) · 동네별 비교 · 동네 상세(screens/home.html) */
+  /* 화면 이동 탭: 예보(이 화면) · 동네별 비교(screens/compare.html) · 동네 상세(screens/detail.html) */
   .ptabs { display: flex; gap: 4px; margin: -4px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .ptabs a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--sub); text-decoration: none; }
   .ptabs a:hover { background: var(--chip); }
@@ -307,7 +307,7 @@
 
   <aside class="panel">
     <nav class="ptabs" aria-label="페이지">
-      <a href="/" aria-current="page">예보</a><a href="/screens/home.html#compare">동네별 비교</a><a href="/screens/home.html#detail">동네 상세</a>
+      <a href="/" aria-current="page">예보</a><a id="tabCompare" href="/screens/compare.html">동네별 비교</a><a id="tabDetail" href="/screens/detail.html">동네 상세</a>
     </nav>
     <h1><span>숨길</span> 우리 동네 냄새 예보</h1>
     <p class="lead">서구와 북구 아래쪽 동네에 냄새가 언제·어디로 흐를지, 바람과 건물, 땅 모양을 따져 미리 알려 드려요.</p>
@@ -2012,7 +2012,12 @@ if (EMBED) {
   });
 }
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
-selectZone(state.zone); state.focus = false; update();  // 처음에는 어느 동도 어둡게 덮지 않는다
+// 다른 화면에서 ?dong= 으로 넘어오면 그 동을 골라 둔다. 그냥 열면 처음에는 어느 동도 어둡게 덮지 않는다
+const START_DONG = new URLSearchParams(location.search).get("dong");
+if (D.zones.some(z => z.id === START_DONG)) selectZone(START_DONG);
+else { selectZone(state.zone); state.focus = false; update(); }
+// 동네별 비교·동네 상세 탭은 지금 보고 있는 동을 들고 간다
+["tabCompare", "tabDetail"].forEach(id => { const a = document.getElementById(id); if (a) a.addEventListener("click", () => { a.href = `${a.getAttribute("href").split("?")[0]}?dong=${state.zone}`; }); });
 setView("past", state.idx);
 if (!EMBED) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로
 loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
