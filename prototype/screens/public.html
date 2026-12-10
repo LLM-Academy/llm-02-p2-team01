@@ -163,10 +163,10 @@
   .wgrid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
   .rlist h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .rlist h3 { margin: 14px 0 0; }
-  .rlist button { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-weight: 600; }
-  .rlist button:hover { background: #f7f9fa; }
-  .rlist button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
-  .rlist button small { font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; }
+  .rlist button[data-rep] { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-weight: 600; }
+  .rlist button[data-rep]:hover { background: #f7f9fa; }
+  .rlist button[data-rep][aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
+  .rlist button[data-rep] small { font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; }
   .doc { padding: 24px 28px; }
   .doc.one { max-width: 980px; width: 100%; margin: 0 auto; }
   .dochead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
@@ -224,9 +224,6 @@
     <button data-view="hourly">시간별 예보</button>
     <button data-view="suspect">의심 구역</button>
     <button data-view="weekly">리포트</button>
-  </div>
-  <div class="tools">
-    <button class="btn" id="reportBtn">리포트 작성</button>
   </div>
 </nav>
 <main>
@@ -513,7 +510,7 @@ function repHtml(rep) {
   const c = rep.content, x = repStats(rep), max = Math.max(1, ...x.rows.map(r => r.h)), top = x.rows[0];
   return `<section class="card doc" id="doc">` +
     `<div class="dochead"><h2>${escH(repTitle(rep))}</h2>${c && !rep.sample ? AI_TAG : ""}${rep.sample ? SAMPLE_TAG : rep.has_virtual ? TAG.virt : ""}${TAG.pred}${docBtns()}</div>` +
-    `<p class="docmeta">대상 기간 ${mdh(rep.period_start)} ~ ${mdh(rep.period_end)} · 작성 ${mdhm(rep.created_at)} · ${x.wk ? "매주 월요일 9시 자동 작성" : "「리포트 작성」으로 작성"}</p>` +
+    `<p class="docmeta">대상 기간 ${mdh(rep.period_start)} ~ ${mdh(rep.period_end)} · 작성 ${mdhm(rep.created_at)} · ${x.wk ? "매주 월요일 9시 자동 작성" : "「현황 리포트 작성」으로 작성"}</p>` +
     (c && c.summary ? `<div class="lead"><b>요약</b><p>${escH(c.summary)}</p></div>` : rep.sample ? "" : `<div class="empty" style="margin-bottom:16px">AI 요약을 만들지 못해 집계만 표시합니다.</div>`) +
     `<div class="kpis">` +
       kpi(`${x.span} 4단계 이상 시간`, TAG.pred, `${x.tot}시간`, "동별 시간을 모두 더한 값") +
@@ -547,7 +544,7 @@ function repText(rep) {
 function renderWeekly() {
   const b = base(), wk = S.rkind === "weekly";
   $("title").textContent = "리포트";
-  $("sub").textContent = (wk ? "주간 리포트는 매주 월요일 9시에 지난 7일을 자동으로 정리해요" : "현황 리포트는 「리포트 작성」을 누른 그 시점의 상황을 정리해요") + " · 구청 화면에만 보여요";
+  $("sub").textContent = (wk ? "주간 리포트는 매주 월요일 9시에 지난 7일을 자동으로 정리해요" : "현황 리포트는 「현황 리포트 작성」을 누른 그 시점의 상황을 정리해요") + " · 구청 화면에만 보여요";
   $("kpis").innerHTML = "";
   if (REPORTS === null) { REPORTS = []; LOADING = true; officerApi("/api/officer/reports").then(r => { REPORTS = r || []; LOADING = false; if (S.view === "weekly") render(); }); }
   const all = repList(), list = all.filter(r => (r.kind === "weekly") === wk);
@@ -556,10 +553,11 @@ function renderWeekly() {
   if (!making) S.rep = sel ? sel.id : null;
   const mine = sel && CUR && !CUR.busy && CUR.d && CUR.rep && String(CUR.rep.id) === String(sel.id);  // 방금 만든 리포트는 화면 집계까지 보여 준다
   const item = (r, i) => `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}"><span>${wk ? weekLabel(r) : mdhm(r.created_at)}</span><small>${i === 0 && !busy ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`;
-  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 오른쪽 위 「리포트 작성」을 누르면 지금 상황으로 바로 만들어요.";
+  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 지금 상황으로 바로 만들어요.";
   $("mainCard").innerHTML = `<div class="wgrid">` +
     `<aside class="card rlist"><div class="seg" style="display:flex">${[["weekly", "주간"], ["current", "현황"]].map(([k, w]) =>
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
+      (wk ? "" : `<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${mdhm(CUR.at)}</span><small>작성 중</small></button>` : "") +
       (list.length ? list.map(item).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${none}</p>`) + `</aside>` +
     (making ? makingHtml() : sel ? (mine ? curHtml() : sel.local ? sel.html : repHtml(sel)) : `<section class="card doc"><div class="empty">${none}</div></section>`) + `</div>`;
@@ -595,8 +593,6 @@ function render() {
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
   $("grid").classList.toggle("full", ["suspect", "weekly"].includes(S.view));
-  $("reportBtn").style.display = S.view === "weekly" ? "" : "none";  // 리포트 탭에서만 보인다
-  $("reportBtn").disabled = !!(CUR && CUR.busy);
   if (S.view === "live") renderSituation();
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "suspect") renderSuspect();
@@ -679,7 +675,7 @@ const makingHtml = () => `<section class="card making" role="status" aria-live="
   `<h2>현황 리포트를 작성하고 있어요</h2><p>동별 예측 단계와 의심 구역 참고 자료를 한 페이지로 정리합니다. 요약 글은 1분쯤 걸릴 수 있어요.</p>` +
   `<div class="prog"><i style="width:${CUR.step / MAKE_STEPS.length * 100}%"></i></div>` +
   `<ol class="steps">${MAKE_STEPS.map((t, i) => `<li class="${i < CUR.step ? "done" : i === CUR.step ? "on" : ""}">${t}<span>${i < CUR.step ? "완료" : i === CUR.step ? "진행 중" : "대기"}</span></li>`).join("")}</ol></section>`;
-$("reportBtn").onclick = async () => {
+async function makeReport() {
   if (CUR && CUR.busy) return;
   logUse("make");   // 관리자 화면이 구청의 리포트 이용 횟수를 센다
   const wait = ms => new Promise(r => setTimeout(r, ms));
@@ -701,7 +697,8 @@ $("reportBtn").onclick = async () => {
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act],[data-rep],[data-rkind]"); if (!el) return;
   const a = el.dataset.act;
-  if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); }
+  if (a === "make") makeReport();
+  else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); }
   else if (el.dataset.rep) { S.rep = el.dataset.rep; render(); }
   else if (a === "print") print();
   else if (a === "copy" && DOC) {
