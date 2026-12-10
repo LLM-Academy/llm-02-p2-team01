@@ -592,6 +592,7 @@ function render() {
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
   $("grid").classList.toggle("full", ["suspect", "weekly", "report"].includes(S.view));
+  $("reportBtn").style.display = ["weekly", "report"].includes(S.view) ? "" : "none";  // 리포트 탭에서만 보인다
   $("reportBtn").disabled = !!(CUR && CUR.busy);
   if (S.view === "live") renderSituation();
   else if (S.view === "hourly") renderHourly();
