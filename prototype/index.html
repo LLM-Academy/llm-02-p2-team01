@@ -4,18 +4,14 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숨길 냄새 예보</title>
+<link rel="stylesheet" href="/levels.css">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
     --bg: #f4f2ee; --panel: #ffffff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da;
     --accent: #2f6f8f; --chip: #eef3f6;
-    /* 위험 단계 색(2026-12-10 팀 결정): 초록은 쓰지 않고 1단계 노랑 → 2 주황 → 3 진한 주황 → 4 빨강 → 5 자주.
-       5단계 자주는 화학약품 냄새 느낌을 낸다. 이웃한 단계 색 차이(OKLab ΔE×100)는 일반 시각 15.4 이상,
-       색각 이상 흉내(적색약·녹색약·청색약) 13.1 이상으로 팀 기준(15 이상 · 8 이상)을 넘는다. 3단계까지 어두운 글자, 4·5단계는 흰 글자 */
-    --l0: #9aa5ad; --l1: #fce878; --l2: #f1a852; --l3: #e66024; --l4: #b12e30; --l5: #6d1a6a;
-    /* 흰 바탕 글자용 단계 색(대비 4.5:1 이상). 주민 첫 화면(screens/home.html)의 큰 숫자와 같은 쓰임 */
-    --t1: #7a6400; --t2: #9a5a12; --t3: #b4461a; --t4: #b12e30; --t5: #6d1a6a;
+    /* 냄새 단계 색(--l0~--l5, --t1~--t5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
