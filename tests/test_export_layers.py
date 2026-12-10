@@ -1,4 +1,4 @@
-"""도로·녹지 화면 자료(prototype/layers.js) 만들기 도우미 테스트.
+"""도로·녹지 화면 자료(prototype/data/layers.js) 만들기 도우미 테스트.
 
 실행: .venv/bin/python -m unittest discover -s tests
 원자료(data/raw/layers/)가 없어도 도는 것만 둔다.

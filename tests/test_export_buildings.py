@@ -1,4 +1,4 @@
-"""건물 바닥 모양 파일(prototype/buildings.bin) 만들기 도우미 테스트.
+"""건물 바닥 모양 파일(prototype/data/buildings.bin) 만들기 도우미 테스트.
 
 실행: .venv/bin/python -m unittest discover -s tests
 원자료(data/raw/buildings/)가 없어도 도는 것만 둔다.

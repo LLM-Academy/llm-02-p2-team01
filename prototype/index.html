@@ -282,9 +282,9 @@
 </div>
 
 <!-- 모델을 다시 돌리면 data.js가 바뀌므로 브라우저 캐시를 피해 항상 새로 읽는다 -->
-<script>document.write('<script src="data.js?v=' + Date.now() + '"><\/script>');</script>
+<script>document.write('<script src="data/data.js?v=' + Date.now() + '"><\/script>');</script>
 <!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
-<script>document.write('<script src="layers.js?v=' + Date.now() + '"><\/script>');</script>
+<script>document.write('<script src="data/layers.js?v=' + Date.now() + '"><\/script>');</script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -583,7 +583,7 @@ const ctxMat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: fa
 const ctxPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L).rotateX(-Math.PI / 2), ctxMat);
 ctxPlane.position.y = BASE_H * EXAG - 0.5; ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
 scene.add(ctxPlane);
-new THREE.TextureLoader().load("context.webp", t => {
+new THREE.TextureLoader().load("data/context.webp", t => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   ctxMat.map = t; ctxMat.needsUpdate = true; ctxPlane.visible = true;
 });
@@ -723,7 +723,7 @@ async function loadFootprints() {
   const wide = Math.max(innerWidth, IS_EMBED ? screen.width : 0) >= 820;
   let dv;
   try {
-    const r = await fetch("buildings.bin?v=" + Date.now()); if (!r.ok) return;
+    const r = await fetch("data/buildings.bin?v=" + Date.now()); if (!r.ok) return;
     dv = new DataView(await r.arrayBuffer());
   } catch { return; }
   const NB = bl.length;
@@ -734,7 +734,7 @@ async function loadFootprints() {
   // 건축물대장 꼬리표: "INFO" + 건물마다 높이(0.1m)·용도·지붕
   const info = o + 4 + NB * 4 <= dv.byteLength && dv.getUint32(o, true) === 0x4f464e49 ? o + 4 : 0;
   try {  // 공동주택 단지 이름(없어도 지도는 그대로 보인다): [이름, x, y, 높이 m, 동 수], 동 많은 단지부터
-    const r = await fetch("bldnames.json?v=" + Date.now());
+    const r = await fetch("data/bldnames.json?v=" + Date.now());
     if (r.ok) {
       const j = await r.json();
       aptPts = (j.complexes || []).map(([n, x, y, h, k]) => [x, y, h * 1.4, n, k, "apt"])
@@ -939,7 +939,7 @@ function buildRail() {
 }
 async function loadPlaces() {
   try {
-    const r = await fetch("places.json?v=" + Date.now()); if (!r.ok) return;
+    const r = await fetch("data/places.json?v=" + Date.now()); if (!r.ok) return;
     PL = await r.json();
   } catch { return; }
   buildRail();
@@ -1459,7 +1459,7 @@ const norm = t => t.replace(/\s+/g, "").toLowerCase();
 let findIdx = null, findHits = [], findSel = 0;
 let addr = null, addrRoad = null, addrLoading = null;  // 주소 목록(약 1MB)은 찾기 칸을 처음 누를 때 받는다
 function loadAddr() {
-  addrLoading = addrLoading || fetch("address.json").then(r => r.ok ? r.json() : null).then(j => {
+  addrLoading = addrLoading || fetch("data/address.json").then(r => r.ok ? r.json() : null).then(j => {
     if (!j) return;
     addr = j; addrRoad = new Map(Object.keys(j.road).map(k => [norm(k), k]));
     if (findIn.value.trim()) renderFind();
@@ -1812,7 +1812,7 @@ if (EMBED) {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
     const { view: v, idx, zone, focus } = e.data;
     if (zone && D.zones.some(z => z.id === zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
-    // focus: 주민 화면(home.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
+    // focus: 주민 화면(screens/home.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
     const fz = focus && D.zones.find(z => z.id === zone);
     if (fz) {
       const [lx, ly] = fz.labelAt || [(fz.rect[0] + fz.rect[2]) / 2, (fz.rect[1] + fz.rect[3]) / 2], c = camState();

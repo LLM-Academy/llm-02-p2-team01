@@ -3,7 +3,7 @@
 실행: .venv/bin/python scripts/export_places.py            (받아 둔 원자료가 있으면 그것을 쓴다)
       .venv/bin/python scripts/export_places.py --refresh  (OpenStreetMap 에서 다시 받는다)
 결과: data/raw/osm/places.json   원자료(Overpass API 응답 그대로, 받은 날짜 포함)
-      prototype/places.json      화면(index.html)이 읽는 지도 좌표 자료
+      prototype/data/places.json      화면(index.html)이 읽는 지도 좌표 자료
 
 - 자료: OpenStreetMap(© OpenStreetMap contributors, ODbL). 키가 필요 없는 공개 API(Overpass)를 한 번 부르고 결과를 저장해 둔다.
 - 역: 대구 도시철도 1·2·3호선과 기차역. 같은 이름의 역 점이 여럿이면(노선별·방향별) 하나로 합친다.
@@ -28,7 +28,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 
 RAW = ROOT / "data" / "raw" / "osm" / "places.json"
-OUT = ROOT / "prototype" / "places.json"
+OUT = ROOT / "prototype" / "data" / "places.json"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 HALF = G.L / 2
 MERGE_M = 350       # 같은 이름의 역 점이 이 안에 있으면 한 역으로 합친다
