@@ -232,8 +232,7 @@
   /* 제보·알림 */
   .acts .cnt { font-size: 14px; color: var(--sub); margin-bottom: 8px; }
   .acts .cnt b { color: var(--ink); font-variant-numeric: tabular-nums; }
-  .btnrow { display: grid; grid-template-columns: 1fr auto; gap: 8px; }
-  .btnrow .sub-btn { min-height: 58px; padding: 0 18px; font-size: 16px; }
+  .btnrow { display: grid; grid-template-columns: 1fr; }
   .cta { display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 8px; padding: 14px 20px; min-height: 58px; font: inherit; font-size: 18px; font-weight: 700; background: var(--accent, #1e5a7a); color: #fff; cursor: pointer; text-decoration: none; }
   .hm .cta { color: #fff; }
   .cta:hover { background: #174a65; }
@@ -247,7 +246,7 @@
   body.logged .psec:first-child { padding-top: 0; }
   body.logged .psec.last { padding-bottom: 0; }
   body.logged .todo div { padding: clamp(3px, .6vh, 12px) 0; }
-  @media (max-height: 820px) { .cta, .btnrow .sub-btn { min-height: 46px; } .cta { padding: 11px; } }
+  @media (max-height: 820px) { .cta { min-height: 46px; } .cta { padding: 11px; } }
   /* 로그인이 필요할 때, 자료와 가정을 볼 때 뜨는 작은 창 */
   .modal { position: fixed; inset: 0; background: rgba(22,32,42,.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
   .modal[hidden] { display: none; }
@@ -370,7 +369,7 @@
 
     <div class="psec last acts">
       <p class="cnt" id="repCount" hidden></p>
-      <div class="btnrow"><button class="cta" id="repBtn">냄새 제보하기</button><button class="sub-btn" id="alertBtn" aria-pressed="false">알림 받기</button></div>
+      <div class="btnrow"><button class="cta" id="repBtn">냄새 제보하기</button></div>
       <div class="under"><p class="muted" id="actsNote">로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요.</p><button class="plain" id="srcBtn">자료와 가정 보기</button></div>
     </div>
   </aside>
@@ -1402,7 +1401,7 @@ new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textC
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
 // 로그인한 주민(screens/login.html)은 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다.
 // 시안 보기 "로그인 후"는 가상 집을 쓴다. 로그인하면 이 기기에 저장한 우리 집 대신 계정의 우리 집을 보여 준다.
-const ACC = { logged: false, real: false, home: null, alert: false };
+const ACC = { logged: false, real: false, home: null };
 const MOCK_HOME = { x: 1942, y: 620 };  // 시연용 가상 집(비산동 가운데, 실제 주소 아님)
 const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다(주민 화면 resident.js와 같은 이름)
 function readHome() {
@@ -2108,7 +2107,7 @@ async function loadLive() {
   tellParent();  // 끼워 넣은 지도라면 준비가 끝났다고 알려, 바깥 화면이 보던 시점을 다시 보내게 한다
 }
 // 제보·알림은 로그인해야 쓴다. 로그인 전에는 로그인 안내 창을 띄우고, 로그인은 screens/login.html 에서 한다.
-// 로그인하면 제보는 screens/report.html 로 가고, 알림 받기를 켜고 끌 수 있다.
+// 로그인하면 제보는 screens/report.html 로 간다.
 const needLogin = (() => {
   const box = document.getElementById("needLogin"), desc = document.getElementById("nlDesc");
   let back = null;
@@ -2130,20 +2129,14 @@ const needLogin = (() => {
 }
 document.getElementById("repBtn").onclick = e => ACC.logged ? location.href = `/screens/report.html?dong=${state.zone}`
   : needLogin("냄새를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.", e.currentTarget);
-document.getElementById("alertBtn").onclick = e => {
-  if (!ACC.logged) return needLogin("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.", e.currentTarget);
-  ACC.alert = !ACC.alert; renderActs();
-};
-// 제보 현황(가상)과 알림 단추. 제보 수는 시연용 가상 값이다
+// 제보 현황(가상). 제보 수는 시연용 가상 값이다
 function renderActs() {
-  const rc = document.getElementById("repCount"), ab = document.getElementById("alertBtn");
+  const rc = document.getElementById("repCount");
   const z = D.zones.find(o => o.id === state.zone), cnt = ACC.logged && ACC.home && (zoneAt(ACC.home.x, ACC.home.y) || {}).id === state.zone ? 2 : 0;
   rc.hidden = !ACC.logged;
   rc.innerHTML = ACC.logged && z ? `${z.name} 최근 30분 제보 <b>${cnt}/3명</b> <span style="color:var(--faint, #8a949c)">가상</span>. ${cnt ? "1명 더 제보하면 예보에 반영돼요." : "3명이 모이면 예보에 반영돼요."}` : "";
-  ab.textContent = ACC.logged && ACC.alert ? "알림 받는 중" : "알림 받기";
-  ab.setAttribute("aria-pressed", String(ACC.logged && ACC.alert));
   document.getElementById("actsNote").textContent = !ACC.logged ? "로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요."
-    : ACC.alert ? "우리 집 주변에 짙음 이상이 예상되면 1시간 전에 알려 드려요." : "짙음 이상이 예상되면 1시간 전에 알려 드려요.";
+    : "제보는 내 제보 내역에서 다시 볼 수 있어요.";
 }
 // 맨 위 계정 줄: 로그인 전에는 로그인, 로그인 후에는 우리 집 동과 메뉴
 function renderAcct() {
@@ -2161,7 +2154,7 @@ function renderAcct() {
 // 로그인 상태 바꾸기. home: 우리 집 지도 좌표(null 이면 로그아웃), keepZone: 다른 화면에서 ?dong= 으로 고른 동을 그대로 둘지
 function setLogin(home, real = false, keepZone = false) {
   const wasHome = state.meHow === "home";
-  Object.assign(ACC, { logged: !!home, real: !!home && real, home, alert: false });
+  Object.assign(ACC, { logged: !!home, real: !!home && real, home });
   renderAcct();
   const hz = home && zoneAt(home.x, home.y);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
