@@ -26,9 +26,11 @@ PACKAGES = [
     ("supabase", "DB 연결"),
     ("requests", "공공 API 호출"),
     ("dotenv", ".env에서 키 읽기"),
+    ("pywebpush", "브라우저 알림 보내기"),
 ]
 
-KEYS = ["DATA_GO_KR_KEY", "VWORLD_KEY", "KMA_AWS_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "GROQ_API_KEY", "CRON_SECRET"]
+KEYS = ["DATA_GO_KR_KEY", "VWORLD_KEY", "KMA_AWS_KEY", "SUPABASE_URL", "SUPABASE_SECRET_KEY", "GROQ_API_KEY", "CRON_SECRET", "TMS_KEY",
+        "VAPID_PUBLIC_KEY", "VAPID_PRIVATE_KEY", "KAKAO_REST_API_KEY", "KAKAO_CLIENT_SECRET"]
 
 
 def main() -> None:

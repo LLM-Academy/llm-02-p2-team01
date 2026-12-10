@@ -1,19 +1,13 @@
 // 관측 이력(screens/history.html): 지나간 날짜마다 그 동의 하루 단계와 제보한 주민 수를 날짜별로 본다.
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, KINDS, zoneName, esc 는 resident.js 에 있다.
 //
-// 지금은 가상 자료다. 날짜별 실제 관측·제보를 주는 API가 아직 없어서, 동과 날짜로 늘 같은 값을 만들어 쓴다.
-// 서버 API가 생기면 hsDay() 만 바꾸면 된다. 제보는 건수가 아니라 서로 다른 사람 수로 센다.
-const HS = { week: 0, day: 0, zone: null };
+// 자료는 서버(/api/history)에서 받는다: 날짜마다 3시간 칸의 가장 높은 예측 단계(그 시각에 가장 가까운 예보)와
+// 제보한 서로 다른 사람 수(같은 집은 1명, 거짓 의심으로 걸러 낸 제보는 빼고). 예보 기록이 없는 칸은 "자료 없음"이다.
+const HS = { week: 0, day: 0, zone: null, data: {}, err: {} };
 const HS_WEEKS = 4;          // 4주 전까지 본다
 const HS_BLOCK = 3;          // 3시간씩 묶는다(하루 8칸)
 const HS_DOW = ["일", "월", "화", "수", "목", "금", "토"];
 
-// 동 + 날짜로 늘 같은 난수를 낸다(가상 자료가 새로 고칠 때마다 바뀌지 않게)
-function hsRand(seed) {
-  let h = 2166136261;
-  for (const c of seed) { h ^= c.charCodeAt(0); h = Math.imul(h, 16777619); }
-  return () => { h ^= h << 13; h ^= h >>> 17; h ^= h << 5; return ((h >>> 0) % 10000) / 10000; };
-}
 // 한국 시간 기준 오늘 0시에서 n일 전 날짜
 function hsDate(n) {
   const k = new Date(Date.now() + 9 * 3600e3);
@@ -31,38 +25,27 @@ function hsHour(h) {
 }
 const hsRange = (a, b) => `${hsHour(a)}~${b === 24 ? "자정" : `${b > 12 ? b - 12 : b}시`}`;
 
-// 그 동이 평소 얼마나 짙은지(예보 자료의 평균 단계). 산단 가까운 동이 더 짙게 나온다
-const HS_BIAS = {};
-function hsBias(zid) {
-  if (HS_BIAS[zid] == null) {
-    const t = D.timeline, v = t.map((_, i) => Math.min(5, Math.max(1, D.zoneLevels[key(t[i])][zid] ?? 1)));
-    HS_BIAS[zid] = v.reduce((a, b) => a + b, 0) / v.length;
-  }
-  return HS_BIAS[zid];
+// 그 동의 지난 4주 자료를 한 번 받아 둔다. 받으면 다시 그린다
+function hsLoad(zid) {
+  if (HS.data[zid] || HS.data[zid] === null) return;
+  HS.data[zid] = null;
+  fetch(`/api/history?zone=${encodeURIComponent(zid)}&days=${HS_WEEKS * 7}`).then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { HS.data[zid] = Object.fromEntries(j.days.map(x => [x.date, x])); delete HS.err[zid]; renderHistory(); })
+    .catch(() => { delete HS.data[zid]; HS.err[zid] = true; renderHistory(); });
 }
-// 하루 자료(가상): 3시간 칸마다 단계와 제보한 사람 수
+// 하루 자료: 3시간 칸마다 단계(없으면 null)와 제보한 사람 수
 function hsDay(zid, d) {
-  const r = hsRand(`${zid}|${hsKey(d)}`);
-  const base = 1.2 + (hsBias(zid) - 1) * 0.3 + (r() - 0.5) * 0.8;  // 평소 짙은 동일수록 조금 높게, 날마다 조금씩 다르게
-  const eve = r() < 0.5 ? 1 + Math.floor(r() * 2.4) : 0;   // 저녁·밤에 짙어지는 날
-  const morn = r() < 0.3 ? 1 : 0;                          // 아침에 조금 짙어지는 날
-  const blocks = [];
-  for (let h = 0; h < 24; h += HS_BLOCK) {
-    const bump = h >= 18 ? eve : h >= 15 ? Math.floor(eve / 2) : h >= 6 && h < 9 ? morn : 0;
-    const lv = Math.min(5, Math.max(1, Math.round(base + bump + (r() - 0.5) * 0.9)));
-    const people = lv >= 4 ? 2 + Math.floor(r() * 4) : lv === 3 ? Math.floor(r() * 3) : r() < 0.15 ? 1 : 0;
-    blocks.push({ h, lv, people });
-  }
-  const top = Math.max(...blocks.map(b => b.lv));
-  const total = blocks.reduce((a, b) => a + b.people, 0);
-  const kind = KINDS[Math.floor(r() * 4)][0];
-  return { d, blocks, top, total, kind };
+  const x = (HS.data[zid] || {})[hsKey(d)];
+  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kind: x.kind };
+  return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kind: null };
 }
 
 function renderHistory() {
   const el = $("hs");
   if (!el) return;
   if (HS.zone !== S.zone) { HS.zone = S.zone; HS.day = 0; }
+  hsLoad(S.zone);
+  if (!HS.data[S.zone]) { el.innerHTML = `<div class="card"><p class="muted">${HS.err[S.zone] ? "이력을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "지난 기록을 불러오고 있어요…"}</p></div>`; return; }
   const zid = S.zone, start = 1 + HS.week * 7;   // 어제부터 거꾸로 7일
   const days = Array.from({ length: 7 }, (_, i) => hsDay(zid, hsDate(start + i)));
   const x = days[HS.day], maxP = Math.max(1, ...x.blocks.map(b => b.people));
@@ -71,17 +54,17 @@ function renderHistory() {
   const run = [peaks[0]];
   for (const b of peaks.slice(1)) if (b.h === run[run.length - 1].h + HS_BLOCK) run.push(b); else break;
   const pA = run[0].h, pB = run[run.length - 1].h + HS_BLOCK, inPeak = run.reduce((a, b) => a + b.people, 0);
-  const isPeak = b => b.h >= pA && b.h < pB;
-  const dot = v => `<i class="hsdot" style="background:${F[v]}"></i>`;
-  const lvTxt = v => `${v}단계 · ${WORD[v]}`;
+  const isPeak = b => !!x.top && b.h >= pA && b.h < pB;   // 예보 기록이 없는 날은 가장 짙은 칸이 없다
+  const dot = v => v ? `<i class="hsdot" style="background:${F[v]}"></i>` : "";
+  const lvTxt = v => v ? `${v}단계 · ${WORD[v]}` : "자료 없음";
   const name = zoneName(zid) + (isHome() ? " (우리 집)" : "");
   const first = hsDate(start + 6), last = hsDate(start);
 
   el.innerHTML = `
     <div class="hshead">
       <div>
-        <h1>일자별 악취 관측 이력 <span class="vtag">가상 자료</span></h1>
-        <p class="muted">지나간 날의 <b>하루 단계</b>와 <b>제보한 주민 수</b>를 날짜별로 확인해요.</p>
+        <h1>일자별 악취 이력 <span class="vtag">예측</span></h1>
+        <p class="muted">지나간 날의 <b>하루 예측 단계</b>와 <b>제보한 주민 수</b>를 날짜별로 확인해요.</p>
       </div>
       <div class="hsweek" role="group" aria-label="주 고르기">
         <span class="hszone">${esc(name)}</span>
@@ -92,17 +75,17 @@ function renderHistory() {
     </div>
     <div class="hsgrid">
       <section class="card hslist" aria-label="날짜 고르기">
-        <h3><span><b class="hsno">1</b>확인할 날짜</span><span class="muted">하루 가장 짙은 단계</span></h3>
+        <h3><span><b class="hsno">1</b>확인할 날짜</span><span class="muted">하루 가장 짙은 예측 단계</span></h3>
         <ol>${days.map((y, i) => `<li><button data-day="${i}" aria-current="${i === HS.day}">
           <span><b>${hsLabel(y.d)}</b><small>제보한 주민 ${y.total}명</small></span>
           <span class="hslv">${dot(y.top)}${lvTxt(y.top)}</span></button></li>`).join("")}</ol>
       </section>
       <div class="hsright">
         <section class="card">
-          <h3><span><b class="hsno">2</b>${hsLabel(x.d)} · ${esc(zoneName(zid))} 기록</span><span class="muted">가상 관측 · 가상 제보</span></h3>
-          <p>이날은 <b>${hsRange(pA, pB)}</b>에 냄새가 가장 짙었어요.${x.total ? ` 제보한 주민 ${x.total}명 중 ${inPeak}명이 이 시간대에 제보했어요.` : " 이날 들어온 제보는 없어요."}</p>
+          <h3><span><b class="hsno">2</b>${hsLabel(x.d)} · ${esc(zoneName(zid))} 기록</span><span class="muted">예측 · 주민 제보</span></h3>
+          <p>${x.top ? `이날은 <b>${hsRange(pA, pB)}</b>에 냄새가 가장 짙을 것으로 예측했어요.` : "이날은 예보 기록이 없어요."}${x.total ? ` 제보한 주민 ${x.total}명 중 ${inPeak}명이 이 시간대에 제보했어요.` : " 이날 들어온 제보는 없어요."}</p>
           <div class="hssum">
-            <div><span class="lbl">그날 가장 짙었던 단계</span><strong style="color:${T[x.top]}">${dot(x.top)}${lvTxt(x.top)}</strong><small>${hsRange(pA, pB)} 가장 짙음</small></div>
+            <div><span class="lbl">그날 가장 짙은 예측 단계</span><strong style="color:${x.top ? T[x.top] : "inherit"}">${dot(x.top)}${lvTxt(x.top)}</strong><small>${x.top ? `${hsRange(pA, pB)} 가장 짙음` : "예보 기록 없음"}</small></div>
             <div><span class="lbl">그날 제보한 주민</span><strong>총 ${x.total}명${x.total ? ` <em>주로 ${esc(x.kind)}</em>` : ""}</strong><small>같은 사람이 여러 번 제보해도 1명으로 세요.</small></div>
           </div>
         </section>
@@ -115,7 +98,7 @@ function renderHistory() {
               <td><span class="hslv">${dot(b.lv)}${lvTxt(b.lv)}</span></td>
               <td><span class="hsbar"><i style="width:${b.people / maxP * 100}%"></i></span><span class="num">${b.people}명</span></td></tr>`).join("")}</tbody>
           </table>
-          <p class="muted hsnote">화면 시험용 가상 자료예요. 실제 관측·제보 자료는 서버가 준비되면 연결해요. 위치는 동까지만 보여 줘요.</p>
+          <p class="muted hsnote">단계는 그 시각에 가장 가까운 숨길 예보(예측)이고, 제보한 주민은 같은 집을 1명으로 센 수예요. 위치는 동까지만 보여 줘요.</p>
         </section>
       </div>
     </div>`;

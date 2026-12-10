@@ -1,10 +1,11 @@
 # Install: python -m pip install -r requirements.txt
 # Python 3.12+
 
-# backend
+# backend (pywebpush: 브라우저 알림 웹 푸시)
 fastapi==0.166.0
 uvicorn==0.56.0
 supabase==2.34.1
+pywebpush==2.5.0
 
 # data / API
 numpy==2.5.5

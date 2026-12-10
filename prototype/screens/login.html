@@ -459,7 +459,7 @@ $("signup").onsubmit = async (e) => {
     const sb = await sumgilAuth();
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setMode("login"); $("lEmail").value = email; return say("가입했어요. 로그인해 주세요.", true); }
-    SUMGIL_CONSENT.give(data.user.id);  // 가입할 때 위치정보 수집·이용에 동의했으니 기록을 남긴다(시연용, 이 브라우저에만)
+    SUMGIL_CONSENT.give(data.user.id);  // 가입할 때 서버에도 동의가 저장되니 이 브라우저에도 남긴다
     location.replace("/");
   } catch (err) {
     say(netErr(err));

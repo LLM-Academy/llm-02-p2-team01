@@ -8,14 +8,12 @@ const ACT = ["", "평소처럼 창문을 열고 환기하셔도 좋아요.", "�
 const F = ["", "var(--l1)", "var(--l2)", "var(--l3)", "var(--l4)", "var(--l5)"];
 const T = ["", "var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
 const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
-// 시연용 가상 집 (실제 주소 아님)
-// 시안 보기("로그인 후")용 가짜 집. 진짜 로그인하면 서버에서 받은 우리 집(동과 약 100m 좌표)으로 바뀐다
-const MOCK_HOME = { zone: "27170102", x: 1942, y: 620, addr: "비산동 원대로 123" };  // 비산동 가운데(index.html 의 가상 집과 같은 곳)
-let HOME = MOCK_HOME;
-const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다
+// 우리 집: 로그인하면 서버(/api/me)에서 받은 동과 약 100m 좌표로 채운다. 로그인 전에는 비어 있다
+const NO_HOME = { zone: null, x: null, y: null, addr: "" };
+let HOME = NO_HOME;
 
 const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
-  mode: "fc", reports: [], reflected: null };
+  mode: "fc", reports: [], reflected: null, token: null, mine: null, news: 0 };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
 const POWERS = [["약함", "신경 쓰면 느껴져요"], ["보통", "바로 느껴져요"], ["심함", "창문을 닫아도 느껴져요"]];
@@ -27,7 +25,19 @@ const powerOf = n => n <= 3 ? "약함" : n <= 7 ? "보통" : "심함";
 const OTHER_MAX = 30;
 const PLACES = [["out", "실외"], ["in", "실내 유입"]];
 const MEMO_MAX = 200;
-const OTHERS = { [HOME.zone]: 2 };  // 시연용: 최근 30분 안에 다른 주민이 제보한 수(가상)
+// 서버로 보내는 값: 냄새 종류와 세기(backend/odor_reports.py 의 Report)
+const SMELL = { "다림질·탄 냄새": "ironing", "화학약품 냄새": "chemical", "분뇨·하수 냄새": "sewage", "음식물 썩는 냄새": "food", "기타": "other" };
+const STRENGTH = { 약함: 1, 보통: 2, 심함: 3 };
+// 동마다 30분 안 제보한 사람 수(서버 /api/reports/count). 1분 동안은 다시 묻지 않는다
+const COUNT = {};
+function loadCount(zid) {
+  const c = COUNT[zid];
+  if (!zid || (c && (c.loading || Date.now() - c.at < 60e3))) return;
+  COUNT[zid] = { ...c, loading: true };
+  fetch(`/api/reports/count?zone=${encodeURIComponent(zid)}`).then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { COUNT[zid] = { people: j.people, at: Date.now() }; render(); })
+    .catch(() => { COUNT[zid] = { ...c, loading: false, at: Date.now() }; });
+}
 let R = null;
 
 const $ = id => document.getElementById(id);
@@ -35,13 +45,9 @@ const zoneName = id => D.zones.find(z => z.id === id).name;
 const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
   + (reflectedAt(zid, i) ? 1 : 0));
-// 제보 반영: 이 화면에서 방금 3명이 모였거나, 숨길이 지도에 반영한 묶음(progress.js)이 최근 3시간 안에 있으면 지금부터 3칸을 한 단계 올린다
-function reflectedAt(zid, i) {
-  if (S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3) return true;
-  if (!window.SUMGIL_PROGRESS || !SUMGIL_PROGRESS.live().has(zid)) return false;
-  const n = nowIdx(); return i >= n && i < n + 3;
-}
-const people = zid => (OTHERS[zid] || 0) + (S.reports.some(r => r.zone === zid && Date.now() - r.at < 1800e3) ? 1 : 0);
+// 제보 반영: 이 화면에서 방금 낸 제보로 서버가 예보를 올렸으면 지금부터 3칸을 한 단계 올려 보여 준다
+function reflectedAt(zid, i) { return !!(S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3); }
+const people = zid => { loadCount(zid); return (COUNT[zid] && COUNT[zid].people) || 0; };
 const clock = m => { const d = new Date(Date.now() - m * 60e3), y = d.toDateString() !== new Date().toDateString(); return `${y ? "어제 " : ""}${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 const zoneAt = (x, y) => (D.zones.find(z => z.poly && inRing(x, y, z.poly) && !(z.holes || []).some(h => inRing(x, y, h))) || {}).id || null;
@@ -104,7 +110,7 @@ function render() {
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역${S.view !== "mine" && window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
@@ -390,7 +396,7 @@ function renderDetail() {
         <p class="fac-h">주변 시설 종류 <span class="src" style="font-weight:500">참고, 4km 안</span> <span style="font-weight:500;float:right">누르면 지도에 표시돼요</span></p>
         ${nf.length ? `<div class="fac-list">${nf.map(o => `<button class="fchip" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)}">${FAC_SHORT[o.g] || gLabel(o.g)}<small>${o.where}</small></button>`).join("")}</div>`
           : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}
-        <div class="repline">주민 제보 <span class="src">30분, 가상</span><span class="prog">${[0, 1, 2].map(k => `<i class="${k < Math.min(3, cnt) ? "on" : ""}"></i>`).join("")}</span><b>${Math.min(3, cnt)}/3명</b>${reflected ? " 예보에 반영됐어요" : ""}</div></div>
+        <div class="repline">주민 제보 <span class="src">30분</span><span class="prog">${[0, 1, 2].map(k => `<i class="${k < Math.min(3, cnt) ? "on" : ""}"></i>`).join("")}</span><b>${Math.min(3, cnt)}/3명</b>${reflected || cnt >= 3 ? " 예보에 반영됐어요" : ""}</div></div>
     </div>`;
   const el = $("dt");
   bindStep(el);
@@ -461,7 +467,7 @@ function renderReport() {
   const n = people(R.zone || ""), mine = S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3), after = n + (mine ? 0 : 1);
   const old = R.when != null && R.when > 30;  // 30분보다 전 악취는 예보 반영 사람 수에 넣지 않는다
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
-    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b> <span class="vtag">가상</span></span>
+    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b></span>
        <span class="${dup ? "warn" : "muted"}">${dup ? "30분 안에 같은 냄새를 이미 제보했어요"
          : old ? "30분보다 전 악취는 내 기록·신고 자료에 남아요"
          : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : `${3 - after}명 더 모이면 예보에 반영돼요`}</span>`;
@@ -541,7 +547,7 @@ function renderRpMap() {
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
   if (note) note.innerHTML = done
-    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "아직 예보 그대로"} <span class="src">가상</span>`
+    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "아직 예보 그대로"}`
     : `지도를 눌러 악취가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.`;
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
@@ -563,26 +569,8 @@ function pickLocal(x, y) {
   Object.assign(R, { where: "map", zone: z, x, y, out: false, err: "", addr: "" }); S.zone = z;
   render(); lookupAddr(x, y);
 }
-/* 카카오 주소 찾기: JavaScript 키가 있을 때만 쓴다. 없으면 동 이름만 보여 준다.
-   키는 /api/config 의 kakaoJsKey 로 받는다(백엔드에 아직 없음). 내 컴퓨터에서 먼저 시험할 때는
-   개발자 도구 콘솔에서 localStorage.setItem("sumgil-kakao-key", "JavaScript 키") 후 새로고침. */
-const K = { geocoder: null, seq: 0 };
-async function loadKakao() {
-  if (S.view !== "report") return;
-  loadAddrPts();  // 공개 주소 자료를 미리 받아 둔다(약 2MB)
-  let key = localStorage.getItem("sumgil-kakao-key");
-  try { key = (await (await fetch("/api/config")).json()).kakaoJsKey || key; } catch { /* 서버가 없으면 시험용 키만 본다 */ }
-  if (!key) return;
-  try {
-    await new Promise((ok, fail) => {
-      const s = document.createElement("script");
-      s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`;
-      s.onload = () => kakao.maps.load(ok); s.onerror = fail; document.head.appendChild(s);
-    });
-    K.geocoder = new kakao.maps.services.Geocoder();
-  } catch { /* 키가 틀렸거나 이 주소가 카카오에 등록되지 않았으면 동 이름만 */ }
-}
-/* 찍은 곳의 주소: 카카오 키가 있으면 카카오 주소 찾기, 없거나 실패하면 공개 주소 자료(data/address.json,
+const K = { seq: 0 };  // 찍은 곳 주소 찾기 순번(늦게 온 답을 버린다)
+/* 찍은 곳의 주소: 공개 주소 자료(data/address.json,
    국토교통부 건축물대장·브이월드 연속지적도)에서 가장 가까운 도로명 주소(없으면 지번)를 이 기기 안에서 찾는다.
    주소는 화면에만 보여 주고 저장·전송하지 않는다. */
 const AP = { road: null, jibun: null, loading: null }, NEAR_M = 120;  // 120m 안에 주소가 없으면 동 이름만
@@ -601,12 +589,7 @@ function nearAddr(x, y) {
 }
 async function lookupAddr(x, y) {
   const my = ++K.seq; R.addr = "주소를 확인하고 있어요…"; renderReport();
-  let a = "";
-  if (K.geocoder) a = await new Promise(ok => {
-    const [la, lo] = toLatLon(x, y);
-    K.geocoder.coord2Address(lo, la, (res, st) => { const r = st === kakao.maps.services.Status.OK && res[0]; ok(r ? (r.road_address || r.address).address_name : ""); });
-  });
-  if (!a) { await loadAddrPts(); a = nearAddr(x, y); }
+  await loadAddrPts(); const a = nearAddr(x, y);
   if (my !== K.seq || !R) return;  // 그사이 다른 곳을 찍었으면 버린다
   R.addr = a; renderReport();
 }
@@ -628,19 +611,36 @@ function setWhere(w) {
   }
   renderReport();
 }
-function submitReport() {
-  const before = lvl(R.zone, S.idx), was = people(R.zone);
+// 제보 보내기(POST /api/reports). 서버가 저장하고, 제보 확인 에이전트가 보고, 기준을 채우면 그 동 예보를 올린다
+async function submitReport() {
+  const btn = document.querySelector("#rp [data-r=submit]");
+  if (btn) { btn.disabled = true; btn.textContent = "보내는 중…"; }
   const memo = ($("rpMemo").value || "").trim().slice(0, MEMO_MAX);
-  // 위치는 동까지만 남긴다. 메모는 이 화면(내 기록) 안에서만 쓰고 어디에도 보내지 않는다
   const other = R.kind === "기타" ? ($("rpOther").value || "").trim().slice(0, OTHER_MAX) : "";
+  let j;
+  try {
+    const r = await fetch("/api/reports", { method: "POST", signal: AbortSignal.timeout(60000),
+      headers: { "Content-Type": "application/json", Authorization: `Bearer ${S.token}` },
+      body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: STRENGTH[R.power], minutes_ago: R.when,
+        score: R.score, place: R.place, other_smell: other || null, memo: memo || null }) });
+    j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "제보를 보내지 못했어요. 잠시 뒤 다시 해 주세요.");
+  } catch (e) {
+    toast(e.name === "TimeoutError" ? "서버 응답이 늦어요. 잠시 뒤 다시 해 주세요." : e.message);
+    if (btn) { btn.disabled = false; btn.textContent = "제보하기"; }
+    return;
+  }
   S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
-  const rec = typeof mySave === "function" ? mySave(S.reports.at(-1)) : null;  // 내 제보 내역에 동 단위로 남긴다
-  const now = people(R.zone);
-  const held = !!rec && PG.get(rec).state === "hold";  // 냄새 종류를 직접 적은 제보는 숨길이 확인한 뒤 반영한다
-  if (now >= 3 && was < 3 && !held) S.reflected = { zone: R.zone, from: S.idx };  // 보류된 제보는 반영하지 않는다
-  // 주소는 완료 화면에만 보여 주고 제보(S.reports)에는 넣지 않는다
-  const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";
-  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30, now: now >= 3 && was < 3 && !held, held, addr, sent: clock(0), rec };
+  COUNT[R.zone] = { people: j.people, at: Date.now() };
+  // 내 제보의 진행 단계: 서버가 정한 상태(에이전트 판단 포함)를 내 제보 목록에서 다시 받는다
+  let rec = null;
+  try { rec = (await SUMGIL_PROGRESS.mine(S.token)).find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
+  const before = j.before ?? lvl(R.zone, S.idx);
+  if (j.after != null && j.before != null && j.after > j.before) S.reflected = { zone: R.zone, from: S.idx };
+  const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
+  const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
+  R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
+    now: !!j.reflected && !held, held, addr, sent: clock(0), rec };
   S.mode = "done"; render();
 }
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -649,6 +649,7 @@ function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   const n = Math.min(3, x.count), lvNow = x.after;
   const head = x.held ? `${zn} 제보 ${n}/3명 · 숨길이 내용을 확인한 뒤 예보에 반영해요`
+    : x.off ? `${zn} 제보 ${n}/3명 · 숨길이 확인했고 지도에는 반영하지 않았어요`
     : x.old ? `${zn} 제보 ${n}/3명 · 30분보다 전 악취는 사람 수에 넣지 않아요`
     : x.now ? `${zn} 제보 ${n}/3명 · 이번 제보로 예보에 반영됐어요`
     : x.count >= 3 ? `${zn} 제보 ${n}/3명 · 이미 예보에 반영된 동네예요`
@@ -667,13 +668,13 @@ function renderDone() {
         <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
         <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10</b></div>
         <div class="tile"><small>발생 시각 · 장소</small><b>${r.time}${x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`} · ${PLACES.find(p => p[0] === r.place)[1]}</b></div>
-        <div class="tile"><small>저장 상태</small><b>내 제보 내역 · 신고 자료에 저장됨</b></div>
-        ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
+        <div class="tile"><small>저장 상태</small><b>숨길에 접수됨 · 내 제보 내역에 저장됨</b></div>
+        ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나와 숨길 관리자만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
       </div>
       <p class="muted dn-note">위치는 동까지만 저장해요. 숨길이 대신 신고하지 않아요.</p>
     </div>
     <div class="dcard">
-      <div class="dn-sub"><h3>${head}</h3><span class="vtag">가상</span></div>
+      <div class="dn-sub"><h3>${head}</h3></div>
       <div class="dn-bar" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영"><i style="width:${n / 3 * 100}%"></i></div>
       ${x.newPerson || x.old ? "" : `<p class="muted dn-note">같은 분의 다른 악취 제보는 1명으로 세요.</p>`}
       ${fc}
@@ -727,7 +728,6 @@ $("mYes").onclick = () => { location.href = "/screens/login.html"; };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
 function setLogged(v, zone) {
   S.logged = v; document.body.classList.toggle("logged", v); S.mode = "fc"; R = null; S.idx = nowIdx();
-  document.querySelectorAll(".mock button").forEach(b => b.setAttribute("aria-pressed", (b.dataset.l === "1") === v));
   if (v) {
     if (zone) goZone(zone); else act("home");
     // 제보 화면: 로그인을 확인하면 바로 제보 칸을 연다. 우리 집이 아닌 동에서 왔으면 그 동을 골라 둔다
@@ -735,10 +735,6 @@ function setLogged(v, zone) {
   }
   else { S.zone = D.meta.defaultZone || D.zones[0].id; send({ type: "clearHome" }); send({ type: "zone", id: S.zone }); render(); }
 }
-document.querySelectorAll(".mock button").forEach(b => b.onclick = async () => {
-  const on = b.dataset.l === "1" && await SUMGIL_CONSENT.gate("mock", true);  // 시안 로그인도 위치정보 동의가 있어야 한다
-  HOME = MOCK_HOME; sessionStorage.setItem(MOCK_KEY, on ? "1" : "0"); setLogged(on);
-});
 
 // 진짜 로그인(login.html): 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다
 let sb = null;
@@ -753,23 +749,43 @@ async function loadAccount() {
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     const g = D.meta.geo, dl = home.lon - g.lon0, dp = home.lat - g.lat0;  // 위경도 → 지도 좌표(m), index.html 의 toLocal 과 같은 식
     HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: `${home.gu} ${home.zone_name}` };
-    document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { S.noConsent = data.session.user.id; return; }
+    S.token = data.session.access_token;
     setLogged(true, START_ZONE);
+    // 내 제보: 새 소식 점과 내 제보 내역·신고 자료 화면이 쓴다
+    SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; render(); });
+    setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
   finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts"].includes(S.view)) render(); }
 }
+// 관리자가 처리하면 새로 고치지 않아도 보이게 20초마다 내 제보를 다시 받는다.
+// 입력 중인 제보 화면은 지우지 않으려고 완료 화면·내 제보·신고 자료일 때만 다시 그린다
+async function refreshMine() {
+  if (!S.token || document.hidden) return;
+  try {
+    const { data } = await sb.auth.getSession();  // 토큰은 1시간마다 바뀐다
+    if (!data.session) return;
+    S.token = data.session.access_token;
+    const rows = await SUMGIL_PROGRESS.mine(S.token);
+    S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length;
+    const x = R.result;
+    if (x && x.rec) {
+      const now = rows.find(r => r.id === x.rec.id);
+      if (now) { const st = SUMGIL_PROGRESS.mineState(now).state; x.rec = now; x.held = st === "hold"; x.off = st === "off"; if (st === "on") x.now = true; }
+    }
+    if ((S.view === "report" && S.mode === "done") || ["mine", "doc"].includes(S.view)) render();
+  } catch { /* 다음 차례에 다시 받는다 */ }
+}
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
-  HOME = MOCK_HOME; sessionStorage.removeItem(MOCK_KEY); S.noConsent = null; SUMGIL_CONSENT.forget();
-  document.querySelector(".mock").style.display = "";
+  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget();
+  if (typeof AL !== "undefined") AL = null;  // 알림 설정(alerts.js)은 다음 계정이 새로 받는다
   setLogged(false);
 }
 // 처음 열 때: ?dong= 으로 받은 동을 보여 준다
 const QS = new URLSearchParams(location.search);
 const START_ZONE = D.zones.some(z => z.id === QS.get("dong")) ? QS.get("dong") : null;
 if (START_ZONE) S.zone = START_ZONE;
-render(); loadLive(); loadKakao();
-if (sessionStorage.getItem(MOCK_KEY) === "1" && SUMGIL_CONSENT.has("mock")) setLogged(true, START_ZONE);
+render(); loadLive(); if (S.view === "report") loadAddrPts();  // 공개 주소 자료(약 2MB)를 미리 받아 둔다
 loadAccount();

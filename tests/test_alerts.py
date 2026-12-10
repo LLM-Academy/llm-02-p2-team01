@@ -1,0 +1,101 @@
+import sys
+import unittest
+from datetime import datetime, timedelta
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fastapi.testclient import TestClient
+
+from backend import alerts as al, server
+from scripts.live_server import KST
+
+Z = "27170102"
+NAMES = {Z: "비산동"}
+
+
+def st(**kw):
+    base = {"on": True, "places": [], "lv": 4, "what": {"before": True, "clear": True, "daily": False, "neigh": False},
+            "lead": 60, "how": "browser", "quiet": True, "max": 3}
+    return {**base, **kw}
+
+
+def fc(now, risks, start=-1, adjusted=None):
+    """now 의 시(hour) 기준 start 시간 전부터 한 시간마다 risk."""
+    h = now.replace(minute=0, second=0, microsecond=0)
+    return {Z: [{"t": h + timedelta(hours=start + i), "risk": r, "adjusted_at": adjusted} for i, r in enumerate(risks)]}
+
+
+class PlanAlertsTest(unittest.TestCase):
+    now = datetime(2026, 12, 9, 15, 7, tzinfo=KST)  # 수요일 오후
+
+    def test_before_when_level_comes_within_lead(self):
+        out = al.plan_alerts(st(), Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES)
+        self.assertEqual([m["kind"] for m in out], ["before"])
+        self.assertIn("16시쯤 4단계", out[0]["text"])
+        self.assertIn("창문", out[0]["text"])
+
+    def test_before_is_always_on(self):
+        off = st(what={"before": False, "clear": False, "daily": False, "neigh": False})
+        self.assertEqual([m["kind"] for m in al.plan_alerts(off, Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES)], ["before"])
+
+    def test_no_before_when_already_high_or_sent_recently(self):
+        self.assertEqual(al.plan_alerts(st(), Z, fc(self.now, [4, 4, 4]), self.now, [], NAMES), [])
+        sent = [{"zone_id": Z, "kind": "before", "sent_at": self.now - timedelta(hours=1)}]
+        self.assertEqual(al.plan_alerts(st(), Z, fc(self.now, [2, 2, 4]), self.now, sent, NAMES), [])
+
+    def test_clear_when_level_drops(self):
+        out = al.plan_alerts(st(), Z, fc(self.now, [4, 2, 2]), self.now, [], NAMES)
+        self.assertEqual([m["kind"] for m in out], ["clear"])
+        self.assertIn("환기", out[0]["text"])
+
+    def test_quiet_night_only_level_five(self):
+        night = datetime(2026, 12, 9, 23, 7, tzinfo=KST)
+        self.assertEqual(al.plan_alerts(st(), Z, fc(night, [2, 2, 4]), night, [], NAMES), [])
+        self.assertEqual(len(al.plan_alerts(st(), Z, fc(night, [2, 2, 5]), night, [], NAMES)), 1)
+
+    def test_daily_cap(self):
+        sent = [{"zone_id": "x", "kind": "before", "sent_at": self.now - timedelta(hours=h)} for h in (1, 2, 3)]
+        self.assertEqual(al.plan_alerts(st(), Z, fc(self.now, [2, 2, 4]), self.now, sent, NAMES), [])
+        self.assertEqual(len(al.plan_alerts(st(max=0), Z, fc(self.now, [2, 2, 4]), self.now, sent, NAMES)), 1)
+
+    def test_place_time_window_and_off(self):
+        place = {"id": "p1", "name": "회사", "icon": "work", "zone": Z, "time": "night", "on": True}
+        self.assertEqual(al.plan_alerts(st(places=[place]), None, fc(self.now, [2, 2, 4]), self.now, [], NAMES), [])
+        self.assertEqual(al.plan_alerts(st(on=False), Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES), [])
+
+    def test_neighbour_reports_raise(self):
+        s = st(what={"before": False, "clear": False, "daily": False, "neigh": True})
+        out = al.plan_alerts(s, Z, fc(self.now, [4, 4], start=0, adjusted=self.now - timedelta(minutes=20)), self.now, [], NAMES)
+        self.assertEqual([m["kind"] for m in out], ["neigh"])
+
+    def test_no_certain_words(self):
+        out = al.plan_alerts(st(), Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES)
+        for w in ("무조건", "100%", "확실히", "보장"):
+            self.assertNotIn(w, out[0]["text"])
+
+
+class AlertApiTest(unittest.TestCase):
+    ok = {"on": True, "places": [{"id": "p1765400000000", "name": "회사", "icon": "work", "zone": Z, "time": "day", "on": True}],
+          "lv": 4, "what": {"before": True, "clear": True, "daily": False, "neigh": False}, "lead": 60, "how": "kakao", "quiet": True, "max": 3}
+
+    def test_need_login(self):
+        c = TestClient(server.app)
+        self.assertEqual(c.get("/api/me/alerts").status_code, 401)
+        self.assertEqual(c.put("/api/me/alerts", json=self.ok).status_code, 401)
+        self.assertEqual(c.post("/api/me/alerts/test").status_code, 401)
+        self.assertEqual(c.post("/api/me/push", json={"endpoint": "https://push.example/x", "keys": {"p256dh": "a" * 30, "auth": "b" * 10}}).status_code, 401)
+        self.assertEqual(c.post("/api/me/kakao", json={"access_token": "a" * 20}).status_code, 401)
+        self.assertEqual(c.delete("/api/me/kakao").status_code, 401)
+
+    def test_shape(self):
+        c = TestClient(server.app)
+        bad_zone = {**self.ok, "places": [{**self.ok["places"][0], "zone": "대구 서구 비산동 123"}]}
+        self.assertEqual(c.put("/api/me/alerts", json=bad_zone).status_code, 422)  # 주소 글은 받지 않는다
+        self.assertEqual(c.put("/api/me/alerts", json={**self.ok, "places": self.ok["places"] * 4}).status_code, 422)
+        self.assertEqual(c.put("/api/me/alerts", json={**self.ok, "how": "sms"}).status_code, 422)
+        self.assertEqual(c.post("/api/me/push", json={"endpoint": "http://x", "keys": {"p256dh": "a" * 30, "auth": "b" * 10}}).status_code, 422)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -6,11 +6,9 @@
 <title>숨길 · 관리자 · 구청 리포트 이용</title>
 <link rel="stylesheet" href="/admin.css">
 <!--
-  숨길 관리자 화면(시안) · 구청 리포트 이용. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
-  - 구청 화면(public.html)에서 리포트 작성, 글 복사, 주간 리포트 열람을 한 횟수를 센다(progress.js, 가상).
-    지난 4주 기록은 가상 예시이고, 이 브라우저의 구청 화면에서 누른 것만 "방금 누름"으로 더해진다.
-  공통 모양은 /admin.css, 위쪽 메뉴와 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
-  shortcut: 관리자 로그인이 아직 없어서 내 컴퓨터(localhost)에서만 열린다.
+  숨길 관리자 화면 · 구청 리포트 이용. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
+  - 구청 화면(public.html)에서 리포트 작성, 글 복사, 주간 리포트 열람을 한 기록(서버 report_usage 표, GET /api/admin/usage)을 센다.
+  공통 모양은 /admin.css, 로그인과 위쪽 메뉴, 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
 -->
 </head>
 <body>
@@ -30,28 +28,35 @@
   <div><h1>구청 리포트 이용</h1><span class="sub">구청이 숨길 리포트를 얼마나 만들고 가져가는지 세요. 리포트 작성 · 글 복사 · 주간 리포트 열람을 한 번씩 세요.</span></div>
   <div class="kpis" id="kpis"></div>
   <section class="card">
-    <div class="cardhead"><h2>주별 이용 횟수</h2><span class="tag virt">가상</span><span class="sub" id="trend"></span></div>
+    <div class="cardhead"><h2>주별 이용 횟수</h2><span class="sub" id="trend"></span></div>
     <div class="two"><div class="weeks" id="weeks"></div><div class="side" id="uside"></div></div>
   </section>
   <section class="card">
-    <div class="cardhead"><h2>최근 기록</h2><span class="tag virt">가상</span></div>
+    <div class="cardhead"><h2>최근 기록</h2></div>
     <div id="ulist"></div>
   </section>
 </main>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/data/data.js"></script>
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
+// 구청 담당자가 리포트를 쓴 기록(서버, 최근 4주). 로그인한 뒤에 불러온다
+let USAGE = [], USAGE_ERR = "";
+window.afterLogin = async () => {
+  try { USAGE = await PG.usage(await token()); USAGE_ERR = ""; } catch (e) { USAGE_ERR = e.message; }
+  window.render();
+};
 window.render = function () {
-  const all = PG.usage(), now = Date.now(), cnt = (list, f) => list.filter(f).length;
+  const all = USAGE, now = Date.now(), cnt = (list, f) => list.filter(f).length;
   // 최근 4주: 0 = 이번 주(오늘까지 7일), 3 = 3주 전
   const wk = [0, 1, 2, 3].map(i => all.filter(u => now - u.at >= i * 7 * DAY && now - u.at < (i + 1) * 7 * DAY));
   const mo = wk.flat(), diff = wk[0].length - wk[1].length, max = Math.max(1, ...wk.map(w => w.length));
-  $("kpis").innerHTML = kpi("최근 7일", wk[0].length + "번", diff > 0 ? `그 전 7일보다 ${diff}번 늘었어요` : diff < 0 ? `그 전 7일보다 ${-diff}번 줄었어요` : "그 전 7일과 같아요", "가상") +
-    kpi("최근 4주", mo.length + "번", `한 주에 ${(mo.length / 4).toFixed(1)}번꼴`, "가상") +
-    kpi("리포트 작성", cnt(mo, u => u.type === "make") + "번", "버튼을 눌러 만든 현황 리포트 · 최근 4주", "가상") +
-    kpi("마지막으로 쓴 때", all.length ? PG.stamp(all[0].at) : "-", all.length ? `${all[0].dept} · ${PG.USES[all[0].type]}` : "아직 기록이 없어요", "가상");
+  $("kpis").innerHTML = kpi("최근 7일", wk[0].length + "번", diff > 0 ? `그 전 7일보다 ${diff}번 늘었어요` : diff < 0 ? `그 전 7일보다 ${-diff}번 줄었어요` : "그 전 7일과 같아요") +
+    kpi("최근 4주", mo.length + "번", `한 주에 ${(mo.length / 4).toFixed(1)}번꼴`) +
+    kpi("리포트 작성", cnt(mo, u => u.type === "make") + "번", "버튼을 눌러 만든 현황 리포트 · 최근 4주") +
+    kpi("마지막으로 쓴 때", all.length ? PG.stamp(all[0].at) : "-", all.length ? `${all[0].dept} · ${PG.USES[all[0].type]}` : "아직 기록이 없어요");
   $("trend").textContent = "막대 하나가 7일이에요. 맨 오른쪽이 오늘까지 7일.";
   const lab = ["오늘까지 7일", "1주 전", "2주 전", "3주 전"];
   $("weeks").innerHTML = [3, 2, 1, 0].map(i => `<div class="week ${i ? "" : "now"}"><b>${wk[i].length}번</b><div class="col"><i style="height:${wk[i].length / max * 100}%"></i></div><span>${lab[i]}</span></div>`).join("");
@@ -59,10 +64,10 @@ window.render = function () {
   const tmax = Math.max(1, ...Object.keys(PG.USES).map(t => cnt(mo, u => u.type === t)));
   $("uside").innerHTML = `<h3>최근 4주 ${mo.length}번</h3><span class="sub">무엇을, 어디서 썼는지</span>
     <h4>무엇을 했나요</h4>${bars(Object.entries(PG.USES).map(([t, w]) => [w, cnt(mo, u => u.type === t), tmax]))}
-    <h4>어디서 썼나요</h4>${bars(["서구청 환경과", "북구청 환경과"].map(d => [d, cnt(mo, u => u.dept === d), mo.length]))}`;
+    <h4>어디서 썼나요</h4>${mo.length ? bars([...new Set(mo.map(u => u.dept))].map(d => [esc(d), cnt(mo, u => u.dept === d), mo.length])) : '<p class="sub">아직 기록이 없어요.</p>'}`;
   $("ulist").innerHTML = all.length ? `<table><thead><tr><th>언제</th><th>어디서</th><th>무엇을</th><th></th></tr></thead><tbody>${all.slice(0, 12).map(u =>
-    `<tr><td>${PG.stamp(u.at)}</td><td>${u.dept}</td><td>${PG.USES[u.type]}</td><td class="act">${u.virtual ? '<span class="tag virt">가상</span>' : '<span class="tag ok">방금 누름</span>'}</td></tr>`).join("")}</tbody></table>
-    <p class="note">최근 12건만 보여요. 전체 ${all.length}건.</p>` : `<p class="empty">아직 기록이 없어요.</p>`;
+    `<tr><td>${PG.stamp(u.at)}</td><td>${esc(u.dept)}</td><td>${PG.USES[u.type]}</td><td class="act"></td></tr>`).join("")}</tbody></table>
+    <p class="note">최근 12건만 보여요. 전체 ${all.length}건.</p>` : `<p class="empty">${USAGE_ERR ? `기록을 불러오지 못했어요: ${esc(USAGE_ERR)}` : "아직 기록이 없어요. 구청 담당자가 리포트를 만들거나 복사하거나 주간 리포트를 열면 여기에 쌓여요."}</p>`;
 };
 adminStart();
 </script>

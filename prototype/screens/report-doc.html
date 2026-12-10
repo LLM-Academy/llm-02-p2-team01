@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="/resident.css">
 </head>
 <body data-view="doc">
-<!-- 신고 자료 미리보기: 로그인해야 본다. 기록은 동 단위만 쓴다(지금은 가상 기록 + 이 탭에서 한 제보) -->
+<!-- 신고 자료 미리보기: 로그인해야 본다. 기록은 동 단위만 쓴다(서버 /api/me/reports) -->
 
 <header class="top">
   <a class="logo" href="/" aria-label="숨길 홈">숨길</a>
@@ -36,7 +36,6 @@
   <div style="display:flex;gap:16px;margin-top:22px;align-items:center;justify-content:flex-end"><button class="plain" id="mNo">취소</button><button class="cta" style="width:auto" id="mYes">로그인 · 회원가입</button></div>
 </div></div>
 
-<div class="mock">시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script src="/auth.js"></script>
