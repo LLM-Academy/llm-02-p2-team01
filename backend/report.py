@@ -1,9 +1,9 @@
 """③ 리포트 에이전트: 코드가 집계하고 LLM이 글을 쓴다. 구청 담당자에게만 보낸다.
 
 - 주간 리포트: 매주 월요일 9시(Vercel 예약 실행, /api/cron/weekly-report). 지난 7일과 그 전 7일 비교.
-- 현황 리포트: 구청 화면의 "리포트 작성" 버튼(POST /api/officer/reports). 지금과 앞으로 24시간, 최근 7일 제보.
+- 현황 리포트: 구청 화면의 "리포트 작성" 버튼(POST /api/officer/reports). 지금과 앞으로 24시간, 최근 7일 예측.
 - 숫자는 모두 코드가 낸다(stats). LLM이 실패하면 글(content) 없이 집계표만 저장한다.
-- LLM에는 사업장 이름을 주지 않는다. 가상 제보가 있으면 코드가 "가상"을 적는다.
+- LLM에는 사업장 이름을 주지 않는다. 주민 제보는 넣지 않는다(제보는 숨길 관리자가 처리한다).
 """
 import os
 from datetime import datetime, timedelta
@@ -17,7 +17,6 @@ from backend.officers import current_officer_id
 from scripts.live_server import KST
 
 router = APIRouter(prefix="/api")
-VIRTUAL_NOTE = "가상 제보가 들어 있어요. 실제 주민 제보가 아닌 시험 자료가 섞여 있어요."
 
 
 def hour_of(ts: str) -> datetime:
@@ -25,28 +24,15 @@ def hour_of(ts: str) -> datetime:
 
 
 def week_stats(db, zones: dict, start: datetime, end: datetime) -> dict:
-    """기간 안의 동별 위험 4~5단계 시간 수, 제보한 사람 수(같은 집은 1명), 냄새 종류별 수, 예측과 제보가 맞은 비율."""
+    """기간 안의 동별 위험 4~5단계(예측) 시간 수. 주민 제보는 구청에 보내지 않는다(관리자가 처리)."""
     fc = (db.table("latest_forecasts").select("zone_id,target_at,risk").gte("target_at", start.isoformat())
           .lt("target_at", end.isoformat()).execute().data)
-    reps = (db.table("reports").select("user_id,zone_id,smell,is_virtual,created_at").gte("created_at", start.isoformat())
-            .lt("created_at", end.isoformat()).execute().data)
-    homes = {p["id"]: p["household_key"] or p["id"] for p in
-             db.table("profiles").select("id,household_key").in_("id", list({r["user_id"] for r in reps}) or [""]).execute().data}
-    risk_at = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc}
-    per_zone, smells, hits = {}, {}, []
+    per_zone = {}
     for zid, name in zones.items():
         hours = sum(1 for f in fc if f["zone_id"] == zid and f["risk"] >= 4)
-        people = len({homes.get(r["user_id"], r["user_id"]) for r in reps if r["zone_id"] == zid})
-        if hours or people:
-            per_zone[name] = {"high_hours": hours, "people": people}
-    for r in reps:
-        smells[r["smell"]] = smells.get(r["smell"], 0) + 1
-        hit = risk_at.get((r["zone_id"], hour_of(r["created_at"])))
-        if hit is not None:
-            hits.append(hit >= 3)
-    return {"zones": per_zone, "reports": len(reps), "people": len({homes.get(r["user_id"], r["user_id"]) for r in reps}),
-            "smells": smells, "hit_percent": round(100 * sum(hits) / len(hits)) if len(hits) >= 5 else None,
-            "has_virtual": any(r["is_virtual"] for r in reps)}
+        if hours:
+            per_zone[name] = {"high_hours": hours}
+    return {"zones": per_zone}
 
 
 def next_day(db, zones: dict, now: datetime) -> dict:
@@ -70,8 +56,8 @@ def write(kind: str, stats: dict) -> dict | None:
             allowed.add(str(v))
     walk(stats)
     allowed |= {"7", "24", "1", "2", "3", "4", "5"}
-    task = ("구청 담당자가 읽을 서구 악취 " + ("주간 리포트(지난 7일과 그 전 7일 비교)" if kind == "weekly" else "현황 리포트(지금과 앞으로 24시간, 최근 7일 제보)") +
-            "를 쓴다. 입력 집계표의 숫자만 쓴다. 위험 단계는 예측이다. 비교할 자료가 없으면 비교하지 않는다. 제보가 적으면 비율 대신 사람 수만 쓴다. "
+    task = ("구청 담당자가 읽을 서구 악취 " + ("주간 리포트(지난 7일과 그 전 7일 비교)" if kind == "weekly" else "현황 리포트(지금과 앞으로 24시간, 최근 7일 예측)") +
+            "를 쓴다. 입력 집계표의 숫자만 쓴다. 위험 단계와 시간 수는 모두 예측이라 측정한 것처럼 '발생했다'고 쓰지 않고 '예측됐다'고 쓴다. 비교할 자료가 없으면 비교하지 않는다. "
             '답: {"title":"제목","summary":"한 문단 요약","changes":["달라진 점 또는 눈여겨볼 점"],"now":"현재와 앞으로의 상황"}')
 
     def check(a):
@@ -81,7 +67,7 @@ def write(kind: str, stats: dict) -> dict | None:
     if not a:
         return None
     content = {k: a[k] for k in ("title", "summary", "changes", "now")}
-    content["limits"] = VIRTUAL_NOTE if stats.get("has_virtual") else None
+    content["limits"] = None
     return content
 
 
@@ -91,15 +77,12 @@ def make_report(kind: str, now: datetime) -> dict:
     if kind == "weekly":
         start = now - timedelta(days=7)
         stats = {"this_week": week_stats(db, zones, start, now), "last_week": week_stats(db, zones, start - timedelta(days=7), start)}
-        has_virtual = stats["this_week"]["has_virtual"] or stats["last_week"]["has_virtual"]
     else:
         start = now - timedelta(days=7)
         ensure_forecast()  # 예보가 1시간보다 오래됐으면 새로 만든다
         stats = {"last_7_days": week_stats(db, zones, start, now), "next_24_hours": next_day(db, zones, now)}
-        has_virtual = stats["last_7_days"]["has_virtual"]
-    stats["has_virtual"] = has_virtual
     row = {"kind": kind, "period_start": start.isoformat(), "period_end": now.isoformat(), "stats": stats,
-           "content": write(kind, stats), "has_virtual": has_virtual}
+           "content": write(kind, stats), "has_virtual": False}
     return db.table("district_reports").insert(row).execute().data[0]
 
 
