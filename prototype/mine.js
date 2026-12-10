@@ -10,7 +10,7 @@ const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"]];
 const MY = { days: 30, sel: null, news: null };
 
-const PG = window.SUMGIL_PROGRESS;   // 진행 단계(progress.js). 가상 기록도 거기에 있어 구청 화면과 같은 묶음을 본다
+const PG = window.SUMGIL_PROGRESS;   // 진행 단계(progress.js). 가상 기록도 거기에 있어 관리자 화면과 같은 묶음을 본다
 function myList() {
   const fake = PG.virtual().filter(r => r.mine && D.zones.some(z => z.id === r.zone)).map(r => ({ ...r, src: "가상" }));
   let mine = [];
@@ -24,34 +24,38 @@ function mySave(r) {
   const i = nowIdx(), t = S.timeline[i], kind = r.kind === "기타" && r.other ? r.other : r.kind, n = people(r.zone);
   const rec = { id: `s${Date.now()}`, at: r.at, zone: r.zone, kind, power: r.power, place: r.place,
     dir: t.dir, ws: t.ws ?? (t.obs && t.obs.ws) ?? t.speed, lv: lvl(r.zone, i), people: n, memo: r.memo || "", src: S.live ? "실측" : "시험판",
-    key: PG.feed(r.zone, kind, r.at, n, lvl(r.zone, i)) };   // 구청 화면이 볼 묶음(동·냄새·시각·사람 수)
+    key: PG.feed(r.zone, kind, r.at, n, lvl(r.zone, i), r.kind === "기타") };   // 관리자 화면이 볼 묶음(동·냄새·시각·사람 수). 냄새를 직접 적었으면 보류된다
   list.push(rec);
   sessionStorage.setItem(MY_KEY, JSON.stringify(list.slice(-50)));
   return rec;
 }
 
-/* ---------- 진행 단계: 접수 → 담당자 확인 → 현장 점검 → 처리 완료 (구청 담당자가 누르면 채워진다) ---------- */
+/* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 → 구청 리포트에 전달 ----------
+   3명이 모이면 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
+// 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
+const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off"].includes(st.state) ? "now" : "later";
+const myWait = st => st.state === "wait" ? `${PG.MIN}명을 기다려요` : st.state === "hold" ? "확인하고 있어요" : "다음 리포트에 들어가요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = PG.get(r);
-  return `<div class="pgsteps">${PG.STEPS.map((n, i) => { const c = i <= st.step ? "done" : i === st.step + 1 ? "now" : "later";
-    return `<div class="pgst ${c}"><i>${i <= st.step ? "✓" : ""}</i><b>${n}</b><small>${st.times[i] ? PG.stamp(st.times[i]) : c === "now" ? "기다리고 있어요" : "-"}</small></div>`; }).join("")}</div>`;
+  return `<div class="pgsteps">${PG.STEPS.map((n, i) => { const c = myCls(st, i);
+    return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "now" ? myWait(st) : "-"}</small></div>`; }).join("")}</div>
+    <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
-// 목록 줄: 점 4개와 지금 단계
+// 목록 줄: 점 4개와 지금 상태
 function myChip(r) {
   const st = PG.get(r), s = st.step;
-  const txt = s === 3 ? `처리 완료 · ${PG.stamp(st.times[3]).slice(0, 5)}` : s === 0 ? "접수 · 확인 대기" : s === 1 ? "담당자 확인" : "현장 점검";
-  return `<span class="pgdots" aria-hidden="true">${PG.STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${s === 3 ? "end" : s === 0 ? "wait" : ""}">${txt}</span>`;
+  return `<span class="pgdots" aria-hidden="true">${PG.STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${s === 3 ? "end" : ["wait", "few", "off"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${PG.label(st)}</span>`;
 }
-// 상세 창: 세로 기록. 단계마다 누른 시각과 부서(이름은 보여 주지 않는다), 담당자가 남긴 한 줄
+// 상세 창: 세로 기록. 단계마다 시각과 한 줄 설명, 반영하지 않았으면 숨길이 고른 이유
 function myTimeline(r) {
-  const st = PG.get(r), dept = PG.dept(r.zone);
-  const say = ["제보가 저장됐어요.", `${dept}에서 확인했어요.`, `${dept}에서 현장을 점검했어요.`, `${dept}에서 처리를 마쳤어요.`];
-  const wait = ["", `${dept}의 확인을 기다리고 있어요.`, "현장 점검을 기다리고 있어요.", "처리 결과를 기다리고 있어요."];
-  return `<ol class="pgtl">${PG.STEPS.map((n, i) => { const c = i <= st.step ? "done" : i === st.step + 1 ? "now" : "later";
-    return `<li class="${c}"><i>${i <= st.step ? "✓" : ""}</i><b>${n}</b>${st.times[i] ? `<time>${PG.stamp(st.times[i])}</time>` : ""}
-      ${c === "done" ? `<p>${say[i]}</p>` : c === "now" ? `<p>${wait[i]}</p>` : ""}</li>`; }).join("")}</ol>
-    ${st.memo ? `<p class="pgmemo"><small>${dept}에서 남긴 말</small>${esc(st.memo)}</p>` : ""}`;
+  const st = PG.get(r);
+  const done = ["제보가 저장됐어요.", st.state === "off" ? "숨길이 내용을 확인했어요." : st.auto ? `${PG.MIN}명 이상이 모여 바로 확인됐어요.` : "숨길이 내용을 확인했어요.", "3D 지도와 예보에 반영됐어요.", "구청이 받아 본 리포트에 들어갔어요."];
+  return `<ol class="pgtl">${PG.STEPS.map((n, i) => { const c = myCls(st, i);
+    return `<li class="${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b>${c === "done" ? `<time>${PG.stamp(st.times[i])}</time>` : ""}
+      ${c === "done" ? `<p>${done[i]}</p>` : c === "now" ? `<p>${myWait(st)}</p>` : ""}</li>`; }).join("")}</ol>
+    <p class="pgsay ${st.state}">${PG.say(st)}</p>
+    ${st.memo ? `<p class="pgmemo"><small>숨길이 남긴 말</small>${esc(st.memo)}</p>` : ""}`;
 }
 
 const myParts = ms => { const k = new Date(ms + 9 * 3600e3); return { y: k.getUTCFullYear(), mo: k.getUTCMonth() + 1, d: k.getUTCDate(), w: "일월화수목금토"[k.getUTCDay()], h: k.getUTCHours(), mi: k.getUTCMinutes() }; };
@@ -155,7 +159,7 @@ function myOpen(r, from) {
   if (!r) return;
   let dlg = $("myDlg");
   if (!dlg) { dlg = document.createElement("div"); dlg.id = "myDlg"; dlg.className = "mydlg"; document.body.appendChild(dlg); }
-  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, met = n >= 3;
+  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, pst = PG.get(r), met = pst.state === "on";
   const src = r.src === "실측" ? "기상청 서구 관측소 실측" : r.src === "시험판" ? "기상청 서구 관측소(지난 기록)" : "가상 값";
   dlg.innerHTML = `<div class="mybox" role="dialog" aria-modal="true" aria-labelledby="myDlgT">
     <header class="mydh">
@@ -172,13 +176,13 @@ function myOpen(r, from) {
       <div class="tile"><small>그때 ${esc(zn)} 예보</small><b>${myBadge(r.lv)}</b><span class="muted">예측</span></div>
     </div>
     <div class="myreflect ${met ? "met" : ""}">
-      <b>${met ? "예보에 반영됐어요" : "예보는 그대로였어요"}</b>
-      <span>그때 ${esc(zn)}에서 30분 안에 제보한 주민 ${n}명${met ? "이 모여 예보를 고쳤어요." : ". 서로 다른 3명이 모이면 예보를 고쳐요."}</span>
+      <b>${met ? "지도와 예보에 반영됐어요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
+      <span>그때 ${esc(zn)}에서 30분 안에 제보한 주민 ${n}명${met ? "이 모여 예보를 고쳤어요." : n >= 3 ? ". " + PG.say(pst) : ". 서로 다른 3명이 모이면 예보를 고쳐요."}</span>
     </div>
     ${r.memo ? `<div class="mymemo"><small>내 메모 · 나만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
     <h3 class="pgh">진행 기록</h3>
     ${myTimeline(r)}
-    <p class="muted mycap">위치는 동까지만 남겨요. 담당자 이름 대신 부서까지만 보여 줘요.</p>
+    <p class="muted mycap">위치는 동까지만 남겨요. 제보는 숨길이 받아서 확인해요.</p>
     <footer class="mydf">
       <button class="sub-btn" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>
       <button class="sub-btn" data-d="fc">${esc(zn)} 예보 보기</button>
@@ -243,5 +247,5 @@ function renderDoc() {
   $("docPdf").onclick = () => window.print();   // 인쇄 창에서 "PDF로 저장"을 고른다
 }
 
-// 구청 화면(다른 탭)에서 단계를 누르면 내 제보 내역을 바로 다시 그린다
+// 관리자 화면이나 구청 화면(다른 탭)에서 단계가 바뀌면 내 제보 내역을 바로 다시 그린다
 addEventListener("storage", e => { if (e.key === PG.KEY && S.view === "mine" && S.logged && !document.querySelector(".mydlg.on")) renderMine(); });

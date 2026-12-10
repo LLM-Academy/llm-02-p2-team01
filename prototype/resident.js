@@ -34,7 +34,13 @@ const $ = id => document.getElementById(id);
 const zoneName = id => D.zones.find(z => z.id === id).name;
 const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
-  + (S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3 ? 1 : 0));
+  + (reflectedAt(zid, i) ? 1 : 0));
+// 제보 반영: 이 화면에서 방금 3명이 모였거나, 숨길이 지도에 반영한 묶음(progress.js)이 최근 3시간 안에 있으면 지금부터 3칸을 한 단계 올린다
+function reflectedAt(zid, i) {
+  if (S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3) return true;
+  if (!window.SUMGIL_PROGRESS || !SUMGIL_PROGRESS.live().has(zid)) return false;
+  const n = nowIdx(); return i >= n && i < n + 3;
+}
 const people = zid => (OTHERS[zid] || 0) + (S.reports.some(r => r.zone === zid && Date.now() - r.at < 1800e3) ? 1 : 0);
 const clock = m => { const d = new Date(Date.now() - m * 60e3), y = d.toDateString() !== new Date().toDateString(); return `${y ? "어제 " : ""}${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
@@ -328,7 +334,7 @@ function renderDetail() {
   const okay = good.length ? good : ranges(fut.map((v, i) => v >= 1 && v <= 2 ? i : -1).filter(i => i >= 0));
   const range = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`}~${b === n - 1 ? `${hourOf(b)}시 넘어서도` : hh(b)}`;
   const nx = x.lv.findIndex((v, i) => i > S.idx && v !== x.l);
-  const cnt = people(zid), reflected = S.reflected && S.reflected.zone === zid, on = S.logged && S.alertZones.includes(zid);
+  const cnt = people(zid), reflected = reflectedAt(zid, nowIdx()), on = S.logged && S.alertZones.includes(zid);
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const peak = Math.max(...x.lv.filter((_, i) => i >= S.idx));
   const nf = nearFac(zid);
@@ -629,10 +635,11 @@ function submitReport() {
   S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
   const rec = typeof mySave === "function" ? mySave(S.reports.at(-1)) : null;  // 내 제보 내역에 동 단위로 남긴다
   const now = people(R.zone);
-  if (now >= 3 && was < 3) S.reflected = { zone: R.zone, from: S.idx };
+  const held = !!rec && PG.get(rec).state === "hold";  // 냄새 종류를 직접 적은 제보는 숨길이 확인한 뒤 반영한다
+  if (now >= 3 && was < 3 && !held) S.reflected = { zone: R.zone, from: S.idx };  // 보류된 제보는 반영하지 않는다
   // 주소는 완료 화면에만 보여 주고 제보(S.reports)에는 넣지 않는다
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";
-  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30, now: now >= 3 && was < 3, addr, sent: clock(0), rec };
+  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30, now: now >= 3 && was < 3 && !held, held, addr, sent: clock(0), rec };
   S.mode = "done"; render();
 }
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -640,7 +647,8 @@ const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v 
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   const n = Math.min(3, x.count), lvNow = x.after;
-  const head = x.old ? `${zn} 제보 ${n}/3명 · 30분보다 전 악취는 사람 수에 넣지 않아요`
+  const head = x.held ? `${zn} 제보 ${n}/3명 · 숨길이 내용을 확인한 뒤 예보에 반영해요`
+    : x.old ? `${zn} 제보 ${n}/3명 · 30분보다 전 악취는 사람 수에 넣지 않아요`
     : x.now ? `${zn} 제보 ${n}/3명 · 이번 제보로 예보에 반영됐어요`
     : x.count >= 3 ? `${zn} 제보 ${n}/3명 · 이미 예보에 반영된 동네예요`
     : `${zn} 제보 ${n}/3명 · ${3 - x.count}명 더 제보하면 예보에 반영돼요`;
@@ -653,7 +661,7 @@ function renderDone() {
     <div class="dcard">
       <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent} · ${zn}</span></div>
       ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b><a href="/screens/myreports.html">내 제보 내역에서 계속 보기 →</a></div>
-        ${mySteps(x.rec)}<p class="muted pgnote">단계가 바뀌면 내 제보 내역에 시각이 남아요. ${PG.dept(r.zone)}에서 확인해요.</p></div>` : ""}
+        ${mySteps(x.rec)}<p class="muted pgnote">제보는 숨길이 받아요. 단계가 바뀌면 내 제보 내역에 시각이 남아요.</p></div>` : ""}
       <div class="tiles">
         <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
         <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10</b></div>

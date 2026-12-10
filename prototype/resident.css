@@ -617,6 +617,10 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgchip { display: inline-block; border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 700; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
 .pgchip.end { background: var(--accent); color: #fff; }
 .pgchip.wait { background: #f1f4f6; color: var(--sub); }
+.pgchip.hold { background: #fdf3d3; color: #6b5200; }
+.pgsay { margin: 10px 0 0 !important; border-radius: 8px; background: #f1f4f6; padding: 9px 14px; font-size: 14px !important; color: var(--ink); }
+.pgsay.hold { background: #fdf3d3; color: #6b5200; }
+.pgsay.on { background: var(--accent-soft); }
 .pgh { margin: 16px 0 8px; font-size: 15px; }
 .pgtl { list-style: none; margin: 0; padding: 0; }
 .pgtl li { position: relative; padding: 0 0 14px 32px; min-height: 22px; }
