@@ -13,6 +13,7 @@ shortcut: 내 컴퓨터에서만 열리는 시험용 서버다. 배포할 때는
 import json
 import os
 import threading
+from concurrent.futures import ThreadPoolExecutor
 import time
 from datetime import datetime, timedelta, timezone
 from functools import partial
@@ -114,13 +115,20 @@ def cached(name: str, fetch, now: datetime):
     return _cache.get(name)
 
 
+def latest(now: datetime) -> dict:
+    """화면에 줄 바람 시간표. 실측(AWS)과 예보를 동시에 받아, 둘 중 느린 쪽만큼만 기다린다(차례로 받으면 두 배 걸렸다)."""
+    with _lock, ThreadPoolExecutor(2) as pool:
+        obs = pool.submit(cached, "현재 바람", fetch_now, now)
+        fcst = pool.submit(cached, "예보", fetch_fcst, now)
+        return build(now, obs.result(), fcst.result())
+
+
 class Handler(SimpleHTTPRequestHandler):
     def do_GET(self):
         if self.path.split("?")[0] != "/wind.json":
             return super().do_GET()
         now = datetime.now(KST)
-        with _lock:
-            data = build(now, cached("현재 바람", fetch_now, now), cached("예보", fetch_fcst, now))
+        data = latest(now)
         body = json.dumps(data, ensure_ascii=False).encode()
         self.send_response(200)
         self.send_header("Content-Type", "application/json; charset=utf-8")

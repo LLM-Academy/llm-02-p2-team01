@@ -33,5 +33,29 @@ class Weather(unittest.TestCase):
         self.assertEqual((out[1]["kind"], out[1]["sky"]), ("fcst", 3))
 
 
+class Latest(unittest.TestCase):
+    def test_obs_and_forecast_are_fetched_at_the_same_time(self):
+        import time
+        from unittest.mock import patch
+        now = datetime(2026, 12, 9, 14, 20, tzinfo=S.KST)
+
+        def slow_obs(_):
+            time.sleep(0.4)
+            return {"tm": now - timedelta(minutes=5), "wd": 100.0, "ws": 1.8}
+
+        def slow_fcst(_):
+            time.sleep(0.4)
+            return {"base": now - timedelta(hours=1), "rows": [{"tm": now + timedelta(minutes=40), "wd": 90.0, "ws": 2.0}]}
+
+        S._cache.clear(); S._tried.clear()
+        with patch.object(S, "fetch_now", slow_obs), patch.object(S, "fetch_fcst", slow_fcst):
+            t = time.monotonic()
+            out = S.latest(now)
+            took = time.monotonic() - t
+        S._cache.clear(); S._tried.clear()
+        self.assertLess(took, 0.7)  # 차례로 받으면 0.8초 넘게 걸린다
+        self.assertEqual([r["kind"] for r in out["timeline"][:2]], ["obs", "fcst"])
+
+
 if __name__ == "__main__":
     unittest.main()
