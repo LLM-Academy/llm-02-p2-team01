@@ -218,7 +218,7 @@ function setMode(mode) {
   $("tabUser").setAttribute("aria-selected", mode === "login");
   $("tabOfficer").setAttribute("aria-selected", mode === "officer");
   // 왼쪽 위 숨길: 주민 쪽은 주민 홈, 관리자 쪽은 구청 화면(로그인 전이면 구청 화면이 다시 이 탭으로 보낸다)
-  $("logo").href = officerSide ? "/screens/admin.html" : "/";
+  $("logo").href = officerSide ? "/screens/public.html" : "/";
   $("back").hidden = tabbed || mode === "reset";
   $("back").textContent = officerSide ? "← 관리자 로그인으로" : "← 로그인으로";
   $("kakaoBox").hidden = !(mode === "login" || mode === "signup");
@@ -320,14 +320,14 @@ async function initOfficer() {
   try {
     const c = await (await fetch("/api/config")).json();
     osb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
-    if (!(await officerProblem())) location.replace("/screens/admin.html");
+    if (!(await officerProblem())) location.replace("/screens/public.html");
   } catch { if (!DEV) say("서버에 연결하지 못했어요. 잠시 뒤 다시 열어 주세요."); }
 }
 $("officer").onsubmit = async (e) => {
   e.preventDefault();
   const id = $("oId").value.trim().toLowerCase(), pw = $("oPw").value;
   if (!id || !pw) return say("아이디와 비밀번호를 모두 넣어 주세요.");
-  if (DEV) { sessionStorage.setItem("sumgil-officer-dev", "1"); location.replace("/screens/admin.html"); return; }
+  if (DEV) { sessionStorage.setItem("sumgil-officer-dev", "1"); location.replace("/screens/public.html"); return; }
   if (!/^[a-z0-9_]{3,30}$/.test(id) || !osb) return say(osb ? "아이디나 비밀번호가 맞지 않아요." : "서버에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.");
   $("oBtn").disabled = true; say("");
   try {
@@ -335,7 +335,7 @@ $("officer").onsubmit = async (e) => {
     if (error) throw new Error(error.status === 429 ? "시도가 너무 많아요. 잠시 뒤 다시 해 주세요." : "아이디나 비밀번호가 맞지 않아요.");
     const problem = await officerProblem();
     if (problem) { await osb.auth.signOut(); throw new Error(problem); }
-    location.replace("/screens/admin.html");
+    location.replace("/screens/public.html");
   } catch (err) {
     say(netErr(err) || "잠시 뒤 다시 해 주세요.");
     $("oPw").value = "";

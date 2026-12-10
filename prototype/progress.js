@@ -1,5 +1,5 @@
 // 제보 진행 단계(가상): 접수 → 담당자 확인 → 현장 점검 → 처리 완료.
-// 구청 화면(admin.html 제보 처리 탭)에서 누른 단계를 주민 화면(report.html 완료 화면, myreports.html)이 읽는다.
+// 구청 화면(public.html 제보 처리 탭)에서 누른 단계를 주민 화면(report.html 완료 화면, myreports.html)이 읽는다.
 //
 // shortcut: 서버에 단계 표와 API가 아직 없어서 이 브라우저(localStorage)에만 남긴다. 같은 브라우저에서만 이어진다.
 // 서버가 생기면 get·advance·undo·setMemo·bundles 를 API 호출로 바꾼다.
