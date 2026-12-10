@@ -590,7 +590,7 @@ renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
 scene.fog = new THREE.Fog(0xe6edf1, L * 1.8, L * 3.4);
-const camera = new THREE.PerspectiveCamera(45, 1, 10, L * 6);
+const camera = new THREE.PerspectiveCamera(45, 1, 10, L * 50);  // 멀리 400km 까지 그려 땅이 지평선까지 이어지게 한다
 camera.position.set(L * 0.3, L * 0.55, L * 0.7);
 const controls = new OrbitControls(camera, canvas);
 controls.target.set(0, 0, 0);
@@ -644,12 +644,22 @@ const skyPhase = (h, month) => {
   return h < r - 0.7 || h > s + 0.7 ? "night" : h < r + 0.7 ? "dawn" : h > s - 1 ? "dusk" : "day";
 };
 const SKY_WORD = { 1: "맑음", 3: "구름 많음", 4: "흐림" }, PTY_WORD = { 1: "비", 2: "비 또는 눈", 3: "눈", 4: "소나기" };
+// 하늘 칠하기: 하늘 아래쪽 색(안개 색)이 화면에서 지평선이 보이는 높이에 딱 오게 한다. 먼 땅은 안개로 같은 색이 되므로
+// 카메라를 기울이거나 돌려도 땅과 하늘이 만나는 곳에 색 경계가 생기지 않는다. 하늘 위쪽 색은 지평선에서 SKY_UP(도) 위에 둔다.
+let skyTop = "#b9dcf5", skyBottom = "#eef5f9", skyKey = "";
+const SKY_UP = 28, skyDir = new THREE.Vector3();
+function paintSky() {
+  const down = Math.asin(THREE.MathUtils.clamp(-camera.getWorldDirection(skyDir).y, -1, 1)), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+  const at = up => ((1 - Math.tan(Math.min(down + THREE.MathUtils.degToRad(up), 1.5)) / half) * 50).toFixed(1);  // 지평선에서 up 도 위가 화면 위에서 몇 %인지
+  const key = `linear-gradient(${skyTop} ${at(SKY_UP)}%, ${skyBottom} ${at(0)}%)`;
+  if (key !== skyKey) stage.style.background = skyKey = key;
+}
 function applySky(h, month, sky, pty) {
   const [top, bottom, gray, hi, si] = SKY[skyPhase(h, month)];
   const cloud = pty ? 0.85 : sky === 4 ? 0.65 : sky === 3 ? 0.35 : 0;  // 날씨가 흐릴수록 회색을 더 섞는다
   const mix = c => "#" + new THREE.Color(c).lerp(new THREE.Color(gray), cloud).getHexString();
-  stage.style.background = `linear-gradient(${mix(top)}, ${mix(bottom)})`;
-  scene.fog.color.set(mix(bottom));
+  skyTop = mix(top); skyBottom = mix(bottom); skyKey = "";  // 하늘은 paintSky 가 지평선 높이에 맞춰 칠한다
+  scene.fog.color.set(skyBottom);
   hemi.intensity = hi; sun.intensity = si * (1 - 0.35 * cloud);
   shade.material.opacity = 0.28 * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
 }
@@ -809,7 +819,18 @@ scene.add(ctxPlane);
 new THREE.TextureLoader().load("data/context.webp", t => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   ctxMat.map = t; ctxMat.needsUpdate = true; ctxPlane.visible = true;
+  // 그림이 오기 전에 동을 골랐으면(?dong= 으로 열 때 등) setDim 이 둘레 지도 위 막(ctxDim)을 꺼 둔 채라 지금 켠다.
+  // 그림은 이 페이지 스크립트가 다 돈 뒤에 오므로 아래에서 만드는 ctxDim·dimMesh 를 써도 된다.
+  ctxDim.visible = dimMesh.visible;
 });
+// 둘레 지도 바깥 땅: 둘레 지도는 정사각형이라, 멀리서 비스듬히 보면 네모난 끝이 하늘에 뜬 마름모처럼 보인다.
+// 그래서 둘레 지도 아래에 같은 빛을 받는 넓은 땅을 깔아 지평선까지 잇는다. 색은 둘레 지도 가장자리 3km 의 평균 색이라
+// 점점 투명해지는 둘레 지도 끝이 이 땅에 자연스럽게 섞인다. 먼 곳은 안개(scene.fog)가 하늘 아래쪽 색으로 덮는다.
+// 동을 골라 바깥을 어둡게 할 때는 ctxDim 막이 이 땅까지 함께 덮는다.
+const FAR_L = L * 100;  // 한 변 800km. 카메라가 그리는 거리(L * 50)보다 넓다
+const farMat = new THREE.MeshLambertMaterial({ color: new THREE.Color("rgb(185, 218, 167)").multiply(ctxMat.color), depthWrite: false });
+const farGround = new THREE.Mesh(new THREE.PlaneGeometry(FAR_L, FAR_L).rotateX(-Math.PI / 2), farMat);
+farGround.position.y = ctxPlane.position.y - 2; farGround.renderOrder = -1.2; scene.add(farGround);  // 둘레 지도(-1)보다 먼저, 그 아래에 그린다
 scene.add(terrainMesh);
 
 // 가까이 볼 때 선명한 바닥: 전체 바닥 그림은 한 점이 2~4m 라 가까이 가면 도로 가장자리가 흐려진다.
@@ -819,9 +840,6 @@ scene.add(terrainMesh);
 const DN_MAX = 30, DN_MIN = 8, DS = GS === 4096 ? 2048 : 1024, DET_FAR = 1500;  // DET_FAR(m)보다 멀어지면 끈다
 let detail = null, dView = null, dCenter = null, DN = DN_MAX;
 if (LY) {
-  // 그림이 오기 전에 동을 골랐으면(?dong= 으로 열 때 등) setDim 이 둘레 지도 위 막(ctxDim)을 꺼 둔 채라 지금 켠다.
-  // 그림은 이 페이지 스크립트가 다 돈 뒤에 오므로 아래에서 만드는 ctxDim·dimMesh 를 써도 된다.
-  ctxDim.visible = dimMesh.visible;
   const cv = document.createElement("canvas"); cv.width = cv.height = DS;
   const dtex = new THREE.CanvasTexture(cv); dtex.colorSpace = THREE.SRGBColorSpace; dtex.anisotropy = gtex.anisotropy;
   const n = (DN_MAX + 1) * (DN_MAX + 1), dg = new THREE.BufferGeometry();
@@ -1222,19 +1240,13 @@ const dimTex = new THREE.CanvasTexture(dimCv);
 const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3.5); }
 const dimMesh = new THREE.Mesh(dimGeo, new THREE.MeshBasicMaterial({ map: dimTex, transparent: true, depthWrite: false }));
 dimMesh.renderOrder = 2.5; dimMesh.visible = false; scene.add(dimMesh);
-// 둘레 평면 지도 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(L 정사각형)는 비워 두어 dimMesh 와 경계가 딱 맞물리고,
-// 바깥 가장자리는 둘레 지도처럼 점점 투명해진다(context.webp 의 FADE_M = 3000m 와 같다).
+// 둘레 평면 지도와 그 바깥 땅 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(L 정사각형)는 구멍으로 비워 두어 dimMesh 와 경계가 딱 맞물린다.
+// 막은 바깥 땅 끝(FAR_L)까지 한 장이라, 둘레 지도 끝에서 밝기가 달라지지 않는다.
 const ctxDim = (() => {
-  const n = 560, cv = document.createElement("canvas"); cv.width = cv.height = n;
-  const c = cv.getContext("2d"), px = CONTEXT_L / n, fadePx = 3000 / px, img = c.createImageData(n, n);
-  for (let r = 0; r < n; r++) for (let q = 0; q < n; q++) {
-    let t = Math.min(1, Math.min(r, q, n - 1 - r, n - 1 - q) / fadePx); t = t * t * (3 - 2 * t);
-    const i = (r * n + q) * 4; img.data[i] = 18; img.data[i + 1] = 22; img.data[i + 2] = 30; img.data[i + 3] = 255 * DIM * t;
-  }
-  c.putImageData(img, 0, 0);
-  const h = L / 2 / px; c.clearRect(n / 2 - h, n / 2 - h, 2 * h, 2 * h);  // 3D 범위는 dimMesh 가 맡는다
-  const t = new THREE.CanvasTexture(cv); t.magFilter = THREE.NearestFilter;  // 가운데 네모 구멍 경계가 번지지 않게
-  const m = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ map: t, transparent: true, depthWrite: false }));
+  const sq = (h, P) => (P.moveTo(-h, -h), P.lineTo(h, -h), P.lineTo(h, h), P.lineTo(-h, h), P.closePath(), P);
+  const shape = sq(FAR_L / 2, new THREE.Shape()); shape.holes.push(sq(L / 2, new THREE.Path()));
+  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ opacity: DIM, transparent: true, depthWrite: false }));
+  m.material.color.setRGB(18 / 255, 22 / 255, 30 / 255);  // dimMesh 그림(dimCv)과 같은 값. 그 그림은 색 변환 없이 쓰이므로 여기도 변환 없이 넣는다
   m.position.y = ctxPlane.position.y + 1; m.renderOrder = -0.5; m.visible = false; scene.add(m);
   return m;
 })();
@@ -1899,7 +1911,7 @@ function fitZones() {
     camera.position.copy(c).addScaledVector(dir, r); camera.lookAt(c); camera.updateMatrixWorld();
     return pts.every(q => { v.copy(q).project(camera); return Math.abs(v.x) <= mx && v.y <= top && v.y >= bottom; });
   };
-  let lo = L * 0.3, hi = L * 4.5;  // 4.5배보다 멀면 먼 쪽 땅이 그려지는 범위(L * 6)를 벗어난다
+  let lo = L * 0.3, hi = L * 4.5;
   for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
   controls.target.copy(c); fits(hi); fitR = hi;
   controls.maxDistance = Math.max(controls.maxDistance, hi * 1.15);
@@ -2062,7 +2074,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); renderer.render(scene, camera); placeLabels();
+  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); paintSky(); renderer.render(scene, camera); placeLabels();
   if (moving && !camAnim) { renderCompass(); refreshDetail(); }
   if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
     const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
