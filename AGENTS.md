@@ -154,6 +154,7 @@ python -X utf8 -m uvicorn backend.server:app --reload
 ## 협업 · 코드 · 문서
 
 - 맡은 기능과 폴더만 고친다. 여러 명이 쓰는 파일은 미리 팀에 알리고, `AGENTS.md`, `CLAUDE.md`, `git-convention.md`는 한 사람이 고친다.
+- **백엔드는 이하영(GitHub `gkdud112837`) 담당이다.** `backend/`, `supabase/`, `.github/workflows/`, `vercel.json`, `pyproject.toml`을 고치는 일이면 파일을 고치기 전에 `git config user.name`으로 작업자를 확인한다. `gkdud112837`이 아니면 "백엔드는 이하영 담당이에요"라고 먼저 알리고, 이하영과 이야기했는지 묻는다. 이야기하지 않았으면 고치지 말고, 필요한 내용(어떤 API나 표가 왜 필요한지)을 이하영에게 보낼 글로 정리해 준다.
 - 안내할 때는 쉬운 말을 쓰고, 명령어는 그대로 복사해 쓸 수 있게 보여 준다.
 - 날짜와 시간은 한국 시간(Asia/Seoul) 기준으로 처리한다.
 - 계산 로직(위험도, 제보 반영, 역추적)을 추가하거나 바꾸면 테스트도 함께 작성한다.
