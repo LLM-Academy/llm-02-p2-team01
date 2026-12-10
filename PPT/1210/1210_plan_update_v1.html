@@ -76,7 +76,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 <div class="card"><div class="t">구청이 돈을 낼 이유 <span class="b go">진행</span></div><div class="q1">"비용을 내고 쓸 이유를 명확히"</div>서구가 이미 쓰는 예산 조사: 대기정보시스템 8,400만 원(2026), 악취 모델링 1억 8천만 원. 업무 과정은 구청에 문의함</div>
 <div class="card"><div class="t">주민 수요 <span class="b go">진행</span></div><div class="q1">"수요 증거를 앞에"</div>주민 글 55건: "어디서 나죠?" 22%, 창문 못 엶 15%. 맘카페 월별 20건. 인터뷰는 아직</div>
 <div class="card"><div class="t">기존 방식과 차이 <span class="b ok">반영</span></div><div class="q1">"측정은 이미 한다"</div>기존은 <b>냄새가 난 뒤, 공무원에게</b>. 숨길은 <b>냄새가 오기 전, 주민에게</b></div>
-<div class="card"><div class="t">왜 AI인가 <span class="b go">진행</span></div><div class="q1">"3D가 왜 AI 서비스인지"</div>계산은 코드, AI는 예측 이유 설명·가족 문장 이해·리포트 작성. 시연 화면에 에이전트가 한 일을 표시</div>
+<div class="card"><div class="t">왜 AI인가 <span class="b go">진행</span></div><div class="q1">"3D가 왜 AI 서비스인지"</div>악취 예측은 <b>학습시킨 예측 모델</b>이 하고, 생활 코치·리포트는 LLM이 맡음. 시연 화면에 에이전트가 한 일을 표시</div>
 <div class="card"><div class="t">원인 찾기·익산 <span class="b ok">반영</span></div><div class="q1">"어디를, 언제, 왜 점검할지"</div>익산은 신고 뒤 역추적이고 예보는 없음. 덴버는 제보·풍향으로 배출원 일치 76~88%. 의심 구역은 구청 화면에만</div>
 <div class="card"><div class="t">논문 <span class="b ok">반영</span></div><div class="q1">"원인 찾는 논문 찾기"</div>12편 요약. 서대구산단 주변 감지 1.0%, 염색산단 54.2% → 산단별 세기를 다르게</div>
 <div class="card"><div class="t">화면 나누기 <span class="b ok">반영</span></div><div class="q1">"주민·관리자 화면 구분, 연결감"</div>화면 하나에 파일 하나(login·home·admin). 같은 예측 자료를 써서 함께 바뀜</div>
@@ -88,7 +88,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 <h3 style="margin-top:10px">멘토링 때 잘못 답한 것 바로잡기</h3>
 <div class="grid g3">
 <div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">3D 바람은 오늘 실측 값</div><div class="now">당시는 11/11 과거 바람. 지금은 현재 바람 연결</div></div>
-<div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">AI 모델을 학습시킴</div><div class="now">확산 예측은 계산식. "예측(계산)"으로 표기</div></div>
+<div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">3D 확산이 곧 AI 예측</div><div class="now">3D 확산은 계산식. AI 예측은 학습 모델로 따로 만듦</div></div>
 <div class="card" style="border-color:#C4532D"><div class="was" style="text-decoration:line-through">배출량·조업시간 자료 있음</div><div class="now">가정값. 근거 있는 곳만 다시 나눔</div></div>
 </div>
 <footer><span>출처: mentoring/1208_mentoring_note.md, research/1208~1210 조사 노트</span><span>2 / 5</span></footer>
@@ -121,7 +121,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 </ul></div>
 <div><h3>아직 없는 것</h3>
 <ul class="check no">
-<li>AI 에이전트 3개 구현 (LLM 종류 미정)</li>
+<li>학습 예측 모델 — 학습 정답(시간별 센서값·민원) 확보 중</li><li>생활 코치·리포트 에이전트 (LLM 종류 미정)</li>
 <li>제보 API와 제보 반영 계산</li>
 <li>알림, 구청 대시보드</li>
 <li>민원 원자료 — 정보공개청구 대기. 못 받으면 가상 제보에 "가상" 표시</li>
@@ -138,7 +138,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 <div>
 <h3>핵심 기능 (12/18까지)</h3>
 <p style="font-size:11px;color:#17324A;font-weight:700;margin:2px 0 4px">우선순위 1 — 반드시</p>
-<div class="feat"><span class="b ai">AI</span> <b>악취 예측</b> — 동네별·시간대별 위험도를 예측하고, 제보와 다르면 이유를 설명</div>
+<div class="feat"><span class="b ai">AI</span> <b>악취 예측</b> — <b>학습시킨 예측 모델</b>로 동네별·시간대별 위험도를 예측하고, 제보와 다르면 이유를 설명</div>
 <div class="feat"><span class="b ai">AI</span> <b>생활 코치</b> — "6살 천식 아이, 내일 8시 등원"을 이해해 창문·환기·외출 시간표</div>
 <div class="feat"><b>제보 반영</b> — 위치 → 냄새 → 세기. 같은 동 30분 안에 서로 다른 3명이면 위험도를 고침</div>
 <div class="feat"><b>주민 화면</b> — 로그인 없이 예보, 현재·미래 구분, 동 상세. 로그인하면 우리 집부터</div>
@@ -154,7 +154,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 <div class="ext"><b>신고 자료 만들기</b> — 내 제보 기록으로 신고용 참고자료. 시간이 되면 12/16</div>
 <div class="ext"><b>카카오톡 알림</b> — 웹 알림 먼저, 동의 항목은 넣어 둠</div>
 <div class="ext"><b>실측으로 단계 맞추기</b> — 센서 자료가 쌓이면 단계 선을 다시 그음</div>
-<div class="ext"><b>학습한 예측 모델</b> — 시각·동이 담긴 민원 원자료가 필요</div>
+<div class="ext"><b>예측 모델 재학습</b> — 민원 원자료·센서값이 쌓이면 다시 학습</div>
 <div class="ext"><b>건물 사이 정밀 바람</b> — 무료 서버로는 무거움</div>
 <div class="ext"><b>원인 냄새 구별</b> — 지금은 후보만 좁힘, 확정은 측정 장비 필요</div>
 <div class="ext"><b>고령 주민 채널</b> — 통장 대리 제보, 문자·전화</div>
@@ -170,7 +170,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 <section>
 <h2>5. 팀원별 담당과 단계별 제작 일정</h2>
 <div class="grid g5" style="margin-top:6px">
-<div class="person"><div class="nm">이하영</div><div class="rl">백엔드 &amp; AI · 조장</div><ul><li>API·DB·배포</li><li>AI 에이전트 3개</li><li>제보 반영·의심 구역 계산</li><li>알림 API, 레포 관리</li></ul></div>
+<div class="person"><div class="nm">이하영</div><div class="rl">백엔드 &amp; AI · 조장</div><ul><li>API·DB·배포</li><li>학습 예측 모델, AI 에이전트 3개</li><li>제보 반영·의심 구역 계산</li><li>알림 API, 레포 관리</li></ul></div>
 <div class="person"><div class="nm">이성이</div><div class="rl">프론트</div><ul><li>주민 화면: 예보·시간표·제보</li><li>현재/미래 구분, 알림</li><li>구청 대시보드</li><li>화면 연결, UI/UX</li></ul></div>
 <div class="person"><div class="nm">이찬영</div><div class="rl">프론트 · 3D</div><ul><li>3D 지도</li><li>확산 범위를 서구 전체로</li><li>동별 구역 표시</li><li>산단·처리 시설 위치</li></ul></div>
 <div class="person"><div class="nm">윤가언</div><div class="rl">PM</div><ul><li>일정·기능 목록·기획안</li><li>근거 조사, BM</li><li>사용자 확인 질문지</li><li>발표 장표</li></ul></div>
@@ -180,7 +180,7 @@ footer{position:absolute;left:12mm;right:12mm;bottom:4mm;display:flex;justify-co
 <div class="tl">
 <div class="st done"><div class="dot"></div><div class="d">12/7~8</div><div class="k">기획</div><div class="w">주제 확정, 기획안 v2, 데이터 요청, 확산 모델·3D 시제품, 멘토링</div></div>
 <div class="st done"><div class="dot"></div><div class="d">12/9</div><div class="k">설계</div><div class="w">화면 흐름, DB 표 7개, 배포 연결, 에이전트 흐름, 근거 조사</div></div>
-<div class="st cur"><div class="dot"></div><div class="d">12/10</div><div class="k">핵심 구현</div><div class="w">로그인·집 주소 ✔, 현재 바람 ✔, 예측·코치 에이전트, 예보·시간표 화면</div></div>
+<div class="st cur"><div class="dot"></div><div class="d">12/10</div><div class="k">핵심 구현</div><div class="w">로그인·집 주소 ✔, 현재 바람 ✔, 예측 모델 학습, 코치 에이전트, 예보·시간표 화면</div></div>
 <div class="st"><div class="dot"></div><div class="d">12/11</div><div class="k">MVP 시연</div><div class="w">제보 화면·API, 현재/미래 구분, 문장 → 예보 → 시간표</div></div>
 <div class="st"><div class="dot"></div><div class="d">12/14</div><div class="k">중간 발표</div><div class="w">제보 반영, 의심 구역, 알림, 리포트 에이전트, 구청 대시보드</div></div>
 <div class="st"><div class="dot"></div><div class="d">12/15</div><div class="k">사용자 확인</div><div class="w">5명 이상 사용, 사용 의향 목표 평균 4점/5점</div></div>
