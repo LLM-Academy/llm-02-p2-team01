@@ -58,7 +58,7 @@ const holds = () => REPS.rows.filter(r => r.status === "held").map(r => ({ ...r,
 
 const PAGES = [["admin.html", "주민 제보"], ["admin-usage.html", "구청 리포트 이용"], ["admin-service.html", "서비스 상태 · 계정"]];
 function adminChrome() {
-  const here = location.pathname.split("/").pop(), h = holds(), late = h.filter(x => x.days >= 1);
+  const here = location.pathname.split("/").pop().replace("admin-report.html", "admin.html"), h = holds(), late = h.filter(x => x.days >= 1);
   $("nav").innerHTML = PAGES.map(([f, w]) => `<a href="/screens/${f}" ${f === here ? 'aria-current="page"' : ""}>${w}${f === "admin.html" && h.length ? `<em title="보류한 제보">${h.length}</em>` : ""}</a>`).join("");
   // 보류가 있으면 어느 화면에서든 맨 위에 알린다. 하루를 넘긴 것이 있으면 더 눈에 띄게
   const a = $("alert");
@@ -81,4 +81,53 @@ async function adminStart() {
   setInterval(() => { if (!document.hidden) { REPS.at = 0; draw(); } }, 60e3);
   window.redraw = draw; await draw();
   if (window.afterLogin) window.afterLogin();  // admin-usage·admin-service 가 로그인 뒤 자기 자료를 받는다
+}
+
+/* ── 제보 목록(admin.html)과 제보 상세(admin-report.html)가 같이 쓰는 글자·단계 도구 ── */
+const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "반영 안 함" };
+const STCLS = { held: "hold", filtered: "filt", applied: "on" };
+const VERDICT = { ok: ["믿을 만함", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
+const STRENGTH = ["", "약함", "보통", "강함"];
+const KST = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
+const when = t => { if (!t) return "-"; const p = Object.fromEntries(KST.formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${+p.month}/${+p.day} ${p.hour}:${p.minute}`; };  // 한국 시간
+const smell = r => SMELL[r.smell] || r.smell;
+const zoneOf = r => (r.zones && r.zones.name) || zname(r.zone_id);
+const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status] || esc(r.status)}</span>`;
+const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
+const lv = n => (n ? `${n}단계` : "-");
+
+// 지금 예보 단계(⑤ 예보 반영에서 접수 때 단계와 견준다). /api/forecast 는 누구나 보는 동 단위 예측이다
+let NOWLV = null;
+async function loadNow() {
+  try {
+    const d = await (await fetch("/api/forecast", { signal: AbortSignal.timeout(60000) })).json(), now = Date.now();
+    NOWLV = Object.fromEntries(d.zones.map(z => { const past = z.hours.filter(h => new Date(h.target_at) <= now); return [z.zone_id, (past.at(-1) || z.hours[0] || {}).risk]; }));
+    render();
+  } catch { /* 지금 단계 없이 접수 때 단계만 보여 준다 */ }
+}
+
+function factsHtml(f) {
+  if (!f) return "";
+  const rows = [];
+  if (f.sensor) rows.push(["악취 센서", esc(f.sensor)]);
+  if (f.wind) rows.push(["그때 바람", esc(f.wind)]);
+  if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · ") + " <small>· 종류별 비율</small>"]);
+  if (f.forecast_level_now != null) rows.push(["그때 예보", `${esc(f.forecast_level_now)}단계 <small>· 예측</small>`]);
+  if (f.data_support) rows.push(["자료와 맞는지", esc(f.data_support)]);
+  return rows.length ? `<ul class="facts">${rows.map(([h, v]) => `<li><small>${h}</small><span>${v}</span></li>`).join("")}</ul>` : "";
+}
+function stepsHtml(r) {
+  const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", byAdmin = r.handled_by === "admin", applied = r.status === "applied";
+  const now = NOWLV && NOWLV[r.zone_id];
+  const S = [
+    ["접수", true, when(r.created_at), `냄새가 난 시각 ${when(r.occurred_at)}`],
+    ["AI 확인", ai, "", ai ? factsHtml(r.ai_facts) + (r.ai_reason ? `<p>${esc(r.ai_reason)}</p>` : "") : `<p>AI가 확인한 기록이 없어요.</p>`],
+    ["판정", judged, "", `<p>${stTag(r)}${r.ai_verdict ? ` <small class="sub">AI 판단</small> ${vTag(r)}` : ""}</p>`],
+    ["관리자 처리", byAdmin, byAdmin ? when(r.handled_at) : "", byAdmin ? `<p>관리자가 처리했어요.${r.handle_note ? ` 메모: ${esc(r.handle_note)}` : ""}</p>`
+      : r.handled_by === "auto" ? `<p>기준을 채워 자동으로 처리됐어요(${when(r.handled_at)}). 관리자가 할 일은 없어요.</p>`
+      : `<p>${OPEN.includes(r.status) ? "아직 처리하지 않았어요." : "-"}${r.handle_note ? ` ${esc(r.handle_note)}` : ""}</p>`],
+    ["예보 반영", applied, "", applied ? `<p>접수 때 ${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <small class="sub">· 예측 · 반영하면 2시간 동안 올려요</small></p>`
+      : `<p>예보에 반영되지 않았어요. 접수 때 예보는 ${lv(r.forecast_risk)}(예측)였어요.</p>`],
+  ];
+  return `<ol class="steps5">${S.map(([n, done, t, body], i) => `<li class="${done ? "done" : ""}"><i>${i + 1}</i><div><b>${n}${t ? `<time>${t}</time>` : ""}</b>${body.startsWith("<") ? body : `<p>${body}</p>`}</div></li>`).join("")}</ol>`;
 }

@@ -92,9 +92,11 @@ def config():
 @router.get("/me")
 def me(authorization: str | None = Header(None)):
     uid = current_user_id(authorization)
-    rows = get_db().table("profiles").select("home_zone_id, home_lat, home_lon, location_consent_version").eq("id", uid).execute().data
+    rows = get_db().table("profiles").select("role, home_zone_id, home_lat, home_lon, location_consent_version").eq("id", uid).execute().data
     row = rows[0] if rows else None
-    return {"home": home_out(row, all_zones()), "consent_ok": bool(row) and row.get("location_consent_version") == CONSENT_VERSION}
+    # role: 관리자·구청 계정이 주민 화면으로 들어오면 화면이 로그아웃시키고 맞는 로그인 화면을 알려 준다
+    return {"role": (row or {}).get("role", "resident"), "home": home_out(row, all_zones()),
+            "consent_ok": bool(row) and row.get("location_consent_version") == CONSENT_VERSION}
 
 
 @router.post("/me/consent")
@@ -128,10 +130,10 @@ def set_home(body: Home, authorization: str | None = Header(None)):
     return {"home": home_out(row, zones)}
 
 
-# ── 주소 찾기: 회원가입 화면에서 집 주소 후보를 보여 준다 ──
+# ── 주소 찾기: 회원가입·우리 집 화면에서 집 주소 후보를 보여 준다 ──
 # 집 주소가 서버 접속 기록(URL)에 남지 않게 GET이 아닌 POST 본문으로 받는다. 받은 글자는 저장하지 않는다.
+# 전국 주소를 찾는다(서비스 지역 밖 집도 저장할 수 있다). 도로명·지번 주소와 건물 이름(아파트·학교 등)을 함께 찾는다.
 SEARCH_URL = "https://api.vworld.kr/req/search"
-SEARCH_BBOX = "128.50,35.83,128.60,35.92"  # 서구·북구 하단 지도 범위(경도, 위도). 이 밖의 주소는 찾지 않는다
 
 
 class AddressQuery(BaseModel):
@@ -143,15 +145,18 @@ def short_addr(text: str) -> str:
 
 
 @lru_cache(maxsize=512)  # 같은 글자를 다시 찾으면 브이월드를 부르지 않는다
-def search_vworld(q: str, kind: str) -> tuple:
+def search_vworld(q: str, kind: str, category: str) -> tuple:
+    """(도로명, 지번, 건물 이름) 묶음. kind 가 place 면 건물·장소 이름으로 찾는다."""
+    params = {"service": "search", "request": "search", "version": "2.0", "crs": "EPSG:4326", "size": 10, "page": 1,
+              "query": q, "type": kind, "format": "json", "key": os.environ["VWORLD_KEY"]}
+    if category:
+        params["category"] = category
     try:
-        r = requests.get(SEARCH_URL, timeout=10, params={
-            "service": "search", "request": "search", "version": "2.0", "crs": "EPSG:4326", "size": 20, "page": 1,
-            "query": q, "type": "address", "category": kind, "format": "json", "bbox": SEARCH_BBOX, "key": os.environ["VWORLD_KEY"]})
-        res = r.json()["response"]
+        res = requests.get(SEARCH_URL, timeout=10, params=params).json()["response"]
     except Exception:
         raise HTTPException(502, "주소 찾기 서비스에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.") from None
-    return tuple((i["address"].get("road") or "", i["address"].get("parcel") or "") for i in (res.get("result") or {}).get("items", []))
+    return tuple(((i.get("address") or {}).get("road") or "", (i.get("address") or {}).get("parcel") or "",
+                  i.get("title") if kind == "place" else "") for i in (res.get("result") or {}).get("items", []))
 
 
 def in_service(road: str, parcel: str, zones: list[dict]) -> bool:
@@ -159,21 +164,29 @@ def in_service(road: str, parcel: str, zones: list[dict]) -> bool:
     return any(f"대구광역시 {z['gu']}" in text and z["name"] in text for z in zones)
 
 
+def search_order(q: str) -> list[tuple[str, str]]:
+    """번지처럼 보이면 지번부터, 아니면 도로명부터. 숫자가 없으면 건물 이름(아파트·학교 등)도 찾는다."""
+    parcel_first = re.search(r"(동|가|리)\s*산?\s*\d", q)
+    order = [("address", "parcel"), ("address", "road")] if parcel_first else [("address", "road"), ("address", "parcel")]
+    return order + ([("place", "")] if not re.search(r"\d", q) or not parcel_first else [])
+
+
 @router.post("/address/search")
 def address_search(body: AddressQuery):
     q = re.sub(r"\s+", " ", body.q).strip()
-    kind = "parcel" if re.search(r"(동|가)\s*\d", q) else "road"
     zones = all_zones()
     out, seen = [], set()
-    for road, parcel in search_vworld(q, kind):
-        full = road or parcel
-        if not in_service(road, parcel, zones) or full in seen:
-            continue
-        seen.add(full)
-        out.append({"address": short_addr(full), "road": short_addr(road) if road else "", "parcel": short_addr(parcel)})
-        if len(out) == 5:
+    for kind, category in search_order(q):
+        for road, parcel, title in search_vworld(q, kind, category):
+            full = road or parcel
+            if not full or full in seen:
+                continue
+            seen.add(full)
+            out.append({"address": full, "road": short_addr(road) if road else "", "parcel": short_addr(parcel),
+                        "name": title or "", "in_service": in_service(road, parcel, zones)})
+        if len(out) >= 8:
             break
-    return {"items": out}
+    return {"items": out[:8]}
 
 
 # ── 회원가입: 이메일 계정을 만들고 집 위치를 한 번에 저장한다 ──
@@ -192,7 +205,7 @@ def signup(body: Signup):
         raise HTTPException(422, "이메일 주소를 다시 확인해 주세요.")
     if not (body.agree_terms and body.agree_address):
         raise HTTPException(422, "필수 약관에 동의해 주세요.")
-    row = home_row(body, all_zones())  # 주소가 서비스 지역이 아니면 계정을 만들기 전에 멈춘다
+    row = home_row(body, all_zones(), outside_ok=True)  # 서비스 지역 밖 집도 받는다(그때는 동을 비우고 서구·북구 하단 예보를 본다)
     row |= {"location_consent_version": CONSENT_VERSION, "location_consent_at": datetime.now(timezone.utc).isoformat()}  # 가입 때 받은 동의
     db = get_db()
     # shortcut: 메일 확인 단계 없이 바로 쓸 수 있게 만든다. 메일 인증을 넣으려면 email_confirm을 빼고 확인 메일을 보낸다.

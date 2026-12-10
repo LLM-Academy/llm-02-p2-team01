@@ -82,8 +82,11 @@ def base_time(now: datetime) -> datetime:
     return (b - timedelta(hours=(b.hour - 2) % 3)).replace(minute=0, second=0, microsecond=0)
 
 
+WAIT = 6  # 기상청이 응답 없이 멈출 때 기다리는 초. 화면 로딩 가림막(8초)보다 짧아야 실측이 가림막 안에서 준비된다
+
+
 def fetch_now(now: datetime) -> dict:
-    r = requests.get(AWS_URL, timeout=15, params={"tm1": f"{now - timedelta(minutes=20):%Y%m%d%H%M}", "tm2": f"{now:%Y%m%d%H%M}",
+    r = requests.get(AWS_URL, timeout=WAIT, params={"tm1": f"{now - timedelta(minutes=20):%Y%m%d%H%M}", "tm2": f"{now:%Y%m%d%H%M}",
                                                   "stn": 846, "disp": 0, "help": 0, "authKey": os.environ["KMA_AWS_KEY"]})
     r.raise_for_status()
     return parse_aws(r.text)
@@ -91,7 +94,7 @@ def fetch_now(now: datetime) -> dict:
 
 def fetch_fcst(now: datetime) -> dict:
     b = base_time(now)
-    r = requests.get(FCST_URL, timeout=15, params={"serviceKey": unquote(os.environ["DATA_GO_KR_KEY"]), "dataType": "JSON", "numOfRows": 1000,
+    r = requests.get(FCST_URL, timeout=WAIT, params={"serviceKey": unquote(os.environ["DATA_GO_KR_KEY"]), "dataType": "JSON", "numOfRows": 1000,
                                                    "pageNo": 1, "base_date": f"{b:%Y%m%d}", "base_time": f"{b:%H%M}", "nx": 88, "ny": 91})
     r.raise_for_status()
     return {"base": b, "rows": parse_fcst(r.json()["response"]["body"]["items"]["item"])}
@@ -99,7 +102,8 @@ def fetch_fcst(now: datetime) -> dict:
 
 def fetch_past(now: datetime) -> list[dict]:
     h = now.replace(minute=0, second=0, microsecond=0)
-    r = requests.get(ASOS_URL, timeout=15, params={"tm1": f"{h - timedelta(hours=PAST_HOURS):%Y%m%d%H%M}", "tm2": f"{h:%Y%m%d%H%M}",
+    # 지난 바람은 없어도 화면이 돌아가니 오래 기다리지 않는다(이 API가 응답 없이 멈추면 /wind.json 전체가 늦어져 로딩 화면이 먼저 걷혔다)
+    r = requests.get(ASOS_URL, timeout=4, params={"tm1": f"{h - timedelta(hours=PAST_HOURS):%Y%m%d%H%M}", "tm2": f"{h:%Y%m%d%H%M}",
                                                    "stn": 143, "help": 0, "authKey": os.environ["KMA_AWS_KEY"]})
     r.raise_for_status()
     return parse_asos(r.text)
@@ -139,15 +143,15 @@ def build(now: datetime, obs: dict | None, fcst: dict | None, past: list[dict] |
 _cache, _tried, _lock = {}, {}, threading.Lock()
 
 
-def cached(name: str, fetch, now: datetime):
-    """10분에 한 번(실패하면 1분 뒤 다시) 부르고, 실패하면 마지막 값을 돌려준다."""
+def cached(name: str, fetch, now: datetime, retry: int = 60):
+    """10분에 한 번(실패하면 retry 초 뒤 다시) 부르고, 실패하면 마지막 값을 돌려준다."""
     if time.monotonic() >= _tried.get(name, 0):
         try:
             _cache[name] = fetch(now)
             _tried[name] = time.monotonic() + 540  # 화면이 10분마다 물으므로 조금 짧게 둔다
         except Exception as e:  # 오류 문구에 키가 든 주소가 있을 수 있어 종류만 남긴다
             print(f"{name} 받기 실패: {type(e).__name__}", flush=True)
-            _tried[name] = time.monotonic() + 60
+            _tried[name] = time.monotonic() + retry
     return _cache.get(name)
 
 
@@ -156,7 +160,7 @@ def latest(now: datetime) -> dict:
     with _lock, ThreadPoolExecutor(3) as pool:
         obs = pool.submit(cached, "현재 바람", fetch_now, now)
         fcst = pool.submit(cached, "예보", fetch_fcst, now)
-        past = pool.submit(cached, "지난 바람", fetch_past, now)
+        past = pool.submit(cached, "지난 바람", fetch_past, now, 600)  # 실패하면 10분 동안 다시 묻지 않는다
         return build(now, obs.result(), fcst.result(), past.result())
 
 

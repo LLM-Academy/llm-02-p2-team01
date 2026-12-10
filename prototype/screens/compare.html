@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="/levels.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="/resident.css">
+<link rel="stylesheet" href="/mobile.css">
 </head>
 <body data-view="compare">
 <!-- 동네별 비교: 줄을 누르면 detail.html?dong= 으로 간다 -->
@@ -17,7 +18,7 @@
   <div class="place" id="place"></div>
   <div class="pop" id="pop" role="dialog" aria-label="동네 고르기" hidden></div>
   <nav class="ptabs" id="ptabs" aria-label="페이지">
-    <a data-view="home" href="/">예보</a><a data-view="compare" href="/screens/compare.html">동네별 비교</a><a data-view="detail" href="/screens/detail.html">동네 상세</a><a data-view="history" href="/screens/history.html">관측 이력</a>
+    <a data-view="home" href="/">악취 예보</a><a data-view="report" href="/screens/report.html">냄새 제보</a><a data-view="compare" href="/screens/compare.html">동네별 비교</a><a data-view="history" href="/screens/history.html">관측 이력</a>
   </nav>
   <span class="sp"></span>
   <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
@@ -42,5 +43,6 @@
 <script src="/data/data.js"></script>
 <script src="/progress.js"></script>
 <script src="/resident.js"></script>
+<script src="/mobile.js"></script>
 </body>
 </html>

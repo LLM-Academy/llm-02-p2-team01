@@ -317,6 +317,12 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .dn-head h2 { margin: 4px 0 0; font-size: 23px; letter-spacing: -.02em; }
 .dn-ok { width: 60px; height: 60px; border-radius: 50%; background: var(--accent-soft); color: var(--accent); display: grid; place-items: center; }
 .dn-at { font-size: 13px; }
+.dn-title { display: flex; align-items: center; gap: 10px; }
+.dn-title h2 { margin: 0; }
+.dn-title .dn-ok { width: 34px; height: 34px; } .dn-title .dn-ok svg { width: 20px; height: 20px; }
+.dn-char { width: 64px; height: auto; animation: dn-bob 1.6s ease-in-out infinite; }
+@keyframes dn-bob { 50% { transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { .dn-char { animation: none; } }
 .tiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
 .tile { background: #f1f4f6; border: 1px solid #e3e9ec; border-radius: 8px; padding: 10px 14px; min-width: 0; }
 .tile small { display: block; font-size: 12px; font-weight: 700; color: var(--sub); margin-bottom: 2px; }
@@ -534,6 +540,10 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mymap { display: block; width: 100%; height: 220px; margin-top: 4px; }
 .mymap path { fill: #eef2f4; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .mymap path.on { fill: #f9d9c4; stroke: var(--ink); stroke-width: 2; }
+.mymap path.has { fill: #fff; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 4 3; }
+.mymap path[data-mz] { cursor: pointer; }
+.mymap path[data-mz]:hover, .mymap path[data-mz]:focus-visible { fill: #fbe6d8; outline: none; }
+.mymap text { pointer-events: none; }
 .mymap text { font-weight: 800; fill: var(--ink); paint-order: stroke; stroke: #fff; font-family: inherit; }
 .mycap { margin-top: 8px !important; font-size: 13px !important; }
 .mygo { margin-top: 14px; min-height: 52px; font-size: 16px; }
@@ -709,3 +719,74 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alnote small { display: flex; justify-content: space-between; color: var(--sub); font-size: 12px; font-weight: 700; margin-bottom: 2px; }
 .alsum { margin: 12px 0 0 !important; border-radius: 10px; background: var(--accent-soft); padding: 12px 14px; font-size: 14px !important; }
 .alsum b { color: var(--accent); }
+
+/* 휴대전화(폭 720px 아래): 본문을 한 칸으로 쌓고 페이지 전체를 스크롤한다 */
+@media screen and (max-width: 720px) {
+  html, body { height: auto; overflow: auto; }
+  /* 머리줄·아래 탭바·메뉴는 /mobile.css */
+
+  .body, body[data-view] .body { display: block; height: auto; padding: 0; }
+  .left, body[data-view] .left { padding: 14px; border-right: 0; overflow: visible; display: block; }
+  .pane { display: flex; }
+  .card, .mycard, .r4 .card, .r3 .card, .r2 .card, .row3 .card { padding: 14px; }
+
+  /* 가로 여러 칸 → 한 칸 */
+  .r4, .r3, .r2, .row3, .two, .two-col, .dgrid, .hsgrid, #my, #al, .dn-act, .mmrow { grid-template-columns: minmax(0, 1fr); }
+  .stats, .hssum, .tiles { grid-template-columns: 1fr 1fr; }
+  .alopts { grid-template-columns: 1fr 1fr; }
+  .dfoot { grid-template-columns: 1fr; }
+  .dhead { flex-wrap: wrap; }
+  .dhead h1 small { display: block; margin: 2px 0 0; }
+  .myhead { flex-wrap: wrap; }
+  .myaside { position: static; }
+  .filters { gap: 10px 16px; }
+  .tstep { flex-wrap: wrap; }
+  .hsweek { width: 100%; }
+  .hsbar { display: none; }  /* 좁은 폭에서는 막대 없이 사람 수만 */
+  .hstable th, .hstable td { padding: 8px 10px; white-space: nowrap; }
+  .hstable td small { display: block; margin: 0; }
+  .src-list li, .r3 .src-list li, .r2 .src-list li { grid-template-columns: 7em 1fr 3em; }
+  .todo div, .r3 .todo div, .r2 .todo div { grid-template-columns: 6em 1fr; gap: 10px; }
+  .alrow { flex-wrap: wrap; }
+
+
+  /* 동네 상세 지도 칸, 냄새 제보 지도 칸: 높이를 정해 준다 */
+  .mapcol #dtMap { flex: none; height: 260px; }
+  body[data-view="report"] .body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
+  .rpmap { height: 400px; flex: none; }
+  .rpform { overflow: visible; padding: 14px; }
+  .seg.c5 { grid-template-columns: repeat(3, 1fr); }
+  .seg.c4 { grid-template-columns: repeat(2, 1fr); }
+  .otherrow:has(input) { grid-template-columns: minmax(0, 1fr); }
+  .modal .box { width: calc(100vw - 32px); }
+  .toast.fixed { top: 64px; }
+
+  /* 동네별 비교 표 → 동네마다 카드 한 장: 이름·단계 / 3시간 뒤 / 오늘 흐름 / 짙은 시간·알림 / 어디서 오나 */
+  .tcard { overflow: visible; }
+  table.cmp, table.cmp tbody { display: block; }
+  table.cmp thead { display: none; }
+  table.cmp tr { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; padding: 14px; border-bottom: 1px solid var(--rule); align-items: center; }
+  table.cmp td { display: block; height: auto; padding: 0; border: 0; white-space: normal; background: none !important; box-shadow: none !important; }
+  .cmp tr.me { background: var(--accent-soft); box-shadow: inset 4px 0 0 var(--accent); }
+  .cmp td.nm { grid-area: 1 / 1; font-size: 17px; }
+  .cmp td:nth-child(2) { grid-area: 1 / 2; }
+  .cmp td.trend { grid-area: 2 / 1 / 3 / 3; font-size: 14px; }
+  .cmp td:nth-child(4) { grid-area: 3 / 1 / 4 / 3; }
+  .cmp td.when { grid-area: 4 / 1; font-size: 14px; }
+  .cmp td.when::before { content: "냄새 짙은 시간 "; color: var(--sub); }
+  .cmp td:nth-child(6) { grid-area: 5 / 1; font-size: 13px; }
+  .cmp td:nth-child(6)::before { content: "어디서 오나(추정) "; }
+  .cmp td:nth-child(7) { grid-area: 4 / 2 / 6 / 3; }
+  .cmp td.go { display: none; }
+
+  /* 신고 자료 표 → 제보마다 묶음: 왼쪽 항목 이름, 오른쪽 값 */
+  .doctable, .doctable tbody, .doctable tr { display: block; }
+  .doctable thead { display: none; }
+  .doctable tr { padding: 10px 0; border-bottom: 1px solid var(--rule); }
+  .doctable td { display: block; position: relative; padding: 2px 0 2px 6.5em; border: 0; white-space: normal; }
+  .doctable td::before { position: absolute; left: 0; color: var(--sub); font-weight: 600; }
+  .doctable td:nth-child(1)::before { content: "제보 시각"; } .doctable td:nth-child(2)::before { content: "동"; }
+  .doctable td:nth-child(3)::before { content: "냄새 종류"; } .doctable td:nth-child(4)::before { content: "세기"; }
+  .doctable td:nth-child(5)::before { content: "느낀 곳"; } .doctable td:nth-child(6)::before { content: "그때 바람"; }
+  .doctable td:nth-child(7)::before { content: "바람 출처"; }
+}

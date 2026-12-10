@@ -127,3 +127,10 @@ td.ck, th.ck { width: 28px; padding-right: 0; }
 .msg.ok { color: var(--good); }
 select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8px; background: #fff; font-size: 12px; }
 .tag[hidden] { display: none; }
+/* 제보 상세(admin-report.html) */
+.back { justify-self: start; color: var(--accent); font-size: 13px; font-weight: 700; text-decoration: none; }
+.back:hover { text-decoration: underline; }
+.dhead { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; margin-bottom: 12px; }
+.dcol { display: grid; gap: 16px; }
+.reason { margin: 4px 0 0; font-size: 14px; line-height: 1.7; }
+#rlist tr.pick:focus-visible td { background: var(--accent-soft); outline: none; }
