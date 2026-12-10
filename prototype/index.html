@@ -1879,6 +1879,10 @@ function renderSchedule() {
       + `<div><dt>환기하기 좋은 때</dt><dd>${COACH.best_vent ? hr(COACH.best_vent) + "쯤" : "짧게만 해 주세요"}</dd></div>`
       + `<div><dt>외출할 때 마스크</dt><dd>${list(h => h.mask) || "필요 없어 보여요"}</dd></div>`;
     renderActs();
+  } else if (coachWait && atHome && view !== "past") {  // 코치 답을 기다리는 동안: '이렇게 하세요'가 떴다가 바뀌지 않게 자리만 잡아 둔다
+    todoTitle.innerHTML = `우리 집 시간표 <small>AI 생활 코치 · 예측</small>`;
+    document.getElementById("todo").innerHTML = `<div><dt>지금</dt><dd><small>우리 집 시간표를 만들고 있어요…</small></dd></div>`;
+    renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
   document.getElementById("todo").innerHTML =
@@ -2294,7 +2298,7 @@ function setView(v, idx) {
 // 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도의 격자 색은 확산 결과(공간 분포) 그대로다.
 const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-var AI = null, COACH = null;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+var AI = null, COACH = null, coachWait = false;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
 function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
@@ -2313,13 +2317,15 @@ async function loadAgent() {
 // 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
 async function loadCoach() {
   if (!ACC.real || !sb) return;
+  if (!COACH) { coachWait = true; update(); }  // 처음 받을 때만 기다리는 표시(서버가 AI 문장을 쓰느라 몇 초 걸린다)
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
     const r = await fetch("/api/coach", { method: "POST", body: "{}", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` } });
-    if (r.ok) { COACH = await r.json(); update(); }
+    if (r.ok) COACH = await r.json();
   } catch { /* 코치 없이 예보 시간표 그대로 */ }
+  finally { coachWait = false; update(); }
 }
 async function loadLive() {
   try {
