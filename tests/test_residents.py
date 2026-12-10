@@ -49,6 +49,44 @@ class ResidentsTest(unittest.TestCase):
         self.assertEqual(set(saved), {"id", "home_zone_id", "home_lat", "home_lon", "household_key"})  # 주소와 role은 저장하지 않음
         self.assertNotIn("국채보상로", str(saved))
 
+    def test_address_search_only_service_area(self):
+        found = (("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9"),
+                 ("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9"),   # 같은 주소 건물이 여럿이면 하나만
+                 ("대구광역시 중구 국채보상로 100 (동인동)", "동인동 1-1"),      # 서비스 지역 밖
+                 ("", "대구광역시 북구 노원동3가 100"))
+        with patch.object(residents, "all_zones", return_value=ZONES), patch.object(residents, "search_vworld", return_value=found):
+            r = TestClient(server.app).post("/api/address/search", json={"q": "국채보상로"})
+        self.assertEqual(r.json()["items"], [
+            {"address": "대구 서구 국채보상로 257", "road": "대구 서구 국채보상로 257", "parcel": "평리동 1230-9"},
+            {"address": "대구 북구 노원동3가 100", "road": "", "parcel": "대구 북구 노원동3가 100"}])
+
+    @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
+    def test_signup(self):
+        body = {"email": "Me@Example.kr", "password": "12345678", "address": "대구 서구 국채보상로 257", "detail": "",
+                "agree_terms": True, "agree_address": True}
+        row = {"home_zone_id": "27170103", "home_lat": 35.872, "home_lon": 128.559, "household_key": "k"}
+        db = MagicMock()
+        db.auth.admin.create_user.return_value.user.id = "u1"
+        with patch.object(residents, "get_db", return_value=db), patch.object(residents, "all_zones", return_value=ZONES), \
+                patch.object(residents, "home_row", return_value=row):
+            client = TestClient(server.app)
+            self.assertEqual(client.post("/api/signup", json={**body, "agree_address": False}).status_code, 422)  # 필수 동의 없음
+            self.assertEqual(client.post("/api/signup", json={**body, "password": "short"}).status_code, 422)
+            self.assertEqual(client.post("/api/signup", json=body).status_code, 200)
+        self.assertEqual(db.auth.admin.create_user.call_args.args[0]["email"], "me@example.kr")
+        self.assertEqual(db.table.return_value.upsert.call_args.args[0], {"id": "u1", **row})
+
+    @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
+    def test_signup_existing_email(self):
+        db = MagicMock()
+        db.auth.admin.create_user.side_effect = Exception("A user with this email address has already been registered")
+        with patch.object(residents, "get_db", return_value=db), patch.object(residents, "all_zones", return_value=ZONES), \
+                patch.object(residents, "home_row", return_value={}):
+            r = TestClient(server.app).post("/api/signup", json={"email": "a@b.kr", "password": "12345678", "address": "대구 서구 국채보상로 257",
+                                                                  "agree_terms": True, "agree_address": True})
+        self.assertEqual(r.status_code, 409)
+        db.table.return_value.upsert.assert_not_called()
+
 
 if __name__ == "__main__":
     unittest.main()
