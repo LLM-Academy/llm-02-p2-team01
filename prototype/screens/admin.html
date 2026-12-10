@@ -1,0 +1,277 @@
+<!doctype html>
+<html lang="ko" class="locked">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 관리자</title>
+<!--
+  숨길 관리자 화면(시안). 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
+  - 주민 제보: 제보는 구청이 아니라 여기로 온다. 3명 이상 모인 묶음은 코드가 바로 지도에 반영하고,
+    내용이 이상한 묶음은 보류로 와서 관리자가 반영하거나 반영하지 않는다(progress.js, 가상). 반영된 묶음만 구청 리포트에 들어간다.
+  - 구청 리포트 이용: 구청 화면(public.html)에서 리포트 작성, 글 복사, 주간 리포트 열람을 한 횟수를 센다(가상).
+  - 서비스 상태: 서버 주소를 실제로 불러 보고 응답과 걸린 시간을 보여 준다(진짜 값).
+  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용. 지금은 이 브라우저에만 남는 가상 명단이다.
+    실제 계정은 scripts/create_officer.py, scripts/manage_officers.py 로 만든다.
+  - 주민 정보(집 위치, 제보 위치)와 사업장 이름은 이 화면에 넣지 않는다.
+  shortcut: 관리자 로그인이 아직 없어서 내 컴퓨터(localhost)에서만 열린다. 관리자 계정과 API가 생기면 로그인 확인으로 바꾼다.
+-->
+<style>
+  :root { --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #8b95a1; --line: #e4e8ec; --chip: #eef2f5;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --bad: #c2410c; --good: #2f7d4f; }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
+  html.locked main { display: none; }
+  html:not(.locked) #lock { display: none; }
+  button, input, select { font: inherit; color: inherit; }
+  button { cursor: pointer; }
+  .top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
+  .brand b { font-size: 18px; }
+  .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
+  .top .right { margin-left: auto; display: flex; align-items: center; gap: 14px; }
+  .top a { color: var(--sub); font-size: 13px; text-decoration: none; }
+  .top a:hover { color: var(--ink); text-decoration: underline; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; }
+  .tag.virt { background: #fff; border: 1px solid var(--line); }
+  .tag.ok { background: #e3f2e8; color: var(--good); }
+  .tag.bad { background: #fde8dc; color: var(--bad); }
+  main, #lock { max-width: 1180px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 15px; margin: 0; }
+  .sub { color: var(--sub); font-size: 13px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
+  .kpi, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+  .kpi { padding: 14px 16px; }
+  .kpi .h { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--sub); font-size: 12px; }
+  .kpi b { display: block; font-size: 26px; margin: 6px 0 2px; }
+  .kpi .s { font-size: 12px; color: var(--sub); }
+  .card { padding: 16px 18px; }
+  .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+  .cardhead .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .btn { border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; background: var(--accent); color: #fff; }
+  .btn.ghost { background: var(--chip); color: var(--ink); }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th { text-align: left; color: var(--sub); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
+  td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  td:first-child { font-weight: 700; }
+  td small { display: block; font-weight: 400; color: var(--sub); }
+  td.act { text-align: right; white-space: nowrap; }
+  tr.off td { color: var(--faint); }
+  .form { display: grid; grid-template-columns: 1.2fr 1fr 1fr auto; gap: 8px; align-items: end; margin-top: 14px; padding-top: 14px; border-top: 1px solid var(--line); }
+  .form label { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }
+  .form input, .form select { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; min-width: 0; }
+  .form input:focus, .form select:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
+  .msg { margin: 8px 0 0; font-size: 13px; color: var(--bad); min-height: 18px; }
+  .note { margin: 10px 0 0; color: var(--sub); font-size: 12px; line-height: 1.6; }
+  .note code { background: var(--chip); border-radius: 4px; padding: 1px 5px; }
+  .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; background: var(--panel); }
+  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
+  .seg button { border: 0; background: none; border-radius: 8px; padding: 5px 11px; font-size: 12px; font-weight: 600; color: var(--sub); }
+  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .two { display: grid; grid-template-columns: minmax(0, 1fr) 380px; gap: 18px; align-items: start; }
+  tr.pick { cursor: pointer; } tr.pick:hover td { background: #f7f9fa; } tr.sel td { background: var(--accent-soft); }
+  .tag.hold { background: #fdf3d3; color: #6b5200; } .tag.on { background: var(--accent); color: #fff; }
+  .side { border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; }
+  .side h3 { margin: 0 0 2px; font-size: 16px; } .side h4 { margin: 14px 0 6px; font-size: 13px; }
+  .why { margin: 10px 0 0; padding: 9px 12px; border-radius: 8px; background: #fdf3d3; color: #6b5200; font-size: 13px; }
+  .steps { list-style: none; margin: 12px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13px; }
+  .steps li { display: flex; gap: 8px; align-items: center; color: var(--faint); }
+  .steps li.done { color: var(--ink); } .steps li i { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); flex: none; }
+  .steps li.done i { background: var(--accent); border-color: var(--accent); } .steps time { margin-left: auto; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .chips button { border: 1px solid var(--line); background: #fff; border-radius: 999px; padding: 6px 12px; font-size: 13px; }
+  .chips button:hover { border-color: var(--accent); color: var(--accent); }
+  .bars { display: grid; gap: 8px; margin-top: 4px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 44px; gap: 10px; align-items: center; font-size: 13px; }
+  .bar i { height: 10px; border-radius: 5px; background: var(--accent); min-width: 2px; } .bar b { text-align: right; }
+  @media (max-width: 1000px) { .two { grid-template-columns: 1fr; } }
+  @media (max-width: 1000px) { .kpis { grid-template-columns: repeat(2, 1fr); } .form { grid-template-columns: 1fr 1fr; } }
+</style>
+</head>
+<body>
+<header class="top">
+  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><b>숨길</b><span>관리자</span></a>
+  <div class="right">
+    <span class="tag virt">시안</span>
+    <a href="/">주민 화면</a>
+    <a href="/screens/public.html">구청 화면</a>
+  </div>
+</header>
+
+<div id="lock"><p class="empty">관리자 로그인이 아직 준비되지 않았어요. 지금은 내 컴퓨터에서 서버를 켰을 때만 열려요.</p></div>
+
+<main>
+  <div><h1>관리자</h1><span class="sub">숨길 팀이 주민 제보를 받아 확인하고, 구청이 리포트를 얼마나 쓰는지와 서비스 상태를 보는 곳이에요.</span></div>
+  <div class="kpis" id="kpis"></div>
+
+  <section class="card">
+    <div class="cardhead"><h2>주민 제보</h2><span class="tag virt">가상</span>
+      <span class="sub">3명 이상 모이면 바로 지도에 반영돼요. 내용이 이상한 묶음만 보류로 와요.</span>
+      <span class="r"><div class="seg" id="rf"></div></span></div>
+    <div class="two"><div id="rlist"></div><div class="side" id="rside"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>구청 리포트 이용</h2><span class="tag virt">가상</span>
+      <span class="sub">구청 화면에서 리포트를 만들고 가져간 횟수예요.</span></div>
+    <div class="two"><div id="ulist"></div><div class="side" id="uside"></div></div>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>서비스 상태</h2><span class="sub" id="chkWhen"></span>
+      <span class="r"><button class="btn ghost" id="chkBtn">다시 확인</button></span></div>
+    <table><thead><tr><th>기능</th><th>상태</th><th>걸린 시간</th><th>안 되면 이렇게 돼요</th></tr></thead><tbody id="chk"></tbody></table>
+  </section>
+
+  <section class="card">
+    <div class="cardhead"><h2>구청 담당자 계정</h2><span class="tag virt">가상</span>
+      <span class="r"><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></span></div>
+    <table><thead><tr><th>아이디</th><th>이름</th><th>부서</th><th>만든 날</th><th>상태</th><th></th></tr></thead><tbody id="off"></tbody></table>
+    <form class="form" id="addForm" autocomplete="off">
+      <label>아이디 (영어 소문자, 숫자, _ 로 3~30자)<input id="fId" placeholder="예: seogu_env_03" maxlength="30"></label>
+      <label>이름<input id="fName" placeholder="예: 김담당" maxlength="20"></label>
+      <label>부서<select id="fDept"><option>서구청 환경과</option><option>북구청 환경과</option></select></label>
+      <button class="btn" type="submit">계정 만들기</button>
+    </form>
+    <p class="msg" id="msg" role="status"></p>
+    <p class="note">지금은 이 브라우저에만 남는 가상 명단이에요. 실제 계정은 <code>scripts/create_officer.py</code>로 만들고 <code>scripts/manage_officers.py</code>로 사용을 멈춰요. 비밀번호는 이 화면에 보이지 않아요.</p>
+  </section>
+</main>
+
+<script src="/data/data.js"></script>
+<script src="/progress.js"></script>
+<script>
+if (["localhost", "127.0.0.1"].includes(location.hostname)) document.documentElement.classList.remove("locked");
+
+const $ = id => document.getElementById(id);
+const esc = s => String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+const PG = window.SUMGIL_PROGRESS, D = window.SUMGIL_DATA || window.D || { zones: [] };
+const R = { f: "hold", key: null, ask: false };   // 제보 칸: 고른 분류, 고른 묶음, 반영하지 않는 이유를 고르는 중인지
+const zname = id => (D.zones.find(z => z.id === id) || {}).name || "동 모름";
+const KEY = "sumgil-admin-officers";
+const SEED = [  // 가상 명단
+  { id: "seogu_env_01", name: "김담당", dept: "서구청 환경과", made: "2026-12-08", on: true },
+  { id: "seogu_env_02", name: "박담당", dept: "서구청 환경과", made: "2026-12-08", on: true },
+  { id: "bukgu_env_01", name: "이담당", dept: "북구청 환경과", made: "2026-12-09", on: false },
+];
+let OFF; try { OFF = JSON.parse(localStorage.getItem(KEY)) || SEED; } catch { OFF = SEED; }
+const save = () => localStorage.setItem(KEY, JSON.stringify(OFF));
+
+// 서비스 상태: 서버 주소를 실제로 불러 본다
+const CHECKS = [
+  { name: "동네 예보", url: "/api/forecast", fail: "주민 화면에 예보가 안 나와요" },
+  { name: "동네 목록", url: "/api/zones", fail: "지도와 동네 고르기가 비어요" },
+  { name: "바람 자료 (기상청)", url: "/wind.json", fail: "저장해 둔 바람으로 예측해요" },
+  { name: "로그인 연결 (Supabase)", url: "/api/config", fail: "로그인과 회원가입이 안 돼요" },
+];
+let RES = CHECKS.map(() => null);
+
+async function check() {
+  $("chkBtn").disabled = true; RES = CHECKS.map(() => null); render();
+  await Promise.all(CHECKS.map(async (c, i) => {
+    const t = performance.now();
+    try { const r = await fetch(c.url, { cache: "no-store" }); RES[i] = { ok: r.ok, ms: performance.now() - t, code: r.status }; }
+    catch { RES[i] = { ok: false, ms: performance.now() - t, code: "연결 안 됨" }; }
+    render();
+  }));
+  $("chkWhen").textContent = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "에 확인했어요";
+  $("chkBtn").disabled = false;
+}
+
+const stTag = st => `<span class="tag ${st.step === 3 || st.state === "on" ? "on" : st.state === "hold" ? "hold" : ""}">${PG.label(st)}</span>`;
+function renderReports() {
+  const all = PG.bundles().map(b => ({ ...b, st: PG.get(b) }));
+  const grp = { hold: x => x.st.state === "hold", on: x => x.st.state === "on", off: x => x.st.state === "off", few: x => ["wait", "few"].includes(x.st.state), all: () => true };
+  $("rf").innerHTML = [["hold", "보류"], ["on", "지도에 반영"], ["off", "반영 안 함"], ["few", "3명 미만"], ["all", "전체"]]
+    .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${all.filter(grp[k]).length}</button>`).join("");
+  const list = all.filter(grp[R.f]), cur = list.find(x => x.key === R.key) || list[0];
+  R.key = cur ? cur.key : null;
+  $("rlist").innerHTML = list.length ? `<table><thead><tr><th>동 · 냄새</th><th>제보</th><th>그때 예측</th><th>상태</th></tr></thead><tbody>${list.map(x =>
+    `<tr class="pick ${x.key === R.key ? "sel" : ""}" data-rk="${esc(x.key)}"><td>${zname(x.zone)}<small>${esc(x.kind)}</small></td>
+     <td>주민 ${x.people}명<small>${PG.stamp(x.at)}${x.fresh ? " · 새 제보" : ""}</small></td><td>${x.lv ? x.lv + "단계" : "-"}</td><td>${stTag(x.st)}</td></tr>`).join("")}</tbody></table>`
+    : `<p class="empty">${R.f === "hold" ? "보류한 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보 묶음이 없어요."}</p>`;
+  if (!cur) { $("rside").innerHTML = `<p class="sub" style="margin:0">왼쪽에서 제보 묶음을 고르면 여기서 처리해요.</p>`; return; }
+  const st = cur.st, s = st.state, sent = st.step === 3;
+  const acts = sent ? `<p class="note">이미 구청 리포트에 들어가서 바꿀 수 없어요.</p>`
+    : R.ask ? `<h4>반영하지 않는 이유 <span class="sub">· 주민에게 보여요</span></h4><div class="chips">${PG.NOTES.map(t => `<button data-rno="${esc(t)}">${t}</button>`).join("")}</div>
+        <div class="acts"><button class="btn ghost small" data-rcancel="1">취소</button></div>`
+    : s === "hold" ? `<div class="acts"><button class="btn" data-ron="1">지도에 반영</button><button class="btn ghost" data-rask="1">반영하지 않기</button></div>`
+    : s === "on" ? `<div class="acts"><button class="btn ghost" data-rhold="1">보류로 돌리기</button></div><p class="note">돌리면 지도와 구청 화면에서 빠져요.</p>`
+    : s === "off" ? `<div class="acts"><button class="btn" data-ron="1">지도에 반영</button><button class="btn ghost" data-rhold="1">보류로 돌리기</button></div>`
+    : `<p class="note">${PG.MIN}명이 모이지 않아 지도에 반영하지 않는 묶음이에요. 따로 할 일은 없어요.</p>`;
+  $("rside").innerHTML = `<h3>${zname(cur.zone)} · ${esc(cur.kind)}</h3>
+    <span class="sub">${PG.stamp(cur.at)}부터 30분 · 주민 ${cur.people}명 · 그때 예측 ${cur.lv ? cur.lv + "단계" : "-"} · 위치는 동까지만</span>
+    ${st.why && s !== "on" ? `<p class="why"><b>보류한 까닭</b> · ${esc(st.why)}</p>` : st.manual ? `<p class="why">관리자가 보류로 돌렸어요.</p>` : ""}
+    <ol class="steps">${PG.STEPS.map((n, i) => `<li class="${i <= st.step ? "done" : ""}"><i></i>${n}${i <= st.step ? `<time>${PG.stamp(st.times[i])}${i && st.auto && i < 3 ? " 자동" : ""}</time>` : ""}</li>`).join("")}</ol>
+    ${st.memo ? `<p class="note">주민에게 보이는 말: ${esc(st.memo)}</p>` : ""}${acts}
+    <p class="note">주민의 내 제보 내역에는 "${PG.label(st)}"로 보여요.</p>`;
+}
+function renderUsage() {
+  const all = PG.usage(), now = Date.now(), wk = all.filter(u => now - u.at < 7 * 864e5), mo = all.filter(u => now - u.at < 30 * 864e5);
+  const cnt = (list, f) => list.filter(f).length, max = Math.max(1, ...Object.keys(PG.USES).map(t => cnt(mo, u => u.type === t)));
+  $("ulist").innerHTML = `<table><thead><tr><th>언제</th><th>어디서</th><th>무엇을</th><th></th></tr></thead><tbody>${all.slice(0, 8).map(u =>
+    `<tr><td>${PG.stamp(u.at)}</td><td>${u.dept}</td><td>${PG.USES[u.type]}</td><td class="act">${u.virtual ? '<span class="tag virt">가상</span>' : '<span class="tag ok">방금 누름</span>'}</td></tr>`).join("")}</tbody></table>
+    <p class="note">최근 8건만 보여요. 전체 ${all.length}건.</p>`;
+  $("uside").innerHTML = `<h3>최근 30일 ${mo.length}번</h3><span class="sub">최근 7일 ${wk.length}번 · 마지막 ${all.length ? PG.stamp(all[0].at) : "-"}</span>
+    <h4>무엇을 했나요</h4><div class="bars">${Object.entries(PG.USES).map(([t, w]) => { const n = cnt(mo, u => u.type === t); return `<div class="bar"><span>${w}</span><i style="width:${n / max * 100}%"></i><b>${n}번</b></div>`; }).join("")}</div>
+    <h4>어디서 썼나요</h4><div class="bars">${["서구청 환경과", "북구청 환경과"].map(d => { const n = cnt(mo, u => u.dept === d); return `<div class="bar"><span>${d}</span><i style="width:${n / Math.max(1, mo.length) * 100}%"></i><b>${n}번</b></div>`; }).join("")}</div>`;
+}
+
+function render() {
+  const good = RES.filter(r => r && r.ok).length, done = RES.every(Boolean);
+  const bs = PG.bundles().map(b => PG.get(b)), hold = bs.filter(s => s.state === "hold").length, on = bs.filter(s => s.state === "on").length;
+  const wkUse = PG.usage().filter(u => Date.now() - u.at < 7 * 864e5).length;
+  renderReports(); renderUsage();
+  $("kpis").innerHTML = [
+    ["보류한 제보", hold + "묶음", hold ? "확인하고 반영할지 정해 주세요" : "모두 처리했어요", "가상"],
+    ["지도에 반영된 제보", on + "묶음", "구청 화면과 리포트에 들어가요", "가상"],
+    ["구청 리포트 이용 (최근 7일)", wkUse + "번", "작성 · 복사 · 주간 리포트 열람", "가상"],
+    ["서비스 상태", done ? `${good} / ${CHECKS.length}` : "확인 중", done ? (good === CHECKS.length ? "모두 정상이에요" : "안 되는 기능이 있어요") : "", ""],
+  ].map(([h, b, s, t]) => `<div class="kpi"><div class="h"><span>${h}</span>${t ? `<span class="tag virt">${t}</span>` : ""}</div><b>${b}</b><span class="s">${s}</span></div>`).join("");
+
+  $("chk").innerHTML = CHECKS.map((c, i) => { const r = RES[i]; return `<tr><td>${c.name}<small>${c.url}</small></td>
+    <td>${!r ? '<span class="tag">확인 중</span>' : r.ok ? '<span class="tag ok">정상</span>' : `<span class="tag bad">안 돼요 (${esc(r.code)})</span>`}</td>
+    <td>${r ? (r.ms / 1000).toFixed(2) + "초" : "-"}</td><td class="sub">${c.fail}</td></tr>`; }).join("");
+
+  $("off").innerHTML = OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td>${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
+    <td>${o.on ? '<span class="tag ok">사용 중</span>' : '<span class="tag">사용 중지</span>'}</td>
+    <td class="act"><button class="btn ghost small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
+}
+
+$("off").onclick = e => {
+  const b = e.target.closest("[data-toggle]"); if (!b) return;
+  const o = OFF[b.dataset.toggle]; o.on = !o.on; save(); render();
+  $("msg").style.color = "var(--sub)"; $("msg").textContent = `${o.id} 계정을 ${o.on ? "다시 쓸 수 있게 했어요" : "사용 중지했어요. 지우지는 않았어요"}.`;
+};
+$("addForm").onsubmit = e => {
+  e.preventDefault();
+  const id = $("fId").value.trim().toLowerCase(), msg = $("msg"); msg.style.color = "";
+  if (!/^[a-z0-9_]{3,30}$/.test(id)) { msg.textContent = "아이디는 영어 소문자, 숫자, _ 로 3~30자예요. 예: seogu_env_03"; return $("fId").focus(); }
+  if (OFF.some(o => o.id === id)) { msg.textContent = "이미 있는 아이디예요. 다른 아이디를 써 주세요."; return $("fId").focus(); }
+  const d = new Date(), made = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  OFF.push({ id, name: $("fName").value.trim(), dept: $("fDept").value, made, on: true }); save();
+  $("fId").value = $("fName").value = ""; render();
+  msg.style.color = "var(--sub)"; msg.textContent = `${id} 계정을 명단에 넣었어요(가상).`;
+};
+// 제보 칸 누르기
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-rf],[data-rk],[data-ron],[data-rask],[data-rcancel],[data-rno],[data-rhold]"); if (!el) return;
+  const d = el.dataset, b = PG.bundles().find(x => x.key === R.key);
+  if (d.rf) { R.f = d.rf; R.key = null; R.ask = false; }
+  else if (d.rk) { R.key = d.rk; R.ask = false; }
+  else if (d.rask) R.ask = true;
+  else if (d.rcancel) R.ask = false;
+  else if (b) { d.ron ? PG.reflect(b) : d.rno ? PG.reject(b, d.rno) : PG.hold(b); R.ask = false; if (R.f !== "all") R.key = null; }
+  render();
+});
+// 주민이 새로 제보하거나 구청이 리포트를 만들면(다른 탭) 다시 그린다
+addEventListener("storage", e => { if (e.key && e.key.startsWith("sumgil-")) { PG.live.at = 0; render(); } });
+$("chkBtn").onclick = check;
+render(); check();
+</script>
+</body>
+</html>
