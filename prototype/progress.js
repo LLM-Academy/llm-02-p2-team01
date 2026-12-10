@@ -1,4 +1,5 @@
 // 제보 진행 단계(가상): 접수 → 숨길 확인 → 지도에 반영 → 구청 리포트에 전달.
+// 주민에게는 앞의 세 단계만 보여 준다(mine.js). 구청 리포트에 전달은 관리자 화면에서만 본다.
 // 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 주민 화면과 구청 화면(public.html)은 서로 잇지 않는다.
 // - 같은 동 · 30분 안 · 서로 다른 3명 이상이면 코드가 바로 지도에 반영한다.
 // - 내용이 이상하면(예측과 많이 다름, 냄새 종류를 직접 적음) 보류로 두고 관리자가 반영하거나 반영하지 않는다.
@@ -96,11 +97,10 @@
     return n;
   }
   const label = st => LABEL[st.step === 3 ? "sent" : st.state];
-  // 주민에게 보여 줄 한 줄
+  // 주민에게 보여 줄 한 줄. 구청 리포트에 들어갔는지는 주민에게 알리지 않는다(관리자 화면만 본다)
   function say(st) {
-    if (st.step === 3) return "지도에 반영됐고, 구청 리포트에도 전달됐어요.";
     return { wait: `같은 동에서 30분 안에 ${MIN}명이 모이면 지도에 반영돼요.`, few: `${MIN}명이 모이지 않아 지도에는 반영하지 않았어요. 기록은 남아 있어요.`,
-      hold: "숨길이 내용을 확인하고 있어요. 확인이 끝나면 여기에 알려 드려요.", on: "지도와 예보에 반영됐어요. 다음 구청 리포트에 들어가요.",
+      hold: "숨길이 내용을 확인하고 있어요. 확인이 끝나면 여기에 알려 드려요.", on: "지도와 예보에 반영됐어요.",
       off: "지도에는 반영하지 않았어요." }[st.state];
   }
 
@@ -136,7 +136,8 @@
   }
   function news() {
     const seen = read(SEEN) || {};
-    return mine().filter(b => { const base = seen[b.key] ?? (b.virtual ? auto(b).step : 0); return get(b).step !== base; }).map(b => b.key);
+    const r = s => Math.min(s, 2);   // 주민은 지도에 반영까지만 본다. 리포트 전달(3)은 새 소식이 아니다
+    return mine().filter(b => { const base = seen[b.key] ?? (b.virtual ? auto(b).step : 0); return r(get(b).step) !== r(base); }).map(b => b.key);
   }
   function markSeen() { const seen = read(SEEN) || {}; mine().forEach(b => { seen[b.key] = get(b).step; }); write(SEEN, seen); }
 

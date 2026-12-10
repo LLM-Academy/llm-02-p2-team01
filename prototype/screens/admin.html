@@ -99,7 +99,7 @@ window.render = function () {
     ${s === "hold" || s === "off" ? facts(cur, all) : ""}
     <ol class="steps">${PG.STEPS.map((n, i) => `<li class="${i <= st.step ? "done" : ""}"><i></i>${n}${i <= st.step ? `<time>${PG.stamp(st.times[i])}${i && st.auto && i < 3 ? " 자동" : ""}</time>` : ""}</li>`).join("")}</ol>
     ${st.memo ? `<p class="note">주민에게 보이는 말: ${esc(st.memo)}</p>` : ""}${acts}
-    <p class="note">주민의 내 제보 내역에는 "${PG.label(st)}"로 보여요.</p>`;
+    <p class="note">주민의 내 제보 내역에는 "${s === "on" ? "지도에 반영" : PG.label(st)}"로 보여요. 리포트에 들어갔는지는 주민에게 보이지 않아요.</p>`;
 };
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-rf],[data-rk],[data-ron],[data-rask],[data-rcancel],[data-rno],[data-rhold]"); if (!el) return;

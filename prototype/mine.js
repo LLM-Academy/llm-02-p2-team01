@@ -31,28 +31,31 @@ function mySave(r) {
   return rec;
 }
 
-/* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 → 구청 리포트에 전달 ----------
+/* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
+   구청 리포트에 전달(4번째 단계)은 주민에게 보여 주지 않는다.
    3명이 모이면 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
 // 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
+const MY_STEPS = PG.STEPS.slice(0, 3);
+const myLabel = st => st.state === "on" ? "지도에 반영" : PG.label(st);
 const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off"].includes(st.state) ? "now" : "later";
-const myWait = st => st.state === "wait" ? `${PG.MIN}명을 기다려요` : st.state === "hold" ? "확인하고 있어요" : "다음 리포트에 들어가요";
+const myWait = st => st.state === "wait" ? `${PG.MIN}명을 기다려요` : "확인하고 있어요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = PG.get(r);
-  return `<div class="pgsteps">${PG.STEPS.map((n, i) => { const c = myCls(st, i);
+  return `<div class="pgsteps">${MY_STEPS.map((n, i) => { const c = myCls(st, i);
     return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "now" ? myWait(st) : "-"}</small></div>`; }).join("")}</div>
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 점 4개와 지금 상태
 function myChip(r) {
   const st = PG.get(r), s = st.step;
-  return `<span class="pgdots" aria-hidden="true">${PG.STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${s === 3 ? "end" : ["wait", "few", "off"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${PG.label(st)}</span>`;
+  return `<span class="pgdots" aria-hidden="true">${MY_STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${st.state === "on" ? "end" : ["wait", "few", "off"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${myLabel(st)}</span>`;
 }
 // 상세 창: 세로 기록. 단계마다 시각과 한 줄 설명, 반영하지 않았으면 숨길이 고른 이유
 function myTimeline(r) {
   const st = PG.get(r);
-  const done = ["제보가 저장됐어요.", st.state === "off" ? "숨길이 내용을 확인했어요." : st.auto ? `${PG.MIN}명 이상이 모여 바로 확인됐어요.` : "숨길이 내용을 확인했어요.", "3D 지도와 예보에 반영됐어요.", "구청이 받아 본 리포트에 들어갔어요."];
-  return `<ol class="pgtl">${PG.STEPS.map((n, i) => { const c = myCls(st, i);
+  const done = ["제보가 저장됐어요.", st.state === "off" ? "숨길이 내용을 확인했어요." : st.auto ? `${PG.MIN}명 이상이 모여 바로 확인됐어요.` : "숨길이 내용을 확인했어요.", "3D 지도와 예보에 반영됐어요."];
+  return `<ol class="pgtl">${MY_STEPS.map((n, i) => { const c = myCls(st, i);
     return `<li class="${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b>${c === "done" ? `<time>${PG.stamp(st.times[i])}</time>` : ""}
       ${c === "done" ? `<p>${done[i]}</p>` : c === "now" ? `<p>${myWait(st)}</p>` : ""}</li>`; }).join("")}</ol>
     <p class="pgsay ${st.state}">${PG.say(st)}</p>

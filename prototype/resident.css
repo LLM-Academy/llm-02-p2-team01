@@ -598,7 +598,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgtop a { font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
 .pgtop a:hover { text-decoration: underline; }
 .pgnote { margin: 10px 0 0 !important; font-size: 13px !important; }
-.pgsteps { display: grid; grid-template-columns: repeat(4, 1fr); }
+.pgsteps { display: grid; grid-template-columns: repeat(3, 1fr); }
 .pgst { position: relative; text-align: center; }
 .pgst::before { content: ""; position: absolute; top: 13.5px; left: -50%; width: 100%; height: 3px; background: var(--rule); }
 .pgst:first-child::before { display: none; }
