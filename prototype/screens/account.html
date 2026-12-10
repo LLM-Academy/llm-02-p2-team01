@@ -1,0 +1,100 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 내 계정</title>
+<style>
+  :root { --bg: #f4f2ee; --panel: #fff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da; --accent: #2f6f8f; }
+  body { margin: 0; background: var(--bg); color: var(--ink); font-family: "Noto Sans KR", system-ui, sans-serif; }
+  main { max-width: 420px; margin: 48px auto; padding: 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; }
+  h1 { font-size: 22px; margin: 0 0 8px; }
+  p { color: var(--sub); line-height: 1.6; }
+  label { display: block; margin: 16px 0 6px; font-weight: 600; }
+  input { width: 100%; box-sizing: border-box; padding: 12px; font-size: 16px; border: 1px solid var(--line); border-radius: 10px; }
+  button { width: 100%; margin-top: 16px; padding: 14px; font-size: 16px; font-weight: 700; border: 0; border-radius: 10px; cursor: pointer;
+    background: var(--accent); color: #fff; }
+  button.kakao { background: #fee500; color: #191919; }
+  button.plain { background: none; color: var(--sub); font-weight: 400; }
+  #msg { min-height: 1.6em; color: #b3261e; }
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+<main>
+  <h1>내 계정</h1>
+  <p id="msg" role="status"></p>
+
+  <section id="out" hidden>
+    <p>로그인하면 우리 집 근처 예보부터 보여 드려요.</p>
+    <button class="kakao" id="login">카카오로 로그인</button>
+  </section>
+
+  <section id="in" hidden>
+    <p id="home"></p>
+    <form id="form">
+      <label for="address">우리 집 주소</label>
+      <input id="address" required minlength="4" maxlength="200" placeholder="예: 대구 서구 국채보상로 257" autocomplete="street-address">
+      <label for="detail">동·호 (선택)</label>
+      <input id="detail" maxlength="50" placeholder="예: 101동 1001호">
+      <p>주소 글자는 저장하지 않아요. 동과 대략적인 위치(약 100m)만 저장하고, 동·호는 같은 집인지 확인하는 데만 써요.</p>
+      <button>저장하기</button>
+    </form>
+    <button class="plain" id="logout">로그아웃</button>
+  </section>
+  <p><a href="/screens/home.html">메인으로 돌아가기</a></p>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/auth.js"></script>
+<script>
+const $ = (id) => document.getElementById(id);
+let sb;
+const MAIN = "/screens/home.html";                                    // 주민 메인 화면
+const EDIT = new URLSearchParams(location.search).has("edit");  // account.html?edit 이면 넘어가지 않고 주소를 바꿀 수 있다
+
+async function api(path, opts = {}) {
+  const { data } = await sb.auth.getSession();
+  const r = await fetch(path, { ...opts, headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session?.access_token || ""}` } });
+  const body = await r.json().catch(() => ({}));
+  if (!r.ok) throw new Error(typeof body.detail === "string" ? body.detail : "입력한 내용을 다시 확인해 주세요.");
+  return body;
+}
+
+function showHome(home) {
+  $("home").textContent = !home ? "우리 집 주소를 넣어 주세요."
+    : home.in_service ? `우리 집: ${home.gu} ${home.zone_name}. 주소를 바꾸려면 다시 입력해요.`
+    : "우리 집을 저장했어요. 숨길 예보는 지금 대구 서구와 북구 하단만 볼 수 있어요.";
+}
+
+async function render() {
+  const { data } = await sb.auth.getSession();
+  $("out").hidden = !!data.session;
+  $("in").hidden = !data.session;
+  if (!data.session) return;
+  const { home } = await api("/api/me");
+  if (home && !EDIT) return location.replace(MAIN);  // 집을 저장한 회원은 로그인하면 바로 메인으로
+  showHome(home);
+}
+
+$("login").onclick = () => sb.auth.signInWithOAuth({ provider: "kakao", options: { redirectTo: location.origin + location.pathname + location.search } });
+$("logout").onclick = async () => { await sb.auth.signOut(); render(); };
+$("form").onsubmit = async (e) => {
+  e.preventDefault();
+  $("msg").textContent = "";
+  try {
+    await api("/api/me/home", { method: "PUT", body: JSON.stringify({ address: $("address").value, detail: $("detail").value }) });
+    location.replace(MAIN);
+  } catch (err) { $("msg").textContent = err.message; }
+};
+
+(async () => {
+  try {
+    sb = await sumgilAuth();
+    sb.auth.onAuthStateChange(() => setTimeout(render));  // 콜백 안에서 바로 auth를 부르면 멈출 수 있어 한 박자 미룬다
+    await render();
+  } catch { $("msg").textContent = "잠시 뒤 다시 열어 주세요."; }
+})();
+</script>
+</body>
+</html>
