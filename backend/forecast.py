@@ -18,6 +18,7 @@ from fastapi import APIRouter
 
 from backend.db import get_db
 from backend.llm import ask_json, text_ok
+from backend.odor_reports import reapply
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
@@ -211,6 +212,10 @@ def refresh(now: datetime) -> None:
     db.table("forecasts").insert([{"zone_id": p["zone_id"], "target_at": p["target_at"].isoformat(), "issued_at": now.isoformat(),
                                    "base_risk": p["base_risk"], "risk": p["base_risk"], "wind_dir": p["wind_dir"],
                                    "wind_speed": p["wind_speed"]} for p in preds]).execute()
+    try:
+        reapply(db, now)  # 30분 안의 제보는 새 예보에도 남긴다
+    except Exception:
+        pass  # 제보 쪽 오류로 예보가 멈추지 않게 한다(예보가 먼저다)
     names = {z["id"]: z["name"] for z in db.table("zones").select("id,name").execute().data}
     zones = [{"id": zid, "name": names.get(zid, zid), "hours": [
         {"hour": p["target_at"].hour, "risk": p["base_risk"], "dir": p["dir"], "ws": p["wind_speed"], "source": p["source"]}
