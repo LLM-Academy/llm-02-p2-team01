@@ -245,6 +245,21 @@
   .todo dt { color: var(--sub); font-size: 15px; }
   .todo dd { margin: 0; font-size: clamp(16px, 2vh, 19px); font-weight: 800; letter-spacing: -.01em; }
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
+  /* 생활 코치(우리 집 시간표): 지금 할 일 상자 + 시간대 카드 */
+  .cchip { float: right; margin-top: 2px; background: #eef1f3; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--sub); }
+  .cnow { display: block; background: #dceefb; border-radius: 12px; padding: 12px 14px; margin-top: 4px; }
+  .cnow small { display: block; font-size: 13px; color: var(--sub); margin-bottom: 2px; }
+  .cnow b { font-size: 16px; font-weight: 700; line-height: 1.4; }
+  .ccard { display: block; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px 12px; margin-top: 10px; background: #fff; }
+  .ccard header { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
+  .cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
+  .cbadge i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .cbadge.warn i { background: #e8762c; } .cbadge.good i { background: #2e9e6b; }
+  .ccard ul { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
+  .ccard li small { display: block; font-size: 12px; color: var(--sub); }
+  .ccard li b { font-size: 15px; font-weight: 700; }
+  .panel.booting .cnow b, .panel.booting .ccard { visibility: hidden; }
   /* 제보·알림 */
   .acts .cnt { font-size: 14px; color: var(--sub); margin-bottom: 8px; }
   .acts .cnt b { color: var(--ink); font-variant-numeric: tabular-nums; }
@@ -1858,19 +1873,20 @@ function renderSchedule() {
   const atHome = ACC.logged && state.meHow === "home";
   const todoTitle = document.getElementById("todoTitle");
   if (COACH && atHome && view !== "past") {  // 생활 코치 에이전트(로그인 + 우리 집): 우리 동 예보로 만든 시간표
+    // 지금 할 일 한 줄 + 할 일이 같은 시간끼리 묶은 카드(창문·마스크·외출). 행동은 서버가 단계로 정한 값 그대로다
     const sc = COACH.schedule.slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
-    const list = f => { const xs = sc.filter(f).map(hr); return xs.length ? xs.slice(0, 6).join(", ") + (xs.length > 6 ? " …" : "") : null; };
-    todoTitle.innerHTML = `우리 집 시간표 <small>AI 생활 코치 · 예측</small>`;
-    document.getElementById("todo").innerHTML =
-      `<div><dt>지금</dt><dd>${esc(COACH.message.now)}</dd></div>`
-      + (COACH.message.tip ? `<div><dt>앞으로</dt><dd>${esc(COACH.message.tip)}</dd></div>` : "")
-      + `<div><dt>창문 닫기</dt><dd>${list(h => h.window === "창문 닫기") || "닫지 않아도 돼요"}</dd></div>`
-      + `<div><dt>환기하기 좋은 때</dt><dd>${COACH.best_vent ? hr(COACH.best_vent) + "쯤" : "짧게만 해 주세요"}</dd></div>`
-      + `<div><dt>외출할 때 마스크</dt><dd>${list(h => h.mask) || "필요 없어 보여요"}</dd></div>`;
+    const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
+    const WIN = { "창문 닫기": "닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "열기" };
+    const card = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음", best = COACH.best_vent && open && g.find(x => x.at === COACH.best_vent.at);
+      return `<section class="ccard"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
+        + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
+        + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
+    todoTitle.innerHTML = COACH_TITLE;
+    document.getElementById("todo").innerHTML = `<section class="cnow"><small>지금 할 일</small><b>${esc(COACH.message.now)}</b></section>` + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else if (coachWait && atHome && view !== "past") {  // 코치 답을 기다리는 동안: '이렇게 하세요'가 떴다가 바뀌지 않게 자리만 잡아 둔다
-    todoTitle.innerHTML = `우리 집 시간표 <small>AI 생활 코치 · 예측</small>`;
-    document.getElementById("todo").innerHTML = `<div><dt>지금</dt><dd><small>우리 집 시간표를 만들고 있어요…</small></dd></div>`;
+    todoTitle.innerHTML = COACH_TITLE;
+    document.getElementById("todo").innerHTML = `<section class="cnow"><small>지금 할 일</small><b>우리 집 시간표를 만들고 있어요…</b></section>`;
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
@@ -2287,7 +2303,8 @@ function setView(v, idx) {
 // 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도의 격자 색은 확산 결과(공간 분포) 그대로다.
 const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-var AI = null, COACH = null, coachWait = false;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+var AI = null, COACH = null, coachWait = false;
+var COACH_TITLE = `우리 집 시간표 <span class="cchip">AI 코치 · 예측</span>`;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
 function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
