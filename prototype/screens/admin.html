@@ -28,7 +28,7 @@
 
   /* 맨 위 */
   .top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
   .brand b { font-size: 18px; }
   .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -171,7 +171,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>숨길</b><span>서구청 환경관제</span></div>
+  <a class="brand" href="/screens/admin.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
   <div class="right">
     <span class="tag">보기 전용</span><span class="tag pred">예측</span>
     <a href="/">주민 화면</a>

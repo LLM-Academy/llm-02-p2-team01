@@ -81,7 +81,7 @@
 </head>
 <body>
 <main>
-  <a class="logo" href="/">숨길</a>
+  <a class="logo" id="logo" href="/">숨길</a>
   <div class="tabs" role="tablist" id="tabs">
     <button role="tab" id="tabUser" aria-selected="true" aria-controls="login">일반 로그인</button>
     <button role="tab" id="tabOfficer" aria-selected="false" aria-controls="officer">관리자 로그인</button>
@@ -217,6 +217,8 @@ function setMode(mode) {
   $("tabs").hidden = !tabbed;
   $("tabUser").setAttribute("aria-selected", mode === "login");
   $("tabOfficer").setAttribute("aria-selected", mode === "officer");
+  // 왼쪽 위 숨길: 주민 쪽은 주민 홈, 관리자 쪽은 구청 화면(로그인 전이면 구청 화면이 다시 이 탭으로 보낸다)
+  $("logo").href = officerSide ? "/screens/admin.html" : "/";
   $("back").hidden = tabbed || mode === "reset";
   $("back").textContent = officerSide ? "← 관리자 로그인으로" : "← 로그인으로";
   $("kakaoBox").hidden = !(mode === "login" || mode === "signup");

@@ -146,6 +146,7 @@
   .hm p { margin: 0; }
   /* 머리줄 */
   .top { position: relative; z-index: 30; height: 64px; background: #fff; border-bottom: 1px solid var(--line); display: flex; align-items: center; gap: 22px; padding: 0 32px; }
+  .logo a { color: inherit; text-decoration: none; }
   .logo { margin: 0; font-weight: 800; font-size: 24px; letter-spacing: -.03em; color: var(--accent); }
   /* 동네 고르기: 진한 테두리 상자. 누르면 서구·북구 아래쪽 동과 위치 단추가 펼쳐진다 */
   .pick { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; background: #fff; font-size: 19px; font-weight: 800; white-space: nowrap; }
@@ -318,7 +319,7 @@
 </head>
 <body>
 <header class="top hm" id="top">
-  <h1 class="logo">숨길</h1>
+  <h1 class="logo"><a href="/" aria-label="숨길 홈">숨길</a></h1>
   <button class="pick" id="zonePick" aria-haspopup="dialog" aria-expanded="false" aria-controls="zonePop">
     <svg class="pin0" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
     <span id="pickName"></span>
