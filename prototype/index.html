@@ -1520,7 +1520,7 @@ if (D.water && D.water.length) {
 function placeLabels() {
   const w = stage.clientWidth, h = stage.clientHeight, v = new THREE.Vector3();
   // 동 이름표가 21개라 겹친다. 핀 → 고른 동 → 넓은 동 순으로 놓고, 먼저 놓인 것과 겹치면 숨긴다(동 버튼으로는 언제나 고를 수 있다).
-  const placed = [];
+  const bb = buddyBoxes(), placed = [...bb];  // 제보 자리 캐릭터와 말풍선이 차지한 자리: 겹치는 동 이름표는 고른 동이라도 숨긴다
   const order = labels.filter(lb => !lb.zone).concat(
     labels.filter(lb => lb.zone).sort((a, b) => (b.zone === state.zone) - (a.zone === state.zone)));
   order.forEach(lb => {
@@ -1537,7 +1537,8 @@ function placeLabels() {
       if (!lb.w) { el.style.display = ""; lb.w = el.offsetWidth; lb.h = el.offsetHeight; }
       const box = [x - lb.w / 2 - 2, y - lb.h - 8, x + lb.w / 2 + 2, y + 2];
       // 핀·강 이름·내 위치와 고른 동은 언제나 보이고, 나머지 동 이름표만 자리가 겹치면 숨긴다
-      if (lb.zone && lb.zone !== state.zone && placed.some(b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1])) vis = false;
+      const hit = b => box[0] < b[2] && box[2] > b[0] && box[1] < b[3] && box[3] > b[1];
+      if (lb.zone && (bb.some(hit) || (lb.zone !== state.zone && placed.some(hit)))) vis = false;
       else placed.push(box);
     }
     el.style.display = vis ? "" : "none";
@@ -1719,6 +1720,8 @@ function paintOdor(f) {
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
 // 제보가 반영된 동: 서버 예보(/api/forecast)에서 지금 시각 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
 const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised)) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+// holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
+let holdZone = null;
 const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
 // 제보가 반영된 동 안의 칸을 한 단계 올린 그림을 만든다. 냄새 구름, 건물 색, 안개 입자가 모두 이 그림을 따른다.
 // 확산 계산을 다시 하는 것이 아니라 계산 결과에 동 단위 제보 반영(+1)을 얹는 것이다.
@@ -1742,7 +1745,7 @@ function withReports(f, RZ) {
 }
 function update() {
   const { key, dir, sp, pe } = frameKey();
-  const RZ = reflectedZones();
+  const RZ = holdZone ? new Set([...reflectedZones()].filter(id => id !== holdZone)) : reflectedZones();
   const f = withReports(frame(key), RZ); curFrame = f;
   paintOdor(f);
   setDim(state.focus ? state.zone : null);
@@ -2255,9 +2258,9 @@ scene.traverse(o => { if (o.isLine) o.visible = false; });
 
 let last = performance.now();
 function loop(now) {
-  const dt = Math.min(0.05, (now - last) / 1000); last = now;
+  const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); paintSky(); renderer.render(scene, camera); placeLabels();
+  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); paintSky(); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
   if (moving && !camAnim) { renderCompass(); refreshDetail(); }
   if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
     const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
@@ -2519,17 +2522,76 @@ if (EMBED) {
 // 좌표(지도 m)를 바깥 화면에 {type:"sumgil-picked", x, y}로 알린다. 바깥 화면이 {type:"sumgil-pin", x, y, how}를 보내면 그 자리에 핀을 옮긴다.
 const PICK = EMBED && new URLSearchParams(location.search).has("pick");
 function armPick() { state.picking = true; stage.classList.add("picking"); }
-function reportPicked(x, y) { armPick(); parent.postMessage({ type: "sumgil-picked", x, y }, location.origin); }
+function reportPicked(x, y) { stopBuddy(); armPick(); parent.postMessage({ type: "sumgil-picked", x, y }, location.origin); }
 if (PICK) {
   WHO.pick = WHO.find = ["제보 위치", "는"];
   armPick();
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-pin") return;
     const { x, y, how } = e.data;
+    if (buddy && buddy.active && !(buddy.at[0] === x && buddy.at[1] === y)) stopBuddy();  // 같은 자리를 다시 알려 줄 때는 그대로 둔다
     if (Number.isFinite(x) && Number.isFinite(y) && inDomain(x, y)) setMe(x, y, WHO[how] ? how : "pick"); else clearMe();
+    if (buddy && buddy.active) { pin.visible = false; meLabel.hidden = true; }  // 캐릭터가 핀 자리에 서 있다
     armPick();
   });
 }
+// 제보 자리 캐릭터: 제보 화면(?embed&pick)이 제보를 보낸 뒤 {type:"sumgil-reported", x, y, zone, count, reflected, held, old}를 보내면
+// 그 자리에 숨길 캐릭터가 말풍선과 함께 나타난다(prototype/mascot.js). 상황(A 흐름이 맞음 · B 아직 3명 전 · C 반영됨)은 mascot.js 가 고른다.
+// count·reflected·held·old 는 제보 화면이 기존 집계(progress.js)로 센 값을 그대로 받는다. 제보 위치 좌표는 이 화면 안에서만 쓰고 저장하거나 보내지 않는다.
+let buddy = null, flowAnim = null;
+const buddyMod = PICK ? import("/mascot.js").catch(() => null) : null;  // 제보 화면 지도만 불러온다
+const PT_OP = pMat.opacity;
+function groundPx(x, y) {
+  const v = new THREE.Vector3(x, zAt(x, y), -y).project(camera);
+  return { x: (v.x + 1) / 2 * stage.clientWidth, y: (1 - v.y) / 2 * stage.clientHeight, vis: v.z < 1 && Math.abs(v.x) < 1.2 && Math.abs(v.y) < 1.2 };
+}
+function windOnScreen(x, y) {  // 화면에서 바람이 불어 가는 쪽(단위 벡터). 바람이 거의 없으면 null
+  const sp = Math.hypot(wind.x, wind.y);
+  if (sp < 0.2) return null;
+  const a = groundPx(x, y), b = groundPx(x + wind.x / sp * 300, y + wind.y / sp * 300), dx = b.x - a.x, dy = b.y - a.y, n = Math.hypot(dx, dy);
+  return n > 1 ? { dx: dx / n, dy: dy / n } : null;
+}
+function buddyBoxes() { return buddy ? buddy.boxes() : []; }
+function stopBuddy() { if (buddy) buddy.stop(); }
+// 흐름 효과: shine(A) 냄새 색과 입자가 한 번 반짝, spread(C) 미뤄 둔 반영을 그리며 냄새 색이 옅은 데서 진하게 퍼진다
+function flowEffect(kind) {
+  if (kind === "spread" && holdZone) { holdZone = null; update(); }
+  flowAnim = { kind, t: 0, dur: kind === "spread" ? 1.1 : 1.2 };
+}
+function stepBuddy(dt) {
+  if (buddy) buddy.tick(dt);
+  if (!flowAnim) return;
+  flowAnim.t += dt;
+  const p = Math.min(1, flowAnim.t / flowAnim.dur), k = Math.sin(p * Math.PI);
+  if (flowAnim.kind === "spread") overlay.material.opacity = 0.3 + 0.7 * (1 - (1 - p) ** 3);
+  else overlay.material.color.setScalar(1 + 0.35 * k);
+  pMat.opacity = PT_OP + 0.4 * k;
+  if (p >= 1) { overlay.material.opacity = 1; overlay.material.color.setScalar(1); pMat.opacity = PT_OP; flowAnim = null; }
+}
+function buddyEnd() {
+  if (holdZone) { holdZone = null; update(); }  // 불기 전에 멈췄어도 반영은 그대로 그린다
+  if (state.me) { pin.visible = true; meLabel.hidden = false; }  // 캐릭터가 떠나면 제보 위치 핀이 다시 선다
+}
+if (PICK) addEventListener("message", async e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-reported") return;
+  const d = e.data, { x, y } = d;
+  if (!Number.isFinite(x) || !Number.isFinite(y) || !inDomain(x, y)) return;
+  const m = await buddyMod;
+  if (!m) return;
+  const zone = typeof d.zone === "string" ? d.zone : null, reflected = !!d.reflected;
+  const choice = m.pickScene({
+    reflectedNow: reflected,
+    flowHere: m.flowNear(frame(frameKey().key), NG, cellOf(x, y)) >= m.FLOW_MIN,  // 제보 반영 전 확산 계산 그대로의 단계
+    alreadyOn: !reflected && !!zone && reflectedZones().has(zone),
+    count: Number(d.count) || 0, held: !!d.held, old: !!d.old,
+  });
+  if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
+  // 반영됨: 서버 예보를 다시 받아 둔다(반영된 동은 예보에서 읽는다). 후~ 부는 순간까지는 그 동을 반영 전으로 그린다
+  if (choice.scene === "C" && zone) { holdZone = zone; update(); loadAgent(); }
+  buddy.play(x, y, choice);
+  pin.visible = false; meLabel.hidden = true;
+  if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_BUDDY = buddy;  // 내 컴퓨터에서만: 확인용
+});
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
 // 다른 화면에서 ?dong= 으로 넘어오면 그 동을 골라 둔다. 그냥 열면 처음에는 어느 동도 어둡게 덮지 않는다
 const START_DONG = new URLSearchParams(location.search).get("dong"), startOk = D.zones.some(z => z.id === START_DONG);
