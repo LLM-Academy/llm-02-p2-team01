@@ -10,9 +10,10 @@
   :root {
     --bg: #f4f2ee; --panel: #ffffff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da;
     --accent: #2f6f8f; --chip: #eef3f6;
-    /* 위험 단계 색: 초록은 쓰지 않는다(2026-12-10 팀 결정). 1단계는 회색이고 지도에는 칠하지 않는다. 2~5단계는 노랑→주황→빨강→검붉은색.
-       색 값은 research/1209/1209_risk_color_candidates.html 의 '다 안'(이웃 단계가 색각 이상 보기에서도 구분된다) */
-    --l0: #9aa5ad; --l1: #b3b8b1; --l2: #f7d35e; --l3: #ef8a34; --l4: #cb4429; --l5: #7c1727;
+    /* 위험 단계 색(2026-12-10 팀 결정): 초록은 쓰지 않고 1단계 노랑 → 2 주황 → 3 진한 주황 → 4 빨강 → 5 자주.
+       5단계 자주는 화학약품 냄새 느낌을 낸다. 이웃한 단계 색 차이(OKLab ΔE×100)는 일반 시각 15.4 이상,
+       색각 이상 흉내(적색약·녹색약·청색약) 13.1 이상으로 팀 기준(15 이상 · 8 이상)을 넘는다. 3단계까지 어두운 글자, 4·5단계는 흰 글자 */
+    --l0: #9aa5ad; --l1: #fce878; --l2: #f1a852; --l3: #e66024; --l4: #b12e30; --l5: #6d1a6a;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
@@ -37,6 +38,29 @@
   .find li[aria-selected="true"], .find li:hover { background: var(--chip); }
   .find li.none { cursor: default; color: var(--sub); font-size: 13px; } .find li.none:hover { background: none; }
   .tag.warn { background: #fff7e6; border-color: #f3d9a4; color: #7a5a12; }
+  /* 단계 안내: 지도 왼쪽 위 작은 단추(색 띠). 누르면 단계별 뜻과 할 일, 예보를 만드는 방법이 펼쳐진다. 구청·주민 첫 화면 안의 지도에도 똑같이 보인다 */
+  .lgWrap { position: relative; z-index: 2; order: 1; flex-basis: 100%; display: flex; }  /* 안내 줄 아래 한 줄을 따로 쓴다(찾기 칸 자리는 그대로). 펼친 카드는 찾기 칸 위로 */
+  .lgWrap > * { pointer-events: auto; }
+  .banner:has(.lgCard:not([hidden])) { z-index: 8; }  /* 펼쳤을 때는 왼쪽 아래 바람 카드보다 위에 */
+  .lgBtn { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
+    background: rgba(255,255,255,.94); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 8px; }
+  .lgBtn[aria-expanded="true"] { border-color: var(--accent); }
+  .lgBar { display: flex; border-radius: 4px; overflow: hidden; }
+  .lgBar i { width: 14px; height: 10px; }
+  .lgCard { position: absolute; left: 0; top: calc(100% + 8px); width: 330px; max-width: calc(100vw - 24px); max-height: min(70vh, 560px); overflow: auto;
+    background: #fff; border: 1px solid var(--line); border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 14px 16px; font-size: 13px; line-height: 1.5; }
+  .lgCard h3 { margin: 0 0 4px; font-size: 15px; display: flex; justify-content: space-between; align-items: center; }
+  .lgCard h3 button { border: 0; background: none; font-size: 20px; cursor: pointer; color: var(--sub); padding: 0 4px; }
+  .lgCard p { margin: 4px 0 10px; color: var(--sub); }
+  .lgCard ol.lv { list-style: none; margin: 0 0 10px; padding: 0; display: grid; gap: 6px; }
+  .lgCard ol.lv li { display: grid; grid-template-columns: 26px 1fr; gap: 8px; align-items: start; }
+  .lgCard ol.lv b.n { width: 26px; height: 26px; border-radius: 7px; display: grid; place-items: center; font-size: 13px; }
+  .lgCard ol.lv span { color: var(--sub); }
+  .lgCard ol.lv strong { color: var(--ink); margin-right: 4px; }
+  .lgCard details { border-top: 1px solid var(--line); padding: 8px 0 2px; }
+  .lgCard summary { cursor: pointer; font-weight: 700; }
+  .lgCard details ol, .lgCard details ul { margin: 6px 0 4px; padding-left: 20px; color: var(--sub); }
+  .lgCard details li { margin: 3px 0; } .lgCard details li b { color: var(--ink); }
   /* 오른쪽 아래 지도 단추: 북쪽 맞추기 · 처음 화면 · 확대 · 축소 (네이버 지도처럼 세로로) */
   .banner, .ctrl, .wx { z-index: 6; }  /* 지도 위 이름표·기호보다 위에 둔다 */
   .ctrl { position: absolute; right: 14px; bottom: 14px; display: flex; flex-direction: column; gap: 8px; align-items: center; }
@@ -98,7 +122,7 @@
   .nlabel.school { color: #4d6b8a; font-weight: 600; } .nlabel.hospital { color: #a3505a; font-weight: 600; }
   .nlabel.station { color: #2b3440; font-weight: 700; opacity: .95; } .nlabel.park { color: #4c7a43; font-weight: 600; }
   .nlabel.water { color: #3b7aa3; font-weight: 600; } .nlabel.theme { color: #7a5a8c; font-weight: 600; }
-  /* 역 이름 앞 호선 표시: 위험 단계 색(노랑·주황·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
+  /* 역 이름 앞 호선 표시: 위험 단계 색(노랑·주황·빨강·자주)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
   .nlabel[data-b]:not([data-b=""])::before { content: attr(data-b); display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 8px;
     background: #2b3440; color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-shadow: none; vertical-align: 1px; }
 
@@ -177,6 +201,7 @@
     .ctrl { bottom: 8px; right: 8px; } .wx { bottom: 8px; left: 8px; }
     .tag { font-size: 11px; padding: 4px 9px; }
     .find { width: 100%; order: -1; margin-left: 0; }
+    .lgCard { max-height: calc(52vh - 190px); }  /* 지도 칸(52vh) 안에서 스크롤 */
   }
 </style>
 </head>
@@ -187,6 +212,35 @@
     <div class="banner">
       <div class="tag warn" id="dataTag"><b>시험판</b> · 건물·지형·동 위치·예보는 모두 가상 데이터</div>
       <div class="tag" id="modeTag"></div>
+      <div class="lgWrap">
+        <button class="lgBtn" id="lgBtn" aria-expanded="false" aria-controls="lgCard" title="누르면 색마다 무슨 뜻인지 보여요">
+          <span class="lgBar" aria-hidden="true"><i style="background:var(--l1)"></i><i style="background:var(--l2)"></i><i style="background:var(--l3)"></i><i style="background:var(--l4)"></i><i style="background:var(--l5)"></i></span>
+          색 단계 보기
+        </button>
+        <div class="lgCard" id="lgCard" role="dialog" aria-label="냄새 예측 단계 안내" hidden>
+          <h3>냄새 예측 단계 <button id="lgClose" aria-label="닫기">×</button></h3>
+          <p>색은 냄새의 실제 세기(농도)가 아니라, 서구 안에서 동네와 시간끼리 비교한 <b>예측 단계</b>예요. 숫자가 클수록 냄새가 날 수 있는 때와 곳이에요.</p>
+          <ol class="lv" id="lgList"></ol>
+          <details>
+            <summary>예보는 어떻게 만들어요?</summary>
+            <ol>
+              <li><b>바람을 받아요.</b> 서구 관측소의 지금 바람과 기상청 예보 바람을 10분마다 받아요.</li>
+              <li><b>냄새가 나올 수 있는 곳을 놓아요.</b> 산업단지, 하수·폐수 처리 시설, 음식물 처리 시설, 매립장이에요. 위치는 공개 자료로 확인했어요.</li>
+              <li><b>바람에 실려 퍼지는 길을 계산해요.</b> 건물과 언덕이 바람을 막는 것까지 넣어요.</li>
+              <li><b>동네끼리 비교해 1~5단계로 나눠요.</b> "냄새가 몇 배"가 아니라, 서구 안에서 어디가 더 냄새가 날 수 있는지예요.</li>
+            </ol>
+          </details>
+          <details>
+            <summary>얼마나 맞나요?</summary>
+            <ul>
+              <li>바람은 실제 관측과 기상청 예보를 써요.</li>
+              <li>시설마다 냄새가 얼마나 센지는 일부만 측정 자료가 있어서, 어림한 값이 섞여 있어요.</li>
+              <li>서구 악취 측정기 값과는 아직 맞춰 보지 않았어요. 맞춰 보면 여기에 알려 드릴게요.</li>
+              <li>예측이라 실제와 다를 수 있어요. 냄새가 느껴지면 단계와 상관없이 창문을 닫아 주세요.</li>
+            </ul>
+          </details>
+        </div>
+      </div>
       <div class="find" role="search">
         <input id="findIn" type="search" placeholder="주소 찾아서 제보하기 →" aria-label="제보할 주소 찾기" autocomplete="off"
           role="combobox" aria-controls="findList" aria-expanded="false">
@@ -306,6 +360,15 @@ const LEVELS = [
   { w: "매우 짙음", a: "환기와 바깥 활동을 이 시간 뒤로 미뤄 주세요.", c: "--l5" },
 ];
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+{  // 단계 안내 카드: 색·이름·할 일은 LEVELS 한 곳에서 가져온다(카드와 동네 상태 문구가 늘 같게)
+  const list = document.getElementById("lgList"), btn = document.getElementById("lgBtn"), card = document.getElementById("lgCard");
+  list.innerHTML = [1, 2, 3, 4, 5].map(l => `<li><b class="n" style="background:var(${LEVELS[l].c});color:${l <= 3 ? "#1f2328" : "#fff"}">${l}</b>`
+    + `<div><strong>${LEVELS[l].w}</strong><span>${LEVELS[l].a}</span></div></li>`).join("");
+  const open = v => { card.hidden = !v; btn.setAttribute("aria-expanded", v); };
+  btn.onclick = () => open(card.hidden);
+  document.getElementById("lgClose").onclick = () => { open(false); btn.focus(); };
+  addEventListener("keydown", e => { if (e.key === "Escape" && !card.hidden) { open(false); btn.focus(); } });
+}
 const lvColor = l => css(LEVELS[l].c);
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 const SPEEDNAME = { "1.0": "약한 바람", "2.5": "보통 바람", "5.0": "강한 바람" };
@@ -479,7 +542,7 @@ const gx = gcv.getContext("2d");
 const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-// 색: 위험 단계 색(노랑~검붉은색)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
+// 색: 위험 단계 색(노랑~자주)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
 let PL = null;  // 지하철역·지상철·공원·호수(places.json, scripts/export_places.py). 늦게 도착하며 없어도 지도는 그대로 뜬다
 const RAIL_COL = "#7f8791", RAIL_DASH = "#f4f5f7";  // 땅 위 철길: 회색 줄에 흰 토막(철도 기호)
 const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
@@ -692,7 +755,7 @@ overlay.renderOrder = 2; scene.add(overlay);
 const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
 const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
 shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
-const ALPHA = [0, 0, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 지도에 칠하지 않는다
+const ALPHA = [0, 60, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 옅게 칠한다
 
 // 건물
 const bl = D.buildings;
@@ -1067,7 +1130,7 @@ function stepParticles(dt) {
     pPos[i * 3] += wind.x * dt * 28 + (Math.random() - .5) * 2;
     pPos[i * 3 + 2] -= wind.y * dt * 28 + (Math.random() - .5) * 2;
     const lv = curFrame[cellOf(x, y)];
-    if (lv < 2) { spawn(i); continue; }  // 색을 칠하지 않는 1단계 칸에서는 입자도 띄우지 않는다
+    if (lv < 1) { spawn(i); continue; }
     tmpC.set(lvColor(lv)); pCol[i * 3] = tmpC.r; pCol[i * 3 + 1] = tmpC.g; pCol[i * 3 + 2] = tmpC.b;
   }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
@@ -1369,7 +1432,7 @@ function update() {
   const zl = state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone);
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
-  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl <= 3);  // 회색·노랑·주황 바탕에는 어두운 글자
+  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl <= 3);  // 노랑·주황·진한 주황 바탕에는 어두운 글자
   document.getElementById("sWhen").textContent = `${zname} · ${hourLabel(state.idx)} ${modeWord(state.idx)}`;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
@@ -1377,7 +1440,7 @@ function update() {
   const zs = (D.zoneSources || {})[key] && D.zoneSources[key][state.zone];
   const parts = zs && zl >= 2 && (!state.me || state.meZone) ? zs.map((v, i) => [v, (D.meta.groups[i] || {}).label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
   document.getElementById("sSrc").textContent = parts.length
-    ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요(예측): ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")}` : "";
+    ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요(예측): ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")}. 시설마다 냄새 세기를 어림해 계산했고, 측정 자료로 고치는 중이에요.` : "";
   // 지도 범위에 일부만 든 동(북구 가장자리)은 계산한 넓이를 알려 준다
   document.getElementById("sCover").textContent = (!state.me || state.meZone) && zrow.cover && zrow.cover < 95
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
