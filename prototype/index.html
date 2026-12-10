@@ -1067,35 +1067,55 @@ if (EMBED) {
 }
 // 주민 동네 상세: {type:"sumgil-fac", group, zone} 이면 그 종류 시설을 깜빡이고, 동과 시설이 함께 보이게 카메라를 옮긴다
 if (EMBED) {
-  let facMesh = [], facTimer = null;
+  let facMesh = [], facTimer = null, facFocus = null;
   const BLUE = 0x3b5bdb;
+  // 고른 점들이 지도 칸 안(위 안내 상자, 아래 바람 상자, 양옆 핀 글자 자리 빼고)에 모두 들도록 카메라 거리를 찾는다.
+  // 보는 방향은 그대로 두고 거리만 바꾼다. 칸 크기가 바뀌면 다시 맞춘다
+  function fitPts(pts, animate) {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h || !pts.length) return;
+    const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+    const save = { p: camera.position.clone(), t: controls.target.clone() };
+    const dir = camera.position.clone().sub(controls.target).normalize(), v = new THREE.Vector3();
+    const sr = stage.getBoundingClientRect(), ban = document.querySelector(".banner"), hud = document.querySelector(".hud");
+    const padTop = (ban && ban.offsetHeight ? ban.getBoundingClientRect().bottom - sr.top : 0) + 44;  // 핀 글자는 점보다 위로 솟는다
+    const padBottom = (hud && hud.offsetHeight ? sr.bottom - hud.getBoundingClientRect().top : 0) + 16, padSide = Math.min(80, w * 0.18);
+    const mx = 1 - 2 * padSide / w, top = 1 - 2 * padTop / h, bottom = -(1 - 2 * padBottom / h);
+    const fits = r => {
+      camera.position.copy(c).addScaledVector(dir, r); camera.lookAt(c); camera.updateMatrixWorld();
+      return pts.every(q => { v.copy(q).project(camera); return Math.abs(v.x) <= mx && v.y <= top && v.y >= bottom; });
+    };
+    let lo = L * 0.15, hi = L * 4.5;
+    for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
+    controls.maxDistance = Math.max(controls.maxDistance, hi * 1.15);
+    scene.fog.near = Math.max(scene.fog.near, hi * 1.3); scene.fog.far = Math.max(scene.fog.far, hi * 2.5);
+    if (animate) { camera.position.copy(save.p); camera.lookAt(save.t); camera.updateMatrixWorld(); flyTo({ ...camState(), r: hi, target: c }); }
+    else { camAnim = null; controls.target.copy(c); fits(hi); }
+  }
+  new ResizeObserver(() => { if (facFocus) fitPts(facFocus, false); }).observe(stage);
+  addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-view" && e.data.focus) facFocus = null; });
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-fac") return;
     const { group, zone } = e.data;
     document.querySelectorAll(".pin").forEach(el => { el.classList.remove("fac-on"); void el.offsetWidth; el.classList.toggle("fac-on", !!group && el.dataset.g === group); });
     facMesh.forEach(m => { scene.remove(m); m.geometry.dispose(); }); facMesh = []; clearInterval(facTimer);
+    facFocus = null;
     if (!group) return;
-    const pts = [];
+    const pts = [], z = D.zones.find(o => o.id === zone), [cx, cy] = z ? z.labelAt || z.poly[0] : [0, 0];
+    const near = ([x, y]) => !z || Math.hypot(x - cx, y - cy) <= 4000;  // 동에서 4km 안(주민 화면 목록과 같은 기준)
+    const P = ([x, y], hgt) => new THREE.Vector3(x, zAt(x, y) + hgt, -y);
     (D.parks || []).filter(pk => (pk.dye ? "dye" : pk.src ? "industry" : "") === group).forEach(pk => {
       const sh = new THREE.Shape(pk.poly.map(([x, y]) => new THREE.Vector2(x, y)));
       const m = new THREE.Mesh(new THREE.ShapeGeometry(sh), new THREE.MeshBasicMaterial({ color: BLUE, transparent: true, opacity: .45, depthTest: false, side: THREE.DoubleSide }));
       m.rotation.x = -Math.PI / 2; m.position.y = 40; m.renderOrder = 10; scene.add(m); facMesh.push(m);
-      pts.push(...pk.poly);
+      if (pk.poly.some(near)) { pts.push(...pk.poly.map(q => P(q, 0))); if (pk.labelAt) pts.push(P(pk.labelAt, 60)); }
     });
-    (D.facilities || []).filter(f => f.group === group).forEach(f => pts.push([f.x, f.y]));
+    (D.facilities || []).filter(f => f.group === group && near([f.x, f.y])).forEach(f => pts.push(P([f.x, f.y], 40)));
     // 깜빡임: 4번 깜빡이고 은은하게 남는다
     let n = 0; facTimer = setInterval(() => { n++; facMesh.forEach(m => m.material.opacity = n % 2 ? .12 : .45); if (n >= 8) { clearInterval(facTimer); facMesh.forEach(m => m.material.opacity = .32); } }, 375);
-    // 카메라: 동 가운데와 4km 안의 그 종류 시설이 함께 들어오게
-    const z = D.zones.find(o => o.id === zone);
-    if (z) {
-      const [cx, cy] = z.labelAt || z.poly[0];
-      const near = pts.filter(([x, y]) => Math.hypot(x - cx, y - cy) <= 4000);
-      const all = [[cx, cy], ...near], xs = all.map(p => p[0]), ys = all.map(p => p[1]);
-      const mx = (Math.min(...xs) + Math.max(...xs)) / 2, my = (Math.min(...ys) + Math.max(...ys)) / 2;
-      const span = Math.max(Math.max(...xs) - Math.min(...xs), Math.max(...ys) - Math.min(...ys));
-      const c = camState(); autoFit = false;
-      flyTo({ ...c, r: Math.max(L * 0.3, span * 1.5), target: new THREE.Vector3(mx, c.target.y, -my) });
-    }
+    // 카메라: 동 가운데와 4km 안의 그 종류 시설이 지도 칸 크기와 상관없이 모두 보이게
+    if (z) pts.push(P([cx, cy], 90));
+    autoFit = false; facFocus = pts; fitPts(pts, true);
   });
 }
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
