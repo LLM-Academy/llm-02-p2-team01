@@ -52,10 +52,11 @@ def parse_aws(text: str) -> dict:
 def parse_fcst(items: list[dict]) -> list[dict]:
     by = {}
     for i in items:
-        if i["category"] in ("VEC", "WSD", "SKY", "PTY"):  # 바람 + 하늘 상태(1 맑음, 3 구름 많음, 4 흐림)·강수 형태(0 없음, 1 비, 2 비/눈, 3 눈, 4 소나기)
+        if i["category"] in ("VEC", "WSD", "SKY", "PTY", "TMP", "REH"):  # 바람 + 하늘 상태(1 맑음, 3 구름 많음, 4 흐림)·강수 형태(0 없음, 1 비, 2 비/눈, 3 눈, 4 소나기)·기온·습도
             by.setdefault(i["fcstDate"] + i["fcstTime"], {})[i["category"]] = float(i["fcstValue"])
     rows = [{"tm": datetime.strptime(k, "%Y%m%d%H%M").replace(tzinfo=KST), "wd": v["VEC"], "ws": v["WSD"],
-             **{n: int(v[c]) for c, n in (("SKY", "sky"), ("PTY", "pty")) if c in v}}  # 날씨는 화면 배경 색에만 쓴다(없어도 된다)
+             **{n: int(v[c]) for c, n in (("SKY", "sky"), ("PTY", "pty")) if c in v},  # 하늘·강수는 화면 배경 색과 학습 모델 입력에 쓴다
+             **{n: v[c] for c, n in (("TMP", "ta"), ("REH", "hm")) if c in v}}  # 기온(℃)·습도(%)는 학습 모델 입력
             for k, v in sorted(by.items()) if "VEC" in v and "WSD" in v and 0 <= v["VEC"] <= 360 and 0 <= v["WSD"] < 90]
     if not rows:
         raise ValueError("예보 값 없음")

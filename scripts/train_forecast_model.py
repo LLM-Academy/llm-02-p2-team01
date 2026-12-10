@@ -8,9 +8,12 @@
 무엇을 배우나
 - 정답: 악취 센서 20곳의 시간별 값. 센서·물질(NH3, H2S, TVOC)마다 1년 중 상위 10%를 넘으면 "냄새 의심 시간"(1).
   센서는 공인 측정이 아닌 간이 측정이라 참고용 정답이다.
-- 입력: 그 시각 846 관측소 바람으로 고른 확산 단계(그 위치), 염색산단까지 거리, 풍속, 풍향, 시각, 달.
+- 입력: 그 시각 846 관측소 바람으로 고른 확산 단계(그 위치), 염색산단까지 거리, 풍속, 풍향, 시각, 달,
+  기온·습도·비·하늘(ASOS 143 대구, 서버에서는 기상청 단기예보), 센서의 최근 냄새 의심과 그때부터 몇 시간 뒤인지(lead_h).
   확산은 다시 계산하지 않고 data.js 에 미리 계산된 8방위 × 3풍속 × 낮·밤 결과에서 고른다(서버와 같은 방법).
-- 평가: 마지막 2달을 떼어 시험한다. 확산 단계만으로 맞힌 것과 비교해 모델이 더 나은지 본다.
+- 센서 입력: 표본마다 앞 시간(LEADS 중 하나)의 같은 센서 정답을 넣는다. 서버는 예보 시각마다 "마지막 센서 값에서 몇 시간 뒤"를 넣는다.
+  센서가 없는 동도 예측해야 해서 표본의 DROP 만큼은 센서 입력을 비워(NaN) 학습한다.
+- 평가: 마지막 2달을 떼어 시험한다. 센서 없이, 센서 1·3·6·12시간 전 값으로 나눠 보고, 확산 단계만으로 맞힌 것과 비교한다.
 
 shortcut: 센서 위치는 주변 3×3칸(120m) 최댓값, 동네는 data.js 의 동 단계(동 안 95백분위)를 쓴다.
   둘의 뜻이 조금 다르다. 동마다 센서가 생기거나 민원 원자료가 오면 동 단위 정답으로 다시 학습한다.
@@ -19,7 +22,7 @@ import csv
 import json
 import math
 import sys
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import numpy as np
@@ -35,6 +38,21 @@ ITEMS = ("NH₃", "H₂S", "TVOC")
 TOP = 90          # 센서·물질마다 이 백분위를 넘으면 냄새 의심 시간
 EDGES_PCT = [30, 58, 80, 93]  # 확산 모델의 단계 나누기와 같은 비율로 1~5단계를 나눈다
 TEST_DAYS = 61
+LEADS = (1, 2, 3, 4, 6, 9, 12, 18)  # 센서 값에서 몇 시간 뒤를 예측하나(서버 예보는 20시간까지)
+DROP = 0.3  # 센서 입력을 비우는 표본 비율(센서 없는 동)
+
+
+def load_weather() -> dict:
+    """{시각: (기온, 습도, 비 0/1, 하늘 1·3·4)} ASOS 143(대구) 시간 자료."""
+    from backend.forecast import sky_of_cloud
+    out = {}
+    for path in sorted((ROOT / "data" / "raw").glob("asos_143_*.csv")):
+        with open(path, encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                num = lambda k: float(r[k]) if r[k] else math.nan  # noqa: E731
+                out[datetime.strptime(r["tm"], "%Y-%m-%d %H:%M")] = (num("ta"), num("hm"), float(bool(r["rn"]) and float(r["rn"]) > 0),
+                                                                     sky_of_cloud(num("dc10Tca")))
+    return out
 
 
 def load_data_js() -> dict:
@@ -102,16 +120,23 @@ def main() -> None:
 
     wind = load_wind()
     label = load_labels()
-    X, y, when = [], [], []
+    weather = load_weather()
+    rng = np.random.default_rng(0)
+    X, y, when, lag_of = [], [], [], []
     for w in wind:
         fr = frames[frame_key(w["dir"], w["speed"], w["period"])]
+        wx = weather.get(w["tm"], (math.nan,) * 4)
         for node, p in nodes.items():
             if (node, w["tm"]) in label:
                 lv = float(fr[p["iy"] - 1:p["iy"] + 2, p["ix"] - 1:p["ix"] + 2].max())
-                X.append(features(lv, p["park_km"], w["ws"], w["dir"], w["tm"]))
+                lead = int(rng.choice(LEADS))
+                lag = label.get((node, w["tm"] - timedelta(hours=lead)))
+                s, lh = (math.nan, math.nan) if lag is None or rng.random() < DROP else (float(lag), float(lead))
+                X.append(features(lv, p["park_km"], w["ws"], w["dir"], w["tm"], *wx, s, lh))
                 y.append(label[(node, w["tm"])])
                 when.append(w["tm"])
-    X, y, when = np.array(X), np.array(y), np.array(when)
+                lag_of.append({h: label.get((node, w["tm"] - timedelta(hours=h))) for h in (1, 3, 6, 12)})
+    X, y, when = np.array(X, float), np.array(y), np.array(when)
     if len(y) < 1000:
         sys.exit(f"학습 자료가 너무 적어요({len(y)}건). 센서값을 먼저 모아 주세요.")
     cut = when.max() - np.timedelta64(TEST_DAYS, "D")
@@ -121,20 +146,33 @@ def main() -> None:
     params = dict(n_estimators=200, learning_rate=0.05, num_leaves=15, min_child_samples=50, subsample=0.8,
                   subsample_freq=1, colsample_bytree=0.8, verbose=-1, random_state=0)
     model = lgb.LGBMClassifier(**params).fit(X[tr], y[tr])
-    auc_model = roc_auc_score(y[te], model.predict_proba(X[te])[:, 1])
     auc_diff = roc_auc_score(y[te], X[te][:, 0])
-    print(f"시험(마지막 {TEST_DAYS}일) AUC: 학습 모델 {auc_model:.3f} / 확산 단계만 {auc_diff:.3f} (0.5 = 찍기)")
+    xt = X[te].copy()
+    xt[:, -2:] = math.nan
+    auc = {"no_sensor": round(roc_auc_score(y[te], model.predict_proba(xt)[:, 1]), 3)}
+    lags = [lag_of[i] for i in np.flatnonzero(te)]
+    for h in (1, 3, 6, 12):
+        ok = np.array([g[h] is not None for g in lags])
+        xh = X[te][ok].copy()
+        xh[:, -2] = [g[h] for g, k in zip(lags, ok) if k]
+        xh[:, -1] = h
+        auc[f"sensor_{h}h"] = round(roc_auc_score(y[te][ok], model.predict_proba(xh)[:, 1]), 3)
+    auc_model = auc["no_sensor"]
+    print(f"시험(마지막 {TEST_DAYS}일) AUC: 센서 없이 {auc['no_sensor']:.3f} · " +
+          " · ".join(f"센서 {h}시간 전 {auc[f'sensor_{h}h']:.3f}" for h in (1, 3, 6, 12)) + f" / 확산 단계만 {auc_diff:.3f} (0.5 = 찍기)")
 
     model = lgb.LGBMClassifier(**params).fit(X, y)  # 시험이 끝나면 전체 자료로 다시 학습해 저장한다
-    prob = model.predict_proba(X)[:, 1]
+    xn = X.copy()
+    xn[:, -2:] = math.nan  # 단계 나누기는 센서 없는 동 기준으로 정한다(동 대부분에 센서가 없다)
+    prob = model.predict_proba(xn)[:, 1]
     zones = [{"id": z["id"], "park_km": round(Polygon(json.loads(z["poly"]) if isinstance(z["poly"], str) else z["poly"]).distance(park) / 1000, 3)}
              for z in data["zones"]]
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
     out = {
-        "label": "학습 정답: 서구 악취 센서 20곳 간이 측정값(참고용) · 바람: 기상청 846 · 확산: 숨길 확산 모델 v1(배출 세기 가정값)",
+        "label": "학습 정답: 서구 악취 센서 20곳 간이 측정값(참고용, 출처: 대구광역시 서구청 대기정보시스템) · 바람: 기상청 846 · 확산: 숨길 확산 모델 v1(염색산단 배출 세기는 2024 악취 실태조사 값, 나머지 시설은 가정)",
         "trained": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "period": [f"{when.min():%Y-%m-%d}", f"{when.max():%Y-%m-%d}"],
-        "test_auc": {"model": round(auc_model, 3), "diffusion_only": round(auc_diff, 3)},
+        "test_auc": {"model": round(auc_model, 3), **auc, "diffusion_only": round(auc_diff, 3)},
         "features": FEATURES,
         "edges": [round(float(v), 6) for v in np.percentile(prob, EDGES_PCT)],
         "zones": zones,
