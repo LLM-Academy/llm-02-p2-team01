@@ -2,6 +2,7 @@
 
 - 계정은 관리자가 scripts/create_officer.py 로 만든다. 스스로 가입하는 길은 없다.
 - 아이디는 Supabase Auth의 이메일 칸에 "아이디@OFFICER_DOMAIN"으로 넣는다. 메일은 보내지 않는다.
+- 담당자 명단은 officers 표다. 사용 중지(active=false)하면 다음 요청부터 막힌다(scripts/manage_officers.py).
 - 의심 구역, 사업장 이력처럼 담당자만 볼 자료를 주는 API는 current_officer_id 로 막는다.
 """
 from fastapi import APIRouter, Header, HTTPException
@@ -11,13 +12,16 @@ from backend.residents import current_user_id
 
 router = APIRouter(prefix="/api/officer")
 OFFICER_DOMAIN = "officer.sumgil.local"  # 화면(admin-login.html)의 값과 같아야 한다
+NEED_OFFICER = "구청 담당자 권한이 필요한 화면이에요. 담당자 계정으로 로그인해 주세요."
 
 
 def current_officer_id(authorization: str | None) -> str:
     uid = current_user_id(authorization)
-    rows = get_db().table("profiles").select("role").eq("id", uid).execute().data
-    if not rows or rows[0]["role"] != "officer":
-        raise HTTPException(403, "구청 담당자 계정이 아니에요.")
+    rows = get_db().table("officers").select("active").eq("id", uid).execute().data
+    if not rows:
+        raise HTTPException(403, NEED_OFFICER)
+    if not rows[0]["active"]:
+        raise HTTPException(403, "사용이 중지된 담당자 계정이에요. 관리자에게 문의해 주세요.")
     return uid
 
 
