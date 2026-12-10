@@ -99,13 +99,6 @@
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--sub); margin-top: 12px; align-items: center; }
   .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; }
 
-  /* 지난 시각 고르기 */
-  .times { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
-  .times button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 5px 9px; font-size: 12px; }
-  .times button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); font-weight: 700; }
-  .times .day { font-size: 11px; color: var(--sub); padding: 0 4px 0 8px; }
-  .times .has { position: relative; }
-  .times .has::after { content: ""; position: absolute; top: 2px; right: 2px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
 
   iframe { width: 100%; height: 320px; border: 0; border-radius: 10px; background: #e6edf1; display: block; }
   .lvline { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; }
@@ -134,6 +127,33 @@
   .step.done { color: var(--ink); }
   .step.stop i { border-color: var(--sub); border-style: dashed; }
   .step small { display: block; font-size: 11px; color: var(--sub); }
+
+  /* 과거 이력 */
+  .grid.full { grid-template-columns: minmax(0, 1fr); }
+  .grid.full .side { display: none; }
+  .grid.full #mainCard { background: none; border: 0; padding: 0; display: grid; gap: 16px; }
+  .filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
+  .filterbar label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
+  .filterbar select { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--chip); color: var(--ink); }
+  .filterbar .lbl { font-size: 12px; color: var(--sub); margin-left: 8px; }
+  .filterbar .val { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
+  .filterbar .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .link2 { border: 0; background: none; font-size: 13px; padding: 0 4px; }
+  .link2:hover { color: var(--accent); text-decoration: underline; }
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart .ax { font-size: 11px; fill: var(--faint); }
+  svg.chart .pt { font-size: 12px; fill: var(--sub); font-weight: 600; }
+  svg.chart .xl { font-size: 12px; fill: var(--sub); }
+  svg.chart .xl.cur { fill: var(--ink); font-weight: 700; }
+  svg.chart .hit { cursor: pointer; }
+  .legend2 { gap: 14px !important; font-size: 12px; color: var(--sub); }
+  .legend2 span { display: inline-flex; align-items: center; gap: 6px; }
+  .sw { display: inline-block; width: 14px; height: 10px; border-radius: 3px; }
+  .sw-line { height: 2px; background: var(--accent); }
+  .sw-col { background: #8fa3b3; }
+  .sw-off { background: #fde7d6; border: 1px solid #f4b98a; }
+  .tag.offtag { background: #fde7d6; color: #9a3412; }
+  #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; z-index: 10; display: none; max-width: 250px; line-height: 1.5; }
 
   /* 의심 구역 */
   .suspects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
@@ -178,7 +198,7 @@
   <p class="banner" id="banner" role="status" hidden></p>
   <div class="titlerow"><h1 id="title"></h1><span class="sub" id="sub"></span></div>
   <div class="kpis" id="kpis"></div>
-  <div class="grid">
+  <div class="grid" id="grid">
     <section class="card" id="mainCard"></section>
     <aside class="side">
       <section class="card">
@@ -198,6 +218,7 @@
     <div class="empty">주간 리포트: 매주 한 번 리포트 에이전트가 7일치 저장 자료로 자동으로 써요. 에이전트와 저장 자료가 연결되면 여기에 나와요.</div>
   </div>
 </dialog>
+<div id="tip"></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -239,7 +260,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { view: "live", pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, filter: "all", horizon: 6 };
+const S = { view: "live", pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, filter: "all", horizon: 6, from: null };
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
 // 시간 칸. live: 첫 칸이 실측(지금), 나머지가 예보. past: 지난 기록의 실측 바람.
@@ -276,9 +297,9 @@ function situation(b) {
 }
 
 /* ── 실시간 현황 · 과거 이력 ── */
-function renderSituation(isPast) {
-  const b = base(isPast), s = situation(b), isNow = b.live && s.cur.now;
-  $("title").textContent = isPast ? "지난 기록 악취 현황" : "악취 관제 현황";
+function renderSituation() {
+  const b = base(), s = situation(b), isNow = b.live && s.cur.now;
+  $("title").textContent = "악취 관제 현황";
   $("sub").textContent = `기준 시각 ${isNow ? s.cur.t.label : bare(s.cur.full)} · ${windText(s.cur.t)}`;
   const high = s.rows.filter(r => r.l >= HIGH), top = s.rows.length ? maxBy(s.rows, r => r.peak || 0) : null;
   const reps = s.rep ? Object.entries(s.rep) : null, name = id => D.zones.find(z => z.id === id).name;
@@ -294,8 +315,7 @@ function renderSituation(isPast) {
 
   const watch = s.rows.filter(r => r.l >= 2 || (r.peak || 0) >= WATCH || r.rep), rest = s.rows.filter(r => !watch.includes(r));
   const rows = S.all ? s.rows : watch;
-  const times = isPast ? pastTimes() : "";
-  $("mainCard").innerHTML = (isPast ? `<h3 style="margin-top:0">볼 시각 <span class="note">· 점이 있는 시각에 가상 제보가 있어요</span></h3><div class="times">${times}</div><h3></h3>` : "") +
+  $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계 (${isNow ? "지금" : "그 시각"}) ${TAG.pred}</h2><span class="r">${guSeg()}</span></div>` +
     `<div class="scroll"><table class="list"><thead><tr><th>동</th><th>${isNow ? "지금" : "그 시각"} 단계</th><th>앞으로 ${s.fut.length}시간 최고</th>` +
     `<th>1시간 제보 ${reps ? TAG.virt : ""}</th><th>제보 반영</th><th>1시간 뒤</th></tr></thead><tbody>` +
@@ -307,14 +327,6 @@ function renderSituation(isPast) {
       : `<tr><td colspan="6" class="note">모든 동이 냄새 거의 없음이에요.</td></tr>`) + `</tbody></table></div>` +
     (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend();
   M = { cols: b.cols, idx: b.i, live: b.live };
-}
-function pastTimes() {
-  let day = null;
-  const slots = new Set(VR.reports.map(r => r.slot));
-  return pastCols().map((x, i) => {
-    const d = bare(x.full).split(" ")[0], mark = d !== day ? `<span class="day">${d}</span>` : ""; day = d;
-    return mark + `<button data-c="${i}" class="${slots.has(pastLabel(x.t)) ? "has" : ""}" aria-pressed="${i === S.pastCol}" title="${x.full}">${x.head}</button>`;
-  }).join("");
 }
 const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 농도가 아닌 상대 위험도 1~5(예측)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요.</span></div>`;
 
@@ -403,11 +415,81 @@ function renderCompare() {
   M = { cols: pastCols(), idx: sel ? sel.i : S.pastCol, live: false };
 }
 
+/* ── 과거 이력: 한 동의 시간대별 예측 단계와 가상 제보 ── */
+function pastSeries(zid) {
+  const rows = reportRows();
+  return pastCols().map((c, i) => {
+    const rs = rows.filter(x => x.i === i && x.z && x.z.id === zid);
+    return { c, i, l: lvOf(c.t, zid), people: rs.reduce((a, x) => a + x.r.people, 0), off: rs.some(x => x.differs) };
+  });
+}
+// 단위가 다른 두 값(예측 단계 1~5, 제보한 사람 수)은 한 축에 겹치지 않고 가로축(시각)만 같이 쓰는 위아래 두 그림으로 그린다
+function chartSvg(ser) {
+  const W = 1360, L = 64, R = 12, cw = (W - L - R) / ser.length, cx = i => L + cw * (i + 0.5);
+  const T0 = 34, T1 = 170, yl = l => T1 - (l - 1) * (T1 - T0) / 4;
+  const B0 = 214, B1 = 270, pmax = Math.max(VR.minPeople, ...ser.map(s => s.people)), yb = p => B1 - p * (B1 - B0) / pmax;
+  const top = T0 - 16, h = B1 - top;
+  let g = "";
+  ser.forEach(s => { if (s.off) g += `<rect x="${cx(s.i) - cw / 2}" y="${top}" width="${cw}" height="${h}" fill="#fde7d6"/>`; });
+  g += `<rect x="${cx(S.pastCol) - cw / 2 + 1}" y="${top}" width="${cw - 2}" height="${h}" rx="6" fill="rgba(29,90,120,.06)" stroke="#1d5a78" stroke-width="1.5"/>`;
+  for (let l = 1; l <= 5; l++) g += `<line x1="${L}" x2="${W - R}" y1="${yl(l)}" y2="${yl(l)}" stroke="#e4e8ec"/><text x="${L - 10}" y="${yl(l) + 4}" text-anchor="end" class="ax">${l}단계</text>`;
+  g += `<line x1="${L}" x2="${W - R}" y1="${yb(pmax)}" y2="${yb(pmax)}" stroke="#e4e8ec"/><line x1="${L}" x2="${W - R}" y1="${B1}" y2="${B1}" stroke="#c9d0d6"/>` +
+    `<text x="${L - 10}" y="${yb(pmax) + 4}" text-anchor="end" class="ax">${pmax}명</text><text x="${L - 10}" y="${B1 + 4}" text-anchor="end" class="ax">0명</text>` +
+    `<text x="${L}" y="12" class="pt">예측 단계 (1~5)</text><text x="${L}" y="${B0 - 14}" class="pt">제보한 사람 수 (가상)</text>`;
+  ser.forEach(s => {
+    if (!s.people) return;
+    const x0 = cx(s.i) - 9, y = yb(s.people);
+    g += `<path d="M${x0} ${B1}V${y + 4}Q${x0} ${y} ${x0 + 4} ${y}H${x0 + 14}Q${x0 + 18} ${y} ${x0 + 18} ${y + 4}V${B1}Z" fill="#8fa3b3"/>` +
+      `<text x="${cx(s.i)}" y="${y - 5}" text-anchor="middle" class="ax">${s.people}</text>`;
+  });
+  g += `<path d="${ser.map((s, k) => `${k ? "L" : "M"}${cx(s.i)} ${yl(s.l)}`).join("")}" fill="none" stroke="#1d5a78" stroke-width="2" stroke-linejoin="round"/>`;
+  ser.forEach(s => { g += `<circle cx="${cx(s.i)}" cy="${yl(s.l)}" r="4.5" fill="${s.off ? "#ee7b30" : "#1d5a78"}" stroke="#fff" stroke-width="2"/>`; });
+  let day = null;
+  ser.forEach(s => {
+    const d = pastLabel(s.c.t).split(" ")[0];
+    g += `<text x="${cx(s.i)}" y="${B1 + 20}" text-anchor="middle" class="xl ${s.i === S.pastCol ? "cur" : ""}">${s.c.head}</text>`;
+    if (d !== day) g += `<text x="${cx(s.i)}" y="${B1 + 36}" text-anchor="middle" class="ax">${d}</text>`;
+    day = d;
+    g += `<rect class="hit" data-c="${s.i}" x="${cx(s.i) - cw / 2}" y="${top}" width="${cw}" height="${h + 26}" fill="transparent" ` +
+      `data-tip="${pastLabel(s.c.t)} · 예측 ${s.l}단계 ${WORD[s.l]}<br>제보 ${s.people}명(가상)${s.off ? "<br>제보와 예측이 2단계 이상 어긋났어요" : ""}"/>`;
+  });
+  return `<svg class="chart" viewBox="0 0 ${W} ${B1 + 42}" role="img" aria-label="시간대별 예측 단계와 제보한 사람 수">${g}</svg>`;
+}
+function renderPast() {
+  const z = D.zones.find(q => q.id === S.zone), cols = pastCols(), cur = cols[S.pastCol], ser = pastSeries(z.id);
+  const named = new Set(VR.reports.map(r => r.zone)), hh = String(cur.t.hour).padStart(2, "0");
+  const rows = reportRows().filter(x => x.i === S.pastCol)
+    .sort((a, b) => ((b.z && b.z.id === z.id) - (a.z && a.z.id === z.id)) || a.r.firstAt.localeCompare(b.r.firstAt));
+  const people = rows.reduce((a, x) => a + x.r.people, 0), applied = rows.filter(x => x.applied);
+  $("title").textContent = "과거 이력";
+  $("sub").textContent = `${D.meta.timelineTitle} 실제 바람으로 다시 계산한 예측과 가상 제보`;
+  $("kpis").innerHTML = "";
+  $("mainCard").innerHTML =
+    `<div class="card filterbar"><label>대상 동 <select id="zoneSel">${D.zones.map(q => `<option value="${q.id}" ${q.id === z.id ? "selected" : ""}>${q.name} (${q.gu})${named.has(q.name) ? " · 제보 있음" : ""}</option>`).join("")}</select></label>` +
+    `<span class="lbl">기간</span><span class="val">${D.meta.timelineTitle}</span>` +
+    `<span class="r"><button class="link2" data-view="suspect" data-from="past">의심 구역과 사업장 이력 보기 →</button>${TAG.pred}${TAG.virt}</span></div>` +
+    `<div class="card"><div class="cardhead"><h2>${z.name} 시간대별 예측 단계와 주민 제보 <small>시간대를 누르면 아래 제보 목록이 바뀌어요</small></h2>` +
+    `<span class="r legend2"><span><i class="sw sw-line"></i>예측 단계</span><span><i class="sw sw-col"></i>제보한 사람 수</span><span><i class="sw sw-off"></i>어긋난 시각</span></span></div>` +
+    chartSvg(ser) +
+    `<p class="note" style="margin:8px 0 0">어긋난 시각은 제보 세기와 그 시각 예측이 2단계 이상 다른 때예요(가정 기준: 약함 2 · 보통 3 · 강함 4). 단계는 농도가 아닌 상대 위험도(예측)예요.</p></div>` +
+    `<div class="card"><div class="cardhead"><h2>이 시간대 들어온 제보 <span class="tag on">${pastLabel(cur.t)} · ${hh}:00 ~ ${hh}:59</span>${TAG.virt}</h2>` +
+    `<span class="r note">${rows.length ? `총 ${rows.length}묶음 · 서로 다른 사람 ${people}명` + (applied.length ? ` · ${applied.map(x => x.r.zone).join(", ")}은 30분 안 ${VR.minPeople}명 이상이라 예측 반영` : "") : ""}</span></div>` +
+    `<div class="scroll"><table class="list"><thead><tr><th>첫 제보</th><th>동</th><th>냄새 종류</th><th>세기</th><th>사람 수</th><th>그 시각 예측</th><th>제보 반영 여부</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(x => `<tr class="${x.z ? "row" : ""} ${x.z && x.z.id === z.id ? "sel" : ""}" data-z="${x.z ? x.z.id : ""}"><td>${x.r.firstAt} ${TAG.virt}</td><td><b>${x.r.zone}</b></td>` +
+      `<td>${x.r.type}</td><td>${x.r.strength}</td><td>${x.r.people}명</td>` +
+      `<td>${x.l != null ? chipW(x.l) : '<span class="dash">—</span>'}${x.differs ? ' <span class="tag offtag">어긋남</span>' : ""}</td>` +
+      `<td>${x.applied ? `<span class="pill">반영됨</span> <span class="note">${x.r.appliedAt}</span>` : `<span class="pill off">${VR.minPeople}명 미만 · 표시만</span>`}</td></tr>`).join("")
+      : `<tr><td colspan="7" class="note">이 시간대에는 들어온 제보가 없어요. 위 그림에서 막대가 있는 시각을 눌러 보세요.</td></tr>`) +
+    `</tbody></table></div><p class="note" style="margin:10px 0 0">제보 한 줄은 같은 동에서 30분 안에 들어온 같은 냄새 제보 묶음이고, 사람 수는 서로 다른 사람 수예요. 줄을 누르면 위 그림이 그 동으로 바뀌어요.</p></div>`;
+  M = { cols, idx: S.pastCol, live: false };
+}
+
 /* ── 의심 구역: 냄새가 온 쪽(배출원 종류 단위 의심 후보) ── */
 const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
 const barsHtml = src => src.map(([v, n]) => `<div class="barrow"><span>${n}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join("");
 function renderSuspect() {
-  const b = base(), cur = b.cols[b.i], zs = zonesShown().map(z => ({ z, l: lvOf(cur.t, z.id) })).filter(x => x.l >= WATCH).sort((a, b) => b.l - a.l);
+  // 과거 이력에서 넘어오면 그 지난 시각 기준으로 본다
+  const b = base(S.from === "past"), cur = b.cols[b.i], zs = zonesShown().map(z => ({ z, l: lvOf(cur.t, z.id) })).filter(x => x.l >= WATCH).sort((a, b) => b.l - a.l);
   $("title").textContent = "의심 구역";
   $("sub").textContent = `기준 ${b.live && cur.now ? cur.t.label : bare(cur.full)} · ${windText(cur.t)} · 구청 화면에만 보여요`;
   // 보통 이상인 동들에서 몫이 가장 큰 배출원 종류(동마다 같은 무게로 평균)
@@ -450,11 +532,12 @@ function syncMap() {
 
 function render() {
   document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === S.view));
-  const usesLive = ["live", "hourly", "suspect"].includes(S.view);
+  const usesLive = ["live", "hourly"].includes(S.view) || (S.view === "suspect" && S.from !== "past");
   $("banner").hidden = !(usesLive && !live);
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
-  if (S.view === "live") renderSituation(false);
-  else if (S.view === "past") renderSituation(true);
+  $("grid").classList.toggle("full", S.view === "past");  // 과거 이력은 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
+  if (S.view === "live") renderSituation();
+  else if (S.view === "past") renderPast();
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "compare") renderCompare();
   else renderSuspect();
@@ -505,7 +588,7 @@ $("copyBtn").onclick = async () => {
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-c],[data-f],#more,tr[data-i],[data-z]"); if (!el) return;
   const d = el.dataset;
-  if (d.view) { if (S.view !== d.view) { S.view = d.view; S.all = false; } }
+  if (d.view) { S.from = d.from || null; if (S.view !== d.view) { S.view = d.view; S.all = false; } }
   else if (d.gu) S.gu = d.gu;
   else if (d.hz != null) { S.horizon = +d.hz; S.hSel = null; }
   else if (d.h != null) S.hSel = +d.h;
@@ -518,6 +601,17 @@ document.addEventListener("click", e => {
 });
 
 // 지도가 준비됐다고 알리면 보던 시점을 다시 보낸다
+document.addEventListener("change", e => { if (e.target.id === "zoneSel") { S.zone = e.target.value; render(); } });
+
+// 그림의 시간대에 마우스를 올리면 설명
+const tip = $("tip");
+document.addEventListener("mousemove", e => {
+  const el = e.target.closest ? e.target.closest("[data-tip]") : null;
+  if (!el) { tip.style.display = "none"; return; }
+  tip.innerHTML = el.dataset.tip; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 260) + "px"; tip.style.top = e.clientY + 16 + "px";
+});
+
 addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") syncMap(); });
 $("map").addEventListener("load", () => setTimeout(syncMap, 500));
 
