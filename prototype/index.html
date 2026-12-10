@@ -711,6 +711,7 @@ const HILL_M = 75;  // 이 높이(m, 해발) 이상이면 산으로 보고 녹�
 const ROAD_COL = "#99a0aa";  // 도로는 등급과 상관없이 한 가지 색(굵기만 다르다)
 const ROAD_STYLE = [[ROAD_COL, 26], [ROAD_COL, 18], [ROAD_COL, 8], [ROAD_COL, 5]];
 const ROAD_MAX = 3;
+const BRIDGE_END_M = 60;  // 다리 양 끝 이 길이(m)만큼은 밑의 땅에도 도로를 칠한다(다리 윗면이 땅에 닿는 곳에서 풀밭이 비치지 않게)
 // 예보하는 곳: 계산 범위(8km 네모)는 그대로 다 보여 주고, 예보하는 동네(서구 + 북구 아래쪽 동)와 냄새가 나올 수 있는 곳(산업단지·시설)
 // 둘레에 굵은 경계선을 긋는다. 경계 밖은 땅을 조금 뿌옇게 해서 안쪽이 도드라지게 한다(밖도 계산은 하지만 동네 예보는 하지 않는 곳).
 // 면을 그림에 칠하고 굵은 둥근 선으로 한 번 더 둘러(EDGE m 만큼 넓힘) 틈을 메우고 모서리를 둥글게 한다.
@@ -760,6 +761,22 @@ function paintGround(V = FULL) {
     if (x > V.west - RES && x < V.west + V.span + RES && y < V.north + RES && y > V.north - V.span - RES) { gx.beginPath(); gx.arc(X(x), Y(y), RES * 0.8 * k, 0, 7); gx.fill(); }
   }
   if (LY && show.green) { LY.green.forEach(p => { path(p); gx.fill("evenodd"); }); LY.parks.forEach(p => { path(p); gx.fill("evenodd"); }); }
+  if (LY && LY.bridges && show.road) {  // 다리 끝자락 밑의 땅. 물보다 먼저 칠해서 물 위로 나간 부분은 바로 아래 물색에 덮인다
+    gx.strokeStyle = ROAD_COL; gx.lineCap = "butt"; gx.lineJoin = "round";
+    LY.bridges.forEach(b => {
+      const w = ROAD_STYLE[Math.min(b[0], ROAD_STYLE.length - 1)][1] + (b[1] || 0), n = (b.length - 2) / 2, pt = i => [b[2 + i * 2], b[3 + i * 2]];
+      gx.lineWidth = Math.max(1.5, w * k);
+      [[0, 1], [n - 1, -1]].forEach(([from, step]) => {  // 앞 끝에서, 뒤 끝에서 BRIDGE_END_M 만큼
+        let left = BRIDGE_END_M, [ax, ay] = pt(from);
+        gx.beginPath(); gx.moveTo(X(ax), Y(ay));
+        for (let i = from + step; i >= 0 && i < n && left > 0; i += step) {
+          const [bx, by] = pt(i), len = Math.hypot(bx - ax, by - ay), t = Math.min(1, left / (len || 1));
+          ax += (bx - ax) * t; ay += (by - ay) * t; left -= len; gx.lineTo(X(ax), Y(ay));
+        }
+        gx.stroke();
+      });
+    });
+  }
   gx.fillStyle = BASE_COL.water;
   if (D.water && D.water.length) D.water.forEach(w => { path([w.poly.flat()]); gx.fill(); });
   else for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) {  // 하천 면 자료가 없을 때: 칸 단위로 칠한다
@@ -795,7 +812,8 @@ function paintGround(V = FULL) {
 }
 paintGround();
 if (LY) {
-  document.getElementById("baseSrc").innerHTML = "도로·공원·녹지는 공개 데이터(브이월드)예요. 공원은 다 만들었거나 일부 만든 곳을 넣었고, 녹지지역은 도시계획으로 정한 구역이라 실제 숲·풀밭과 다를 수 있어요.<br>";
+  document.getElementById("baseSrc").innerHTML = "도로·공원·녹지는 공개 데이터(브이월드)예요. 공원은 다 만들었거나 일부 만든 곳을 넣었고, 녹지지역은 도시계획으로 정한 구역이라 실제 숲·풀밭과 다를 수 있어요.<br>"
+    + (LY.bridges && LY.bridges.length ? "강을 건너는 다리는 도로 자료의 다리 표시와 하천 구역을 겹쳐 골랐고, 다리 높이와 모양은 가정이에요.<br>" : "");
 }
 const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: gtex, transparent: true }));  // 꼭짓점 색의 네 번째 값 = 가장자리 투명도
 terrainMesh.receiveShadow = true; terrainMesh.castShadow = true;  // 산 그림자도 진다
@@ -811,6 +829,111 @@ new THREE.TextureLoader().load("data/context.webp", t => {
   ctxMat.map = t; ctxMat.needsUpdate = true; ctxPlane.visible = true;
 });
 scene.add(terrainMesh);
+
+// 다리: 강·하천을 건너는 길(layers.js 의 bridges, scripts/export_layers.py)을 바닥에서 띄워 3D로 세운다.
+// 위치는 공개 데이터(도로의 '교량' 표시와 하천 면)에서 골랐고, 높이·두께·난간·기둥은 보기 좋게 정한 가정값이다(다리 높이·폭 자료가 없다).
+// 화면에만 세우고 확산 계산에는 넣지 않는다. 다리 구간은 바닥 그림의 도로(LY.roads)에서 빠져 있어 같은 길이 두 번 그려지지 않는다.
+const BR = {
+  step: 20,       // 다리 토막 길이(m)
+  rise: 5,        // 가운데를 양 끝보다 더 올리는 높이(m). 짧은 다리는 길이의 4%까지만
+  ramp: 80,       // 끝에서 이 거리(m)에 걸쳐 올린다
+  thick: 1.6,     // 상판 두께(m)
+  railH: 1.3, railW: 0.9,   // 난간 높이·두께(m)
+  pierEvery: 3,   // 기둥은 토막 몇 개마다
+  pierClear: 3.5, // 상판 밑이 땅(물)에서 이만큼 넘게 떠 있을 때만 기둥을 세운다(m)
+};
+// 지형 그물 겉면 높이(꼭짓점 사이를 고르게 이은 값). zAt 은 칸 하나의 높이라 다리 끝을 땅에 맞추기에는 거칠다.
+function zSurf(x, y) {
+  const u = Math.min(NG - 1.001, Math.max(0, (x + L / 2) / L * (NG - 1))), v = Math.min(NG - 1.001, Math.max(0, (y + L / 2) / L * (NG - 1)));
+  const c = Math.floor(u), r = Math.floor(v), fu = u - c, fv = v - r, h = (rr, cc) => terr[rr * NG + cc];
+  return ((h(r, c) * (1 - fu) + h(r, c + 1) * fu) * (1 - fv) + (h(r + 1, c) * (1 - fu) + h(r + 1, c + 1) * fu) * fv) * EXAG;
+}
+const brPts = [];  // [x, y, 다리 윗면 높이, 반너비] — 길 이름표를 다리 위로 올릴 때 쓴다
+const deckLift = (x, y) => {  // 이 자리가 다리 위면 땅(zAt)에서 다리 윗면까지 높이, 아니면 0
+  let top = -Infinity;
+  for (const b of brPts) if (Math.hypot(b[0] - x, b[1] - y) <= b[3] + BR.step * 0.6) top = Math.max(top, b[2]);
+  return Math.max(0, top - zAt(x, y));
+};
+const bridgeGeo = (function buildBridges() {  // 다리 모양(상판·난간·기둥)을 한 덩어리로 만들어 세운다. 돌려주는 값은 그 모양(다리가 없으면 null)
+  const rows = (LY && LY.bridges) || [];
+  if (!rows.length) return null;
+  const P = [], K = [];  // 꼭짓점 좌표, 꼭짓점 색 번호
+  const BR_COL = [ROAD_COL, "#b4bac2", "#e4e7eb", "#b7bdc5"].map(h => new THREE.Color(h));  // 0 찻길, 1 옆·밑면, 2 난간, 3 기둥
+  const cDeck = 0, cSide = 1, cRail = 2, cPier = 3;
+  const quad = (a, b, c, d, col) => [a, b, c, a, c, d].forEach(v => { P.push(v[0], v[1], v[2]); K.push(col); });
+  const rowLen = row => { let t = 0; for (let i = 4; i + 1 < row.length; i += 2) t += Math.hypot(row[i] - row[i - 2], row[i + 1] - row[i - 1]); return t; };
+  const deckAt = (x, y) => {  // 이 자리에 이미 세운 다리가 있으면 그 윗면 높이(없으면 null). 다리 위에서 갈라지는 길의 끝을 그 높이에 맞춘다
+    let top = null;
+    for (const b of brPts) if (Math.hypot(b[0] - x, b[1] - y) <= b[3] + BR.step * 0.6) top = Math.max(top === null ? -Infinity : top, b[2]);
+    return top;
+  };
+  [...rows].sort((a, b) => rowLen(b) - rowLen(a)).forEach(row => {  // 긴 다리부터 세운다(갈라지는 짧은 길이 긴 다리 높이에 맞추도록)
+    const hw = (ROAD_STYLE[Math.min(row[0], ROAD_STYLE.length - 1)][1] + (row[1] || 0)) / 2;  // 등급 너비 + 덧너비(상행·하행을 합친 다리)
+    const pts = []; let carry = 0;  // 선을 BR.step 간격 점으로 다시 나눈다
+    for (let i = 2; i + 3 < row.length; i += 2) {
+      const ax = row[i], ay = row[i + 1], bx = row[i + 2], by = row[i + 3], len = Math.hypot(bx - ax, by - ay);
+      for (let d = carry; d < len; d += BR.step) pts.push([ax + (bx - ax) * d / len, ay + (by - ay) * d / len]);
+      carry = (carry - len) % BR.step; if (carry < 0) carry += BR.step;
+    }
+    const end = [row[row.length - 2], row[row.length - 1]], last = pts[pts.length - 1];
+    if (pts.length > 1 && Math.hypot(end[0] - last[0], end[1] - last[1]) < BR.step * 0.4) pts.pop();  // 끝에 아주 짧은 토막이 남지 않게
+    pts.push(end);
+    const n = pts.length, cum = [0];
+    for (let i = 1; i < n; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+    const total = cum[n - 1];
+    if (n < 2 || total < 1) return;
+    // 윗면 높이: 양 끝은 땅 높이(다른 다리 위에서 끝나면 그 다리 높이)에 맞추고, 그 사이는 두 끝을 곧게 이은 높이(땅이 더 높으면 땅 높이)에
+    // 가운데로 갈수록 rise 만큼 더한다.
+    const gnd = pts.map(([x, y]) => zSurf(x, y)), rise = Math.min(BR.rise, total * 0.04), ramp = Math.min(BR.ramp, total / 2);
+    [0, n - 1].forEach(i => { const on = deckAt(pts[i][0], pts[i][1]); if (on !== null) gnd[i] = Math.max(gnd[i], on - 0.5); });
+    let top = gnd.map((gh, i) => {
+      let t = Math.min(1, Math.min(cum[i], total - cum[i]) / ramp); t = t * t * (3 - 2 * t);
+      return Math.max(gnd[0] + (gnd[n - 1] - gnd[0]) * cum[i] / total, gh) + rise * t;
+    });
+    top = top.map((h, i) => {  // 땅이 솟은 곳을 지나며 생긴 턱을 고른다(양 끝은 그대로)
+      if (i === 0 || i === n - 1) return h;
+      let sum = 0, k = 0; for (let j = Math.max(0, i - 2); j <= Math.min(n - 1, i + 2); j++) { sum += top[j]; k++; }
+      return Math.max(sum / k, gnd[i]);
+    }).map(h => h + 0.5);  // 바닥 그림의 도로와 겹쳐 깜빡이지 않게 조금 띄운다
+    const sec = pts.map(([x, y], i) => {  // 토막 이음매마다 가로 단면: 길 방향에 수직인 벡터(nx, ny)
+      const a = pts[Math.max(0, i - 1)], b = pts[Math.min(n - 1, i + 1)], l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+      brPts.push([x, y, top[i], hw]);
+      return { x, y, nx: -(b[1] - a[1]) / l, ny: (b[0] - a[0]) / l, h: top[i] };
+    });
+    const at = (q, off, dh) => [q.x + q.nx * off, q.h + dh, -(q.y + q.ny * off)];  // 단면 q 에서 옆으로 off(m), 위로 dh(m)인 점(화면 좌표)
+    [sec[0], sec[n - 1]].forEach(e => {  // 양 끝 마구리(상판과 난간의 잘린 면)
+      quad(at(e, hw, 0), at(e, -hw, 0), at(e, -hw, -BR.thick), at(e, hw, -BR.thick), cSide);
+      [1, -1].forEach(sd => quad(at(e, sd * hw, BR.railH), at(e, sd * (hw - BR.railW), BR.railH), at(e, sd * (hw - BR.railW), 0), at(e, sd * hw, 0), cRail));
+    });
+    for (let i = 0; i + 1 < n; i++) {
+      const a = sec[i], b = sec[i + 1];
+      quad(at(a, hw, 0), at(a, -hw, 0), at(b, -hw, 0), at(b, hw, 0), cDeck);                              // 윗면(찻길)
+      quad(at(a, hw, -BR.thick), at(a, -hw, -BR.thick), at(b, -hw, -BR.thick), at(b, hw, -BR.thick), cSide);  // 밑면
+      [1, -1].forEach(sd => {
+        const o = sd * hw, in_ = sd * (hw - BR.railW);
+        quad(at(a, o, BR.railH), at(b, o, BR.railH), at(b, o, -BR.thick), at(a, o, -BR.thick), cSide);  // 옆면(난간 바깥까지)
+        quad(at(a, o, BR.railH), at(a, in_, BR.railH), at(b, in_, BR.railH), at(b, o, BR.railH), cRail);  // 난간 윗면
+        quad(at(a, in_, BR.railH), at(b, in_, BR.railH), at(b, in_, 0), at(a, in_, 0), cRail);            // 난간 안쪽 면
+      });
+      if (i > 0 && i % BR.pierEvery === 0 && a.h - BR.thick - gnd[i] > BR.pierClear) {  // 기둥: 길 방향 3m, 가로는 다리 너비의 0.6배, 땅속 1.5m 에서 상판 밑까지
+        const w = hw * 0.6, y1 = a.h - BR.thick, y0 = gnd[i] - 1.5, corner = [[1, 1], [-1, 1], [-1, -1], [1, -1]];
+        const c = ([s, t], y) => [a.x + a.ny * 1.5 * s + a.nx * w * t, y, -(a.y - a.nx * 1.5 * s + a.ny * w * t)];
+        corner.forEach((k, j) => { const k2 = corner[(j + 1) % 4]; quad(c(k, y1), c(k2, y1), c(k2, y0), c(k, y0), cPier); });
+      }
+    }
+  });
+  const geo = new THREE.BufferGeometry(), col = new Float32Array(P.length);
+  K.forEach((k, i) => BR_COL[k].toArray(col, i * 3));
+  geo.setAttribute("position", new THREE.Float32BufferAttribute(P, 3));
+  geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+  // 다리는 낮은 강가에 놓여 둘레 평면 지도(ctxPlane)보다 아래에 있을 때가 많다. 불투명한 물체는 그 평면보다 먼저 그려져 평면 그림에 덮이므로,
+  // 투명 재질 차례(지형 0 다음, 가까이 보는 바닥 1 앞)에 그려 지형 위에 온전히 보이게 한다. 불투명도는 1 그대로다.
+  // 다리가 보이는 화면 자리에는 표시(스텐실 1)를 남긴다. 동 밖을 어둡게 덮는 막이 그 자리를 건너뛰게 하려는 것이다(아래 bridgeVeil).
+  const deck = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({
+    vertexColors: true, flatShading: true, side: THREE.DoubleSide, transparent: true, stencilWrite: true, stencilRef: 1, stencilZPass: THREE.ReplaceStencilOp }));
+  deck.renderOrder = 0.5; deck.castShadow = deck.receiveShadow = true; scene.add(deck);
+  return geo;
+})();
 
 // 가까이 볼 때 선명한 바닥: 전체 바닥 그림은 한 점이 2~4m 라 가까이 가면 도로 가장자리가 흐려진다.
 // 그래서 보고 있는 곳 둘레(지형 DN칸, 약 1.2km)만 같은 자료로 더 촘촘하게(한 점 0.6~1.2m) 다시 그려 지형 위에 덧입힌다.
@@ -870,7 +993,7 @@ function refreshDetail(force, tx = controls.target.x, tz = controls.target.z, r 
 // 가까이 볼 때 이름표: 길 이름(layers.js 의 roadNames)과 공동주택 단지 이름(bldnames.json, 단지마다 하나). 카메라가 NAME_FAR(m) 안일 때만, 보는 곳 둘레 것만 띄운다.
 // 주민 화면에는 사업장 이름을 싣지 않으므로 가게·공장·사무실 이름은 자료에 없다(scripts/export_buildings.py 의 name_of).
 const NAME_FAR = 1700, NAME_MAX = 90, NAME_EVERY = 320;  // NAME_EVERY: 같은 길에서 이름을 다시 쓰는 간격(m)
-const roadPts = [];  // [x, y, 방향 dx, dy, 이름, 등급]
+const roadPts = [];  // [x, y, 방향 dx, dy, 이름, 등급, 다리 위면 올릴 높이]
 ((LY && LY.roadNames) || []).forEach(rd => {
   const [name, cls] = rd; let acc = 0, next = NAME_EVERY / 2; const segs = [];
   for (let i = 2; i + 3 < rd.length; i += 2) segs.push([rd[i], rd[i + 1], rd[i + 2], rd[i + 3]]);
@@ -882,6 +1005,7 @@ const roadPts = [];  // [x, y, 방향 dx, dy, 이름, 등급]
     acc += len;
   });
 });
+roadPts.forEach(q => { q[6] = deckLift(q[0], q[1]); });  // 다리 위에 놓인 이름표는 다리 윗면만큼 올린다
 let aptPts = [];     // [x, y, 높이, 단지 이름, 동 수] — 건물 자료를 읽은 뒤 채운다
 let plcPts = [];     // [x, y, 높이, 이름, 순서(작을수록 먼저), 종류, 호선 표시] — 역·공원·호수·유원지(places.json)
 const namePool = []; let nameSet = [];
@@ -889,7 +1013,7 @@ function refreshNames(tx, tz, r) {
   nameSet = [];
   if (r <= NAME_FAR) {
     const R = Math.max(350, r * 1.4), cx = tx, cy = -tz, near = (x, y) => Math.abs(x - cx) < R && Math.abs(y - cy) < R;
-    const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6, dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + Math.hypot(q[0] - cx, q[1] - cy) / R }));
+    const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6 + q[6], dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + Math.hypot(q[0] - cx, q[1] - cy) / R }));
     const ap = aptPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2] + 8, text: q[3], apt: true, kind: q[5], rank: (q[4] >= 3 ? 0 : 0.35) + Math.hypot(q[0] - cx, q[1] - cy) / R }));  // 여러 동짜리 단지를 먼저
     const pl = plcPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2], text: q[3], apt: true, kind: q[5], badge: q[6], rank: q[4] + Math.hypot(q[0] - cx, q[1] - cy) / R }));
     nameSet = rd.concat(ap, pl).sort((a, b) => a.rank - b.rank).slice(0, NAME_MAX);
@@ -1219,6 +1343,18 @@ const dimTex = new THREE.CanvasTexture(dimCv);
 const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3.5); }
 const dimMesh = new THREE.Mesh(dimGeo, new THREE.MeshBasicMaterial({ map: dimTex, transparent: true, depthWrite: false }));
 dimMesh.renderOrder = 2.5; dimMesh.visible = false; scene.add(dimMesh);
+// 다리는 이 막보다 높이 떠 있는 곳이 많아 막에 덮이지 않는다. 그래서 다리 모양 그대로 같은 막을 한 겹 입힌다(같은 그림 dimTex 를 지도 좌표로 입혀 짙기와 경계가 땅과 같다).
+// 땅의 막은 다리가 보이는 자리(다리가 남긴 스텐실 1)를 건너뛰어, 막보다 낮은 다리 끝이 두 번 어두워지지 않는다.
+let bridgeVeil = null;
+if (bridgeGeo) {
+  const pos = bridgeGeo.attributes.position, uv = new Float32Array(pos.count * 2), vg = new THREE.BufferGeometry();
+  for (let i = 0; i < pos.count; i++) { uv[i * 2] = pos.getX(i) / L + 0.5; uv[i * 2 + 1] = 0.5 - pos.getZ(i) / L; }
+  vg.setAttribute("position", pos); vg.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+  bridgeVeil = new THREE.Mesh(vg, new THREE.MeshBasicMaterial({
+    map: dimTex, transparent: true, depthWrite: false, side: THREE.DoubleSide, polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 }));
+  bridgeVeil.renderOrder = 2.5; bridgeVeil.visible = false; scene.add(bridgeVeil);
+  Object.assign(dimMesh.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });  // 스텐실 값은 바꾸지 않고 비교만 한다
+}
 // 둘레 평면 지도 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(L 정사각형)는 비워 두어 dimMesh 와 경계가 딱 맞물리고,
 // 바깥 가장자리는 둘레 지도처럼 점점 투명해진다(context.webp 의 FADE_M = 3000m 와 같다).
 const ctxDim = (() => {
@@ -1241,13 +1377,14 @@ function setDim(id) {  // id: 밝게 둘 동(null 이면 걷는다)
   if (dimKey === id) return;
   dimKey = id;
   const z = id && D.zones.find(q => q.id === id), ring = z && (z.poly || (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])(z.rect));
-  if (!ring) { dimMesh.visible = ctxDim.visible = false; dimKey = null; return; }
+  if (!ring) { dimMesh.visible = ctxDim.visible = false; if (bridgeVeil) bridgeVeil.visible = false; dimKey = null; return; }
   const c = dimCv.getContext("2d"), n = dimCv.width, k = n / L, X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
   c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, n, n); c.fillStyle = `rgba(18,22,30,${DIM})`; c.fillRect(0, 0, n, n);
   c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000"; c.beginPath();
   [ring, ...(z.holes || [])].forEach(r => { r.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); });
   c.fill("evenodd");
   dimTex.needsUpdate = true; dimMesh.visible = true; ctxDim.visible = ctxPlane.visible;
+  if (bridgeVeil) bridgeVeil.visible = true;
   if (!inZoneCache[id]) inZoneCache[id] = Uint8Array.from(bl, ([x, y]) => inRing(x, y, ring) && !(z.holes || []).some(h => inRing(x, y, h)) ? 1 : 0);
 }
 
