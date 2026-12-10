@@ -238,3 +238,6 @@ data/raw/aws_cache/
 data/raw/parcels/
 # 3D 지도 둘레 평면 지도 원자료(브이월드, 수십 MB)는 각자 컴퓨터에만 둔다 (scripts/export_context.py 가 다시 받는다)
 data/raw/context/
+
+# 개인 편집기 설정
+.vscode/
