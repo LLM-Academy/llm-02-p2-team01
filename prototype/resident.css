@@ -325,19 +325,8 @@ body[data-view="report"] .body { grid-template-columns: minmax(340px, 1fr) minma
 .lvchips { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--sub); background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 10px; }
 .lvchips span { display: inline-flex; align-items: center; gap: 3px; }
 .lvchips i { width: 8px; height: 8px; border-radius: 50%; display: block; }
-#rpMap { flex: 1; min-height: 0; display: flex; }
-.rmap { width: 100%; height: 100%; }
-.rmap path { stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; cursor: pointer; transition: opacity .15s; }
-.rmap path:hover { opacity: .8; }
-.rmap path:focus-visible { outline: none; stroke: var(--accent); stroke-width: 3.5; }
-.rmap path.sel { stroke: var(--ink); stroke-width: 2.6; }
-.rmap path.home { stroke: var(--accent); stroke-width: 2.6; stroke-dasharray: 4 3; }
-.rmap text { font-weight: 700; fill: var(--sub); paint-order: stroke; stroke: #fff; pointer-events: none; font-family: inherit; }
-.rmap text.on { fill: var(--ink); font-weight: 800; }
-.rmap .fac { fill: var(--sub); stroke: #fff; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
-.rmap .rpin circle { fill: var(--ink); stroke: #fff; stroke-width: 2.5; vector-effect: non-scaling-stroke; }
-.rmap .rpin rect { fill: var(--ink); }
-.rmap .rpin text { fill: #fff; stroke: none; font-weight: 800; }
+#rpMap { flex: 1; min-height: 0; position: relative; border-radius: 8px; overflow: hidden; background: #e6edf1; }
+#rpMap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .rpform { overflow: auto; padding: clamp(14px, 2.2vh, 24px) clamp(18px, 2vw, 28px); }
 #rp .rp-head { align-items: center; padding-bottom: 10px; }
 .rp-x { width: 34px; height: 34px; border: 1px solid var(--rule); border-radius: 50%; background: var(--white); font-size: 20px; line-height: 1; color: var(--sub); }

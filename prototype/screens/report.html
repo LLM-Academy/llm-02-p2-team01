@@ -24,12 +24,12 @@
   <a class="officer" href="/screens/admin-login.html">구청 담당자 로그인</a>
 </header>
 
-<!-- 왼쪽: 평면 지도(눌러서 제보 위치 고르기) / 오른쪽: 제보 입력 -->
+<!-- 왼쪽: 3D 지도(눌러서 제보 위치 찍기) / 오른쪽: 제보 입력 -->
 <main class="body">
   <section class="card rpmap" aria-label="제보 위치 지도">
    <div class="mh"><h2>대구 서구 · 북구 하단</h2><span class="lvchips" id="rpLegend"></span></div>
-   <p class="muted" style="font-size:13px">지도를 눌러 제보 위치를 바꿀 수 있어요. 색은 지금 냄새 <span class="src">예측</span>이에요.</p>
-   <div id="rpMap"></div>
+   <p class="muted" style="font-size:13px">지도를 눌러 냄새가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.</p>
+   <div id="rpMap"><iframe id="map" src="/index.html?embed&amp;pick" title="제보 위치를 찍는 서구 3D 지도"></iframe></div>
   </section>
   <section class="card rpform" aria-label="냄새 제보">
    <div class="pane" id="rp"></div>

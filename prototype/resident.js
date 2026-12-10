@@ -394,7 +394,7 @@ function renderDetail() {
 /* ---------- 냄새 제보 ---------- */
 function openReport() {
   R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
-  S.mode = "rp"; send({ type: "reportPin", x: R.x, y: R.y }); render();
+  S.mode = "rp"; render(); pin3d();
 }
 // 닫기: 온 화면으로 돌아간다(바로 열었으면 3D 지도). 제보를 마친 뒤 "예보로 돌아가기"는 제보한 동의 3D 지도로 간다
 function closeReport() {
@@ -421,6 +421,7 @@ function renderReport() {
   const ok = R.zone && !R.out && R.kind && R.power && !R.picking && !dup;
   const whereText = R.err ? `<span class="warn">${R.err}</span>`
     : R.where === "home" ? `<b>${HOME.addr} 근처</b>`
+    : R.addr ? `<b>${esc(R.addr)}${R.addr.endsWith("…") ? "" : " 근처"}</b> <span class="muted">(${zoneName(R.zone)})</span>`
     : R.where === "gps" ? `<b>지금 있는 곳</b> <span class="muted">(${zoneName(R.zone)})</span>`
     : `<b>${zoneName(R.zone)}</b> <span class="muted">· 지도에서 고른 곳</span>`;
   const n = people(R.zone || ""), mine = S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3), after = n + (mine ? 0 : 1);
@@ -465,54 +466,95 @@ function renderReport() {
   el.querySelector("[data-r=close]").onclick = closeReport;
   el.querySelector("[data-r=submit]").onclick = () => ok && submitReport();
 }
-/* 제보 화면 왼쪽 평면 지도: 서구·북구 하단 동 경계에 지금 단계 색. 누르면 그 자리를 제보 위치로 */
+/* ---------- 제보 위치: 왼쪽 3D 지도(index.html?embed&pick)에서 찍는다 ----------
+   지도를 누르면 3D 지도가 {type:"sumgil-picked", x, y}(지도 m)를 보내고, 이 화면이 동을 정한다.
+   "우리 집"·"현재 위치"를 고르면 {type:"sumgil-pin"}으로 3D 지도의 핀을 옮긴다.
+   찍은 곳의 주소는 카카오 주소 찾기로 화면에만 보여 주고, 저장·전송은 동까지만 한다. */
+const G = D.meta.geo;
+const toLocal = (lat, lon) => { const dl = lon - G.lon0, dp = lat - G.lat0; return [G.ax * dl + G.bx * dp, G.ay * dl + G.by * dp]; };
+const toLatLon = (x, y) => { const det = G.ax * G.by - G.bx * G.ay; return [G.lat0 + (G.ax * y - G.ay * x) / det, G.lon0 + (G.by * x - G.bx * y) / det]; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function renderRpMap() {
-  const box = $("rpMap"); if (!box) return;
-  $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계";
-  const zs = D.zones.filter(z => z.poly), pts = zs.flatMap(z => z.poly), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 120, W = x1 - x0;
-  const sx = x => x - x0 + pad, sy = y => y1 - y + pad;  // 북쪽이 위
-  const ring = r => "M" + r.map(([x, y]) => `${sx(x)},${sy(y)}`).join("L") + "Z";
-  const sel = R && R.zone && !R.out ? R.zone : null, home = S.logged ? HOME.zone : null, fs = W / 52;
-  const order = [...zs].sort((a, b) => (a.id === sel) - (b.id === sel) || (a.id === home) - (b.id === home));
-  const facs = (D.facilities || []).map(f => `<circle cx="${sx(f.x)}" cy="${sy(f.y)}" r="${fs * .35}" class="fac"><title>${FAC_SHORT[f.group] || gLabel(f.group)}</title></circle>`).join("");
-  // 고른 동은 동 이름 대신 핀 옆 표시에 "○○동 · 제보 위치"로 쓴다(글자가 겹치지 않게)
-  const pinText = sel ? `${zoneName(sel)} · 제보 위치` : "", pw = fs * (pinText.length * .85 + 1.2);
-  const pin = sel ? `<g class="rpin"><circle cx="${sx(R.x)}" cy="${sy(R.y)}" r="${fs * .55}"/>
-      <rect x="${sx(R.x) - pw / 2}" y="${sy(R.y) + fs * .9}" width="${pw}" height="${fs * 1.6}" rx="${fs * .8}"/>
-      <text x="${sx(R.x)}" y="${sy(R.y) + fs * 2.05}" text-anchor="middle" style="font-size:${fs * .95}px">${pinText}</text></g>` : "";
-  box.innerHTML = `<svg class="rmap" viewBox="0 0 ${W + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="제보 위치를 고르는 지도">
-    ${order.map(z => { const l = lvl(z.id, S.idx);
-      return `<path data-mz="${z.id}" tabindex="0" role="button" aria-label="${z.name} ${l}단계, 제보 위치로 고르기" class="${z.id === sel ? "sel" : z.id === home ? "home" : ""}" fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}" style="fill:${F[l]}"><title>${z.name} ${l}단계 ${WORD[l]}</title></path>`; }).join("")}
-    ${zs.filter(z => z.id !== sel).map(z => { const [lx, ly] = z.labelAt || z.poly[0]; return `<text x="${sx(lx)}" y="${sy(ly)}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${fs / 4}px">${z.name}</text>`; }).join("")}
-    ${facs}${pin}</svg>`;
-  const svg = box.querySelector("svg");
-  const pick = (zid, x, y) => {
-    if (!R || S.mode !== "rp") return S.logged ? null : modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
-    Object.assign(R, { where: "map", zone: zid, x, y, out: false, err: "" }); S.zone = zid; render();
-  };
-  svg.querySelectorAll("[data-mz]").forEach(p => {
-    p.onclick = e => {
-      const pt = svg.createSVGPoint(); pt.x = e.clientX; pt.y = e.clientY;
-      const q = pt.matrixTransform(svg.getScreenCTM().inverse()), x = q.x - pad + x0, y = y1 + pad - q.y;
-      pick(zoneAt(x, y) || p.dataset.mz, x, y);
-    };
-    p.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); const z = D.zones.find(o => o.id === p.dataset.mz), [x, y] = z.labelAt || z.poly[0]; pick(z.id, x, y); } };
+  if ($("rpLegend")) $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계";
+}
+// 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
+function pin3d() {
+  if (!map || S.view !== "report" || !R || !R.zone || R.out) return;
+  map.contentWindow.postMessage({ type: "sumgil-pin", x: R.x, y: R.y, how: R.where === "map" ? "pick" : R.where }, location.origin);
+}
+addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || S.view !== "report") return;
+  if (e.data.type === "sumgil-ready") pin3d();
+  if (e.data.type === "sumgil-picked") pickLocal(e.data.x, e.data.y);
+});
+// 지도에 찍은 곳: 예보하는 동 안인지 보고, 동과 주소를 채운다
+function pickLocal(x, y) {
+  if (!R || S.mode !== "rp") return S.logged ? null : modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
+  const z = zoneAt(x, y);
+  K.seq++;
+  if (!z) { Object.assign(R, { where: "map", err: "그곳은 예보하는 동(서구·북구 하단) 밖이에요. 동 안을 찍어 주세요.", out: true, addr: "" }); return renderReport(); }
+  Object.assign(R, { where: "map", zone: z, x, y, out: false, err: "", addr: "" }); S.zone = z;
+  render(); lookupAddr(x, y);
+}
+/* 카카오 주소 찾기: JavaScript 키가 있을 때만 쓴다. 없으면 동 이름만 보여 준다.
+   키는 /api/config 의 kakaoJsKey 로 받는다(백엔드에 아직 없음). 내 컴퓨터에서 먼저 시험할 때는
+   개발자 도구 콘솔에서 localStorage.setItem("sumgil-kakao-key", "JavaScript 키") 후 새로고침. */
+const K = { geocoder: null, seq: 0 };
+async function loadKakao() {
+  if (S.view !== "report") return;
+  loadAddrPts();  // 공개 주소 자료를 미리 받아 둔다(약 2MB)
+  let key = localStorage.getItem("sumgil-kakao-key");
+  try { key = (await (await fetch("/api/config")).json()).kakaoJsKey || key; } catch { /* 서버가 없으면 시험용 키만 본다 */ }
+  if (!key) return;
+  try {
+    await new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`;
+      s.onload = () => kakao.maps.load(ok); s.onerror = fail; document.head.appendChild(s);
+    });
+    K.geocoder = new kakao.maps.services.Geocoder();
+  } catch { /* 키가 틀렸거나 이 주소가 카카오에 등록되지 않았으면 동 이름만 */ }
+}
+/* 찍은 곳의 주소: 카카오 키가 있으면 카카오 주소 찾기, 없거나 실패하면 공개 주소 자료(data/address.json,
+   국토교통부 건축물대장·브이월드 연속지적도)에서 가장 가까운 도로명 주소(없으면 지번)를 이 기기 안에서 찾는다.
+   주소는 화면에만 보여 주고 저장·전송하지 않는다. */
+const AP = { road: null, jibun: null, loading: null }, NEAR_M = 120;  // 120m 안에 주소가 없으면 동 이름만
+const guOf = id => id.startsWith("27230") ? "북구" : "서구";
+function loadAddrPts() {
+  AP.loading = AP.loading || fetch("/data/address.json").then(r => r.json()).then(j => {
+    AP.road = []; AP.jibun = [];
+    Object.entries(j.road).forEach(([rd, list]) => list.forEach(([m, s, x, y, d]) => AP.road.push([x, y, `대구 ${guOf(d)} ${rd} ${m}${s ? "-" + s : ""}`])));
+    Object.entries(j.jibun).forEach(([d, list]) => list.forEach(([m, s, san, x, y]) => AP.jibun.push([x, y, `대구 ${guOf(d)} ${j.dongs[d]} ${san ? "산 " : ""}${m}${s ? "-" + s : ""}`])));
+  }).catch(() => { /* 자료가 없으면 동 이름만 */ });
+  return AP.loading;
+}
+function nearAddr(x, y) {
+  const near = pts => { let best = null, bd = NEAR_M * NEAR_M; for (const p of pts || []) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = p[2]; } } return best; };
+  return near(AP.road) || near(AP.jibun) || "";
+}
+async function lookupAddr(x, y) {
+  const my = ++K.seq; R.addr = "주소를 확인하고 있어요…"; renderReport();
+  let a = "";
+  if (K.geocoder) a = await new Promise(ok => {
+    const [la, lo] = toLatLon(x, y);
+    K.geocoder.coord2Address(lo, la, (res, st) => { const r = st === kakao.maps.services.Status.OK && res[0]; ok(r ? (r.road_address || r.address).address_name : ""); });
   });
+  if (!a) { await loadAddrPts(); a = nearAddr(x, y); }
+  if (my !== K.seq || !R) return;  // 그사이 다른 곳을 찍었으면 버린다
+  R.addr = a; renderReport();
 }
 function setWhere(w) {
-  R.where = w; R.err = ""; R.out = false; R.picking = false;
-  if (w === "home") { Object.assign(R, { x: HOME.x, y: HOME.y, zone: HOME.zone }); send({ type: "reportPin", x: R.x, y: R.y }); }
+  R.where = w; R.err = ""; R.out = false; R.picking = false; R.addr = ""; K.seq++;
+  if (w === "home") { Object.assign(R, { x: HOME.x, y: HOME.y, zone: HOME.zone }); pin3d(); }
   else {
     R.zone = null;
     if (!window.isSecureContext || !navigator.geolocation) { R.err = "이 주소에서는 위치 기능을 쓸 수 없어요. 지도에서 골라 주세요."; R.out = true; }
     else {
       R.err = "위치를 확인하고 있어요…";
       navigator.geolocation.getCurrentPosition(p => {
-        const g = D.meta.geo, dl = p.coords.longitude - g.lon0, dp = p.coords.latitude - g.lat0;
-        const x = g.ax * dl + g.bx * dp, y = g.ay * dl + g.by * dp, z = zoneAt(x, y);
+        const [x, y] = toLocal(p.coords.latitude, p.coords.longitude), z = zoneAt(x, y);
         Object.assign(R, { x, y, zone: z, out: !z, err: z ? "" : "지금 있는 곳은 숨길 예보 범위 밖이에요. 지도에서 골라 주세요." });
-        if (z) send({ type: "reportPin", x, y });
+        if (z) { pin3d(); lookupAddr(x, y); }
         renderReport();
       }, () => { Object.assign(R, { err: "위치 권한이 없어요. 지도에서 골라 주세요.", out: true }); renderReport(); }, { timeout: 10000 });
     }
@@ -535,7 +577,7 @@ function renderDone() {
     <div class="sec">
       <p class="done-h">제보했어요</p>
       <p class="muted">${r.time} · ${zoneName(r.zone)} · ${r.kind} · ${r.power} · ${PLACES.find(p => p[0] === r.place)[1]}</p>
-      ${r.memo ? `<p class="muted" style="margin-top:4px">메모: ${r.memo.replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c])}</p>` : ""}
+      ${r.memo ? `<p class="muted" style="margin-top:4px">메모: ${esc(r.memo)}</p>` : ""}
     </div>
     <div class="sec">
       <p class="q">${zoneName(r.zone)} 최근 30분 제보</p>
@@ -623,6 +665,6 @@ async function logout() {
 const QS = new URLSearchParams(location.search);
 const START_ZONE = D.zones.some(z => z.id === QS.get("dong")) ? QS.get("dong") : null;
 if (START_ZONE) S.zone = START_ZONE;
-render(); loadLive();
+render(); loadLive(); loadKakao();
 if (sessionStorage.getItem(MOCK_KEY) === "1") setLogged(true, START_ZONE);
 loadAccount();
