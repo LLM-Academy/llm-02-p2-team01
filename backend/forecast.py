@@ -22,7 +22,10 @@ from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
 MODEL_PATH = Path(__file__).with_name("forecast_model.json")
-FEATURES = ["diff_lv", "park_km", "ws", "dir_sin", "dir_cos", "hour_sin", "hour_cos", "month_sin", "month_cos"]
+FEATURES = ["diff_lv", "park_km", "ws", "dir_sin", "dir_cos", "hour_sin", "hour_cos", "month_sin", "month_cos",
+            "ta", "hm", "rain", "sky", "sensor_now", "lead_h"]  # 기온·습도·비·하늘(기상청), 그 동 센서의 최근 냄새 의심(0/1)과 그때부터 몇 시간 뒤인지
+NAN = float("nan")
+SENSOR_REF = Path(__file__).with_name("sensor_ref.json")  # 센서 → 동, 센서·물질별 냄새 의심 기준(scripts/export_sensor_ref.py)
 REFRESH = timedelta(hours=1)
 HOURS = 20
 DIR_NAME = {0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서"}
@@ -42,9 +45,17 @@ def snap(rows: list[dict]) -> list[dict]:
     return rows
 
 
-def features(diff_lv: float, park_km: float, ws: float, d: int, tm: datetime) -> list[float]:
+def features(diff_lv: float, park_km: float, ws: float, d: int, tm: datetime, ta: float = NAN, hm: float = NAN, rain: float = NAN,
+             sky: float = NAN, sensor_now: float = NAN, lead_h: float = NAN) -> list[float]:
+    """없는 값은 NaN 으로 둔다(학습 모델이 빈 값을 따로 배웠다). 앞 9개만 쓰는 예전 모델에도 그대로 넣을 수 있다."""
     a, h, m = math.radians(d), 2 * math.pi * tm.hour / 24, 2 * math.pi * (tm.month - 1) / 12
-    return [diff_lv, park_km, ws, math.sin(a), math.cos(a), math.sin(h), math.cos(h), math.sin(m), math.cos(m)]
+    return [diff_lv, park_km, ws, math.sin(a), math.cos(a), math.sin(h), math.cos(h), math.sin(m), math.cos(m),
+            ta, hm, rain, sky, sensor_now, lead_h]
+
+
+def sky_of_cloud(tenths: float) -> float:
+    """ASOS 전운량(0~10) → 단기예보 하늘 상태(1 맑음, 3 구름 많음, 4 흐림). 학습과 예보가 같은 눈금을 쓰게 한다."""
+    return NAN if tenths != tenths else 1.0 if tenths <= 5 else 3.0 if tenths <= 8 else 4.0
 
 
 @lru_cache(maxsize=1)
@@ -56,8 +67,15 @@ def load_model() -> dict | None:
 
 
 def _leaf(node: dict, x: list[float]) -> float:
-    while "leaf_value" not in node:  # LightGBM 숫자 나누기: 값 <= 기준이면 왼쪽
-        node = node["left_child"] if x[node["split_feature"]] <= node["threshold"] else node["right_child"]
+    while "leaf_value" not in node:  # LightGBM 숫자 나누기: 값 <= 기준이면 왼쪽. 빈 값(NaN)은 학습 때 정한 쪽(default_left)
+        v, miss = x[node["split_feature"]], node.get("missing_type")
+        if v != v and miss != "NaN":
+            v = 0.0  # LightGBM 은 빈 값을 따로 배우지 않은 나누기에서 NaN 을 0 으로 본다
+        if (v != v and miss == "NaN") or (v == 0.0 and miss == "Zero"):
+            left = node["default_left"]
+        else:
+            left = v <= node["threshold"]
+        node = node["left_child"] if left else node["right_child"]
     return node["leaf_value"]
 
 
@@ -71,14 +89,18 @@ def level_of(model: dict | None, diff_lv: int, x: list[float]) -> int:
     return bisect.bisect(model["edges"], predict_prob(model, x)) + 1
 
 
-def predict(rows: list[dict], model: dict) -> list[dict]:
-    """rows: 시각별 바람(snap 을 거친 것). 동네마다 시각별 단계."""
-    out = []
+def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[dict]:
+    """rows: 시각별 바람·날씨(snap 을 거친 것). sensors: {동: (냄새 의심 0/1, 측정 시각)}. 동네마다 시각별 단계."""
+    out, sensors = [], sensors or {}
     for r in rows:
         zl = model["zone_levels"][frame_key(r["dir"], r["speed"], r["period"])]
+        rain = NAN if r.get("pty") is None else float(r["pty"] > 0)
         for z in model["zones"]:
             d = zl.get(z["id"], 0)
-            out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model, d, features(d, z["park_km"], r["ws"], r["dir"], r["tm"])),
+            s = sensors.get(z["id"])
+            x = features(d, z["park_km"], r["ws"], r["dir"], r["tm"], r.get("ta", NAN), r.get("hm", NAN), rain, r.get("sky", NAN),
+                         float(s[0]) if s else NAN, max(0.0, (r["tm"] - s[1]).total_seconds() / 3600) if s else NAN)
+            out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model, d, x),
                         "wind_dir": r["wd"], "wind_speed": r["ws"], "dir": r["dir"], "source": model.get("zone_sources", {}).get(
                             frame_key(r["dir"], r["speed"], r["period"]), {}).get(z["id"])})
     return out
@@ -88,9 +110,40 @@ def weather_rows(now: datetime) -> list[dict]:
     """지금 실측 1칸 + 앞으로 예보. 기상청을 10분에 한 번만 부르는 live_server 캐시를 같이 쓴다."""
     obs = wind.cached("현재 바람", wind.fetch_now, now)
     fcst = wind.cached("예보", wind.fetch_fcst, now)
-    rows = [{**obs, "tm": obs["tm"].replace(minute=0)}] if obs else []
-    rows += [r for r in (fcst["rows"] if fcst else []) if r["tm"] > now]
+    ahead = [r for r in (fcst["rows"] if fcst else []) if r["tm"] > now]
+    # 지금 칸은 실측 바람에 가장 가까운 예보 시각의 날씨(기온·습도·하늘·강수)를 붙인다
+    weather = {k: ahead[0][k] for k in ("ta", "hm", "sky", "pty") if ahead and k in ahead[0]}
+    rows = [{**weather, **obs, "tm": obs["tm"].replace(minute=0)}] if obs else []
+    rows += ahead
     return snap([dict(r) for r in rows[:HOURS]])
+
+
+def fetch_sensors(now: datetime) -> dict:
+    """서구청 악취 센서의 가장 최근 값(3시간 안)으로 동마다 (냄새 의심 0/1, 측정 시각). 센서가 있는 동만 담는다.
+    서구청 서버에 부담을 주지 않게 cached 로 10분에 한 번만 부른다. 출처: 대구광역시 서구청 대기정보시스템"""
+    import time
+
+    from scripts.fetch_odor_sensor import BASE, rows_of, session
+    ref = json.loads(SENSOR_REF.read_text(encoding="utf-8"))["nodes"]
+    s, token = session()
+    ids = [n["id"] for n in s.post(f"{BASE}/nodes", data={"_csrf": token}, timeout=10).json() if n["id"].split(",")[-1] in ref]
+    latest = {}  # 동 → (시각, 냄새 의심)
+    for nid in ids:
+        r = s.post(f"{BASE}/chartData", timeout=10, data={"node": nid, "_csrf": token, "year": now.year, "month": now.month, "day": now.day})
+        r.raise_for_status()
+        for tm, node, item, _, v in rows_of(r.json(), nid):
+            cut = ref[node]["cuts"].get(item)
+            if cut is None or v is None or v < 0:
+                continue
+            t = datetime.strptime(tm, "%Y%m%d%H%M").replace(tzinfo=wind.KST)
+            zid = ref[node]["zone_id"]
+            old = latest.get(zid)
+            if not old or t > old[0]:
+                latest[zid] = (t, v > cut)
+            elif t == old[0]:
+                latest[zid] = (t, old[1] or v > cut)
+        time.sleep(0.2)
+    return {z: (int(flag), t) for z, (t, flag) in latest.items() if now - t <= timedelta(hours=3)}
 
 
 def fallback(z: dict) -> dict:
@@ -153,7 +206,8 @@ def refresh(now: datetime) -> None:
     if not model or not rows:
         return
     db = get_db()
-    preds = predict(rows, model)
+    sensors = wind.cached("악취 센서", fetch_sensors, now) if "sensor_now" in model.get("features", []) else None
+    preds = predict(rows, model, sensors)
     db.table("forecasts").insert([{"zone_id": p["zone_id"], "target_at": p["target_at"].isoformat(), "issued_at": now.isoformat(),
                                    "base_risk": p["base_risk"], "risk": p["base_risk"], "wind_dir": p["wind_dir"],
                                    "wind_speed": p["wind_speed"]} for p in preds]).execute()
