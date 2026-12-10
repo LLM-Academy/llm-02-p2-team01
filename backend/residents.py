@@ -69,10 +69,12 @@ class Home(BaseModel):
 
 
 def home_out(row: dict | None, zones: list[dict]) -> dict | None:
-    if not row or not row.get("home_zone_id"):
+    """서비스 지역(서구·북구 하단) 밖의 집이면 zone_id 등이 None 이고 in_service 가 False 다."""
+    if not row or row.get("home_lat") is None:
         return None
-    z = next(z for z in zones if z["id"] == row["home_zone_id"])
-    return {"zone_id": z["id"], "zone_name": z["name"], "gu": z["gu"], "lat": row["home_lat"], "lon": row["home_lon"]}
+    z = next((z for z in zones if z["id"] == row.get("home_zone_id")), {})
+    return {"zone_id": z.get("id"), "zone_name": z.get("name"), "gu": z.get("gu"), "in_service": bool(z),
+            "lat": row["home_lat"], "lon": row["home_lon"]}
 
 
 def all_zones() -> list[dict]:
@@ -92,16 +94,16 @@ def me(authorization: str | None = Header(None)):
     return {"home": home_out(rows[0] if rows else None, all_zones())}
 
 
-def home_row(body: Home, zones: list[dict]) -> dict:
+def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
     """주소를 동, 약 100m 좌표, 같은 집 확인값으로 바꾼다. 주소 글자는 돌려주지 않는다."""
     res = geocode(body.address)
     if not res:
         raise HTTPException(422, "주소를 찾지 못했어요. 도로명이나 지번 주소로 다시 써 주세요.")
-    z = zone_of(res["refined"]["structure"], zones)
-    if not z:
+    z = zone_of(res["refined"]["structure"], zones) or {}
+    if not z and not outside_ok:
         raise HTTPException(422, "숨길은 지금 대구 서구와 북구 하단만 지원해요.")
     point = res["result"]["point"]
-    return {"home_zone_id": z["id"], "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
+    return {"home_zone_id": z.get("id"), "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
             "household_key": household_key(res["refined"]["text"], body.detail)}
 
 
@@ -109,7 +111,7 @@ def home_row(body: Home, zones: list[dict]) -> dict:
 def set_home(body: Home, authorization: str | None = Header(None)):
     uid = current_user_id(authorization)
     zones = all_zones()
-    row = {"id": uid, **home_row(body, zones)}
+    row = {"id": uid, **home_row(body, zones, outside_ok=True)}  # 서비스 지역 밖이어도 저장한다. 그때는 동을 비운다
     get_db().table("profiles").upsert(row).execute()  # role은 넣지 않는다: 주민이 스스로 구청 담당자가 될 수 없게
     return {"home": home_out(row, zones)}
 

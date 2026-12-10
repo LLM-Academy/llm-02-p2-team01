@@ -173,7 +173,7 @@
   <div class="brand"><b>숨길</b><span>서구청 환경관제</span></div>
   <div class="right">
     <span class="tag">보기 전용</span><span class="tag pred">예측</span>
-    <a href="home.html">주민 화면</a>
+    <a href="/screens/home.html">주민 화면</a>
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
@@ -198,7 +198,7 @@
     <aside class="side">
       <section class="card">
         <div class="cardhead"><h2>작은 3D 지도</h2><span class="r"><span class="tag" id="mapWhen"></span></span></div>
-        <iframe id="map" src="./?embed=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
+        <iframe id="map" src="/?embed=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
       </section>
       <section class="card zonecard" id="zoneCard"></section>
     </aside>
@@ -222,7 +222,7 @@
   // shortcut: 내 컴퓨터에서는 시험용 로그인(admin-login.html)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
   if (["localhost", "127.0.0.1"].includes(location.hostname) && sessionStorage.getItem("sumgil-officer-dev")) {
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("admin-login.html"); };
+    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/admin-login.html"); };
     return;
   }
   try {
@@ -230,14 +230,14 @@
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
     const { data } = await sb.auth.getSession();
     const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
-    if (!ok) return location.replace("admin-login.html");
+    if (!ok) return location.replace("/screens/admin-login.html");
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("admin-login.html"); };
-  } catch { location.replace("admin-login.html"); }
+    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/admin-login.html"); };
+  } catch { location.replace("/screens/admin-login.html"); }
 })();
 </script>
-<script src="data.js"></script>
-<script src="virtual_reports.js"></script>
+<script src="/data/data.js"></script>
+<script src="/data/virtual_reports.js"></script>
 <script>
 const D = window.SUMGIL_DATA, VR = window.SUMGIL_VIRTUAL_REPORTS;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민 화면과 같은 말
@@ -683,7 +683,7 @@ $("map").addEventListener("load", () => setTimeout(syncMap, 500));
 
 async function loadLive() {
   try {
-    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     const d = await r.json();
     if (!d.timeline.length) throw new Error("바람 자료 없음");
     if (!live) S.hSel = null;  // 지난 기록에서 실시간으로 바뀌면 시간별 표의 지도 시각을 정점으로 다시 맞춘다

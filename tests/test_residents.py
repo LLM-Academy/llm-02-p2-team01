@@ -44,7 +44,8 @@ class ResidentsTest(unittest.TestCase):
         with patch.object(residents, "get_db", return_value=db), patch.object(residents, "current_user_id", return_value="u1"), \
                 patch.object(residents, "geocode", return_value=found):
             r = TestClient(server.app).put("/api/me/home", json={"address": "대구 서구 국채보상로 257", "detail": "101동"})
-        self.assertEqual(r.json()["home"], {"zone_id": "27170103", "zone_name": "평리동", "gu": "서구", "lat": 35.872, "lon": 128.559})
+        self.assertEqual(r.json()["home"], {"zone_id": "27170103", "zone_name": "평리동", "gu": "서구", "in_service": True,
+                                            "lat": 35.872, "lon": 128.559})
         saved = db.table.return_value.upsert.call_args.args[0]
         self.assertEqual(set(saved), {"id", "home_zone_id", "home_lat", "home_lon", "household_key"})  # 주소와 role은 저장하지 않음
         self.assertNotIn("국채보상로", str(saved))
@@ -86,6 +87,17 @@ class ResidentsTest(unittest.TestCase):
                                                                   "agree_terms": True, "agree_address": True})
         self.assertEqual(r.status_code, 409)
         db.table.return_value.upsert.assert_not_called()
+
+    @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
+    def test_set_home_outside_service_area(self):
+        db = MagicMock()
+        db.table.return_value.select.return_value.execute.return_value.data = ZONES
+        found = {"refined": {"text": "서울특별시 중구 세종대로 110", "structure": {"level2": "중구", "level3": "태평로1가", "level4LC": ""}},
+                 "result": {"point": {"x": "126.9779692", "y": "37.5662952"}}}
+        with patch.object(residents, "get_db", return_value=db), patch.object(residents, "current_user_id", return_value="u1"),                 patch.object(residents, "geocode", return_value=found):
+            r = TestClient(server.app).put("/api/me/home", json={"address": "서울 중구 세종대로 110"})
+        self.assertEqual(r.json()["home"], {"zone_id": None, "zone_name": None, "gu": None, "in_service": False, "lat": 37.566, "lon": 126.978})
+        self.assertIsNone(db.table.return_value.upsert.call_args.args[0]["home_zone_id"])
 
 
 if __name__ == "__main__":

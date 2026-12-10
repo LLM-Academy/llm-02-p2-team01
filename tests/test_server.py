@@ -16,7 +16,7 @@ class ServerTest(unittest.TestCase):
     def test_screen_and_wind(self):
         client = TestClient(server.app)
         self.assertIn("숨길", client.get("/").text)
-        self.assertEqual(client.get("/data.js").status_code, 200)
+        self.assertEqual(client.get("/data/data.js").status_code, 200)
         self.assertEqual(client.get("/.env").status_code, 404)
         with patch.object(server.wind, "cached", return_value=None):  # 기상청을 부르지 않는다
             r = client.get("/wind.json")

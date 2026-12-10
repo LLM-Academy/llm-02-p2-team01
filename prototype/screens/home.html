@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숨길 · 우리 동네 냄새 예보 (주민 첫 화면 시안)</title>
-<link rel="icon" href="brand.png">
+<link rel="icon" href="/brand/character.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
   :root {
@@ -386,7 +386,7 @@
   </nav>
   <span class="sp"></span>
   <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
-  <a class="officer" href="admin-login.html">구청 담당자 로그인</a>
+  <a class="officer" href="/screens/admin-login.html">구청 담당자 로그인</a>
 </header>
 
 <main class="body">
@@ -413,7 +413,7 @@
 
   <aside class="right">
    <section class="mapwrap" aria-label="서구 3D 냄새 지도">
-    <iframe id="map" src="index.html?embed" title="서구 3D 냄새 예보 지도"></iframe>
+    <iframe id="map" src="/index.html?embed" title="서구 3D 냄새 예보 지도"></iframe>
     <div class="overlay note" id="note"></div>
     <div class="toast" id="toast" style="opacity:0" role="status"></div>
    </section>
@@ -430,8 +430,8 @@
 <div class="mock">시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="auth.js"></script>
-<script src="data.js"></script>
+<script src="/auth.js"></script>
+<script src="/data/data.js"></script>
 <script>
 const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
@@ -515,7 +515,7 @@ map.addEventListener("load", () => setTimeout(syncMap, 500));
 // 기상청 바람(wind.json)이 있으면 '지금 + 앞으로', 없으면 지난 밤 실측 바람으로 다시 본 기록
 async function loadLive() {
   try {
-    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     const d = await r.json();
     if (!d.timeline.length) throw new Error();
     const first = !S.live; S.live = true; S.timeline = d.timeline;
@@ -988,7 +988,7 @@ function bind() {
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
 function act(a, t) {
   if (a === "home") { goZone(HOME.zone); toast("우리 집으로 이동했어요"); }
-  else if (a === "login") location.href = "login.html";
+  else if (a === "login") location.href = "/screens/login.html";
   else if (a === "logout") logout();
   else if (a === "family") { S.family = true; toast("가족 상황에 맞춰 시간표를 바꿨어요"); render(); }
   else if (a === "familyEdit") { S.family = false; render(); }
@@ -1013,7 +1013,7 @@ function act(a, t) {
 }
 function modal(desc) { $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
 $("mNo").onclick = () => $("modal").classList.remove("on");
-$("mYes").onclick = () => { location.href = "login.html"; };
+$("mYes").onclick = () => { location.href = "/screens/login.html"; };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
 function setLogged(v) {
   S.logged = v; document.body.classList.toggle("logged", v); S.family = false; S.alert = false; S.mode = "fc"; R = null; S.idx = nowIdx();
@@ -1033,7 +1033,7 @@ async function loadAccount() {
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!r.ok) return;
     const { home } = await r.json();
-    if (!home) return location.replace("account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
+    if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     const g = D.meta.geo, dl = home.lon - g.lon0, dp = home.lat - g.lat0;  // 위경도 → 지도 좌표(m), index.html 의 toLocal 과 같은 식
     HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: `${home.gu} ${home.zone_name}` };
     document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
