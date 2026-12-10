@@ -37,9 +37,11 @@ def ask_json(task: str, data: dict, check) -> dict | None:
                 {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
     for _ in range(2):
         try:
+            model = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
             r = requests.post(URL, timeout=25, headers={"Authorization": f"Bearer {key}"}, json={
-                "model": os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b", "messages": messages,
-                "response_format": {"type": "json_object"}, "temperature": 0.3})
+                "model": model, "messages": messages, "response_format": {"type": "json_object"}, "temperature": 0.3,
+                # 생각 글자도 분당 토큰 한도에 들어가서 짧게 생각하게 한다(gpt-oss 모델만 받는 값)
+                **({"reasoning_effort": "low"} if "gpt-oss" in model else {})})
             r.raise_for_status()
             answer = json.loads(r.json()["choices"][0]["message"]["content"])
         except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
