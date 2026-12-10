@@ -94,6 +94,11 @@
     text-shadow: 0 0 2px #fff, 0 0 2px #fff, 0 0 3px #fff, 0 0 3px #fff; will-change: transform; }
   .nlabel.apt { color: #7b5f43; font-weight: 600; }
   .nlabel.school { color: #4d6b8a; font-weight: 600; } .nlabel.hospital { color: #a3505a; font-weight: 600; }
+  .nlabel.station { color: #2b3440; font-weight: 700; opacity: .95; } .nlabel.park { color: #4c7a43; font-weight: 600; }
+  .nlabel.water { color: #3b7aa3; font-weight: 600; } .nlabel.theme { color: #7a5a8c; font-weight: 600; }
+  /* 역 이름 앞 호선 표시: 위험 단계 색(초록·노랑·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
+  .nlabel[data-b]:not([data-b=""])::before { content: attr(data-b); display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 8px;
+    background: #2b3440; color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-shadow: none; vertical-align: 1px; }
 
   .panel { background: var(--panel); border-left: 1px solid var(--line); overflow-y: auto; padding: 20px 18px 28px; }
   h1 { font-size: 22px; margin: 0; letter-spacing: -.5px; }
@@ -261,6 +266,8 @@
       지도 배경 색은 보고 있는 시각의 시간대(해 뜨고 지는 때는 달마다 어림)와 기상청 단기예보의 하늘 상태에 따라 바뀌어요. 날씨가 연결되지 않으면 시간대만 반영해요.<br>
       3D 범위 밖 둘레의 평면 지도는 큰길·하천·녹지(브이월드)와 산 음영(Copernicus 지형)만 그린 배경이에요. 냄새 예측은 3D 범위 안에서만 해요.<br>
       지도를 가까이 당기면 길 이름(브이월드 표준노드링크)과 공동주택 단지 이름(건축물대장)이 보여요. 가게·공장 같은 사업장 이름은 싣지 않아요.<br>
+      <span id="placeSrc" hidden>지하철역·기찻길·공원·호수·유원지는 공개 데이터(OpenStreetMap, © OpenStreetMap contributors)예요. 3호선은 땅 위 고가라 선로를 세웠고(높이·굵기는 가정), 1·2호선은 지하라 역 이름만 보여요.<br>
+      3호선 위를 달리는 열차는 <b>가상</b>이에요. 운행 시간(05:30~자정 무렵)과 배차 간격(평시 7분, 출퇴근 5분)만 어림해 맞췄고, 실제 열차 위치가 아니에요. 잘 보이게 실제보다 빠르게 움직여요.<br></span>
       <span id="baseSrc"></span>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
@@ -466,6 +473,8 @@ const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
 // 색: 위험 단계 색(초록~빨강)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
+let PL = null;  // 지하철역·지상철·공원·호수(places.json, scripts/export_places.py). 늦게 도착하며 없어도 지도는 그대로 뜬다
+const RAIL_COL = "#7f8791", RAIL_DASH = "#f4f5f7";  // 땅 위 철길: 회색 줄에 흰 토막(철도 기호)
 const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
 // 도로 등급별 [색, 너비(m)] — 0 고속도로, 1 국도·큰길, 2 시내 길, 3 동네 길. ROAD_MAX 등급까지 그린다(지금은 전부).
 const HILL_M = 75;  // 이 높이(m, 해발) 이상이면 산으로 보고 녹지 색을 칠한다(어림)
@@ -527,6 +536,7 @@ function paintGround(V = FULL) {
     const x = (c + 0.5) * RES - L / 2, y = (r + 0.5) * RES - L / 2;
     if (isWater(x, y)) gx.fillRect(X(x - RES / 2), Y(y + RES / 2), RES * k + 1, RES * k + 1);
   }
+  if (PL) { gx.fillStyle = BASE_COL.water; PL.lakes.forEach(r => { path([r]); gx.fill(); }); }  // 못·저수지(강과 같은 물색)
   if (LY && show.road) {
     gx.lineCap = gx.lineJoin = "round";
     // 길은 가까이서나 멀리서나 같은 색 한 가지로 칠한다. 길 너비는 등급별로 정한 값이다(실제 폭 자료가 아니다).
@@ -541,6 +551,15 @@ function paintGround(V = FULL) {
       gx.stroke();
     };
     for (let cls = ROAD_MAX; cls >= 0; cls--) stroke(cls, ROAD_STYLE[cls][0], ROAD_STYLE[cls][1]);  // 작은 길부터 그려 큰길이 위에 오게
+  }
+  if (PL) {  // 땅 위로 다니는 기찻길(경부선 등). 3호선 고가는 3D로 따로 세운다
+    const line = (col, w, dash) => {
+      gx.strokeStyle = col; gx.lineWidth = w; gx.setLineDash(dash); gx.lineCap = "butt"; gx.lineJoin = "round"; gx.beginPath();
+      PL.rails.forEach(({ line: no, p }) => { if (no === 3) return; for (let i = 0; i < p.length; i += 2) i ? gx.lineTo(X(p[i]), Y(p[i + 1])) : gx.moveTo(X(p[i]), Y(p[i + 1])); });
+      gx.stroke();
+    };
+    line(RAIL_COL, Math.max(1.5, 6 * k), []); line(RAIL_DASH, Math.max(0.8, 3 * k), [Math.max(3, 16 * k), Math.max(3, 16 * k)]);
+    gx.setLineDash([]);
   }
   if (V === FULL) gtex.needsUpdate = true;
 }
@@ -634,6 +653,7 @@ const roadPts = [];  // [x, y, 방향 dx, dy, 이름, 등급]
   });
 });
 let aptPts = [];     // [x, y, 높이, 단지 이름, 동 수] — 건물 자료를 읽은 뒤 채운다
+let plcPts = [];     // [x, y, 높이, 이름, 순서(작을수록 먼저), 종류, 호선 표시] — 역·공원·호수·유원지(places.json)
 const namePool = []; let nameSet = [];
 function refreshNames(tx, tz, r) {
   nameSet = [];
@@ -641,12 +661,13 @@ function refreshNames(tx, tz, r) {
     const R = Math.max(350, r * 1.4), cx = tx, cy = -tz, near = (x, y) => Math.abs(x - cx) < R && Math.abs(y - cy) < R;
     const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6, dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + Math.hypot(q[0] - cx, q[1] - cy) / R }));
     const ap = aptPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2] + 8, text: q[3], apt: true, kind: q[5], rank: (q[4] >= 3 ? 0 : 0.35) + Math.hypot(q[0] - cx, q[1] - cy) / R }));  // 여러 동짜리 단지를 먼저
-    nameSet = rd.concat(ap).sort((a, b) => a.rank - b.rank).slice(0, NAME_MAX);
+    const pl = plcPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2], text: q[3], apt: true, kind: q[5], badge: q[6], rank: q[4] + Math.hypot(q[0] - cx, q[1] - cy) / R }));
+    nameSet = rd.concat(ap, pl).sort((a, b) => a.rank - b.rank).slice(0, NAME_MAX);
   }
   nameSet.forEach((n, i) => {
     const el = namePool[i] || (namePool[i] = stage.appendChild(Object.assign(document.createElement("div"), { className: "nlabel" })));
-    el.textContent = n.text; el.className = "nlabel" + (n.apt ? " " + (n.kind || "apt") : ""); n.el = el;
-    n.v = new THREE.Vector3(n.x, zAt(n.x, n.y) + n.h, -n.y); n.w = n.text.length * 11 + 6;
+    el.textContent = n.text; el.className = "nlabel" + (n.apt ? " " + (n.kind || "apt") : ""); el.dataset.b = n.badge || ""; n.el = el;
+    n.v = new THREE.Vector3(n.x, zAt(n.x, n.y) + n.h, -n.y); n.w = n.text.length * 11 + 6 + (n.badge ? n.badge.length * 7 + 14 : 0);
     if (!n.apt) n.v2 = new THREE.Vector3(n.x + n.dx * 30, n.v.y, -(n.y + n.dy * 30));
   });
   for (let i = nameSet.length; i < namePool.length; i++) namePool[i].style.display = "none";
@@ -790,6 +811,116 @@ function addPin(gid, text, x, y, h) {
   return el;
 }
 document.addEventListener("pointerdown", e => { if (!e.target.closest || !e.target.closest(".pin")) document.querySelectorAll(".pin.open").forEach(q => q.classList.remove("open")); });
+
+// 지상철(3호선 모노레일)과 역: places.json(공개 데이터 OpenStreetMap)을 받아 고가 선로를 3D로 세운다.
+// 선로 높이(RAIL_H)·굵기·기둥 간격은 보기 좋게 정한 값이고 실제 치수가 아니다. 화면에만 세우고 확산 계산에는 넣지 않는다.
+// 1·2호선은 지하라 선로를 그리지 않고 역 이름만 보여 준다. 색은 위험 단계 색과 헷갈리지 않게 무채색으로 둔다.
+const RAIL_H = 16, RAIL_STEP = 40, PILLAR_EVERY = 3;  // 선로 높이(m), 선로 토막 길이(m), 기둥은 토막 몇 개마다
+const LINE_BADGE = { 0: "기차", 1: "1", 2: "2", 3: "3" };
+// 3호선 열차(가상): 실제 열차 위치가 아니다. 운행 시간과 배차 간격만 맞춰 선로 위를 달리게 한 보여 주기용 움직임이다.
+//   운행 05:30 ~ 자정 무렵, 배차 평시 7분·출퇴근 5분(위키 문서 기준 어림, 대구교통공사 시간표로 확인 필요). 출퇴근 시간대(7~9시, 18~20시)는 가정.
+//   열차 사이 거리는 실제 평균 속도(REAL_V, 가정) × 배차 간격으로 잡고, 화면에서는 잘 보이게 SHOW_V 로 더 빨리 움직인다. 역에 서지 않는다.
+//   보고 있는 시각('지금'은 실제 시각, 그 밖에는 시간표 칸의 시각)이 운행 시간 밖이면 열차를 감춘다. '움직임 줄이기'를 켠 기기는 세워 둔다.
+const TRAIN = { first: 5.5, last: 24, peaks: [[7, 9], [18, 20]], headPeak: 300, headOff: 420, REAL_V: 8.3, SHOW_V: 33, cars: 3, carLen: 15, gap: 1.2, max: 6 };
+const trainPaths = [];  // 선로 한 줄(한 방향)마다 { pts: [Vector3], cum: [처음부터의 거리], total }
+let trainMesh = null;
+const viewHour = () => { const c = D.timeline[state.idx], k = new Date(Date.now() + 9 * 3600e3); return c.kind === "obs" ? k.getUTCHours() + k.getUTCMinutes() / 60 : c.hour; };
+const trainHeadway = hh => (hh < TRAIN.first || hh >= TRAIN.last ? 0 : TRAIN.peaks.some(([a, b]) => hh >= a && hh < b) ? TRAIN.headPeak : TRAIN.headOff);  // 0 = 운행 안 함
+function chainRails(list) {  // 끝점이 이어지는 선로 조각을 한 줄로 잇는다(한 방향 선로가 여러 조각으로 나뉘어 있다)
+  const out = list.map(p => p.slice());
+  for (let again = true; again;) {
+    again = false;
+    for (let i = 0; i < out.length && !again; i++) for (let j = 0; j < out.length && !again; j++) {
+      if (i === j) continue;
+      const a = out[i], b = out[j];
+      // 3D 범위 안에서 만나는 조각만 잇는다. 범위 밖(잘린 끝)에서 만나는 것은 반대 방향 선로라 잇지 않는다(열차가 끝에서 되돌아오지 않게)
+      if (inDomain(b[0], b[1]) && Math.hypot(a[a.length - 2] - b[0], a[a.length - 1] - b[1]) < 40) { out[i] = a.concat(b.slice(2)); out.splice(j, 1); again = true; }
+    }
+  }
+  return out;
+}
+const _tp = new THREE.Vector3(), _td = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tm = new THREE.Matrix4(), _ts = new THREE.Vector3(), _tx = new THREE.Vector3(1, 0, 0);
+function stepTrains(now) {
+  if (!trainMesh) return;
+  const head = trainHeadway(viewHour());
+  trainMesh.visible = head > 0;
+  if (!head) return;
+  const spacing = TRAIN.REAL_V * head, t = FLY_MS < 10 ? 0 : now / 1000, pitch = TRAIN.carLen + TRAIN.gap;
+  let n = 0;
+  trainPaths.forEach((path, pi) => {
+    const cycle = Math.ceil((path.total + TRAIN.cars * pitch) / spacing) * spacing;
+    for (let k = 0; k < TRAIN.max; k++) {
+      const s0 = k * spacing < cycle ? (t * TRAIN.SHOW_V + k * spacing + pi * spacing / 2) % cycle : -1;
+      for (let c = 0; c < TRAIN.cars; c++, n++) {
+        const sc = s0 - c * pitch;
+        if (s0 < 0 || sc < 0 || sc > path.total) { _tm.makeScale(0, 0, 0); trainMesh.setMatrixAt(n, _tm); continue; }  // 선로 밖이면 감춘다
+        let i = 1; while (i < path.cum.length - 1 && path.cum[i] < sc) i++;
+        const a = path.pts[i - 1], b = path.pts[i], f = (sc - path.cum[i - 1]) / (path.cum[i] - path.cum[i - 1]);
+        _tp.lerpVectors(a, b, f); _tp.y += 2.9; _td.subVectors(b, a).normalize();
+        _tm.compose(_tp, _tq.setFromUnitVectors(_tx, _td), _ts.set(TRAIN.carLen, 3.4, 2.9)); trainMesh.setMatrixAt(n, _tm);
+      }
+    }
+  });
+  trainMesh.instanceMatrix.needsUpdate = true;
+}
+function buildRail() {
+  const segs = [], pillars = [], dirAt = [];  // 토막 [가운데 Vector3, 방향 Vector3, 길이], 기둥 [x, 바닥 높이, z, 키]
+  chainRails(PL.rails.filter(r => r.line === 3).map(r => r.p)).forEach(p => {
+    const pts = []; let carry = 0;  // 선을 RAIL_STEP 간격 점으로 다시 나눈다
+    for (let i = 0; i + 3 < p.length; i += 2) {
+      const ax = p[i], ay = p[i + 1], bx = p[i + 2], by = p[i + 3], len = Math.hypot(bx - ax, by - ay);
+      for (let d = carry; d < len; d += RAIL_STEP) pts.push([ax + (bx - ax) * d / len, ay + (by - ay) * d / len]);
+      carry = (carry - len) % RAIL_STEP; if (carry < 0) carry += RAIL_STEP;
+    }
+    pts.push([p[p.length - 2], p[p.length - 1]]);
+    const hs = pts.map(([x, y]) => zAt(x, y));
+    const sm = hs.map((_, i) => { let t = 0, n = 0; for (let j = Math.max(0, i - 3); j <= Math.min(hs.length - 1, i + 3); j++) { t += hs[j]; n++; } return t / n + RAIL_H; });  // 땅 높이를 고르게 해 선로가 계단지지 않게
+    const run = { pts: [], cum: [], total: 0 };  // 열차가 달릴 길: 3D 범위 안에 세운 선로만
+    for (let i = 0; i + 1 < pts.length; i++) {
+      if (!inDomain(pts[i][0], pts[i][1]) && !inDomain(pts[i + 1][0], pts[i + 1][1])) continue;
+      const a = new THREE.Vector3(pts[i][0], sm[i], -pts[i][1]), b = new THREE.Vector3(pts[i + 1][0], sm[i + 1], -pts[i + 1][1]);
+      const len = a.distanceTo(b); if (len < 1) continue;
+      if (!run.pts.length) { run.pts.push(a); run.cum.push(0); }
+      run.total += len; run.pts.push(b); run.cum.push(run.total);
+      segs.push([a.clone().add(b).multiplyScalar(0.5), b.clone().sub(a).normalize(), len]);
+      dirAt.push([pts[i][0], pts[i][1], pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]]);
+      if (i % PILLAR_EVERY === 0) pillars.push([a.x, hs[i], a.z, sm[i] - hs[i]]);
+    }
+    if (run.total > 200) trainPaths.push(run);
+  });
+  if (!segs.length) return;
+  const unit = new THREE.BoxGeometry(1, 1, 1), X0 = new THREE.Vector3(1, 0, 0), q = new THREE.Quaternion(), m = new THREE.Matrix4();
+  const beam = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ color: 0xa9b1bb }), segs.length);
+  segs.forEach(([c, d, len], i) => { m.compose(c, q.setFromUnitVectors(X0, d), new THREE.Vector3(len + 0.5, 2.2, 7)); beam.setMatrixAt(i, m); });
+  const col = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ color: 0xb7bdc5 }), pillars.length);
+  pillars.forEach(([x, y0, z, h], i) => { m.compose(new THREE.Vector3(x, y0 + h / 2 - 1, z), q.identity(), new THREE.Vector3(2.4, h, 2.4)); col.setMatrixAt(i, m); });
+  // 3호선 역: 선로 위 승강장을 상자로(길이 60m, 가정). 가장 가까운 선로 토막 방향으로 놓는다
+  const st = PL.stations.filter(s => s[1].includes(3) && inDomain(s[2], s[3]));
+  const plat = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ color: 0xf1f3f5 }), st.length);
+  st.forEach(([, , x, y], i) => {
+    const near = dirAt.reduce((b, d) => { const k = Math.hypot(d[0] - x, d[1] - y); return k < b[0] ? [k, d] : b; }, [Infinity, null])[1];
+    const d = near ? new THREE.Vector3(near[2], 0, -near[3]).normalize() : X0;
+    m.compose(new THREE.Vector3(x, zAt(x, y) + RAIL_H + 4, -y), q.setFromUnitVectors(X0, d), new THREE.Vector3(60, 9, 15)); plat.setMatrixAt(i, m);
+  });
+  [beam, col, plat].forEach(o => { o.castShadow = o.receiveShadow = true; scene.add(o); });
+  if (trainPaths.length) {  // 열차 칸: 호선 색(노랑)은 위험 단계 색과 헷갈려 쓰지 않고 짙은 남색으로 둔다
+    trainMesh = new THREE.InstancedMesh(unit, new THREE.MeshLambertMaterial({ color: 0x34404f }), trainPaths.length * TRAIN.max * TRAIN.cars);
+    trainMesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage); trainMesh.frustumCulled = false; trainMesh.castShadow = true; scene.add(trainMesh);
+  }
+}
+async function loadPlaces() {
+  try {
+    const r = await fetch("places.json?v=" + Date.now()); if (!r.ok) return;
+    PL = await r.json();
+  } catch { return; }
+  buildRail();
+  const KIND_ORDER = { theme: -0.3, water: -0.1, park: 0.45 };  // 유원지·호수 이름을 먼저, 작은 공원이 많아 공원은 나중에
+  plcPts = PL.stations.filter(s => inDomain(s[2], s[3])).map(([n, lines, x, y]) => [x, y, lines.includes(3) ? RAIL_H + 16 : 10, n, -0.5, "station", lines.map(l => LINE_BADGE[l]).join("·")])
+    .concat(PL.places.map(([n, k, x, y]) => [x, y, 8, n, KIND_ORDER[k] ?? 0.4, k, ""]));
+  findIdx = null;                       // 장소 찾기 목록을 다시 만든다
+  paintGround(); refreshDetail(true);   // 호수와 땅 위 철길을 바닥에 그린다
+  document.getElementById("placeSrc").hidden = false;
+}
 
 // 랜드마크 탑: 건물 자료에 높이가 없는(0으로 적힌) 높은 탑만 직접 세운다. 이름표는 달지 않는다.
 // 83타워: 대구 달서구 두류공원로 200(브이월드 주소 좌표 → 지도 좌표), 탑 높이 202m(공개 소개 자료). 모양은 단순화한 가정이다.
@@ -1289,8 +1420,12 @@ function selectZone(id) {
 // ---------- 장소 찾기: 도로명·지번 주소(address.json), 동, 공동주택 단지·학교·병원(bldnames.json), 길 이름(layers.js).
 // 목록을 화면이 통째로 받아 이 기기 안에서 찾는다. 사람이 친 검색어(집 주소일 수 있다)는 서버로 보내지 않는다.
 const findIn = document.getElementById("findIn"), findList = document.getElementById("findList");
-const KIND_WORD = { addr: "주소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로" };
-const KIND_RANK = { addr: -1, zone: 0, school: 1, hospital: 1, apt: 2, road: 3 };
+const KIND_WORD = { addr: "주소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로", station: "역", park: "공원", water: "호수", theme: "유원지" };
+const KIND_RANK = { addr: -1, zone: 0, station: 1, theme: 1, water: 1, school: 1, hospital: 1, park: 2, apt: 2, road: 3 };
+const LINE_WORD = { 0: "기차", 1: "1호선", 2: "2호선", 3: "3호선" };
+// 종류를 가리키는 말로도 찾는다: "유원지" → 유원지 전부, "지상철" → 3호선 역
+const KIND_ALIAS = { 유원지: "theme", 놀이공원: "theme", 호수: "water", 저수지: "water", 지하철: "station", 지하철역: "station", 기차역: "station" };
+const WORD_ALIAS = { 지상철: "3호선", 모노레일: "3호선" };
 const norm = t => t.replace(/\s+/g, "").toLowerCase();
 let findIdx = null, findHits = [], findSel = 0;
 let addr = null, addrRoad = null, addrLoading = null;  // 주소 목록(약 1MB)은 찾기 칸을 처음 누를 때 받는다
@@ -1337,6 +1472,10 @@ function buildFindIdx() {
   });
   const seen = new Set();
   aptPts.forEach(([x, y, , n, , kind]) => { if (!seen.has(n)) { seen.add(n); out.push({ n, k: kind, x, y }); } });
+  if (PL) {  // 지하철역·기차역("반고개역 (2호선)" — 호선으로도 찾을 수 있다), 공원·호수·유원지
+    PL.stations.forEach(([n, lines, x, y]) => { if (inDomain(x, y)) out.push({ n: `${n} (${lines.map(l => LINE_WORD[l]).join("·")})`, k: "station", x, y }); });
+    PL.places.forEach(([n, k, x, y]) => out.push({ n, k, x, y }));
+  }
   // 길은 같은 이름 조각이 여럿이라 가장 긴 조각의 가운데 점 하나만 쓴다
   const roads = new Map();
   ((LY && LY.roadNames) || []).forEach(([n, , ...c]) => {
@@ -1350,9 +1489,10 @@ function buildFindIdx() {
 }
 function findSearch(q) {
   if (!findIdx || findIdx.aptN !== aptPts.length) { findIdx = buildFindIdx(); findIdx.aptN = aptPts.length; }  // 단지 이름은 늦게 도착할 수 있다
-  const k = norm(q); if (!k) return [];
+  let k = norm(q); if (!k) return [];
   const byAddr = findAddr(q);
-  return byAddr.concat(findIdx.filter(o => o.key.includes(k))
+  k = WORD_ALIAS[k] || k;
+  return byAddr.concat(findIdx.filter(o => o.key.includes(k) || KIND_ALIAS[k] === o.k)
     .sort((a, b) => (b.key.startsWith(k) - a.key.startsWith(k)) || (KIND_RANK[a.k] - KIND_RANK[b.k]) || (a.n.length - b.n.length))
     .slice(0, 8 - byAddr.length));
 }
@@ -1575,7 +1715,7 @@ let last = performance.now();
 function loop(now) {
   const dt = Math.min(0.05, (now - last) / 1000); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); placeSun(); renderer.render(scene, camera); placeLabels();
+  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); renderer.render(scene, camera); placeLabels();
   if (moving && !camAnim) { renderCompass(); refreshDetail(); }
   if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
     const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
@@ -1653,6 +1793,7 @@ if (!EMBED) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장
 loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints();
+loadPlaces();
 resize();  // 우리 집을 저장해 둔 사람은 집 근처가 바로 보이고, 아니면 동 구역 전체가 보이게 맞춰진다(fitZones)
 requestAnimationFrame(loop);
 </script>
