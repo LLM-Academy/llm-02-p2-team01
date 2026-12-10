@@ -1,6 +1,6 @@
 # 수요 근거 조사: 서구 주민은 지금도 불편한가
 
-조사일: 2026-12-08 · 대상: [12/8 멘토링](../../mentoring/1208_mentoring_note.md)의 "주민 수요 증거를 발표 앞부분에 보여 주기"
+조사일: 2026-12-08 · 대상: [12/8 멘토링](../../docs/mentoring/1208_mentoring_note.md)의 "주민 수요 증거를 발표 앞부분에 보여 주기"
 
 ## 결론
 
@@ -298,7 +298,7 @@
 - [ ] 800명 설문의 응답 주민 범위를 염색산단관리공단 자료로 확인하기
 - [ ] 입주민 카페·오픈채팅에 냄새를 실시간으로 알리는 글이 있는지 찾기
 - [ ] RISS, KCI, DBpia에서 "염색산업단지 악취", "대구 서구 악취"로 논문 직접 검색하기
-- [ ] [멘토링 노트](../../mentoring/1208_mentoring_note.md)의 "주민 인터뷰 5명 이상"을 이 노트의 자료로 바꿀지 팀에서 정하기
+- [ ] [멘토링 노트](../../docs/mentoring/1208_mentoring_note.md)의 "주민 인터뷰 5명 이상"을 이 노트의 자료로 바꿀지 팀에서 정하기
 
 [a1]: https://www.idaegu.com/news/articleView.html?idxno=661661
 [a2]: https://www.idaegu.com/news/articleView.html?idxno=662944

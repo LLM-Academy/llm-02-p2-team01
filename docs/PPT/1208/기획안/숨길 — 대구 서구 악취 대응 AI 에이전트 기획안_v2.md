@@ -2,9 +2,9 @@
 
 2026.12.8 · 데이터1팀 (llm-02-p2-team01) · v1(12/7)을 공공데이터와 뉴스 조사 결과로 수정
 
-12/10 보완: [논문 12편 정리](../../../research/1209/1209_odor_paper_review_note.md)와 [다른 지역 사례 14건](../../../research/1209/1209_industrial_odor_public_cases_note.md), [익산 사례](../../../research/1209/1209_iksan_source_tracing_note.md), [차별점](../../../research/1209/1209_differentiation_note.md), [수요 근거](../../../research/1208/1208_demand_evidence_note.md) 노트로 필요성 논리, 차별화 포인트, 구청이 쓰는 이유, 예측·제보 근거, 냄새 종류, KPI·리스크, 민원 추이를 고침
+12/10 보완: [논문 12편 정리](../../../../research/1209/1209_odor_paper_review_note.md)와 [다른 지역 사례 14건](../../../../research/1209/1209_industrial_odor_public_cases_note.md), [익산 사례](../../../../research/1209/1209_iksan_source_tracing_note.md), [차별점](../../../../research/1209/1209_differentiation_note.md), [수요 근거](../../../../research/1208/1208_demand_evidence_note.md) 노트로 필요성 논리, 차별화 포인트, 구청이 쓰는 이유, 예측·제보 근거, 냄새 종류, KPI·리스크, 민원 추이를 고침
 
-12/10 추가: [배출 세기 근거 요약](../../../research/1210/1210_odor_weight_evidence_summary_note.md)으로 데이터 절에 배출원별 세기 근거를, 리스크 표에 대응을 넣음
+12/10 추가: [배출 세기 근거 요약](../../../../research/1210/1210_odor_weight_evidence_summary_note.md)으로 데이터 절에 배출원별 세기 근거를, 리스크 표에 대응을 넣음
 
 ## v1에서 바뀐 점
 
