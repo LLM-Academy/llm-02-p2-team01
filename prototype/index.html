@@ -10,7 +10,9 @@
   :root {
     --bg: #f4f2ee; --panel: #ffffff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da;
     --accent: #2f6f8f; --chip: #eef3f6;
-    --l0: #9aa5ad; --l1: #3fa66b; --l2: #9cc63f; --l3: #f0b72f; --l4: #ee7b30; --l5: #d6423f;
+    /* 위험 단계 색: 초록은 쓰지 않는다(2026-12-10 팀 결정). 1단계는 회색이고 지도에는 칠하지 않는다. 2~5단계는 노랑→주황→빨강→검붉은색.
+       색 값은 research/1209/1209_risk_color_candidates.html 의 '다 안'(이웃 단계가 색각 이상 보기에서도 구분된다) */
+    --l0: #9aa5ad; --l1: #b3b8b1; --l2: #f7d35e; --l3: #ef8a34; --l4: #cb4429; --l5: #7c1727;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
@@ -96,7 +98,7 @@
   .nlabel.school { color: #4d6b8a; font-weight: 600; } .nlabel.hospital { color: #a3505a; font-weight: 600; }
   .nlabel.station { color: #2b3440; font-weight: 700; opacity: .95; } .nlabel.park { color: #4c7a43; font-weight: 600; }
   .nlabel.water { color: #3b7aa3; font-weight: 600; } .nlabel.theme { color: #7a5a8c; font-weight: 600; }
-  /* 역 이름 앞 호선 표시: 위험 단계 색(초록·노랑·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
+  /* 역 이름 앞 호선 표시: 위험 단계 색(노랑·주황·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
   .nlabel[data-b]:not([data-b=""])::before { content: attr(data-b); display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 8px;
     background: #2b3440; color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-shadow: none; vertical-align: 1px; }
 
@@ -122,7 +124,7 @@
   .hours { display: grid; grid-template-columns: repeat(20, 1fr); font-size: 10px; color: var(--sub); margin-top: 3px; }
   .hours span { text-align: left; }
   .tips { font-size: 14px; line-height: 1.6; margin-top: 10px; background: #f6f8f9; border-radius: 12px; padding: 10px 12px; }
-  .tips b.good { color: var(--l1); } .tips b.bad { color: var(--l5); }
+  .tips b.good { color: var(--accent); } .tips b.bad { color: var(--l5); }
   .player { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
   .player button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 16px; cursor: pointer; }
   .player input { flex: 1; accent-color: var(--accent); }
@@ -272,7 +274,7 @@
       3D 범위 밖 둘레의 평면 지도는 큰길·하천·녹지(브이월드)와 산 음영(Copernicus 지형)만 그린 배경이에요. 냄새 예측은 3D 범위 안에서만 해요.<br>
       지도를 가까이 당기면 길 이름(브이월드 표준노드링크)과 공동주택 단지 이름(건축물대장)이 보여요. 가게·공장 같은 사업장 이름은 싣지 않아요.<br>
       <span id="placeSrc" hidden>지하철역·기찻길·공원·호수·유원지는 공개 데이터(OpenStreetMap, © OpenStreetMap contributors)예요. 3호선은 땅 위 고가라 선로를 세웠고(높이·굵기는 가정), 1·2호선은 지하라 역 이름만 보여요.<br>
-      3호선 위를 달리는 열차는 <b>가상</b>이에요. 운행 시간(05:30~자정 무렵)과 배차 간격(평시 7분, 출퇴근 5분)만 어림해 맞췄고, 실제 열차 위치가 아니에요. 잘 보이게 실제보다 빠르게 움직여요.<br></span>
+      3호선 위를 달리는 열차는 <b>가상</b>이에요. 다니는 시간과 열차 간격만 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)에 맞췄고, 실제 열차 위치가 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
       <span id="baseSrc"></span>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
@@ -477,7 +479,7 @@ const gx = gcv.getContext("2d");
 const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-// 색: 위험 단계 색(초록~빨강)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
+// 색: 위험 단계 색(노랑~검붉은색)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
 let PL = null;  // 지하철역·지상철·공원·호수(places.json, scripts/export_places.py). 늦게 도착하며 없어도 지도는 그대로 뜬다
 const RAIL_COL = "#7f8791", RAIL_DASH = "#f4f5f7";  // 땅 위 철길: 회색 줄에 흰 토막(철도 기호)
 const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
@@ -690,7 +692,7 @@ overlay.renderOrder = 2; scene.add(overlay);
 const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
 const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
 shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
-const ALPHA = [0, 70, 95, 130, 160, 185];
+const ALPHA = [0, 0, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 지도에 칠하지 않는다
 
 // 건물
 const bl = D.buildings;
@@ -823,14 +825,37 @@ document.addEventListener("pointerdown", e => { if (!e.target.closest || !e.targ
 const RAIL_H = 16, RAIL_STEP = 40, PILLAR_EVERY = 3;  // 선로 높이(m), 선로 토막 길이(m), 기둥은 토막 몇 개마다
 const LINE_BADGE = { 0: "기차", 1: "1", 2: "2", 3: "3" };
 // 3호선 열차(가상): 실제 열차 위치가 아니다. 운행 시간과 배차 간격만 맞춰 선로 위를 달리게 한 보여 주기용 움직임이다.
-//   운행 05:30 ~ 자정 무렵, 배차 평시 7분·출퇴근 5분(위키 문서 기준 어림, 대구교통공사 시간표로 확인 필요). 출퇴근 시간대(7~9시, 18~20시)는 가정.
-//   열차 사이 거리는 실제 평균 속도(REAL_V, 가정) × 배차 간격으로 잡고, 화면에서는 잘 보이게 SHOW_V 로 더 빨리 움직인다. 역에 서지 않는다.
-//   보고 있는 시각('지금'은 실제 시각, 그 밖에는 시간표 칸의 시각)이 운행 시간 밖이면 열차를 감춘다. '움직임 줄이기'를 켠 기기는 세워 둔다.
-const TRAIN = { first: 5.5, last: 24, peaks: [[7, 9], [18, 20]], headPeak: 300, headOff: 420, REAL_V: 8.3, SHOW_V: 33, cars: 3, carLen: 15, gap: 1.2, max: 6 };
-const trainPaths = [];  // 선로 한 줄(한 방향)마다 { pts: [Vector3], cum: [처음부터의 거리], total }
+//   출처: 대구교통공사 3호선 열차시각표·운행간격표(https://www.dtro.or.kr/index.do?menu_id=00000272, 최근자료수정일 2026-11-12).
+//   win  = 이 지도 범위(매천시장~남산)에 열차가 있는 시각(분). 하행은 매천시장 첫차 05:43 ~ 남산 막차 23:43, 상행은 남산 첫차 05:49 ~ 매천시장 막차 23:52.
+//   head = 운행간격표 [시작 분, 끝 분, 간격(분)]. "6~11"처럼 범위로 적힌 시간대는 가운데 값을 썼다(어림).
+//   요일은 평일·토요일·휴일로 나눈다. 공휴일은 알 수 없어 일요일만 휴일 시간표를 쓴다.
+//   REAL_V = 시각표의 매천시장→남산 16분, 선로 길이 약 7.4km 로 구한 평균 속도(역에 서는 시간 포함). 열차 사이 거리 = REAL_V × 간격.
+//   화면에서는 잘 보이게 SHOW_V 로 더 빨리 움직이고 역에 서지 않는다(가정).
+//   보고 있는 시각('지금'은 실제 시각, 그 밖에는 시간표 칸의 날짜·시각)이 운행 시간 밖이면 열차를 감춘다. '움직임 줄이기'를 켠 기기는 세워 둔다.
+const TRAIN = {
+  REAL_V: 7.7, SHOW_V: 33, cars: 3, carLen: 15, gap: 1.2, max: 6,
+  win: { down: [343, 1423], up: [349, 1432] },
+  head: {
+    weekday: { down: [[330, 391, 8.5], [391, 486, 5], [486, 1001, 6.5], [1001, 1091, 5], [1091, 1442, 9.5]], up: [[330, 428, 8.5], [428, 513, 5], [513, 1028, 6.5], [1028, 1118, 5], [1118, 1445, 9.5]] },
+    sat: { down: [[330, 753, 9], [753, 837, 6], [837, 1054, 7], [1054, 1132, 6], [1132, 1442, 10]], up: [[330, 765, 9], [765, 825, 6], [825, 1063, 7], [1063, 1147, 6], [1147, 1445, 10]] },
+    holiday: { down: [[330, 563, 9.5], [563, 1165, 7], [1165, 1442, 10.5]], up: [[330, 568, 9.5], [568, 1184, 7], [1184, 1445, 10.5]] },
+  },
+};
+const trainPaths = [];  // 선로 한 줄(한 방향)마다 { pts: [Vector3], cum: [처음부터의 거리], total, down: 하행(칠곡→용지)인지 }
 let trainMesh = null;
-const viewHour = () => { const c = D.timeline[state.idx], k = new Date(Date.now() + 9 * 3600e3); return c.kind === "obs" ? k.getUTCHours() + k.getUTCMinutes() / 60 : c.hour; };
-const trainHeadway = hh => (hh < TRAIN.first || hh >= TRAIN.last ? 0 : TRAIN.peaks.some(([a, b]) => hh >= a && hh < b) ? TRAIN.headPeak : TRAIN.headOff);  // 0 = 운행 안 함
+function viewClock() {  // 보고 있는 날의 요일 종류와 시각(분)
+  const c = D.timeline[state.idx], k = new Date(Date.now() + 9 * 3600e3);
+  if (c.kind === "obs") return { day: k.getUTCDay(), min: k.getUTCHours() * 60 + k.getUTCMinutes() };
+  const md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
+  if (!md) return { day: (k.getUTCDay() + (hourLabel(state.idx).startsWith("내일") ? 1 : 0)) % 7, min: c.hour * 60 };
+  const yr = k.getUTCFullYear() - (+md[1] > k.getUTCMonth() + 7 ? 1 : 0);  // 날짜에 해가 없다: 지금보다 반년 넘게 뒤의 달이면 지난해로 본다
+  return { day: new Date(Date.UTC(yr, +md[1] - 1, +md[2])).getUTCDay(), min: c.hour * 60 };
+}
+function trainHeadway(dir, day, min) {  // 열차 간격(초). 0 = 이 범위에 열차가 없는 시각
+  const [a, b] = TRAIN.win[dir]; if (min < a || min > b) return 0;
+  const rows = TRAIN.head[day === 0 ? "holiday" : day === 6 ? "sat" : "weekday"][dir];
+  return (rows.find(r => min >= r[0] && min < r[1]) || rows[rows.length - 1])[2] * 60;
+}
 function chainRails(list) {  // 끝점이 이어지는 선로 조각을 한 줄로 잇는다(한 방향 선로가 여러 조각으로 나뉘어 있다)
   const out = list.map(p => p.slice());
   for (let again = true; again;) {
@@ -847,15 +872,13 @@ function chainRails(list) {  // 끝점이 이어지는 선로 조각을 한 줄�
 const _tp = new THREE.Vector3(), _td = new THREE.Vector3(), _tq = new THREE.Quaternion(), _tm = new THREE.Matrix4(), _ts = new THREE.Vector3(), _tx = new THREE.Vector3(1, 0, 0);
 function stepTrains(now) {
   if (!trainMesh) return;
-  const head = trainHeadway(viewHour());
-  trainMesh.visible = head > 0;
-  if (!head) return;
-  const spacing = TRAIN.REAL_V * head, t = FLY_MS < 10 ? 0 : now / 1000, pitch = TRAIN.carLen + TRAIN.gap;
+  const { day, min } = viewClock(), t = FLY_MS < 10 ? 0 : now / 1000, pitch = TRAIN.carLen + TRAIN.gap;
   let n = 0;
   trainPaths.forEach((path, pi) => {
+    const head = trainHeadway(path.down ? "down" : "up", day, min), spacing = TRAIN.REAL_V * (head || 1);
     const cycle = Math.ceil((path.total + TRAIN.cars * pitch) / spacing) * spacing;
     for (let k = 0; k < TRAIN.max; k++) {
-      const s0 = k * spacing < cycle ? (t * TRAIN.SHOW_V + k * spacing + pi * spacing / 2) % cycle : -1;
+      const s0 = head && k * spacing < cycle ? (t * TRAIN.SHOW_V + k * spacing + pi * spacing / 2) % cycle : -1;
       for (let c = 0; c < TRAIN.cars; c++, n++) {
         const sc = s0 - c * pitch;
         if (s0 < 0 || sc < 0 || sc > path.total) { _tm.makeScale(0, 0, 0); trainMesh.setMatrixAt(n, _tm); continue; }  // 선로 밖이면 감춘다
@@ -891,6 +914,7 @@ function buildRail() {
       dirAt.push([pts[i][0], pts[i][1], pts[i + 1][0] - pts[i][0], pts[i + 1][1] - pts[i][1]]);
       if (i % PILLAR_EVERY === 0) pillars.push([a.x, hs[i], a.z, sm[i] - hs[i]]);
     }
+    run.down = pts[0][1] > pts[pts.length - 1][1];  // 북쪽(칠곡)에서 남쪽(용지)으로 가면 하행
     if (run.total > 200) trainPaths.push(run);
   });
   if (!segs.length) return;
@@ -1043,7 +1067,7 @@ function stepParticles(dt) {
     pPos[i * 3] += wind.x * dt * 28 + (Math.random() - .5) * 2;
     pPos[i * 3 + 2] -= wind.y * dt * 28 + (Math.random() - .5) * 2;
     const lv = curFrame[cellOf(x, y)];
-    if (lv < 1) { spawn(i); continue; }
+    if (lv < 2) { spawn(i); continue; }  // 색을 칠하지 않는 1단계 칸에서는 입자도 띄우지 않는다
     tmpC.set(lvColor(lv)); pCol[i * 3] = tmpC.r; pCol[i * 3 + 1] = tmpC.g; pCol[i * 3 + 2] = tmpC.b;
   }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
@@ -1345,7 +1369,7 @@ function update() {
   const zl = state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone);
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
-  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl === 2 || zl === 3);
+  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl <= 3);  // 회색·노랑·주황 바탕에는 어두운 글자
   document.getElementById("sWhen").textContent = `${zname} · ${hourLabel(state.idx)} ${modeWord(state.idx)}`;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
