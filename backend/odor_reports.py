@@ -158,10 +158,11 @@ def count(zone: str = Query(min_length=1, max_length=20)):
 
 @router.get("/me/reports")
 def my_reports(authorization: str | None = Header(None)):
-    """내 냄새 기록: 최근 50건."""
+    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말)는 주고, 에이전트 판단 이유는 주지 않는다."""
     uid = current_user_id(authorization)
     rows = (get_db().table("reports")
-            .select("zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,report_details(score,place,other_smell,memo)")
+            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,"
+                    "wind:ai_facts->>wind,report_details(score,place,other_smell,memo)")
             .eq("user_id", uid).order("created_at", desc=True).limit(50).execute().data)
     return {"reports": rows}
 
@@ -181,11 +182,13 @@ def admin_list(status: Literal["open", "pending", "held", "filtered", "applied",
 
 @router.post("/admin/reports/handle")
 def admin_handle(body: Handle, authorization: str | None = Header(None)):
-    """숨길 관리자: 기다리는·보류된·걸러 낸 제보를 반영, 반영 안 함, 되살리기(사람 수에 다시 넣고 자동 처리)로 처리한다."""
+    """숨길 관리자: 기다리는·보류된·걸러 낸 제보를 반영, 반영 안 함, 되살리기(사람 수에 다시 넣고 자동 처리)로 처리한다.
+    반영 안 함으로 둔 제보는 다시 반영하거나 되살릴 수 있다. note 는 주민의 내 제보 내역에 보인다."""
     aid = current_admin_id(authorization)
     db, now = get_db(), datetime.now(wind.KST)
     reps = db.table("reports").select("id,zone_id,strength,status").in_("id", body.ids).execute().data
-    if len(reps) != len(set(body.ids)) or any(r["status"] not in OPEN for r in reps):
+    allowed = OPEN if body.action == "dismiss" else (*OPEN, "dismissed")  # 반영 안 함으로 둔 제보도 다시 반영하거나 되살릴 수 있다
+    if len(reps) != len(set(body.ids)) or any(r["status"] not in allowed for r in reps):
         raise HTTPException(409, "이미 처리됐거나 없는 제보가 있어요. 목록을 새로 불러와 주세요.")
     zones = sorted({r["zone_id"] for r in reps})
     if body.action == "apply":
@@ -203,3 +206,51 @@ def admin_handle(body: Handle, authorization: str | None = Header(None)):
         for z in zones:
             auto_handle(db, z, now, window_rows(db, z, now))
     return {"handled": len(reps), "status": status}
+
+
+BLOCK = 3  # 관측 이력: 하루를 3시간 칸으로 묶는다
+
+
+def history_days(forecasts: list[dict], reports: list[dict], households: dict, start: datetime, days: int) -> list[dict]:
+    """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수. 예보가 없는 칸은 lv=None."""
+    kst = lambda t: datetime.fromisoformat(t).astimezone(wind.KST)
+    out = []
+    for i in range(days):
+        day = (start + timedelta(days=i)).date()
+        blocks = [{"h": h, "lv": None, "people": set()} for h in range(0, 24, BLOCK)]
+        for f in forecasts:
+            t = kst(f["target_at"])
+            if t.date() == day:
+                b = blocks[t.hour // BLOCK]
+                b["lv"] = max(b["lv"] or 0, f["risk"])
+        smells, everyone = {}, set()
+        for r in reports:
+            t = kst(r["occurred_at"])
+            if t.date() == day:
+                who = households.get(r["user_id"]) or r["user_id"]
+                blocks[t.hour // BLOCK]["people"].add(who)
+                everyone.add(who)
+                smells[r["smell"]] = smells.get(r["smell"], 0) + 1
+        lvs = [b["lv"] for b in blocks if b["lv"]]
+        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len(everyone),
+                    "kind": report_check.SMELL_KO.get(max(smells, key=smells.get)) if smells else None,
+                    "blocks": [{"h": b["h"], "lv": b["lv"], "people": len(b["people"])} for b in blocks]})
+    return out
+
+
+@router.get("/history")
+def history(zone: str = Query(..., min_length=8, max_length=8), days: int = Query(14, ge=1, le=28)):
+    """관측 이력(주민 화면): 지난 날짜마다 그 동의 예측 단계(그 시각에 가장 가까운 예보)와 제보한 사람 수. 동 단위만 주고 개인 정보는 없다.
+    거짓 의심으로 걸러 낸 제보는 세지 않는다. 오늘은 넣지 않고 어제부터 거꾸로 센다."""
+    db = get_db()
+    today = datetime.now(wind.KST).replace(hour=0, minute=0, second=0, microsecond=0)
+    start = today - timedelta(days=days)
+    fc = (db.table("latest_forecasts").select("target_at,risk").eq("zone_id", zone)
+          .gte("target_at", start.isoformat()).lt("target_at", today.isoformat()).limit(2000).execute().data)
+    reps = (db.table("reports").select("user_id,occurred_at,smell").eq("zone_id", zone)
+            .gte("occurred_at", start.isoformat()).lt("occurred_at", today.isoformat())
+            .neq("status", "filtered").limit(5000).execute().data)
+    ids = sorted({r["user_id"] for r in reps})
+    homes = {p["id"]: p["household_key"] for p in
+             db.table("profiles").select("id,household_key").in_("id", ids).execute().data} if ids else {}
+    return {"zone_id": zone, "days": list(reversed(history_days(fc, reps, homes, start, days)))}
