@@ -3,14 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>숨길 · 냄새 제보하기 (주민 화면 시안)</title>
+<title>숨길 · 악취 제보하기 (주민 화면 시안)</title>
 <link rel="icon" href="/brand/character.png">
 <link rel="stylesheet" href="/levels.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <link rel="stylesheet" href="/resident.css">
 </head>
 <body data-view="report">
-<!-- 냄새 제보: 로그인해야 쓴다. ?dong= 의 동을 골라 둔다. 마치면 /?dong=제보한동(3D 지도)으로 돌아간다 -->
+<!-- 악취 제보: 로그인해야 쓴다. ?dong= 의 동을 골라 둔다. 마치면 /?dong=제보한동(3D 지도)으로 돌아간다 -->
 
 <header class="top">
   <span class="logo">숨길</span>
@@ -28,10 +28,10 @@
 <main class="body">
   <section class="card rpmap" aria-label="제보 위치 지도">
    <div class="mh"><h2>대구 서구 · 북구 하단</h2><span class="lvchips" id="rpLegend"></span></div>
-   <p class="muted" style="font-size:13px">지도를 눌러 냄새가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.</p>
+   <p class="muted" style="font-size:13px">지도를 눌러 악취가 난 곳을 찍어 주세요. 색은 지금 냄새 <span class="src">예측</span>이에요.</p>
    <div id="rpMap"><iframe id="map" src="/index.html?embed&amp;pick" title="제보 위치를 찍는 서구 3D 지도"></iframe></div>
   </section>
-  <section class="card rpform" aria-label="냄새 제보">
+  <section class="card rpform" aria-label="악취 제보">
    <div class="pane" id="rp"></div>
   </section>
 </main>
