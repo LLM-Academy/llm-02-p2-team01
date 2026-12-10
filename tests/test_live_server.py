@@ -48,13 +48,54 @@ class Latest(unittest.TestCase):
             return {"base": now - timedelta(hours=1), "rows": [{"tm": now + timedelta(minutes=40), "wd": 90.0, "ws": 2.0}]}
 
         S._cache.clear(); S._tried.clear()
-        with patch.object(S, "fetch_now", slow_obs), patch.object(S, "fetch_fcst", slow_fcst):
+        def slow_past(_):
+            time.sleep(0.4)
+            return [{"tm": now.replace(minute=0) - timedelta(hours=1), "wd": 270.0, "ws": 1.2}]
+
+        with patch.object(S, "fetch_now", slow_obs), patch.object(S, "fetch_fcst", slow_fcst), patch.object(S, "fetch_past", slow_past):
             t = time.monotonic()
             out = S.latest(now)
             took = time.monotonic() - t
         S._cache.clear(); S._tried.clear()
         self.assertLess(took, 0.7)  # 차례로 받으면 0.8초 넘게 걸린다
         self.assertEqual([r["kind"] for r in out["timeline"][:2]], ["obs", "fcst"])
+        self.assertEqual([(r["kind"], r["label"]) for r in out["past"]], [("past", "오늘 13시")])
+
+
+class Past(unittest.TestCase):
+    """지난 시간 바람(종관 시간자료): 화면 막대에서 지금 앞에 보여 준다."""
+    TEXT = "\n".join([
+        "#START7777",
+        "# YYMMDDHHMI STN  WD   WS GST",
+        "202612082300 143  29  1.6  -9 -9.0   -9",
+        "202612090000 143  25  0.3  -9 -9.0   -9",
+        "202612090100 143  -9 -9.0  -9 -9.0   -9",   # 값이 없는 줄
+        "202612090200 143  36  2.4  -9 -9.0   -9",
+        "202612090300 143   9  5.2  -9 -9.0   -9",
+        "#7777END"])
+
+    def test_direction_is_turned_into_degrees_and_empty_rows_dropped(self):
+        rows = S.parse_asos(self.TEXT)
+        self.assertEqual([(r["tm"].hour, r["wd"], r["ws"]) for r in rows], [(23, 290.0, 1.6), (0, 250.0, 0.3), (2, 0.0, 2.4), (3, 90.0, 5.2)])
+
+    def test_only_hours_before_the_current_hour_oldest_first(self):
+        now = datetime(2026, 12, 9, 3, 20, tzinfo=S.KST)
+        out = S.past_rows(now, S.parse_asos(self.TEXT))
+        self.assertEqual([r["label"] for r in out], ["어제 23시", "오늘 0시", "오늘 2시"])  # 3시(지금 시)는 지금 칸이 맡는다
+        self.assertEqual({r["kind"] for r in out}, {"past"})
+
+    def test_calm_hour_keeps_the_direction_before_it(self):
+        now = datetime(2026, 12, 9, 3, 20, tzinfo=S.KST)
+        out = S.past_rows(now, S.parse_asos(self.TEXT))
+        self.assertEqual([(r["dir"], r["speed"]) for r in out], [(270, 1.0), (270, 1.0), (0, 2.5)])  # 0시는 0.3m/s라 23시 풍향을 잇는다
+
+    def test_hours_older_than_the_window_are_left_out(self):
+        now = datetime(2026, 12, 9, 12, 5, tzinfo=S.KST)
+        self.assertEqual([r["label"] for r in S.past_rows(now, S.parse_asos(self.TEXT))], ["오늘 3시"])
+
+    def test_no_past_data_gives_an_empty_list(self):
+        now = datetime(2026, 12, 9, 3, 20, tzinfo=S.KST)
+        self.assertEqual(S.build(now, None, None)["past"], [])
 
 
 if __name__ == "__main__":
