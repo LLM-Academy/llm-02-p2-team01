@@ -7,6 +7,7 @@ from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Response
+from fastapi.staticfiles import StaticFiles
 
 from backend.db import get_db
 from backend.residents import router as residents
@@ -32,4 +33,5 @@ def zones():
     return get_db().table("zones").select("id, name, gu").order("id").execute().data
 
 
+app.mount("/brand", StaticFiles(directory=ROOT / "brand"))  # 로고·캐릭터는 brand/ 한 곳에만 둔다
 app.frontend("/", directory=ROOT / "prototype")

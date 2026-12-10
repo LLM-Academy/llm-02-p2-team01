@@ -1,7 +1,7 @@
 """3D 지도 둘레에 깔 대구 평면 지도 그림 — 3D 계산 범위(8km 네모) 밖이 비어 보이지 않게 한다.
 
 실행: .venv/bin/python scripts/export_context.py
-결과: prototype/context.webp  한 변 CONTEXT_L(28km) 정사각형, 위가 북쪽, 가운데가 3D 범위 중심(geo_local.CENTER)
+결과: prototype/data/context.webp  한 변 CONTEXT_L(28km) 정사각형, 위가 북쪽, 가운데가 3D 범위 중심(geo_local.CENTER)
       data/raw/context/*.json  브이월드 원자료(처음 한 번 받고 다시 쓴다, 저장소에 올리지 않는다)
 필요: .env 의 VWORLD_KEY, data/raw/dem/copernicus 의 지형(산 음영과 산 색)
 
@@ -30,7 +30,7 @@ from fetch_layers import fetch  # noqa: E402
 
 RAW = ROOT / "data" / "raw" / "context"
 DEM = ROOT / "data" / "raw" / "dem" / "copernicus" / "Copernicus_DSM_COG_10_N35_00_E128_00_DEM.tif"
-OUT = ROOT / "prototype" / "context.webp"
+OUT = ROOT / "prototype" / "data" / "context.webp"
 
 CONTEXT_L = 28000.0  # 그림 한 변(m). 3D 범위(8km)의 3.5배
 PX = 4096            # 그림 한 변(점)

@@ -1,10 +1,10 @@
-"""건물 바닥 모양 → 3D 지도에서 건물을 실제 모양대로 세울 화면용 자료(prototype/buildings.bin).
+"""건물 바닥 모양 → 3D 지도에서 건물을 실제 모양대로 세울 화면용 자료(prototype/data/buildings.bin).
 
 실행: .venv/bin/python scripts/export_buildings.py     (원자료는 scripts/fetch_buildings.py 로 먼저 받는다)
-결과: prototype/buildings.bin, prototype/bldnames.json(공동주택 단지 이름)
+결과: prototype/data/buildings.bin, prototype/data/bldnames.json(공동주택 단지 이름)
 
 확산 계산(odor_model_v1.py)과 따로 둔 까닭: 건물 모양만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
-건물 순서와 개수는 prototype/data.js 의 buildings(상자) 와 똑같이 맞춘다 — 높이·종류·위험 단계 색은 그쪽 값을 그대로 쓴다.
+건물 순서와 개수는 prototype/data/data.js 의 buildings(상자) 와 똑같이 맞춘다 — 높이·종류·위험 단계 색은 그쪽 값을 그대로 쓴다.
 그래서 고르는 조건은 odor_model_v1.real_buildings 의 것과 같아야 한다(바꾸면 양쪽을 함께 바꾼다).
 화면은 개수가 다르면 이 파일을 쓰지 않고 상자로 그린다.
 
@@ -43,8 +43,8 @@ from shapely.geometry.polygon import orient
 
 ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "data" / "raw" / "buildings" / "bldginfo.geojson"
-OUT = ROOT / "prototype" / "buildings.bin"
-NAMES = ROOT / "prototype" / "bldnames.json"
+OUT = ROOT / "prototype" / "data" / "buildings.bin"
+NAMES = ROOT / "prototype" / "data" / "bldnames.json"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 
@@ -268,7 +268,7 @@ def main() -> None:
               f"지붕 {[sum(1 for _, _, r in info if r == k) for k in range(len(ROOF))]}")
     n_pts = sum(len(r) for r in rings)
     print(f"  건물 {len(rings):,}동 · 꼭짓점 {n_pts:,}개(동마다 평균 {n_pts / max(len(rings), 1):.1f}개) · 모양 없는 건물 {sum(not r for r in rings)}동")
-    data = ROOT / "prototype" / "data.js"
+    data = ROOT / "prototype" / "data" / "data.js"
     if data.exists():  # 상자 자료와 개수가 같은지 확인(다르면 화면이 이 파일을 쓰지 않는다)
         s = data.read_text()
         n_box = len(json.loads(s[s.index("{"):s.rindex("}") + 1])["buildings"])

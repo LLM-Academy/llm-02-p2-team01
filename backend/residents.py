@@ -66,10 +66,12 @@ class Home(BaseModel):
 
 
 def home_out(row: dict | None, zones: list[dict]) -> dict | None:
-    if not row or not row.get("home_zone_id"):
+    """서비스 지역(서구·북구 하단) 밖의 집이면 zone_id 등이 None 이고 in_service 가 False 다."""
+    if not row or row.get("home_lat") is None:
         return None
-    z = next(z for z in zones if z["id"] == row["home_zone_id"])
-    return {"zone_id": z["id"], "zone_name": z["name"], "gu": z["gu"], "lat": row["home_lat"], "lon": row["home_lon"]}
+    z = next((z for z in zones if z["id"] == row.get("home_zone_id")), {})
+    return {"zone_id": z.get("id"), "zone_name": z.get("name"), "gu": z.get("gu"), "in_service": bool(z),
+            "lat": row["home_lat"], "lon": row["home_lon"]}
 
 
 def all_zones() -> list[dict]:
@@ -96,11 +98,9 @@ def set_home(body: Home, authorization: str | None = Header(None)):
     if not res:
         raise HTTPException(422, "주소를 찾지 못했어요. 도로명이나 지번 주소로 다시 써 주세요.")
     zones = all_zones()
-    z = zone_of(res["refined"]["structure"], zones)
-    if not z:
-        raise HTTPException(422, "숨길은 지금 대구 서구와 북구 하단만 지원해요.")
+    z = zone_of(res["refined"]["structure"], zones) or {}  # 서비스 지역 밖이어도 저장한다. 그때는 동을 비운다
     point = res["result"]["point"]
-    row = {"id": uid, "home_zone_id": z["id"], "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
+    row = {"id": uid, "home_zone_id": z.get("id"), "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
            "household_key": household_key(res["refined"]["text"], body.detail)}
     get_db().table("profiles").upsert(row).execute()  # role은 넣지 않는다: 주민이 스스로 구청 담당자가 될 수 없게
     return {"home": home_out(row, zones)}

@@ -5,7 +5,7 @@
 필요: .env 의 DATA_GO_KR_KEY  (공공데이터포털에서 '국토교통부_건축HUB_건축물대장정보 서비스' 활용 신청)
 
 - 한 번에 100건이라 동마다 쪽을 넘겨 받는다. 21개 동에 1,500번쯤 부른다(하루 호출 한도 안).
-- 받는 동 목록은 data/raw/boundary 가 아니라 화면 자료(prototype/data.js)의 동 목록을 따른다 — 화면에 있는 동만 필요해서다.
+- 받는 동 목록은 data/raw/boundary 가 아니라 화면 자료(prototype/data/data.js)의 동 목록을 따른다 — 화면에 있는 동만 필요해서다.
 - 건물 모양에는 지번이 없어서, 지번 경계(scripts/fetch_parcels.py)로 건물이 놓인 지번을 찾아 이 자료와 잇는다.
 - 주소(지번·도로명)는 건물 자리이지 사람 정보가 아니다. 소유자 같은 개인정보는 표제부에 없다. 화면에 필요한 항목(KEEP)만 남긴다.
 - 데이터 라벨: 공개 데이터(국토교통부 건축물대장 표제부, 공공데이터포털).
@@ -29,7 +29,7 @@ KEEP = ("platGbCd", "bun", "ji", "regstrKindCdNm", "mainAtchGbCdNm", "bldNm", "d
 
 
 def zone_codes() -> list[tuple[str, str]]:
-    s = (ROOT / "prototype" / "data.js").read_text()
+    s = (ROOT / "prototype" / "data" / "data.js").read_text()
     return [(z["id"], z["name"]) for z in json.loads(s[s.index("{"):s.rindex("}") + 1])["zones"]]
 
 
