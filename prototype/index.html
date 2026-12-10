@@ -204,12 +204,6 @@
   .player { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
   .player button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 16px; cursor: pointer; }
   .player input { flex: 1; accent-color: var(--accent); }
-  .seg button { border: 1px solid var(--line); background: var(--chip); border-radius: 10px; padding: 8px 0;
-    font-family: inherit; font-size: 13px; cursor: pointer; color: var(--ink); }
-  .seg button[aria-pressed="true"] { background: var(--accent); color: #fff; border-color: var(--accent); }
-  .seg button:disabled { opacity: .45; cursor: default; }
-  .seg { display: flex; gap: 6px; margin: 8px 0; } .seg button { flex: 1; }
-  .view button { padding: 10px 0; font-size: 15px; font-weight: 700; }
   .status .src { font-size: 13px; color: var(--sub); margin-top: 8px; line-height: 1.5; }
   .status .src:empty { display: none; }
   .loc { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
@@ -334,11 +328,6 @@
     <h1><span>숨길</span> 우리 동네 냄새 예보</h1>
     <p class="lead">서구와 북구 아래쪽 동네에 냄새가 언제·어디로 흐를지, 바람과 건물, 땅 모양을 따져 미리 알려 드려요.</p>
 
-    <div class="seg view" id="viewSeg" role="group" aria-label="보는 시점">
-      <button data-v="now" disabled>지금</button>
-      <button data-v="next" disabled>앞으로</button>
-      <button data-v="past">지난 기록</button>
-    </div>
     <p class="lead" id="liveNote" role="status" style="margin-top:6px">기상청 바람을 불러오고 있어요.</p>
 
     <div class="sec">우리 동네</div>
@@ -1841,8 +1830,9 @@ function renderWx(cur, dir, sp, ws, pe, wx) {
     lastAz = null;  // 새 화살표도 지도 방향에 맞춘다
   }
   wxHours.querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-current", i === state.idx));
-  document.getElementById("wxFoot").textContent = view === "now" && live ? `${live.obsAt} 기상청 서구 관측소 실측 · 숫자는 바람(m/s)`
-    : view === "next" && live ? `${live.fcstBase} 발표 기상청 단기예보 · 숫자는 바람(m/s)`
+  const curKind = (D.timeline[state.idx] || {}).kind;
+  document.getElementById("wxFoot").textContent = view !== "past" && live && curKind === "obs" ? `${live.obsAt} 기상청 서구 관측소 실측 · 숫자는 바람(m/s)`
+    : view !== "past" && live ? `${live.fcstBase} 발표 기상청 단기예보 · 숫자는 바람(m/s)`
     : "지난 기록: 기상청 관측소 실측 바람 · 숫자는 바람(m/s)";
 }
 function openWx(open) {
@@ -1925,22 +1915,24 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-// ---------- 보는 시점: 지금 / 앞으로 / 지난 기록
-// '지금'과 '앞으로'는 숨길 서버(backend/server.py, 배포 사이트)나 scripts/live_server.py 로 열었을 때만 기상청 바람이 연결된다(wind.json).
+// ---------- 보는 시점: 주민이 고르지 않는다. 기상청 바람이 연결되면 '지금 + 앞으로'를 한 시간표로, 안 되면 지난 기록을 보여 준다
+// 기상청 바람은 숨길 서버(backend/server.py, 배포 사이트)나 scripts/live_server.py 로 열었을 때만 연결된다(wind.json).
 // python -m http.server 처럼 화면 파일만 주는 서버에는 wind.json 이 없어 지난 기록만 보인다.
-// 지금 = 서구 관측소의 방금 바람으로 계산한 예측 한 장, 앞으로 = 기상청 예보 바람으로 계산한 시간표, 지난 기록 = 지난 밤 실측 바람.
+// live = 지금(서구 관측소의 방금 바람) + 앞으로(기상청 예보 바람) 시간표, 지난 기록 = 지난 밤 실측 바람.
+// now·next 는 끼워 넣은 지도(?embed)에 바깥 화면이 보내는 시점(sumgil-view)이라 남겨 둔다.
 const PAST = { timeline: D.timeline, replay: REPLAY, title: document.getElementById("tlTitle").textContent };
-const vs = document.getElementById("viewSeg"), note = document.getElementById("liveNote"), schedBox = document.getElementById("schedBox");
+const note = document.getElementById("liveNote"), schedBox = document.getElementById("schedBox");
 let live = null, view = "past", lost = false, noServer = false;  // noServer: 화면 파일만 주는 서버라 wind.json 이 아예 없다
 const liveRows = kind => (live ? live.timeline.filter(t => t.kind === kind) : []);
-const TL = { now: () => liveRows("obs"), next: () => liveRows("fcst"), past: () => PAST.timeline };
+const TL = { now: () => liveRows("obs"), next: () => liveRows("fcst"), live: () => [...liveRows("obs"), ...liveRows("fcst")], past: () => PAST.timeline };
 function renderNote() {
   const tail = live && live.stale ? " 새 자료를 못 받아 일부가 없거나 늦은 값이에요. 냄새가 느껴지면 창문을 닫아 주세요."
     : lost ? " 연결이 끊겨 마지막으로 받은 값을 보여 주고 있어요." : "";
-  note.textContent = view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
+  note.textContent = view === "live" ? `${TL.now().length ? `지금은 ${live.obsAt} 서구 관측소 바람, ` : ""}앞으로는 ${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요. 10분마다 새로 받아요.${tail}`
+    : view === "now" ? `${live.obsAt} 서구 관측소 바람으로 계산한 지금 예측이에요. 10분마다 새로 받아요.${tail}`
     : view === "next" ? `${live.fcstBase} 발표 기상청 예보 바람으로 계산한 예측이에요.${tail}`
     : live ? (PAST.replay ? "지난 밤의 실제 바람으로 다시 본 기록이에요." : "시험용 가상 예보예요.")
-    : noServer ? "이 주소는 화면 파일만 열어 기상청 바람을 받을 수 없어요. 지난 기록을 보여 주고 있어요(숨길 서버로 열면 '지금'·'앞으로'가 떠요)."
+    : noServer ? "이 주소는 화면 파일만 열어 기상청 바람을 받을 수 없어요. 지난 기록을 보여 주고 있어요(숨길 서버로 열면 기상청 바람으로 계산한 지금과 앞으로의 예측이 떠요)."
     : lost ? "기상청 바람이 연결되지 않아 지난 기록을 보여 주고 있어요." : "기상청 바람을 불러오고 있어요.";
 }
 function setView(v, idx = 0) {
@@ -1948,13 +1940,11 @@ function setView(v, idx = 0) {
   D.timeline = TL[v]();
   REPLAY = v === "past" ? PAST.replay : false;
   state.idx = Math.min(idx, D.timeline.length - 1);
-  schedBox.hidden = v === "now";  // '지금'은 한 장뿐이라 시간표를 접는다
+  schedBox.hidden = v === "now";  // '지금'만 보내 온 끼워 넣은 지도는 한 장뿐이라 시간표를 접는다
   document.getElementById("slider").max = D.timeline.length - 1;
-  document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 예보`;
-  vs.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.v === v));
+  document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람`;
   renderNote(); update();
 }
-vs.querySelectorAll("button").forEach(b => b.onclick = () => setView(b.dataset.v, b.dataset.v === "past" ? 6 : 0));
 async function loadLive() {
   try {
     const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
@@ -1962,11 +1952,11 @@ async function loadLive() {
     if (!r.ok) throw new Error("wind.json " + r.status);
     const d = await r.json();
     if (!d.timeline.length) throw new Error("바람 자료 없음");
-    const first = !live, label = view === "next" ? D.timeline[state.idx].label : null;
+    const first = !live, label = view === "next" || view === "live" ? D.timeline[state.idx].label : null;
     live = d; lost = false;
-    ["now", "next"].forEach(v => { vs.querySelector(`[data-v="${v}"]`).disabled = !TL[v]().length; });
-    if (first) setView(TL.now().length ? "now" : "next");                       // 처음 연결되면 '지금'부터
+    if (first) setView("live");                                                  // 처음 연결되면 '지금'부터 앞으로까지
     else if (view !== "past" && !TL[view]().length) setView("past", 6);          // 보던 자료가 사라지면 지난 기록으로
+    else if (view === "live" && !timer) setView("live", Math.max(0, TL.live().findIndex(t => t.label === label)));  // 보던 칸을 지킨다(지금 칸은 새 관측값으로)
     else if (view === "now") setView("now");                                     // 새 관측값으로 바꾼다
     else if (view === "next" && !timer) setView("next", Math.max(0, TL.next().findIndex(t => t.label === label)));
     else renderNote();
