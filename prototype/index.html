@@ -233,7 +233,7 @@
   .strip { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 3px 3px 2px; margin: 0 -3px; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }
   .stripIn { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
-  .hours span.nowmark { color: var(--ink); font-weight: 700; }
+  .hours span.nowmark { color: var(--ink); font-weight: 700; display: flex; justify-content: center; }  /* 칸보다 긴 글씨도 막대 가운데에 맞춘다 */
   .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
   .hours span { text-align: center; white-space: nowrap; }
   #liveNote { margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -1850,7 +1850,7 @@ function renderSchedule() {
     btn.onclick = () => { state.idx = i; stop(); update(); };
     bar.appendChild(btn);
   });
-  hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
+  hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금 ${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
   {  // 막대 줄 위치: 시간표가 바뀌거나 '현재 시각'을 누르면 지금을 가운데로, 칸을 옮기면 그 칸이 보이게만
     const col = stripIn.scrollWidth / D.timeline.length, c = bar.children[state.idx];
     if (wantCenter && col) { strip.scrollLeft = Math.max(0, (NOW + .5) * col - strip.clientWidth / 2); wantCenter = false; }
