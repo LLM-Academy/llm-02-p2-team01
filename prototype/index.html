@@ -297,7 +297,7 @@
   .basekey i { border-radius: 4px; }
   /* 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 지도만 보인다 */
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
-  body.embed .panel, body.embed .top, body.embed #dataTag { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
+  body.embed .panel, body.embed .top { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
   body.embed .ctrl { transform: scale(0.85); transform-origin: bottom right; }
   body.embed .wx { transform: scale(0.85); transform-origin: bottom left; }
@@ -320,15 +320,7 @@
   /* 휴대전화처럼 아주 좁을 때: 지도를 위에, 예보를 아래에 쌓는다 */
   @media (max-width: 720px) {
     body { height: auto; display: block; }
-    .top { gap: 6px 12px; padding: 8px 14px; }
-    .top > * { min-height: 0; }
-    .top .sp { order: 8; flex: none; flex-basis: 100%; height: 0; }  /* 줄 바꿈: 윗줄은 로고·동네·내 메뉴, 아랫줄은 탭·구청 로그인 */
-    .top .acct { margin-left: auto; }
-    .top .ptabs { order: 9; min-height: 40px; gap: 18px; }
-    .top .officer { order: 10; margin-left: auto; align-self: center; }
-    .pick { height: 40px; font-size: 17px; }
-    .pop { left: 8px !important; top: 52px; }
-    .pop .grid { grid-template-columns: repeat(3, 1fr); }
+    /* 머리줄·아래 탭바·메뉴는 /mobile.css */
     .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52vh auto; height: auto; }
     .stage { height: 52vh; order: -1; }
     .panel { border-right: 0; border-top: 1px solid var(--line); padding: 16px; overflow: visible; }
@@ -341,6 +333,7 @@
     .lgCard { max-height: calc(52vh - 190px); }  /* 지도 칸(52vh) 안에서 스크롤 */
   }
 </style>
+<link rel="stylesheet" href="/mobile.css">
 </head>
 <body>
 <header class="top hm" id="top">
@@ -360,7 +353,7 @@
     <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span></p>
   </div>
   <nav class="ptabs" aria-label="페이지">
-    <a href="/" aria-current="page">예보</a><a id="tabCompare" href="/screens/compare.html">동네별 비교</a><a id="tabDetail" href="/screens/detail.html">동네 상세</a><a id="tabHistory" href="/screens/history.html">관측 이력</a>
+    <a href="/" aria-current="page">악취 예보</a><a id="tabReport" href="/screens/report.html">냄새 제보</a><a id="tabCompare" href="/screens/compare.html">동네별 비교</a><a id="tabHistory" href="/screens/history.html">관측 이력</a>
   </nav>
   <span class="sp"></span>
   <nav class="acct" id="acct" aria-label="내 메뉴"></nav>
@@ -394,7 +387,6 @@
 
     <div class="psec last acts">
       <p class="cnt" id="repCount" hidden></p>
-      <div class="btnrow"><button class="cta" id="repBtn">냄새 제보하기</button></div>
       <div class="under"><p class="muted" id="actsNote">로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요.</p><button class="plain" id="srcBtn">자료와 가정 보기</button></div>
     </div>
   </aside>
@@ -402,7 +394,6 @@
     <canvas id="c" aria-label="서구 3D 냄새 예보 지도"></canvas>
     <div id="boot" role="status"><img src="/brand/character.png" alt="">지금 바람으로 예측을 불러오고 있어요.</div>  <!-- 내장된 지난 기록이 먼저 보이지 않게, 첫 바람을 받을 때까지 지도를 가린다 -->
     <div class="banner">
-      <div class="tag warn" id="dataTag"><b>시험판</b> · 바람·산단·시설 위치·동 경계·지형·건물은 공개 데이터</div>
       <div class="tag" id="modeTag"></div>
       <div class="lgWrap">
         <button class="lgBtn" id="lgBtn" aria-expanded="false" aria-controls="lgCard" title="누르면 색마다 무슨 뜻인지 보여요">
@@ -578,11 +569,6 @@ const VIS = 19;  // 한 번에 보이는 막대 수: 지난 9 + 지금 + 앞으�
 const modeWord = i => D.timeline[i].kind === "fcst" || (!D.timeline[i].kind && !REPLAY) ? "예보" : "실측 바람";
 const hourLabel = i => { const t = D.timeline[i]; return t.label ? t.label : t.obs ? t.obs.label : `${i >= 10 ? "내일" : "오늘"} ${t.hour}시`; };
 if (REPLAY) {
-  document.getElementById("dataTag").innerHTML = D.meta.realGeo
-    ? (D.meta.realBuildings && D.meta.realTerrain ? "<b>시험판</b> · 바람·산단·시설 위치·동 경계·지형·건물은 공개 데이터 · 배출 세기와 건물 높이는 가정"
-       : D.meta.realTerrain ? "<b>시험판</b> · 바람·산단 위치·동 경계·지형은 실제, 건물 모양·높이는 가상"
-                          : "<b>시험판</b> · 바람·산단 위치·동 경계는 실제, 지형 높이·건물은 가상")
-    : "<b>시험판</b> · 바람은 실측(기상청), 건물·지형·동 위치·배출원은 가상";
   document.getElementById("tlTitle").textContent = D.meta.timelineTitle + " 실제 바람으로 다시 보기";
 }
 
@@ -1037,9 +1023,11 @@ function refreshNames(tx, tz, r) {
   nameSet = [];
   if (r <= NAME_FAR) {
     const R = Math.max(350, r * 1.4), cx = tx, cy = -tz, near = (x, y) => Math.abs(x - cx) < R && Math.abs(y - cy) < R;
-    const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6 + q[6], dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + Math.hypot(q[0] - cx, q[1] - cy) / R }));
-    const ap = aptPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2] + 8, text: q[3], apt: true, kind: q[5], rank: (q[4] >= 3 ? 0 : 0.35) + Math.hypot(q[0] - cx, q[1] - cy) / R }));  // 여러 동짜리 단지를 먼저
-    const pl = plcPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2], text: q[3], apt: true, kind: q[5], badge: q[6], rank: q[4] + Math.hypot(q[0] - cx, q[1] - cy) / R }));
+    // 순위는 화면 가운데와의 거리가 아니라 자리로 정한 고정값을 쓴다. 거리로 정하면 지도를 움직일 때마다 같은 길의 다른 이름표가 뽑혀 이름이 옮겨 다녔다
+    const fix = (x, y) => (Math.abs(Math.round(x * 7.13 + y * 3.71)) % 997) / 997;
+    const rd = roadPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: 6 + q[6], dx: q[2], dy: q[3], text: q[4], apt: false, rank: q[5] * 0.15 + fix(q[0], q[1]) }));
+    const ap = aptPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2] + 8, text: q[3], apt: true, kind: q[5], rank: (q[4] >= 3 ? 0 : 0.35) + fix(q[0], q[1]) }));  // 여러 동짜리 단지를 먼저
+    const pl = plcPts.filter(q => near(q[0], q[1])).map(q => ({ x: q[0], y: q[1], h: q[2], text: q[3], apt: true, kind: q[5], badge: q[6], rank: q[4] + fix(q[0], q[1]) }));
     nameSet = rd.concat(ap, pl).sort((a, b) => a.rank - b.rank).slice(0, NAME_MAX);
   }
   nameSet.forEach((n, i) => {
@@ -1461,7 +1449,8 @@ function addLabel(html, x, y, h, cls, onClick) {
 const zoneLabel = {};
 D.zones.forEach(z => {
   const [lx, ly] = z.labelAt || [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2];
-  zoneLabel[z.id] = addLabel("", lx, ly, 90, "zlabel", () => selectZone(z.id));
+  // 동 이름을 누르면 동네 상세로 간다(지도의 빈 곳을 누르면 지금처럼 그 동 구역만 밝힌다). 다른 화면에 끼워 넣은 지도에서는 고르기만 한다
+  zoneLabel[z.id] = addLabel("", lx, ly, 90, "zlabel", () => IS_EMBED ? selectZone(z.id) : (location.href = `/screens/detail.html?dong=${z.id}`));
   labels[labels.length - 1].zone = z.id;  // 동 이름표는 서로 겹치면 뒤 순서(좁은 동)를 숨긴다
 });
 // 예보 대상 밖 이웃 동(달서구·중구 등): 냄새가 바람을 타고 퍼지는 곳이라 이름과 확산 계산 단계만 띄운다. 누를 수 없고,
@@ -2341,8 +2330,6 @@ const needLogin = (() => {
   box.onclick = e => { if (e.target === box) close(); };
   addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
 }
-document.getElementById("repBtn").onclick = e => ACC.logged ? location.href = `/screens/report.html?dong=${state.zone}`
-  : needLogin("냄새를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.", e.currentTarget);
 // 제보 현황: 그 동의 30분 안 제보한 사람 수(서버 /api/reports/count). 1분 동안은 다시 묻지 않는다
 const REP_COUNT = {};
 function loadRepCount(zid) {
@@ -2360,14 +2347,14 @@ function renderActs() {
   rc.hidden = !ACC.logged;
   rc.innerHTML = ACC.logged && z ? `${z.name} 최근 30분 제보 <b>${Math.min(3, cnt)}/3명</b>. ${cnt >= 3 ? "예보에 반영됐어요." : `${3 - cnt}명 더 제보하면 예보에 반영돼요.`}` : "";
   document.getElementById("actsNote").textContent = !ACC.logged ? "로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요."
-    : "제보는 내 제보 내역에서 다시 볼 수 있어요.";
+    : "제보는 제보 내역에서 다시 볼 수 있어요.";
 }
 // 맨 위 계정 줄: 로그인 전에는 로그인, 로그인 후에는 우리 집 동과 메뉴
 function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">내 제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? `<button class="nav" data-a="mine">제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
@@ -2397,7 +2384,8 @@ async function loadAccount(keepZone) {
     if (!data.session) return;
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!r.ok) return;
-    const { home } = await r.json();
+    const me = await r.json(), { home } = me;
+    if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
@@ -2504,7 +2492,7 @@ const START_DONG = new URLSearchParams(location.search).get("dong"), startOk = D
 if (startOk) selectZone(START_DONG);
 else { selectZone(state.zone); state.focus = false; update(); }
 // 동네별 비교·동네 상세 탭은 지금 보고 있는 동을 들고 간다
-["tabCompare", "tabDetail", "tabHistory"].forEach(id => { const a = document.getElementById(id); if (a) a.addEventListener("click", () => { a.href = `${a.getAttribute("href").split("?")[0]}?dong=${state.zone}`; }); });
+["tabReport", "tabCompare", "tabHistory"].forEach(id => { const a = document.getElementById(id); if (a) a.addEventListener("click", () => { a.href = `${a.getAttribute("href").split("?")[0]}?dong=${state.zone}`; }); });
 setView("past", state.idx);
 if (!EMBED) {
   if (!startOk) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로(다른 화면에서 동을 골라 왔으면 그 동)
@@ -2536,5 +2524,6 @@ loadPlaces();
 resize();  // 우리 집을 저장해 둔 사람은 집 근처가 바로 보이고, 아니면 동 구역 전체가 보이게 맞춰진다(fitZones)
 requestAnimationFrame(loop);
 </script>
+<script src="/mobile.js"></script>
 </body>
 </html>

@@ -1,4 +1,4 @@
-// 내 제보 내역(screens/myreports.html)과 신고 자료 미리보기(screens/report-doc.html).
+// 제보 내역(screens/myreports.html)과 신고 자료 미리보기(screens/report-doc.html).
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, DIR, HOME, zoneName, esc, modal, $ 는 resident.js 에 있다.
 //
 // 기록은 서버(/api/me/reports)에서 받는다. resident.js 가 로그인을 확인하면 S.mine 에 채운다.
@@ -53,29 +53,31 @@ const PLACE_TXT = { out: "실외", in: "실내 유입" };
 function myNeed(el, title) {
   el.classList.add("need");
   el.innerHTML = `<div class="card mycard myneed"><h1>${title}</h1>
-    <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "내 제보 내역과 신고 자료는 로그인해야 볼 수 있어요."}</p>
+    <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "제보 내역과 신고 자료는 로그인해야 볼 수 있어요."}</p>
     ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
 }
 
 // 고른 기록이 있는 동을 칠한 작은 지도(동 단위). 단계 색이 아니라 고른 동만 표시한다
-function myMap(zones) {
-  const grp = (zones[0] || HOME.zone || "27170").startsWith("27230") ? "27230" : "27170";
+// 기록이 있는 동을 그린다. 고른 기록이 있는 동은 진하게, 기록만 있는 동은 테두리만. 동을 누르면 그 동 기록을 한꺼번에 고르거나 푼다
+function myMap(all, picked) {
+  const grp = (all[0] || HOME.zone || "27170").startsWith("27230") ? "27230" : "27170";
   const zs = D.zones.filter(z => z.poly && z.id.startsWith(grp));
   const pts = zs.flatMap(z => z.poly), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
   const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";
-  const cnt = id => zones.filter(z => z === id).length;
-  const on = zs.filter(z => cnt(z.id));
-  return `<svg class="mymap" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="고른 기록이 있는 동">
-    ${zs.map(z => `<path class="${cnt(z.id) ? "on" : ""}" fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}"><title>${z.name}${cnt(z.id) ? ` ${cnt(z.id)}건` : ""}</title></path>`).join("")}
-    ${on.map(z => { const [lx, ly] = z.labelAt || z.poly[0], fs = (x1 - x0) / 24;
-      return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${fs / 4}px">${z.name} ${cnt(z.id)}건</text>`; }).join("")}</svg>`;
+  const cnt = (arr, id) => arr.filter(z => z === id).length;
+  const has = zs.filter(z => cnt(all, z.id));
+  return `<svg class="mymap" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="기록이 있는 동. 누르면 그 동 기록을 고르거나 풀어요">
+    ${zs.map(z => { const n = cnt(all, z.id), p = cnt(picked, z.id);
+      return `<path class="${p ? "on" : n ? "has" : ""}" ${n ? `data-mz="${z.id}" tabindex="0" role="button" aria-pressed="${p === n}"` : ""} fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}"><title>${z.name}${n ? ` ${p}/${n}건 골랐어요` : ""}</title></path>`; }).join("")}
+    ${has.map(z => { const [lx, ly] = z.labelAt || z.poly[0], fs = (x1 - x0) / 24;
+      return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${fs / 4}px">${z.name} ${cnt(picked, z.id)}/${cnt(all, z.id)}</text>`; }).join("")}</svg>`;
 }
 
 function renderMine() {
   const el = $("my");
   if (!el) return;
-  if (!S.logged) return myNeed(el, "내 제보 내역");
+  if (!S.logged) return myNeed(el, "제보 내역");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   el.classList.remove("need");
   const since = Date.now() - MY.days * 864e5;
@@ -97,7 +99,7 @@ function renderMine() {
     <div class="mycol">
       <section class="card mycard">
         <div class="myhead">
-          <div><h1>내 제보 내역</h1><p class="muted">내가 제보한 냄새가 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
+          <div><h1>제보 내역</h1><p class="muted">내가 제보한 냄새가 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
           <div class="mytools">
             <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
             <button class="sub-btn" id="myAll" ${list.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "전체 선택"}</button>
@@ -114,13 +116,13 @@ function renderMine() {
     </div>
     <aside class="myaside">
       <section class="card mycard">
-        <h3>고른 기록 위치 <span class="muted">${esc(zoneName(HOME.zone))} 중심 · 동 단위</span></h3>
-        ${myMap(picked.map(r => r.zone))}
-        <p class="muted mycap">${picked.length ? `${[...new Set(picked.map(r => zoneName(r.zone)))].join(", ")} · ${MY_PERIODS.find(p => p[0] === MY.days)[1]}` : "기록을 고르면 동이 표시돼요."} 위치는 동까지만 보여 줘요.</p>
+        <h3>고른 기록 위치 <span class="muted">동 단위</span></h3>
+        ${myMap(list.map(r => r.zone), picked.map(r => r.zone))}
+        <p class="muted mycap">동을 누르면 그 동 기록을 한꺼번에 고르거나 풀어요. 기록 하나씩은 목록의 네모 칸으로 골라요. 위치는 동까지만 보여 줘요.</p>
       </section>
       <section class="card mycard">
         <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택됨</span></h3>
-        <p class="muted">고른 기록의 시각·냄새 종류·세기와 그때 바람을 한 장으로 정리해 드려요. 구청에 직접 신고할 때 첨부해 주세요.</p>
+        <p class="muted">목록의 네모 칸이나 위 지도의 동을 눌러 넣을 기록을 골라요. 고른 기록의 시각·냄새 종류·세기와 그때 바람을 한 장으로 정리해 드려요. 구청에 직접 신고할 때 첨부해 주세요.</p>
         <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>선택 ${picked.length}건 · 신고 자료 만들기</button>
         <p class="muted mycap">숨길이 대신 신고하지 않아요.</p>
       </section>
@@ -129,6 +131,10 @@ function renderMine() {
   $("myAll").onclick = () => { MY.sel = new Set(allOn ? [] : list.map(r => r.id)); renderMine(); };
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(list.find(r => r.id === b.dataset.open), b));
+  // 지도의 동: 그 동 기록이 다 골라져 있으면 풀고, 아니면 다 고른다
+  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = list.filter(r => r.zone === pz.dataset.mz).map(r => r.id), all = ids.every(id => MY.sel.has(id));
+    ids.forEach(id => all ? MY.sel.delete(id) : MY.sel.add(id)); renderMine(); };
+    pz.onclick = flip; pz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }; });
   $("myGo").onclick = () => myDoc(picked.map(r => r.id), list.length);
 }
 function myDoc(ids, total) {
@@ -136,7 +142,7 @@ function myDoc(ids, total) {
   location.href = "/screens/report-doc.html";
 }
 
-// 기록 하나 자세히 보기: 내 제보 내역 위에 잠깐 뜨는 창
+// 기록 하나 자세히 보기: 제보 내역 위에 잠깐 뜨는 창
 const CHEV = `<svg class="mychev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
 function myOpen(r, from) {
   if (!r) return;
@@ -191,9 +197,9 @@ function renderDoc() {
   let pick = null;
   try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
   const all = myList(), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
-  const back = `<a class="myback" href="/screens/myreports.html">← 내 제보 내역으로 돌아가기</a>`;
+  const back = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a>`;
   if (!rows.length) {
-    el.innerHTML = `${back}<div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">내 제보 내역에서 기록을 골라 신고 자료를 만들어 주세요.</p></div>`;
+    el.innerHTML = `${back}<div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 신고 자료를 만들어 주세요.</p></div>`;
     return;
   }
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
