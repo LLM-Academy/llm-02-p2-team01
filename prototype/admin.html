@@ -224,6 +224,12 @@
 <script>
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
 (async () => {
+  // shortcut: 내 컴퓨터에서는 시험용 로그인(admin-login.html)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
+  if (["localhost", "127.0.0.1"].includes(location.hostname) && sessionStorage.getItem("sumgil-officer-dev")) {
+    document.documentElement.classList.remove("locked");
+    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("admin-login.html"); };
+    return;
+  }
   try {
     const c = await (await fetch("/api/config")).json();
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
