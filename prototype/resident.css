@@ -1,4 +1,4 @@
-/* 주민 화면(screens/home.html 예보, compare.html 동네별 비교, detail.html 동네 상세)이 같이 쓰는 모양.
+/* 주민 화면(screens/compare.html 동네별 비교, detail.html 동네 상세, report.html 냄새 제보)이 같이 쓰는 모양.
    냄새 단계 색은 /levels.css 에 있다. 화면마다 다른 부분은 body data-view 로 나눈다. */
 :root {
   --paper: #f6f8f7; --white: #fff; --ink: #16202a; --sub: #56626d; --faint: #8a949c; --rule: #dce3e3;
@@ -290,7 +290,7 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .dfoot .cta { width: auto; padding: 0 26px; }
 .dfoot .sub-btn { min-height: 58px; padding: 0 22px; font-size: 17px; }
 .pane.page { padding: 0; }
-#rp .sec { padding: 12px 0; }
+#rp .sec { padding: 8px 0; }
 #rp .sec:first-child { padding-top: 0; }
 @media (max-height: 820px) { #rp .sec { padding: 8px 0; } .seg button { padding: 7px 9px; } .seg button[aria-pressed="true"] { padding: 6px 8px; } }
 
@@ -315,6 +315,59 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .compare div { font-size: 14px; color: var(--sub); }
 .compare b { display: block; font-size: 26px; font-weight: 800; letter-spacing: -.02em; }
 .done-h { font-size: 26px; font-weight: 800; letter-spacing: -.02em; margin: 0 0 6px; }
+
+/* 냄새 제보 화면 배치: 왼쪽 평면 지도 카드 + 오른쪽 입력 카드 */
+body[data-view="report"] .body { grid-template-columns: minmax(340px, 1fr) minmax(520px, 1.45fr); gap: 16px; padding: clamp(12px, 2vh, 20px) clamp(16px, 2vw, 28px); }
+.rpmap, .rpform { min-height: 0; display: flex; flex-direction: column; }
+.rpmap { gap: 6px; }
+.rpmap .mh { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.rpmap h2 { margin: 0; font-size: 18px; letter-spacing: -.01em; }
+.lvchips { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 700; color: var(--sub); background: var(--paper); border: 1px solid var(--rule); border-radius: 999px; padding: 3px 10px; }
+.lvchips span { display: inline-flex; align-items: center; gap: 3px; }
+.lvchips i { width: 8px; height: 8px; border-radius: 50%; display: block; }
+#rpMap { flex: 1; min-height: 0; position: relative; border-radius: 8px; overflow: hidden; background: #e6edf1; }
+#rpMap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
+.rpform { overflow: auto; padding: clamp(14px, 2.2vh, 24px) clamp(18px, 2vw, 28px); }
+#rp .rp-head { align-items: center; padding-bottom: 10px; }
+.rp-x { width: 34px; height: 34px; border: 1px solid var(--rule); border-radius: 50%; background: var(--white); font-size: 20px; line-height: 1; color: var(--sub); }
+.rp-x:hover { color: var(--ink); border-color: var(--faint); }
+.chips { display: flex; gap: 6px; }
+.chips button { border: 1px solid var(--rule); background: var(--white); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; color: var(--sub); }
+.chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; }
+#rp .where { display: flex; align-items: center; gap: 6px; margin: 8px 0 4px; }
+#rp .where svg { color: var(--accent); flex: none; }
+#rp .seg button { text-align: center; padding: 8px 10px; }
+#rp .seg button[aria-pressed="true"] { background: var(--accent); border: 1px solid var(--accent); color: #fff; padding: 8px 10px; }
+.two-col { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.memo { display: block; width: 100%; height: 46px; resize: none; border: 1px solid var(--rule); border-radius: 8px; padding: 9px 12px; font: inherit; font-size: 14px; }
+.memo:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.rpstat { display: flex; justify-content: space-between; align-items: center; gap: 10px; background: #f1f4f6; border-radius: 8px; padding: 10px 14px; font-size: 14px; margin-bottom: 10px; }
+.rpstat .muted { font-size: 13px; }
+.vtag { display: inline-block; margin-left: 4px; padding: 0 7px; border-radius: 999px; background: var(--white); border: 1px solid var(--rule); font-size: 12px; color: var(--sub); }
+#rp .cta:disabled { background: #b9c6cd; cursor: default; }
+.seg.c5 { grid-template-columns: repeat(4, 1fr) 1.25fr; }
+/* 직접 고른 시각: 오늘·어제 + 시:분 */
+.whenpick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
+.whenpick select, .whenpick input { height: 38px; border: 1px solid var(--rule); border-radius: 6px; padding: 0 10px; font-size: 15px; background: var(--white); }
+.whenpick span { font-size: 13px; }
+/* 기타: 단추 옆에 직접 적는 칸 */
+.otherrow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.otherrow:has(input) { grid-template-columns: 9em minmax(0, 1fr); }
+.otherrow input { min-width: 0; border: 1px solid var(--accent); border-radius: 6px; padding: 0 12px; font-size: 14px; }
+.otherrow input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+/* 세기 막대(1~10): 단추와 함께 움직인다. 아직 안 골랐으면 손잡이를 흐리게 */
+.score { display: block; width: 100%; margin: 6px 0 0; accent-color: var(--accent); cursor: pointer; }
+.score.unset { opacity: .45; }
+/* 낮은 화면(노트북 720px 등)에서도 스크롤 없이 */
+@media (max-height: 820px) {
+  #rp .rp-head { padding-bottom: 4px; } #rp .rp-head h2 { font-size: 20px; }
+  #rp .sec { padding: 6px 0; } #rp .q { margin-bottom: 5px; }
+  #rp .seg button, #rp .seg button[aria-pressed="true"] { padding: 6px 8px; }
+  #rp .where { margin: 4px 0 2px; }
+  .memo { height: 40px; padding: 7px 10px; }
+  .rpstat { padding: 7px 12px; margin-bottom: 6px; }
+}
+@media (max-height: 760px) { .rp-hint { display: none; } }
 
 /* 버튼 */
 .cta { width: 100%; border: 0; border-radius: 8px; padding: 14px 20px; font-size: 18px; font-weight: 700; background: var(--accent); color: #fff; min-height: 58px; }
