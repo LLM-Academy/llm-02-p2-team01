@@ -1,4 +1,4 @@
-// 주민 화면(screens/compare.html 동네별 비교, detail.html 동네 상세, report.html 냄새 제보)이 같이 쓰는 코드.
+// 주민 화면(screens/compare.html 동네별 비교, detail.html 동네 상세, report.html 악취 제보)이 같이 쓰는 코드.
 // 예보(로그인 전·후 모두)는 3D 지도 첫 화면(/, index.html)이 맡는다.
 // 어느 화면인지는 <body data-view="compare|detail|report">로 정한다. 화면을 옮길 때는 주소(?dong=)로 동을 넘긴다.
 const D = window.SUMGIL_DATA;
@@ -17,9 +17,16 @@ const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화�
 const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null };
 // 제보 입력 상태
-const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["잘 모르겠어요", "어떤 냄새인지 모르겠지만 불쾌해요"]];
+const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
 const POWERS = [["약함", "신경 쓰면 느껴져요"], ["보통", "바로 느껴져요"], ["심함", "창문을 닫아도 느껴져요"]];
-const WHENS = [[0, "지금"], [10, "10분 전"], [30, "30분 전"], [60, "1시간 전"]];
+const WHENS = [[0, "지금"], [10, "10분 전"], [30, "30분 전"], [60, "1시간 전"], ["pick", "직접 고르기"]];
+const WHEN_MAX = 24 * 60;  // 직접 고르기는 24시간 전까지. 30분보다 전 악취는 예보 반영(30분 안 3명)에는 쓰지 않고 내 기록·신고 자료에 남는다
+// 세기: 약함·보통·심함 단추와 1~10 막대를 함께 쓴다. 단추를 누르면 막대가 그 칸 가운데로, 막대를 끌면 해당 단추가 켜진다
+const SCORE_OF = { 약함: 2, 보통: 5, 심함: 9 };
+const powerOf = n => n <= 3 ? "약함" : n <= 7 ? "보통" : "심함";
+const OTHER_MAX = 30;
+const PLACES = [["out", "실외"], ["in", "실내 유입"]];
+const MEMO_MAX = 200;
 const OTHERS = { [HOME.zone]: 2 };  // 시연용: 최근 30분 안에 다른 주민이 제보한 수(가상)
 let R = null;
 
@@ -29,15 +36,11 @@ const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
   + (S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3 ? 1 : 0));
 const people = zid => (OTHERS[zid] || 0) + (S.reports.some(r => r.zone === zid && Date.now() - r.at < 1800e3) ? 1 : 0);
-const clock = m => { const d = new Date(Date.now() - m * 60e3); return `${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
+const clock = m => { const d = new Date(Date.now() - m * 60e3), y = d.toDateString() !== new Date().toDateString(); return `${y ? "어제 " : ""}${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
 const zoneAt = (x, y) => (D.zones.find(z => z.poly && inRing(x, y, z.poly) && !(z.holes || []).some(h => inRing(x, y, h))) || {}).id || null;
 const hourOf = i => S.timeline[i].hour;
 const stamp = i => { const t = S.timeline[i]; return t.kind === "obs" ? "지금" : t.label || (t.obs && t.obs.label) || `${t.hour}시`; };
-const zoneOpts = cur => [["27170", "서구"], ["27230", "북구 하단"]].map(([p, g]) => {
-  const zs = D.zones.filter(z => z.id.startsWith(p));
-  return zs.length ? `<optgroup label="${g}">${zs.map(z => `<option value="${z.id}" ${z.id === cur ? "selected" : ""}>${z.name}</option>`).join("")}</optgroup>` : "";
-}).join("");
 const isHome = () => S.logged && S.zone === HOME.zone;
 // 현재 시각 칸: 기상청 바람이 있으면 실측(지금) 칸, 없으면 시험판의 기준 칸(6)
 const nowIdx = () => S.live ? Math.max(0, S.timeline.findIndex(t => t.kind === "obs")) : 6;
@@ -112,6 +115,7 @@ function render() {
   $("ptabs").querySelectorAll("a").forEach(a => { a.href = pageHref(a.dataset.view); a.setAttribute("aria-current", a.dataset.view === v ? "page" : "false"); });
   if (v === "compare") renderCompare();
   if (v === "detail") renderDetail();
+  if (v === "report") renderRpMap();
   if (v === "report" && S.mode === "fc") renderNeedLogin();
   bind();
   if (S.mode !== "fc") renderReport();
@@ -173,7 +177,7 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button>
   <button class="sub-btn" data-act="now">현재 시각</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 냄새 제보(report.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 악취 제보(report.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
@@ -340,7 +344,7 @@ function renderDetail() {
       <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요</small></h1></div>
       <span class="sp"></span>${tstep()}
       <button class="sub-btn" data-act="zoneAlert" aria-pressed="${on}">${on ? "이 동네 알림 받는 중" : "이 동네 알림 받기"}</button>
-      <button class="cta" data-act="reportHere">냄새 제보하기</button></div>
+      <button class="cta" data-act="reportHere">악취 제보하기</button></div>
     <div class="dgrid"><div class="dleft">
     <div class="r4">
       <div class="card"><p class="lbl3">${at()} <small>${hourOf(S.idx)}시, 예측</small></p>
@@ -392,10 +396,10 @@ function renderDetail() {
   const fam = el.querySelector("[data-fam]"); if (fam) fam.onclick = () => gotoView("home");
 }
 
-/* ---------- 냄새 제보 ---------- */
+/* ---------- 악취 제보 ---------- */
 function openReport() {
-  R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, power: null, picking: false, err: "", out: false };
-  S.mode = "rp"; send({ type: "reportPin", x: R.x, y: R.y }); render();
+  R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, whenMode: 0, pickDay: 0, pickTime: "", kind: null, other: "", score: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
+  S.mode = "rp"; render(); pin3d();
 }
 // 닫기: 온 화면으로 돌아간다(바로 열었으면 3D 지도). 제보를 마친 뒤 "예보로 돌아가기"는 제보한 동의 3D 지도로 간다
 function closeReport() {
@@ -404,71 +408,203 @@ function closeReport() {
 }
 // 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
 function renderNeedLogin() {
-  $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>냄새 제보하기</h2></div>
-    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요."}</p>
+  $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>악취 제보하기</h2></div>
+    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "악취를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요."}</p>
     ${S.checking ? "" : `<div class="btnrow" style="margin-top:18px"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">3D 지도로 가기</button></div>`}</div>`;
 }
 const segBtns = (list, cur, name, cls = "") => list.map(([v, t, s], i) =>
   `<button type="button" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}" class="${cls && i === list.length - 1 ? cls : ""}">${t}${s ? `<small>${s}</small>` : ""}</button>`).join("");
 
+const PIN = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>`;
+// 직접 고른 시각(오늘·어제 + 시:분)을 "몇 분 전"으로 바꾼다. 앞으로의 시각이나 24시간보다 전이면 null
+function pickedAgo() {
+  if (!R.pickTime) return null;
+  const [h, mi] = R.pickTime.split(":").map(Number), d = new Date();
+  d.setDate(d.getDate() - R.pickDay); d.setHours(h, mi, 0, 0);
+  const ago = Math.round((Date.now() - d) / 60e3);
+  return ago < 0 || ago > WHEN_MAX ? null : ago;
+}
+const agoText = m => m < 60 ? `${m}분 전` : `${Math.floor(m / 60)}시간${m % 60 ? ` ${m % 60}분` : ""} 전`;
+// 지금 쓰던 글(메모, 기타 냄새, 직접 고른 시각)은 다시 그려도 남긴다
+function keepInputs() {
+  const m = $("rpMemo"); if (m) R.memo = m.value;
+  const o = $("rpOther"); if (o) R.other = o.value;
+  const d = $("rpDay"), t = $("rpTime"); if (d && t) { R.pickDay = +d.value; R.pickTime = t.value; }
+}
 function renderReport() {
   const el = $("rp");
+  renderRpMap();
   if (S.mode === "done") return renderDone();
-  const dup = R.kind && S.reports.find(r => r.zone === R.zone && r.kind === R.kind && Date.now() - r.at < 1800e3);
-  const ok = R.zone && !R.out && R.kind && R.power && !R.picking && !dup;
-  const whereText = R.picking ? `<span class="warn">지도에서 냄새가 나는 곳을 한 번 눌러 주세요.</span>`
-    : R.err ? `<span class="warn">${R.err}</span>`
-    : `<b>${R.where === "home" ? `우리 집 · ${HOME.addr}` : `${zoneName(R.zone)} 안의 고른 위치`}</b> <span class="muted">(${zoneName(R.zone)})</span>`;
-  const n = people(R.zone || "") ;
+  keepInputs();
+  const focusId = document.activeElement && document.activeElement.id;
+  if (R.whenMode === "pick") R.when = pickedAgo();
+  const whenErr = R.whenMode === "pick" && R.when == null ? (R.pickTime ? "지금보다 뒤이거나 24시간보다 전이에요. 다시 골라 주세요." : "냄새가 난 시각을 골라 주세요.") : "";
+  const dup = R.kind && S.reports.find(r => r.zone === R.zone && r.kind === R.kind && (r.kind !== "기타" || r.other === R.other.trim()) && Date.now() - r.at < 1800e3);
+  const ok = R.zone && !R.out && R.kind && R.power && R.when != null && !R.picking && !dup;
+  const whereText = R.err ? `<span class="warn">${R.err}</span>`
+    : R.where === "home" ? `<b>${HOME.addr} 근처</b>`
+    : R.addr ? `<b>${esc(R.addr)}${R.addr.endsWith("…") ? "" : " 근처"}</b> <span class="muted">(${zoneName(R.zone)})</span>`
+    : R.where === "gps" ? `<b>지금 있는 곳</b> <span class="muted">(${zoneName(R.zone)})</span>`
+    : `<b>${zoneName(R.zone)}</b> <span class="muted">· 지도에서 고른 곳</span>`;
+  const n = people(R.zone || ""), mine = S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3), after = n + (mine ? 0 : 1);
+  const old = R.when != null && R.when > 30;  // 30분보다 전 악취는 예보 반영 사람 수에 넣지 않는다
+  const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
+    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b> <span class="vtag">가상</span></span>
+       <span class="${dup ? "warn" : "muted"}">${dup ? "30분 안에 같은 냄새를 이미 제보했어요"
+         : old ? "30분보다 전 악취는 내 기록·신고 자료에 남아요"
+         : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : `${3 - after}명 더 모이면 예보에 반영돼요`}</span>`;
+  const sc = R.score ?? 5;
   el.innerHTML = `
-    <div class="sec"><div class="rp-head"><h2>냄새 제보하기</h2><button class="plain" data-r="close">닫기</button></div>
-      <p class="muted" style="margin-top:4px">같은 동에서 30분 안에 서로 다른 3명이 제보하면 그 동네 예보를 고쳐요.</p></div>
+    <div class="rp-head"><h2>악취 제보하기</h2><button class="rp-x" data-r="close" aria-label="닫기">×</button></div>
     <div class="sec">
-      <p class="q">어디서 나나요?</p>
-      <div class="seg c3">${segBtns([["home", "우리 집"], ["gps", "지금 있는 곳"], ["map", "다른 동네"]], R.where, "w")}</div>
-      ${R.where === "map" ? `<select id="rpDong" class="rpdong" aria-label="냄새가 나는 동네">${R.zone ? "" : `<option value="">동네를 골라 주세요</option>`}${zoneOpts(R.zone)}</select>` : `<p class="where">${whereText}</p>`}
+      <div class="rowb"><p class="q" style="margin:0">제보 위치</p>
+        <div class="chips">${[["home", "우리 집"], ["gps", "현재 위치"]].map(([v, t]) => `<button type="button" data-w="${v}" aria-pressed="${R.where === v}">${t}</button>`).join("")}</div></div>
+      <p class="where">${PIN}<span>${whereText}</span></p>
+      <p class="muted rp-hint" style="font-size:13px">지도를 눌러 다른 곳으로 바꿀 수 있어요. 위치는 동까지만 저장해요.</p>
     </div>
     <div class="sec">
-      <p class="q">언제 맡았나요?</p>
-      <div class="seg c4">${segBtns(WHENS, R.when, "t")}</div>
+      <p class="q">언제 냄새가 났나요? ${R.when != null ? `<small>${clock(R.when)}${R.when ? ` · ${agoText(R.when)}` : ""}</small>` : ""}</p>
+      <div class="seg c5">${segBtns(WHENS, R.whenMode === "pick" ? "pick" : R.when, "t")}</div>
+      ${R.whenMode === "pick" ? `<div class="whenpick">
+        <select id="rpDay" aria-label="날짜"><option value="0" ${R.pickDay === 0 ? "selected" : ""}>오늘</option><option value="1" ${R.pickDay === 1 ? "selected" : ""}>어제</option></select>
+        <input id="rpTime" type="time" step="60" aria-label="냄새가 난 시각" value="${R.pickTime}">
+        <span class="${whenErr ? "warn" : "muted"}">${whenErr || "24시간 전까지 고를 수 있어요"}</span></div>` : ""}
     </div>
     <div class="sec">
-      <p class="q">어떤 냄새인가요? <small>하나만 골라 주세요. 다른 냄새도 나면 따로 제보해 주세요.</small></p>
-      <div class="seg c2">${segBtns(KINDS.map(([t, s]) => [t, t, s]), R.kind, "k", "wide")}</div>
+      <p class="q">냄새 종류 <small>다른 냄새도 나면 따로 제보해 주세요</small></p>
+      <div class="seg c2">${KINDS.slice(0, -1).map(([t, s]) => `<button type="button" data-k="${t}" title="${s}" aria-pressed="${t === R.kind}">${t}</button>`).join("")}
+        <div class="otherrow"><button type="button" data-k="기타" aria-pressed="${R.kind === "기타"}">기타</button>
+          ${R.kind === "기타" ? `<input id="rpOther" maxlength="${OTHER_MAX}" placeholder="어떤 냄새인지 적어 주세요 (선택, 예: 고무 타는 냄새)" aria-label="기타 냄새">` : ""}</div></div>
+    </div>
+    <div class="sec two-col">
+      <div><p class="q">냄새 세기 <small id="rpScoreTxt">${R.score == null ? "끌어서도 고를 수 있어요" : `${R.score}/10 · ${R.power}`}</small></p>
+        <div class="seg c3">${POWERS.map(([t, s]) => `<button type="button" data-p="${t}" title="${s}" aria-pressed="${t === R.power}">${t}</button>`).join("")}</div>
+        <input id="rpScore" class="score ${R.score == null ? "unset" : ""}" type="range" min="1" max="10" step="1" value="${sc}" aria-label="냄새 세기 1(약함)부터 10(심함)까지" aria-valuetext="${R.score == null ? "아직 고르지 않음" : `${sc}, ${powerOf(sc)}`}"></div>
+      <div><p class="q">느낀 곳</p><div class="seg c2">${segBtns(PLACES, R.place, "pl")}</div></div>
     </div>
     <div class="sec">
-      <p class="q">얼마나 심한가요?</p>
-      <div class="seg c3">${segBtns(POWERS.map(([t, s]) => [t, t, s]), R.power, "p")}</div>
+      <div class="rowb"><p class="q" style="margin:0 0 8px"><label for="rpMemo">메모</label> <small>(선택)</small></p><span class="muted" style="font-size:12px">내 기록·신고 자료에만 저장해요</span></div>
+      <textarea id="rpMemo" class="memo" maxlength="${MEMO_MAX}" placeholder="예: 창문을 열자마자 탄 냄새가 들어와 두통이 있음 (이름·연락처는 적지 마세요)"></textarea>
     </div>
     <div class="sec last">
-      ${dup ? `<p class="muted warn" style="margin-bottom:8px">30분 안에 같은 냄새를 이미 제보했어요. 30분 뒤에 다시 제보해 주세요.</p>`
-        : R.zone && !R.out ? `<p class="muted" style="margin-bottom:8px">${zoneName(R.zone)} 최근 30분 제보 <b class="num" style="color:var(--ink)">${n}/3명</b> <span class="src">가상</span>${n < 3 ? `. 이 제보로 ${n + (S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3) ? 0 : 1)}/3명이 돼요.` : ". 이미 예보에 반영됐어요."}</p>` : ""}
-      <button class="cta" data-r="submit" ${ok ? "" : "disabled style='background:#b9c6cd;cursor:default'"}>${clock(R.when)}에 맡은 냄새 제보하기</button>
-      <p class="muted" style="margin-top:8px">이름과 연락처는 구청에 보내지 않아요. 제보는 내 냄새 기록에도 저장돼요.</p>
+      <div class="rpstat">${stat}</div>
+      <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>제보하기</button>
     </div>`;
+  $("rpMemo").value = R.memo;
+  if ($("rpOther")) $("rpOther").value = R.other;
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => setWhere(b.dataset.w));
-  el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { R.when = +b.dataset.t; renderReport(); });
-  el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { R.kind = b.dataset.k; renderReport(); });
-  el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.power = b.dataset.p; renderReport(); });
-  const rd = $("rpDong");
-  if (rd) rd.onchange = () => { R.zone = rd.value || null; S.zone = R.zone || S.zone; syncMap(); renderReport(); };
+  el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => {
+    if (b.dataset.t === "pick") {
+      if (R.whenMode !== "pick") { const d = new Date(); R.whenMode = "pick"; R.pickDay = 0; R.pickTime = `${String(d.getHours()).padStart(2, "0")}:${String(d.getMinutes()).padStart(2, "0")}`; }
+    } else { R.whenMode = 0; R.when = +b.dataset.t; }
+    renderReport();
+  });
+  const day = $("rpDay"), time = $("rpTime");
+  if (day) day.onchange = time.onchange = () => renderReport();
+  el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { R.kind = b.dataset.k; renderReport(); if (R.kind === "기타") $("rpOther").focus(); });
+  el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.power = b.dataset.p; R.score = SCORE_OF[R.power]; renderReport(); });
+  // 막대: 끄는 동안은 글자와 단추만 바꾸고, 놓으면 다시 그린다(끄는 중에 막대가 사라지지 않게)
+  const range = $("rpScore");
+  range.oninput = () => {
+    const v = +range.value; R.score = v; R.power = powerOf(v); range.classList.remove("unset");
+    $("rpScoreTxt").textContent = `${v}/10 · ${R.power}`; range.setAttribute("aria-valuetext", `${v}, ${R.power}`);
+    el.querySelectorAll("[data-p]").forEach(b => b.setAttribute("aria-pressed", b.dataset.p === R.power));
+  };
+  range.onchange = () => { range.oninput(); renderReport(); };
+  el.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { R.place = b.dataset.pl; renderReport(); });
   el.querySelector("[data-r=close]").onclick = closeReport;
   el.querySelector("[data-r=submit]").onclick = () => ok && submitReport();
+  if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
+}
+/* ---------- 제보 위치: 왼쪽 3D 지도(index.html?embed&pick)에서 찍는다 ----------
+   지도를 누르면 3D 지도가 {type:"sumgil-picked", x, y}(지도 m)를 보내고, 이 화면이 동을 정한다.
+   "우리 집"·"현재 위치"를 고르면 {type:"sumgil-pin"}으로 3D 지도의 핀을 옮긴다.
+   찍은 곳의 주소는 카카오 주소 찾기로 화면에만 보여 주고, 저장·전송은 동까지만 한다. */
+const G = D.meta.geo;
+const toLocal = (lat, lon) => { const dl = lon - G.lon0, dp = lat - G.lat0; return [G.ax * dl + G.bx * dp, G.ay * dl + G.by * dp]; };
+const toLatLon = (x, y) => { const det = G.ax * G.by - G.bx * G.ay; return [G.lat0 + (G.ax * y - G.ay * x) / det, G.lon0 + (G.by * x - G.bx * y) / det]; };
+const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
+function renderRpMap() {
+  if ($("rpLegend")) $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계";
+}
+// 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
+function pin3d() {
+  if (!map || S.view !== "report" || !R || !R.zone || R.out) return;
+  map.contentWindow.postMessage({ type: "sumgil-pin", x: R.x, y: R.y, how: R.where === "map" ? "pick" : R.where }, location.origin);
+}
+addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || S.view !== "report") return;
+  if (e.data.type === "sumgil-ready") pin3d();
+  if (e.data.type === "sumgil-picked") pickLocal(e.data.x, e.data.y);
+});
+// 지도에 찍은 곳: 예보하는 동 안인지 보고, 동과 주소를 채운다
+function pickLocal(x, y) {
+  if (!R || S.mode !== "rp") return S.logged ? null : modal("악취를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
+  const z = zoneAt(x, y);
+  K.seq++;
+  if (!z) { Object.assign(R, { where: "map", err: "그곳은 예보하는 동(서구·북구 하단) 밖이에요. 동 안을 찍어 주세요.", out: true, addr: "" }); return renderReport(); }
+  Object.assign(R, { where: "map", zone: z, x, y, out: false, err: "", addr: "" }); S.zone = z;
+  render(); lookupAddr(x, y);
+}
+/* 카카오 주소 찾기: JavaScript 키가 있을 때만 쓴다. 없으면 동 이름만 보여 준다.
+   키는 /api/config 의 kakaoJsKey 로 받는다(백엔드에 아직 없음). 내 컴퓨터에서 먼저 시험할 때는
+   개발자 도구 콘솔에서 localStorage.setItem("sumgil-kakao-key", "JavaScript 키") 후 새로고침. */
+const K = { geocoder: null, seq: 0 };
+async function loadKakao() {
+  if (S.view !== "report") return;
+  loadAddrPts();  // 공개 주소 자료를 미리 받아 둔다(약 2MB)
+  let key = localStorage.getItem("sumgil-kakao-key");
+  try { key = (await (await fetch("/api/config")).json()).kakaoJsKey || key; } catch { /* 서버가 없으면 시험용 키만 본다 */ }
+  if (!key) return;
+  try {
+    await new Promise((ok, fail) => {
+      const s = document.createElement("script");
+      s.src = `https://dapi.kakao.com/v2/maps/sdk.js?appkey=${encodeURIComponent(key)}&libraries=services&autoload=false`;
+      s.onload = () => kakao.maps.load(ok); s.onerror = fail; document.head.appendChild(s);
+    });
+    K.geocoder = new kakao.maps.services.Geocoder();
+  } catch { /* 키가 틀렸거나 이 주소가 카카오에 등록되지 않았으면 동 이름만 */ }
+}
+/* 찍은 곳의 주소: 카카오 키가 있으면 카카오 주소 찾기, 없거나 실패하면 공개 주소 자료(data/address.json,
+   국토교통부 건축물대장·브이월드 연속지적도)에서 가장 가까운 도로명 주소(없으면 지번)를 이 기기 안에서 찾는다.
+   주소는 화면에만 보여 주고 저장·전송하지 않는다. */
+const AP = { road: null, jibun: null, loading: null }, NEAR_M = 120;  // 120m 안에 주소가 없으면 동 이름만
+const guOf = id => id.startsWith("27230") ? "북구" : "서구";
+function loadAddrPts() {
+  AP.loading = AP.loading || fetch("/data/address.json").then(r => r.json()).then(j => {
+    AP.road = []; AP.jibun = [];
+    Object.entries(j.road).forEach(([rd, list]) => list.forEach(([m, s, x, y, d]) => AP.road.push([x, y, `대구 ${guOf(d)} ${rd} ${m}${s ? "-" + s : ""}`])));
+    Object.entries(j.jibun).forEach(([d, list]) => list.forEach(([m, s, san, x, y]) => AP.jibun.push([x, y, `대구 ${guOf(d)} ${j.dongs[d]} ${san ? "산 " : ""}${m}${s ? "-" + s : ""}`])));
+  }).catch(() => { /* 자료가 없으면 동 이름만 */ });
+  return AP.loading;
+}
+function nearAddr(x, y) {
+  const near = pts => { let best = null, bd = NEAR_M * NEAR_M; for (const p of pts || []) { const d = (p[0] - x) ** 2 + (p[1] - y) ** 2; if (d < bd) { bd = d; best = p[2]; } } return best; };
+  return near(AP.road) || near(AP.jibun) || "";
+}
+async function lookupAddr(x, y) {
+  const my = ++K.seq; R.addr = "주소를 확인하고 있어요…"; renderReport();
+  let a = "";
+  if (K.geocoder) a = await new Promise(ok => {
+    const [la, lo] = toLatLon(x, y);
+    K.geocoder.coord2Address(lo, la, (res, st) => { const r = st === kakao.maps.services.Status.OK && res[0]; ok(r ? (r.road_address || r.address).address_name : ""); });
+  });
+  if (!a) { await loadAddrPts(); a = nearAddr(x, y); }
+  if (my !== K.seq || !R) return;  // 그사이 다른 곳을 찍었으면 버린다
+  R.addr = a; renderReport();
 }
 function setWhere(w) {
-  R.where = w; R.err = ""; R.out = false; R.picking = false;
-  if (w === "home") { Object.assign(R, { x: HOME.x, y: HOME.y, zone: HOME.zone }); send({ type: "reportPin", x: R.x, y: R.y }); }
-  else if (w === "map") { R.zone = null; }
+  R.where = w; R.err = ""; R.out = false; R.picking = false; R.addr = ""; K.seq++;
+  if (w === "home") { Object.assign(R, { x: HOME.x, y: HOME.y, zone: HOME.zone }); pin3d(); }
   else {
     R.zone = null;
     if (!window.isSecureContext || !navigator.geolocation) { R.err = "이 주소에서는 위치 기능을 쓸 수 없어요. 지도에서 골라 주세요."; R.out = true; }
     else {
       R.err = "위치를 확인하고 있어요…";
       navigator.geolocation.getCurrentPosition(p => {
-        const g = D.meta.geo, dl = p.coords.longitude - g.lon0, dp = p.coords.latitude - g.lat0;
-        const x = g.ax * dl + g.bx * dp, y = g.ay * dl + g.by * dp, z = zoneAt(x, y);
+        const [x, y] = toLocal(p.coords.latitude, p.coords.longitude), z = zoneAt(x, y);
         Object.assign(R, { x, y, zone: z, out: !z, err: z ? "" : "지금 있는 곳은 숨길 예보 범위 밖이에요. 지도에서 골라 주세요." });
-        if (z) send({ type: "reportPin", x, y });
+        if (z) { pin3d(); lookupAddr(x, y); }
         renderReport();
       }, () => { Object.assign(R, { err: "위치 권한이 없어요. 지도에서 골라 주세요.", out: true }); renderReport(); }, { timeout: 10000 });
     }
@@ -477,10 +613,13 @@ function setWhere(w) {
 }
 function submitReport() {
   const before = lvl(R.zone, S.idx), was = people(R.zone);
-  S.reports.push({ zone: R.zone, kind: R.kind, power: R.power, at: Date.now() - R.when * 60e3, time: clock(R.when) });
+  const memo = ($("rpMemo").value || "").trim().slice(0, MEMO_MAX);
+  // 위치는 동까지만 남긴다. 메모는 이 화면(내 기록) 안에서만 쓰고 어디에도 보내지 않는다
+  const other = R.kind === "기타" ? ($("rpOther").value || "").trim().slice(0, OTHER_MAX) : "";
+  S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
   const now = people(R.zone);
   if (now >= 3 && was < 3) S.reflected = { zone: R.zone, from: S.idx };
-  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was };
+  R.result = { before, after: lvl(R.zone, S.idx), count: now, newPerson: now > was, old: R.when > 30 };
   S.mode = "done"; render();
 }
 function renderDone() {
@@ -488,16 +627,18 @@ function renderDone() {
   el.innerHTML = `
     <div class="sec">
       <p class="done-h">제보했어요</p>
-      <p class="muted">${r.time} · ${zoneName(r.zone)} · ${r.kind} · ${r.power}</p>
+      <p class="muted">${r.time} · ${zoneName(r.zone)} · ${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10 · ${PLACES.find(p => p[0] === r.place)[1]}</p>
+      ${r.memo ? `<p class="muted" style="margin-top:4px">메모: ${esc(r.memo)}</p>` : ""}
     </div>
     <div class="sec">
       <p class="q">${zoneName(r.zone)} 최근 30분 제보</p>
       <div class="progress">${[0, 1, 2].map(i => `<i class="${i < Math.min(3, x.count) ? "on" : ""}"></i>`).join("")}</div>
-      <p class="muted"><b class="num" style="color:var(--ink)">${Math.min(3, x.count)}/3명</b> <span class="src">가상</span>${x.newPerson ? "" : " · 같은 분의 다른 냄새 제보는 1명으로 세요"}</p>
-      ${x.after > x.before ? `<div class="compare"><div>제보 전<b style="color:${T[x.before]}">${x.before} ${WORD[x.before]}</b></div><span class="muted">→</span><div>제보 반영 후<b style="color:${T[x.after]}">${x.after} ${WORD[x.after]}</b></div></div>
+      <p class="muted"><b class="num" style="color:var(--ink)">${Math.min(3, x.count)}/3명</b> <span class="src">가상</span>${x.newPerson || x.old ? "" : " · 같은 분의 다른 악취 제보는 1명으로 세요"}</p>
+      ${x.old ? `<p class="muted" style="margin-top:8px">30분보다 전에 맡은 악취라 예보 반영 사람 수에는 넣지 않았어요. 내 냄새 기록과 신고 자료에 남아요.</p>`
+        : x.after > x.before ? `<div class="compare"><div>제보 전<b style="color:${T[x.before]}">${x.before} ${WORD[x.before]}</b></div><span class="muted">→</span><div>제보 반영 후<b style="color:${T[x.after]}">${x.after} ${WORD[x.after]}</b></div></div>
         <p class="muted">앞으로 3시간 예보를 한 단계 올렸어요. 이 동네에 집을 등록한 주민에게 알림을 보냈어요.</p>`
         : x.count >= 3 ? `<p class="muted" style="margin-top:8px">이미 예보에 반영된 동네예요. 제보는 예보를 계속 고치는 데 쓰여요.</p>`
-        : `<p class="muted" style="margin-top:8px">1명 더 제보하면 예보에 반영돼요. 아직 예보는 그대로예요.</p>`}
+        : `<p class="muted" style="margin-top:8px">${3 - x.count}명 더 제보하면 예보에 반영돼요. 아직 예보는 그대로예요.</p>`}
     </div>
     <div class="sec">
       <p class="q">내 냄새 기록에 저장했어요</p>
@@ -526,7 +667,7 @@ function act(a, t) {
     toast(on ? `${zoneName(S.zone)} 알림을 껐어요` : `${zoneName(S.zone)} 알림을 켰어요`); render();
   }
   else if (a === "reportHere") {
-    if (!S.logged) return modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
+    if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
     gotoView("report");
   }
   else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
@@ -576,6 +717,6 @@ async function logout() {
 const QS = new URLSearchParams(location.search);
 const START_ZONE = D.zones.some(z => z.id === QS.get("dong")) ? QS.get("dong") : null;
 if (START_ZONE) S.zone = START_ZONE;
-render(); loadLive();
+render(); loadLive(); loadKakao();
 if (sessionStorage.getItem(MOCK_KEY) === "1") setLogged(true, START_ZONE);
 loadAccount();

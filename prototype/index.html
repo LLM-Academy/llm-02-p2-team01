@@ -1507,7 +1507,7 @@ canvas.addEventListener("pointerup", e => {
     return;
   }
   const hit = ray.intersectObject(terrainMesh)[0];
-  if (hit && inDomain(hit.point.x, -hit.point.z)) setMe(hit.point.x, -hit.point.z, "pick");
+  if (hit && inDomain(hit.point.x, -hit.point.z)) { setMe(hit.point.x, -hit.point.z, "pick"); if (PICK) reportPicked(hit.point.x, -hit.point.z); }
 });
 
 // ---------- 화면 갱신
@@ -1790,11 +1790,11 @@ function renderFind() {
 }
 function goFind(o) {
   findIn.value = o.n; findList.hidden = true; findIn.setAttribute("aria-expanded", false); findIn.blur();
-  if (o.k === "zone") {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다
+  if (o.k === "zone" && !PICK) {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다(제보 화면에서는 동 가운데에 핀을 꽂는다)
     state.focus = false; selectZone(o.id); state.focus = true; autoFit = false; update();
     const cur = camState();
     flyTo({ ...cur, r: Math.min(cur.r, ME_R * 3), target: new THREE.Vector3(o.x, zAt(o.x, o.y), -o.y) }, FLY_MS);
-  } else setMe(o.x, o.y, "find");
+  } else { setMe(o.x, o.y, "find"); if (PICK) reportPicked(o.x, o.y); }
 }
 findIn.addEventListener("input", renderFind);
 findIn.addEventListener("focus", () => { loadAddr(); if (findIn.value.trim()) renderFind(); });
@@ -2208,6 +2208,21 @@ if (EMBED) {
     // 카메라: 동 가운데와 4km 안의 그 종류 시설이 지도 칸 크기와 상관없이 모두 보이게
     if (z) pts.push(P([cx, cy], 90));
     autoFit = false; facFocus = pts; fitPts(pts, true);
+  });
+}
+// 주민 냄새 제보(screens/report.html, ?embed&pick): 지도를 누를 때마다 그 자리에 "제보 위치" 핀을 꽂고
+// 좌표(지도 m)를 바깥 화면에 {type:"sumgil-picked", x, y}로 알린다. 바깥 화면이 {type:"sumgil-pin", x, y, how}를 보내면 그 자리에 핀을 옮긴다.
+const PICK = EMBED && new URLSearchParams(location.search).has("pick");
+function armPick() { state.picking = true; stage.classList.add("picking"); }
+function reportPicked(x, y) { armPick(); parent.postMessage({ type: "sumgil-picked", x, y }, location.origin); }
+if (PICK) {
+  WHO.pick = WHO.find = ["제보 위치", "는"];
+  armPick();
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-pin") return;
+    const { x, y, how } = e.data;
+    if (Number.isFinite(x) && Number.isFinite(y) && inDomain(x, y)) setMe(x, y, WHO[how] ? how : "pick"); else clearMe();
+    armPick();
   });
 }
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
