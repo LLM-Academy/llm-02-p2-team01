@@ -5,14 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숨길 · 우리 동네 냄새 예보 (주민 첫 화면 시안)</title>
 <link rel="icon" href="/brand/character.png">
+<link rel="stylesheet" href="/levels.css">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <style>
   :root {
     --paper: #f6f8f7; --white: #fff; --ink: #16202a; --sub: #56626d; --faint: #8a949c; --rule: #dce3e3;
     --accent: #1e5a7a; --accent-soft: #e8f0f3;
-    /* 위험도: 지도와 같은 채움색 / 흰 바탕 글자용 진한 색(대비 4.5:1 이상) */
-    --f1: #3fa66b; --f2: #9cc63f; --f3: #f0b72f; --f4: #ee7b30; --f5: #d6423f;
-    --t1: #2f7a4a; --t2: #5f7012; --t3: #8a6206; --t4: #b2501a; --t5: #b02f2b;
+    /* 냄새 단계 색(--l0~--l5 채움, --t1~--t5 글자)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; overflow: hidden; }
@@ -134,7 +133,7 @@
   .tlc .dbars button b { position: absolute; top: -19px; left: 0; right: 0; text-align: center; font-size: 12px; font-weight: 800; color: var(--sub); }
   .bands { display: grid; gap: 4px; margin-top: 5px; font-size: 12px; font-weight: 700; color: var(--t4); min-height: 20px; }
   .bands span { border-top: 3px solid transparent; padding-top: 2px; white-space: nowrap; overflow: hidden; }
-  .bands span.on { border-top-color: var(--f4); }
+  .bands span.on { border-top-color: var(--l4); }
   .r3 { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 12px; flex: none; }
   .r3 .todo div { grid-template-columns: 7.5em 1fr; padding: 7px 0; }
   .r3 .todo dt { font-size: 15px; } .r3 .todo dd { font-size: 16px; }
@@ -437,7 +436,7 @@ const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
 const ACT = ["", "평소처럼 창문을 열고 환기하셔도 좋아요.", "환기는 괜찮아요. 냄새가 느껴지면 창문을 닫아 주세요.", "천식·비염이 있는 가족은 창문을 닫아 두세요.",
   "창문을 닫고 공기청정기를 켜 두세요. 빨래는 실내에 두세요.", "환기와 바깥 활동을 이 시간 뒤로 미뤄 주세요."];
-const F = ["", "var(--f1)", "var(--f2)", "var(--f3)", "var(--f4)", "var(--f5)"];
+const F = ["", "var(--l1)", "var(--l2)", "var(--l3)", "var(--l4)", "var(--l5)"];
 const T = ["", "var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
 const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 // 시연용 가상 집 (실제 주소 아님)

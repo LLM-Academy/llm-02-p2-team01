@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>숨길 · 서구청 환경관제</title>
+<link rel="stylesheet" href="/levels.css">
 <!--
   숨길 구청 화면. 보기 전용이다(신고 접수·승인·처리·점검 순위 기능 없음). 담당자가 누르는 일은 "리포트 작성" 하나다.
   - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 예측·제보 비교(지난 기록) · 의심 구역(역추적) · 주간 리포트. 버튼: 리포트 작성.
@@ -17,7 +18,7 @@
   :root {
     --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #8b95a1; --line: #e4e8ec; --chip: #eef2f5;
     --accent: #1d5a78; --accent-soft: #e3eef4; --up: #c2410c; --down: #2f7d4f;
-    --l1: #3fa66b; --l2: #9cc63f; --l3: #f0b72f; --l4: #ee7b30; --l5: #d6423f;
+    /* 냄새 단계 색(--l0~--l5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
@@ -76,7 +77,7 @@
   /* 단계 칩: 색과 숫자를 함께 쓴다(색만으로 구분하지 않는다) */
   .lv { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 6px; font-weight: 700; font-size: 12px; font-style: normal; color: var(--ink); white-space: nowrap; }
   .lv.w { border-radius: 999px; padding: 0 10px; font-weight: 600; }
-  .lv.l1 { background: var(--l1); } .lv.l2 { background: var(--l2); } .lv.l3 { background: var(--l3); } .lv.l4 { background: var(--l4); } .lv.l5 { background: var(--l5); color: #fff; }
+  .lv.l1 { background: var(--l1); } .lv.l2 { background: var(--l2); } .lv.l3 { background: var(--l3); } .lv.l4 { background: var(--l4); color: #fff; } .lv.l5 { background: var(--l5); color: #fff; }
   .lvtext { white-space: nowrap; }
 
   table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
@@ -490,7 +491,7 @@ function suspectMap(z, t, cands) {
   const W = x1 - x0, H = y1 - y0, u = W / 760;  // u: 화면 1px에 해당하는 m
   const X = x => (x - x0).toFixed(0), Y = y => (y1 - y).toFixed(0);
   const ring = r => "M" + r.map(([x, y]) => `${X(x)} ${Y(y)}`).join("L") + "Z";
-  const FILL = ["", "#eef1f4", "#eef1f4", "#fbe9c0", "#f9d3b8", "#f4c2bf"];
+  const FILL = ["", "#eef1f4", "#eef1f4", "#f8d7c8", "#ebcacb", "#dac5d9"];  // 3~5단계는 /levels.css 채움 색을 흰색과 1:3으로 섞은 옅은 색
   let g = "";
   D.zones.forEach(q => {
     const lq = lvOf(t, q.id);
