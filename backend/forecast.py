@@ -113,8 +113,10 @@ def summary(z: dict, groups: list) -> dict:
 
 
 def action_ok(action: str, risk: int, allowed: set[str]) -> bool:
-    """4단계 이상인데 환기를 권하는 글('창문을 닫고 환기하세요')은 서로 어긋나서 버린다. '환기하지 마세요'·'환기 대신'은 된다."""
-    return text_ok(action, allowed) and not (risk >= 4 and re.search(r"환기(하세요|해 주세요|해요|하기 좋|를 하|를 해)", action))
+    """4단계 이상인데 환기를 권하는 글('창문을 닫고 환기하고 …')은 서로 어긋나서 버린다.
+    '환기 대신'·'환기하지'·'환기는 미루고'처럼 말리는 말을 빼고도 '환기'가 남으면 권하는 글로 본다."""
+    rest = re.sub(r"환기(\s*대신|하지|[는를]\s*(하지|미루|피하|나중))", "", action)
+    return text_ok(action, allowed) and not (risk >= 4 and "환기" in rest)
 
 
 def explain(zones: list[dict], groups: list) -> dict:
