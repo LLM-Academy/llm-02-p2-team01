@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/levels.css">
 <!--
   숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성" 하나다.
-  - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 이 화면에는 숨길이 지도에 반영한 제보 묶음만 온다(반영된 제보 탭, 리포트).
+  - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 숨길이 지도에 반영한 제보 묶음만 리포트 글에 실린다. 제보 탭은 두지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 남긴다(progress.js, 가상). 관리자 화면이 그 횟수를 센다.
   - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 예측·제보 비교(지난 기록) · 의심 구역(역추적) · 주간 리포트. 버튼: 리포트 작성.
@@ -188,7 +188,6 @@
     <button data-view="compare">예측·제보 비교</button>
     <button data-view="suspect">의심 구역</button>
     <button data-view="weekly">주간 리포트</button>
-    <button data-view="handle">반영된 제보</button>
   </div>
   <div class="tools">
     <button class="btn" id="reportBtn">리포트 작성</button>
@@ -588,30 +587,9 @@ function renderWeekly() {
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
-/* ── 반영된 제보(보기 전용): 숨길이 지도에 반영한 묶음만 온다. 보류했거나 반영하지 않은 제보는 오지 않는다 ── */
+/* ── 숨길이 지도에 반영한 제보(progress.js): 이 화면에는 탭을 두지 않고 리포트 글에만 싣는다 ── */
 const PG = window.SUMGIL_PROGRESS;
-const kindOf = x => x.odd ? "기타" : x.kind;   // 주민이 직접 적은 냄새 이름은 구청 화면과 리포트에 싣지 않는다(사업장 이름이 적혀 있을 수 있다)
-function renderHandle() {
-  const b = base(), all = PG.reflected().map(x => ({ ...x, z: D.zones.find(q => q.id === x.zone) })).filter(x => x.z);
-  const fresh = all.filter(x => x.st.step === 2), week = all.filter(x => Date.now() - x.at < 7 * 864e5);
-  $("title").textContent = "반영된 제보";
-  $("sub").textContent = "숨길이 주민 제보를 확인해 지도에 반영한 묶음이에요 · 같은 동 · 30분 안 · 같은 냄새가 한 묶음";
-  $("kpis").innerHTML =
-    kpi("반영된 묶음", TAG.virt, `${all.length}묶음`, `최근 7일 ${week.length}묶음`) +
-    kpi("다음 리포트에 들어갈 묶음", TAG.virt, `${fresh.length}묶음`, fresh.length ? "리포트 작성을 누르면 함께 들어가요" : "모두 리포트에 들어갔어요") +
-    kpi("제보한 주민", TAG.virt, `${all.reduce((a, x) => a + x.people, 0)}명`, "묶음마다 서로 다른 사람 수의 합") +
-    kpi("반영 기준", "", `${PG.MIN}명 이상`, "같은 동에서 30분 안에 모인 서로 다른 사람");
-  const rows = all.map(x => `<tr><td><b>${x.z.name}</b> <small>${x.z.gu}</small></td><td>${escH(kindOf(x))}</td>
-    <td>주민 ${x.people}명</td><td>${PG.stamp(x.at)}</td><td>${x.lv ? chip(x.lv) : '<span class="dash">—</span>'}</td>
-    <td>${PG.stamp(x.st.times[2])} <span class="note">${x.st.auto ? "자동" : "숨길 확인"}</span></td>
-    <td>${x.st.step === 3 ? `<span class="pill">리포트에 들어감</span> <span class="note">${PG.stamp(x.st.times[3])}</span>` : `<span class="pill off">다음 리포트</span>`}</td></tr>`).join("");
-  $("mainCard").innerHTML = `<div class="cardhead"><h2>지도에 반영된 제보 묶음 ${TAG.virt}</h2><span class="r note">위치는 동까지만 보여요 · 숨길이 보류한 제보는 여기에 오지 않아요</span></div>` +
-    (rows ? `<div class="scroll"><table class="list"><thead><tr><th>동</th><th>냄새 종류</th><th>제보</th><th>첫 제보</th><th>그때 예측</th><th>지도 반영</th><th>리포트</th></tr></thead><tbody>${rows}</tbody></table></div>`
-      : `<div class="empty">아직 지도에 반영된 제보가 없어요.</div>`);
-  M = { cols: b.cols, idx: b.i, live: b.live };
-}
-// 관리자 화면(다른 탭)에서 반영하면 목록을 다시 그린다
-addEventListener("storage", () => { if (S.view === "handle") render(); });
+const kindOf = x => x.odd ? "기타" : x.kind;   // 주민이 직접 적은 냄새 이름은 리포트에 싣지 않는다(사업장 이름이 적혀 있을 수 있다)
 
 /* ── 오른쪽: 고른 동 설명(지도가 보여 주는 시각 기준) ── */
 function renderZone() {
@@ -637,12 +615,11 @@ function render() {
   $("banner").hidden = !(usesLive && !live);
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 비교·의심 구역·주간 리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
-  $("grid").classList.toggle("full", ["compare", "suspect", "weekly", "handle"].includes(S.view));
+  $("grid").classList.toggle("full", ["compare", "suspect", "weekly"].includes(S.view));
   if (S.view === "live") renderSituation();
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "compare") renderCompare();
   else if (S.view === "suspect") renderSuspect();
-  else if (S.view === "handle") renderHandle();
   else renderWeekly();
   if (live && usesLive) $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
   renderZone();
