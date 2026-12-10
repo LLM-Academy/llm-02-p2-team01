@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import os
 import re
+from datetime import datetime, timezone
 from functools import lru_cache
 
 import requests
@@ -19,6 +20,7 @@ from pydantic import BaseModel, Field
 from backend.db import get_db
 
 router = APIRouter(prefix="/api")
+CONSENT_VERSION = "2026-12-10"  # 위치정보 동의 약관 판. 화면(prototype/auth.js 의 VER)과 같아야 하고, 약관이 바뀌면 둘 다 올린다
 VWORLD_URL = "https://api.vworld.kr/req/address"
 
 
@@ -90,8 +92,18 @@ def config():
 @router.get("/me")
 def me(authorization: str | None = Header(None)):
     uid = current_user_id(authorization)
-    rows = get_db().table("profiles").select("home_zone_id, home_lat, home_lon").eq("id", uid).execute().data
-    return {"home": home_out(rows[0] if rows else None, all_zones())}
+    rows = get_db().table("profiles").select("home_zone_id, home_lat, home_lon, location_consent_version").eq("id", uid).execute().data
+    row = rows[0] if rows else None
+    return {"home": home_out(row, all_zones()), "consent_ok": bool(row) and row.get("location_consent_version") == CONSENT_VERSION}
+
+
+@router.post("/me/consent")
+def consent(authorization: str | None = Header(None)):
+    """위치정보 수집·이용 동의(지금 약관 판)를 남긴다. 화면의 동의 창에서 "동의하고 계속"을 누르면 부른다."""
+    uid = current_user_id(authorization)
+    get_db().table("profiles").update({"location_consent_version": CONSENT_VERSION,
+                                       "location_consent_at": datetime.now(timezone.utc).isoformat()}).eq("id", uid).execute()
+    return {"ok": True}
 
 
 def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
@@ -181,6 +193,7 @@ def signup(body: Signup):
     if not (body.agree_terms and body.agree_address):
         raise HTTPException(422, "필수 약관에 동의해 주세요.")
     row = home_row(body, all_zones())  # 주소가 서비스 지역이 아니면 계정을 만들기 전에 멈춘다
+    row |= {"location_consent_version": CONSENT_VERSION, "location_consent_at": datetime.now(timezone.utc).isoformat()}  # 가입 때 받은 동의
     db = get_db()
     # shortcut: 메일 확인 단계 없이 바로 쓸 수 있게 만든다. 메일 인증을 넣으려면 email_confirm을 빼고 확인 메일을 보낸다.
     try:

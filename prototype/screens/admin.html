@@ -33,7 +33,7 @@
   <div><h1>주민 제보</h1><span class="sub">같은 동에서 30분 안에 서로 다른 <span id="need">3</span>명이 모이면 바로 예보에 반영돼요. AI가 보류하거나 걸러 낸 제보는 여기서 정해요.</span></div>
   <div class="kpis" id="kpis"></div>
   <section class="card">
-    <div class="cardhead"><h2>제보</h2><span class="tag virt" id="virt" hidden>가상</span>
+    <div class="cardhead"><h2>제보</h2>
       <span class="sub" id="listNote"></span>
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option></select>
         <button class="btn ghost small" id="reload">새로 고침</button></span></div>
@@ -97,9 +97,9 @@ function stepsHtml(r) {
 window.render = function () {
   const all = REPS.rows, grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", all: () => true };
-  const n = k => all.filter(grp[k]).length, late = holds().filter(x => x.days >= 1), ap = all.filter(grp.applied), tag = DEV ? "가상" : "";
-  $("need").textContent = REPS.need; $("virt").hidden = !DEV; $("days").value = REPS.days;
-  $("listNote").textContent = REPS.err || (DEV ? "시험용: 브라우저의 가상 제보 묶음이에요. 서버에는 아무것도 보내지 않아요." : "위치는 동까지만 있어요. 제보한 사람의 계정과 주소는 보이지 않아요.");
+  const n = k => all.filter(grp[k]).length, late = holds().filter(x => x.days >= 1), ap = all.filter(grp.applied), tag = "";
+  $("need").textContent = REPS.need; $("days").value = REPS.days;
+  $("listNote").textContent = REPS.err || "위치는 동까지만 있어요. 제보한 사람의 계정과 주소는 보이지 않아요.";
   $("kpis").innerHTML = kpi("처리할 제보", n("open") + "건", n("open") ? "대기 · 보류 · AI가 걸러 낸 제보" : "모두 처리했어요", tag) +
     kpi("보류", n("held") + "건", late.length ? `${late.length}건이 하루를 넘겼어요` : "하루를 넘긴 것은 없어요", tag) +
     kpi("AI가 걸러 낸 제보", n("filtered") + "건", "사람 수에 넣지 않았어요. 되살릴 수 있어요", tag) +
@@ -126,7 +126,7 @@ window.render = function () {
       <label>반영할 단계 <select id="level">${[["", "제보 세기에 맞춰 정하기"], ...[1, 2, 3, 4, 5].map(l => [String(l), `${l}단계`])].map(([v, w]) => `<option value="${v}" ${R.level === v ? "selected" : ""}>${w}</option>`).join("")}</select></label>
       <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="처리한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
       <div class="acts"><button class="btn" data-do="apply" ${R.busy ? "disabled" : ""}>예보에 반영</button><button class="btn ghost" data-do="dismiss" ${R.busy ? "disabled" : ""}>반영 안 함</button>
-        ${["held", "filtered"].includes(cur.status) && !DEV ? `<button class="btn ghost" data-do="restore" ${R.busy ? "disabled" : ""}>되살리기</button>` : ""}</div>
+        ${["held", "filtered"].includes(cur.status) ? `<button class="btn ghost" data-do="restore" ${R.busy ? "disabled" : ""}>되살리기</button>` : ""}</div>
       <p class="note" style="margin:0">반영하면 그 동 예보를 지금부터 2시간 동안 올려요(내리지는 않아요). 되살리면 사람 수에 다시 넣고 자동 기준으로 다시 봐요.</p></div>`
       : `<p class="note">이미 처리된 제보라 바꿀 수 없어요.</p>`}
     <p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p>`;
@@ -145,7 +145,7 @@ document.addEventListener("click", async e => {
   if (d.rk) { R.id = d.rk; R.msg = ""; return render(); }
   if (el.id === "reload") { REPS.at = 0; R.msg = ""; return redraw(); }
   if (R.busy || R.id == null) return;
-  const ids = (R.sel.size ? [...R.sel] : [String(R.id)]).map(x => (DEV ? x : +x));
+  const ids = (R.sel.size ? [...R.sel] : [String(R.id)]).map(Number);
   R.busy = true; R.msg = "처리하고 있어요."; R.ok = true; render();
   const r = await handleReports(ids, d.do, R.level ? +R.level : null, R.note.trim());
   R.busy = false; R.ok = r.ok;
@@ -153,7 +153,7 @@ document.addEventListener("click", async e => {
   if (r.ok) { R.sel.clear(); R.note = ""; R.level = ""; if (d.do === "apply") loadNow(); }
   redraw();
 });
-adminStart().then(() => { if (!DEV) loadNow(); });
+adminStart().then(loadNow);
 </script>
 </body>
 </html>

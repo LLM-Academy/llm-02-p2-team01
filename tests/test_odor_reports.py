@@ -82,5 +82,44 @@ class OdorReportsTest(unittest.TestCase):
                                              [{"target_at": "t", "issued_at": "i", "risk": 1}])["status"], "applied")
 
 
+    def test_admin_and_officer_new_apis_need_login(self):
+        client = TestClient(server.app)
+        self.assertEqual(client.get("/api/admin/usage").status_code, 401)
+        self.assertEqual(client.get("/api/admin/officers").status_code, 401)
+        self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "a" * 12}).status_code, 401)
+        self.assertEqual(client.post("/api/admin/officers/active", json={"login_id": "seogu_env_09", "active": False}).status_code, 401)
+        self.assertEqual(client.post("/api/officer/usage", json={"kind": "make"}).status_code, 401)
+        self.assertEqual(client.post("/api/officer/usage", json={"kind": "x"}).status_code, 422)
+        self.assertEqual(client.post("/api/admin/officers", json={"login_id": "A!", "password": "a" * 12}).status_code, 422)
+        self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "short"}).status_code, 422)
+
+    def test_dismissed_can_be_applied_again_but_not_dismissed_twice(self):
+        from unittest.mock import MagicMock, patch
+        db = MagicMock()
+        db.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
+            {"id": 1, "zone_id": "z", "strength": 2, "status": "dismissed"}]
+        client = TestClient(server.app)
+        with patch.object(rep, "current_admin_id", return_value="a"), patch.object(rep, "get_db", return_value=db),                 patch.object(rep, "window_rows", return_value=[]):
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "dismiss"}).status_code, 409)
+            r = client.post("/api/admin/reports/handle", json={"ids": [1], "action": "apply"})
+            self.assertEqual(r.status_code, 409)  # 상태는 통과했고, 예보가 없어 반영만 막혔다
+            self.assertIn("예보", r.json()["detail"])
+
+
+    def test_history_days_blocks_and_people(self):
+        from datetime import datetime
+        start = datetime(2026, 12, 9, tzinfo=rep.wind.KST)
+        fc = [{"target_at": "2026-12-09T19:00:00+09:00", "risk": 3}, {"target_at": "2026-12-09T20:00:00+09:00", "risk": 4},
+              {"target_at": "2026-12-09T10:00:00+00:00", "risk": 2}]  # UTC 10시 = 한국 19시
+        reps = [{"user_id": "a", "occurred_at": "2026-12-09T19:10:00+09:00", "smell": "sewage"},
+                {"user_id": "b", "occurred_at": "2026-12-09T19:20:00+09:00", "smell": "sewage"},  # a 와 같은 집
+                {"user_id": "c", "occurred_at": "2026-12-10T01:00:00+09:00", "smell": "food"}]
+        d0, d1 = rep.history_days(fc, reps, {"a": "h1", "b": "h1"}, start, 2)
+        self.assertEqual(d0["blocks"][6], {"h": 18, "lv": 4, "people": 1})  # 18~21시 칸: 가장 높은 단계, 같은 집은 1명
+        self.assertEqual((d0["top"], d0["total"], d0["kind"]), (4, 1, "하수·분뇨 냄새"))
+        self.assertIsNone(d0["blocks"][0]["lv"])  # 예보가 없는 칸
+        self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 1, 1))
+
+
 if __name__ == "__main__":
     unittest.main()

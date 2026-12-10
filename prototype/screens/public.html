@@ -9,7 +9,7 @@
   숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성" 하나다.
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 이 화면과 리포트에는 주민 제보를 싣지 않는다(건수도, 내용도).
     주민 화면으로 가는 길은 두지 않는다.
-  - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 남긴다(progress.js, 가상). 관리자 화면이 그 횟수를 센다.
+  - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
   - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(주간 / 현황). 버튼: 리포트 작성.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
@@ -271,7 +271,6 @@ var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에
 })();
 </script>
 <script src="/data/data.js"></script>
-<script src="/progress.js"></script>
 <script>
 const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민 화면과 같은 말
@@ -497,29 +496,10 @@ const signed = n => n > 0 ? `+${n}시간` : n < 0 ? `−${-n}시간` : "변화 �
 const AI_TAG = '<span class="tag pred">AI 작성</span>', SAMPLE_TAG = '<span class="tag virt">가상 예시</span>';
 const docBtns = close => `<span class="r noprint"><button class="btn ghost" data-act="copy">글 복사</button><button class="btn ghost" data-act="print">인쇄</button>${close ? '<button class="btn ghost" data-act="close">닫기</button>' : ""}</span>`;
 
-// 리포트 에이전트에 연결되지 않은 시험용 로그인에서 보여 주는 가상 예시(숫자는 지어낸 값, 글은 그 숫자를 문장 틀에 넣은 것)
-function sampleWeekly() {
-  const names = ["비산동", "평리동", "원대동", "상중이동", "이현동"].filter(n => D.zones.some(z => z.name === n));
-  const H = [[8, 6, 4, 3, 2], [11, 7, 4, 2, 1], [9, 5, 5, 3, 0], [12, 8, 3, 2, 2]];
-  const zs = h => ({ zones: Object.fromEntries(names.map((n, i) => [n, { high_hours: h[i] }]).filter(([, v]) => v.high_hours)) });
-  const k = new Date(Date.now() + 9 * 3600e3);
-  let end = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() - (k.getUTCDay() + 6) % 7);  // 이번 주 월요일 9시(한국 시간)
-  if (end > Date.now()) end -= 7 * 864e5;
-  return [0, 1, 2].map(i => {
-    const e = end - i * 7 * 864e5, stats = { this_week: zs(H[i]), last_week: zs(H[i + 1]) };
-    const a = stats.this_week.zones, b = stats.last_week.zones, t = sumH(a), l = sumH(b), top = Object.entries(a).sort((x, y) => y[1].high_hours - x[1].high_hours)[0];
-    const rep = { id: "sample" + i, kind: "weekly", sample: true, has_virtual: true, period_start: new Date(e - 7 * 864e5).toISOString(), period_end: new Date(e).toISOString(), created_at: new Date(e).toISOString(), stats };
-    rep.content = { title: `${weekLabel(rep)} 악취 주간 리포트`,
-      summary: `이번 주 예측 4단계(짙음) 이상 시간은 동별 합계 ${t}시간으로, 지난주 ${l}시간과 비교해 ${t === l ? "변화가 없습니다" : `${Math.abs(t - l)}시간 ${t > l ? "늘었습니다" : "줄었습니다"}`}. 가장 길었던 동은 ${top[0]}(${top[1].high_hours}시간)입니다.`,
-      changes: names.map(n => [n, (b[n] || {}).high_hours || 0, (a[n] || {}).high_hours || 0]).filter(x => x[1] !== x[2]).map(([n, x, y]) => `${n}: 지난주 ${x}시간 → 이번 주 ${y}시간`), now: "" };
-    return rep;
-  });
-}
-let SAMPLES = null;
 // 리포트 에이전트에 연결되지 않아 서버에 저장되지 않은 현황 리포트는 이 탭(sessionStorage)에만 둔다. 탭을 닫으면 사라진다
 const LOCAL_KEY = "sumgil-public-reports-v2";
 const localReps = () => { try { return JSON.parse(sessionStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } };
-const repList = () => [...localReps(), ...((REPORTS && REPORTS.length) ? REPORTS : OFFICER ? [] : (SAMPLES ||= sampleWeekly()))];
+const repList = () => [...localReps(), ...(REPORTS || [])];
 const repTitle = rep => (rep.content && rep.content.title) || (rep.kind === "weekly" ? `${weekLabel(rep)} 악취 주간 리포트` : `현황 리포트 · ${mdhm(rep.created_at)}`);
 
 // 저장된 리포트 한 건(주간·현황)의 집계를 꺼낸다. 숫자는 서버 코드가 계산한 값이다
@@ -584,15 +564,14 @@ function renderWeekly() {
   $("mainCard").innerHTML = `<div class="wgrid">` +
     `<aside class="card rlist"><div class="seg" style="display:flex">${[["weekly", "주간"], ["current", "현황"]].map(([k, w]) =>
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
-      (list.some(r => r.sample) ? `<p class="note" style="margin:10px 0 0">${SAMPLE_TAG} 시험용 로그인이라 예시를 보여 줘요.</p>` : "") +
       (list.length ? list.map(item).join("") : `<p class="note" style="margin:10px 0 0;line-height:1.6">${none}</p>`) + `</aside>` +
     (sel ? (sel.local ? sel.html : repHtml(sel)) : `<section class="card doc"><div class="empty">${none}</div></section>`) + `</div>`;
   DOC = sel ? () => (sel.local ? sel.text : repText(sel)) : null;
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
-// 구청이 리포트를 쓴 횟수만 남긴다(progress.js 의 use). 주민 제보는 이 화면에서 읽지 않는다
-const PG = window.SUMGIL_PROGRESS;
+// 구청이 리포트를 쓴 횟수만 서버에 남긴다(관리자 화면 admin-usage.html 이 센다). 실패해도 화면은 그대로. 주민 제보는 이 화면에서 읽지 않는다
+const logUse = kind => officerApi("/api/officer/usage", "POST", { kind });
 
 /* ── 오른쪽: 고른 동 설명(지도가 보여 주는 시각 기준) ── */
 function renderZone() {
@@ -633,12 +612,13 @@ function render() {
 /* ── 현황 리포트: 「리포트 작성」을 누르면 지금 화면의 계산값으로 만든다. 요약 글은 리포트 에이전트(backend/report.py)가 쓴다 ── */
 var REPORTS = null, LOADING = false, DOC = null, CUR = null;  // DOC: 지금 보이는 리포트를 글로 바꾸는 함수(글 복사), CUR: 작성 중이거나 방금 만든 현황 리포트
 const escH = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-async function officerApi(path, method = "GET") {
+async function officerApi(path, method = "GET", body = null) {
   try {
     if (!OFFICER) return null;  // 내 컴퓨터 시험용 로그인에는 토큰이 없다
     const { data } = await OFFICER.auth.getSession();
     if (!data.session) return null;
-    const r = await fetch(path, { method, headers: { Authorization: `Bearer ${data.session.access_token}` }, signal: AbortSignal.timeout(90000) });
+    const r = await fetch(path, { method, body: body ? JSON.stringify(body) : undefined, signal: AbortSignal.timeout(90000),
+      headers: { Authorization: `Bearer ${data.session.access_token}`, ...(body ? { "Content-Type": "application/json" } : {}) } });
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
@@ -713,7 +693,7 @@ function renderReport() {
 $("reportBtn").onclick = async () => {
   if (CUR && CUR.busy) return;
   if (S.view !== "report") S.back = S.view;
-  PG.use("make");   // 관리자 화면이 구청의 리포트 이용 횟수를 센다
+  logUse("make");   // 관리자 화면이 구청의 리포트 이용 횟수를 센다
   const wait = ms => new Promise(r => setTimeout(r, ms));
   const api = officerApi("/api/officer/reports", "POST");
   CUR = { busy: true, step: 0, at: Date.now(), d: null, rep: null }; S.view = "report"; render();
@@ -737,7 +717,7 @@ document.addEventListener("click", async e => {
   else if (a === "close") { S.view = S.back || "live"; render(); }
   else if (a === "print") print();
   else if (a === "copy" && DOC) {
-    PG.use("copy");
+    logUse("copy");
     try { await navigator.clipboard.writeText(DOC()); el.textContent = "복사했어요"; } catch { el.textContent = "복사하지 못했어요"; }
     setTimeout(() => (el.textContent = "글 복사"), 1500);
   }
@@ -747,7 +727,7 @@ document.addEventListener("click", async e => {
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-cand],#more,[data-z]"); if (!el) return;
   const d = el.dataset;
-  if (d.view) { if (S.view !== d.view) { S.view = d.view; S.all = false; if (d.view === "weekly") PG.use("weekly"); } }
+  if (d.view) { if (S.view !== d.view) { S.view = d.view; S.all = false; if (d.view === "weekly") logUse("weekly"); } }
   else if (d.gu) S.gu = d.gu;
   else if (d.hz != null) { S.horizon = +d.hz; S.hSel = null; }
   else if (d.h != null) S.hSel = +d.h;
