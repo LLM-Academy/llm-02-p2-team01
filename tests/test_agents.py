@@ -56,6 +56,8 @@ class LlmCheckTest(unittest.TestCase):
 
     def test_action_matches_level(self):
         self.assertFalse(forecast.action_ok("창문을 닫고 환기해 주세요.", 5, set()))   # 높은 단계에 환기 권유는 어긋남
+        self.assertFalse(forecast.action_ok("창문을 닫고 환기하고 외출을 줄여 주세요.", 5, set()))  # 실제로 나온 글
+        self.assertTrue(forecast.action_ok("환기는 미루고 창문을 닫아 두는 게 좋아요.", 4, set()))
         self.assertTrue(forecast.action_ok("창문을 닫고 환기는 하지 않는 게 좋아요.", 5, set()))
         self.assertTrue(forecast.action_ok("창문을 닫고 환기 대신 마스크를 써 주세요.", 4, set()))
         self.assertTrue(forecast.action_ok("지금 환기해 주세요.", 2, set()))
