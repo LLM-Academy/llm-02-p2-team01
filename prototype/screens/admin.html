@@ -6,7 +6,9 @@
 <title>숨길 · 서구청 환경관제</title>
 <link rel="stylesheet" href="/levels.css">
 <!--
-  숨길 구청 화면. 보기 전용이다(신고 접수·승인·처리·점검 순위 기능 없음). 담당자가 누르는 일은 "리포트 작성" 하나다.
+  숨길 구청 화면. 제보 처리 탭만 빼고 보기 전용이다. 담당자가 누르는 일은 "리포트 작성"과 제보 처리 탭의 단계 버튼이다.
+  - 제보 처리 탭(시안): 제보 묶음마다 담당자 확인 → 현장 점검 → 처리 완료를 누르면 주민의 내 제보 내역에 시각과 함께 보인다.
+    단계는 progress.js 가 이 브라우저에만 남긴다(가상). 팀 규칙(AGENTS.md "구청 화면은 보기 전용")을 바꾸기로 정한 뒤에 서버에 연결한다.
   - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 예측·제보 비교(지난 기록) · 의심 구역(역추적) · 주간 리포트. 버튼: 리포트 작성.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   - 제보는 가상 자료(virtual_reports.js, 지난 기록 기간)이고 화면에 "가상"이라고 적는다. 실시간 제보는 저장이 연결되면 보인다.
@@ -35,6 +37,7 @@
   .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
   .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; vertical-align: middle; }
+  .tag[hidden] { display: none; }
   .tag.pred { background: var(--accent-soft); color: var(--accent); }
   .tag.virt { background: #fff; color: var(--sub); border: 1px solid var(--line); }
   .tag.obs { background: #eceafd; color: #4338ca; }
@@ -144,6 +147,24 @@
   /* 의심 구역 */
   .notice { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 13px; color: var(--sub); }
   .notice svg { flex: none; color: var(--up); }
+  /* 제보 처리: 왼쪽 묶음 목록 / 오른쪽 단계 버튼 */
+  .hgrid { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 16px; align-items: start; }
+  .hgrid .card { margin: 0; }
+  table.list tr.row td small { display: block; font-weight: 400; color: var(--sub); margin: 0; }
+  .pchip { display: inline-block; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 700; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
+  .pchip.end { background: var(--accent); color: #fff; } .pchip.wait { background: var(--chip); color: var(--sub); }
+  .hstep { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 11px 12px; font-size: 14px; }
+  .hstep + .hstep { margin-top: 8px; }
+  .hstep i { width: 22px; height: 22px; border-radius: 50%; border: 2.5px solid var(--line); display: grid; place-items: center; font-style: normal; font-size: 12px; font-weight: 800; color: #fff; flex: none; }
+  .hstep b { flex: 1; } .hstep time { font-size: 12px; color: var(--sub); font-variant-numeric: tabular-nums; }
+  .hstep.done { background: #f7f9fa; cursor: default; } .hstep.done i { background: var(--accent); border-color: var(--accent); }
+  .hstep.next { border: 1.5px solid var(--accent); } .hstep.next i { border-color: var(--accent); }
+  .hstep.next:hover { background: var(--accent-soft); }
+  .hstep.next em { font-style: normal; color: var(--accent); font-weight: 800; font-size: 13px; }
+  .hstep.todo { color: var(--faint); cursor: default; }
+  .hmemo { width: 100%; border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font: inherit; margin-top: 12px; }
+  .hfoot { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-top: 10px; }
+  .hundo { border: 0; background: none; color: var(--sub); font-size: 12px; text-decoration: underline; text-underline-offset: 3px; padding: 4px 0; }
   .sgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .scol { display: grid; gap: 16px; min-width: 0; }
   svg.smap { width: 100%; height: auto; max-height: 560px; display: block; }
@@ -173,7 +194,7 @@
 <header class="top">
   <a class="brand" href="/screens/admin.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
   <div class="right">
-    <span class="tag">보기 전용</span><span class="tag pred">예측</span>
+    <span class="tag" id="roTag">보기 전용</span><span class="tag pred">예측</span>
     <a href="/">주민 화면</a>
     <button class="link" id="logout">로그아웃</button>
   </div>
@@ -185,6 +206,7 @@
     <button data-view="compare">예측·제보 비교</button>
     <button data-view="suspect">의심 구역</button>
     <button data-view="weekly">주간 리포트</button>
+    <button data-view="handle">제보 처리</button>
   </div>
   <div class="tools">
     <button class="btn" id="reportBtn">리포트 작성</button>
@@ -241,6 +263,7 @@ var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에
 </script>
 <script src="/data/data.js"></script>
 <script src="/data/virtual_reports.js"></script>
+<script src="/progress.js"></script>
 <script>
 const D = window.SUMGIL_DATA, VR = window.SUMGIL_VIRTUAL_REPORTS;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민 화면과 같은 말
@@ -264,7 +287,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { view: "live", pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, from: null, cand: 0 };
+const S = { view: "live", pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, from: null, cand: 0, hb: null, hf: "all" };
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
 // 시간 칸. live: 첫 칸이 실측(지금), 나머지가 예보. past: 지난 기록의 실측 바람.
@@ -583,6 +606,52 @@ function renderWeekly() {
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
+/* ── 제보 처리(시안): 묶음을 고르고 단계 버튼을 누르면 주민의 내 제보 내역에 시각과 함께 보인다 ── */
+const PG = window.SUMGIL_PROGRESS;
+const pchip = s => `<span class="pchip ${s === 3 ? "end" : s === 0 ? "wait" : ""}">${PG.STEPS[s]}</span>`;
+function renderHandle() {
+  const b = base(), all = PG.bundles().map(x => ({ ...x, st: PG.get(x), z: D.zones.find(q => q.id === x.zone) })).filter(x => x.z);
+  const cnt = [all.filter(x => x.st.step === 0).length, all.filter(x => x.st.step === 1 || x.st.step === 2).length, all.filter(x => x.st.step === 3).length];
+  const pass = { all: () => true, wait: x => x.st.step === 0, doing: x => x.st.step === 1 || x.st.step === 2, end: x => x.st.step === 3 }[S.hf];
+  const list = all.filter(pass), cur = all.find(x => x.key === S.hb) || list[0];
+  if (cur) S.hb = cur.key;
+  $("title").textContent = "제보 처리";
+  $("sub").textContent = "단계를 누르면 그 묶음의 주민 모두에게 시각과 함께 보여요 · 같은 동 · 30분 안 · 같은 냄새가 한 묶음";
+  $("kpis").innerHTML =
+    kpi("처리 전", TAG.virt, `${cnt[0]}묶음`, "아직 확인하지 않았어요") +
+    kpi("진행 중", TAG.virt, `${cnt[1]}묶음`, "확인했거나 현장을 점검했어요") +
+    kpi("처리 완료", TAG.virt, `${cnt[2]}묶음`, "주민에게 완료로 보여요") +
+    kpi("제보한 주민", TAG.virt, `${all.reduce((a, x) => a + x.people, 0)}명`, "묶음마다 서로 다른 사람 수의 합");
+  const seg = `<div class="seg small">${[["all", "전체"], ["wait", "처리 전"], ["doing", "진행 중"], ["end", "완료"]].map(([k, w]) => `<button data-hf="${k}" aria-pressed="${S.hf === k}">${w}</button>`).join("")}</div>`;
+  const rows = list.map(x => `<tr class="row ${cur && x.key === cur.key ? "sel" : ""}" data-hb="${escH(x.key)}">
+    <td>${x.z.name}<small>${escH(x.kind)}</small></td>
+    <td>주민 ${x.people}명<small>${PG.stamp(x.at)}${x.fresh ? " · 새 제보" : ""}</small></td>
+    <td>${x.lv ? chip(x.lv) : '<span class="dash">—</span>'}</td><td>${pchip(x.st.step)}</td>
+    <td class="note">${x.st.step ? PG.stamp(x.st.times[x.st.step]) : "-"}</td></tr>`).join("");
+  let panel = `<div class="empty">왼쪽에서 제보 묶음을 골라 주세요.</div>`;
+  if (cur) {
+    const st = cur.st;
+    panel = `<div class="cardhead"><h2>${cur.z.name} <small>${escH(cur.kind)}</small></h2><span class="r">${cur.lv ? chipW(cur.lv) : ""}</span></div>
+      <p class="note" style="margin:0 0 12px">${PG.stamp(cur.at)}부터 30분 · 주민 ${cur.people}명 제보 · 위치는 동까지만 보여요</p>` +
+      PG.STEPS.map((n, i) => i <= st.step
+        ? `<div class="hstep done"><i>✓</i><b>${n}</b><time>${PG.stamp(st.times[i])}${i ? "" : " 자동"}</time></div>`
+        : i === st.step + 1 ? `<button class="hstep next" data-hgo="1"><i></i><b>${n}</b><em>${PG.NEXT[i - 1]}</em></button>`
+        : `<div class="hstep todo"><i></i><b>${n}</b></div>`).join("") +
+      `<input class="hmemo" id="hMemo" maxlength="60" placeholder="주민에게 보일 한 줄 (선택) 예: 야간 순찰 구간에 넣었어요" value="${escH(st.memo || "")}">
+      <div class="hfoot"><span class="note">주민에게는 "${PG.dept(cur.zone)}"로 보여요. 이름은 보이지 않아요.</span>${st.step ? `<button class="hundo" data-hundo="1">한 단계 되돌리기</button>` : ""}</div>`;
+  }
+  $("mainCard").innerHTML = `<div class="hgrid">
+    <div class="card"><div class="cardhead"><h2>제보 묶음 ${TAG.virt}</h2><span class="r">${seg}</span></div>` +
+    (list.length ? `<div class="scroll"><table class="list"><thead><tr><th>동 · 냄새</th><th>제보</th><th>그때 예측</th><th>지금 단계</th><th>마지막으로 누른 시각</th></tr></thead><tbody>${rows}</tbody></table></div>`
+      : `<div class="empty">여기에 해당하는 제보 묶음이 없어요.</div>`) + `</div>
+    <div class="card">${panel}</div></div>`;
+  const memo = $("hMemo");
+  if (memo) memo.oninput = () => PG.setMemo(cur, memo.value);  // 쓰는 대로 남긴다
+  M = { cols: b.cols, idx: b.i, live: b.live };
+}
+// 주민이 다른 탭에서 새로 제보하면 목록을 다시 그린다
+addEventListener("storage", () => { if (S.view === "handle" && document.activeElement.id !== "hMemo") render(); });
+
 /* ── 오른쪽: 고른 동 설명(지도가 보여 주는 시각 기준) ── */
 function renderZone() {
   const c = M.cols[M.idx], z = D.zones.find(q => q.id === S.zone), l = lvOf(c.t, z.id), src = sourcesOf(c.t, z.id);
@@ -607,11 +676,13 @@ function render() {
   $("banner").hidden = !(usesLive && !live);
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 비교·의심 구역·주간 리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
-  $("grid").classList.toggle("full", ["compare", "suspect", "weekly"].includes(S.view));
+  $("grid").classList.toggle("full", ["compare", "suspect", "weekly", "handle"].includes(S.view));
+  $("roTag").hidden = S.view === "handle";
   if (S.view === "live") renderSituation();
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "compare") renderCompare();
   else if (S.view === "suspect") renderSuspect();
+  else if (S.view === "handle") renderHandle();
   else renderWeekly();
   if (live && usesLive) $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
   renderZone();
@@ -710,7 +781,7 @@ $("copyBtn").onclick = async () => {
 
 // 누르기
 document.addEventListener("click", e => {
-  const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-c],[data-cand],#more,[data-z]"); if (!el) return;
+  const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-c],[data-cand],#more,[data-z],[data-hb],[data-hf],[data-hgo],[data-hundo]"); if (!el) return;
   const d = el.dataset;
   if (d.view) { S.from = d.from || null; if (S.view !== d.view) { S.view = d.view; S.all = false; } }
   else if (d.gu) S.gu = d.gu;
@@ -720,6 +791,9 @@ document.addEventListener("click", e => {
   else if (d.cand != null) S.cand = +d.cand;
   else if (el.id === "more") S.all = !S.all;
   else if (d.z) { S.zone = d.z; S.cand = 0; }
+  else if (d.hb) S.hb = d.hb;
+  else if (d.hf) S.hf = d.hf;
+  else if (d.hgo || d.hundo) { const x = PG.bundles().find(q => q.key === S.hb); if (x) d.hgo ? PG.advance(x) : PG.undo(x); }
   render();
 });
 
