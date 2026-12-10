@@ -631,14 +631,6 @@ function submitReport() {
 }
 const CHECK = `<svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="m7.5 12.5 3 3 6-6.5"/></svg>`;
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
-// 단계에 맞춘 행동 하나(환기·창문·외출까지만). 예보에서 2단계 이하로 옅어지는 첫 시각을 함께 알려 준다
-function doNow(zid, v) {
-  if (v <= 2) return "냄새가 계속 나면 창문을 닫고 30분 뒤에 다시 제보해 주세요.";
-  const i = S.timeline.findIndex((t, k) => k > S.idx && lvl(zid, k) <= 2);
-  const when = i < 0 ? "" : `${hourOf(i)}시쯤 옅어질 것으로 예측돼요. `;
-  return v >= 4 ? `${when}${when ? "그때까지" : "냄새가 옅어질 때까지"} 창문을 닫아 두세요.`
-    : `${when}냄새가 들어오면 창문을 잠깐 닫아 두세요.`;
-}
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   const n = Math.min(3, x.count), lvNow = x.after;
@@ -646,13 +638,11 @@ function renderDone() {
     : x.now ? `${zn} 제보 ${n}/3명 · 이번 제보로 예보에 반영됐어요`
     : x.count >= 3 ? `${zn} 제보 ${n}/3명 · 이미 예보에 반영된 동네예요`
     : `${zn} 제보 ${n}/3명 · ${3 - x.count}명 더 제보하면 예보에 반영돼요`;
-  const act = `<p class="dn-do">${doNow(r.zone, lvNow)}</p>`;  // 경고(단계)에는 할 수 있는 행동 하나를 붙인다
   const fc = x.after > x.before
-    ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span>${act}</div>
-       <p class="muted dn-note">앞으로 3시간 예보를 한 단계 올리고, 이 동에 집을 등록한 주민에게 알림을 보냈어요.</p>`
-    : x.now ? `<div class="fcrow"><span>예보가 이미 가장 높은 단계라 그대로예요</span>${lvBadge(lvNow)}${act}</div>
-       <p class="muted dn-note">이 동에 집을 등록한 주민에게 알림을 보냈어요.</p>`
-    : `<div class="fcrow"><span>지금 예보 ${x.count >= 3 && !x.old ? "반영 중" : "유지"}</span>${lvBadge(lvNow)}${act}</div>`;
+    ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span></div>
+       <p class="muted dn-note">앞으로 3시간 예보를 한 단계 올렸어요.</p>`
+    : x.now ? ""  // 이미 가장 높은 단계라 바뀐 게 없으면 예보 칸을 두지 않는다
+    : `<div class="fcrow"><span>지금 예보 ${x.count >= 3 && !x.old ? "반영 중" : "유지"}</span>${lvBadge(lvNow)}</div>`;
   el.innerHTML = `
     <div class="dcard">
       <div class="dn-head"><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2><span class="muted dn-at">접수 시각 ${x.sent}</span></div>

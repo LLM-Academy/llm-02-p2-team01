@@ -332,7 +332,6 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .fcrow { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; background: #f1f4f6; border: 1px solid #e3e9ec; border-radius: 8px; padding: 12px 16px; margin-top: 12px; font-weight: 600; }
 .lvbadge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .lvchg { display: inline-flex; align-items: center; gap: 6px; }
-.dn-do { flex-basis: 100%; margin: 0; padding-top: 8px; border-top: 1px solid #e3e9ec; font-size: 14px; font-weight: 500; color: var(--ink); }
 .dn-foot { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--rule); font-size: 13px; }
 .ptag { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
 .dn-act { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
