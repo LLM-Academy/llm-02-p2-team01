@@ -166,6 +166,27 @@
   .subbtn { border: 1px solid var(--line); background: #fff; color: var(--ink); border-radius: 10px; padding: 0 14px; min-height: 48px; font: inherit; font-size: 14px; font-weight: 600; cursor: pointer; white-space: nowrap; }
   .subbtn:hover { border-color: var(--sub); }
   .acts p { font-size: 13px; color: var(--sub); margin: 8px 0 0; line-height: 1.5; }
+  .acts p.cnt { margin: 0 0 10px; }
+  .acts p.cnt b { color: var(--ink); }
+  .subbtn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
+  /* 로그인한 주민: 맨 위 계정 줄, 가족 시간표 입력 */
+  .acct { display: flex; align-items: center; gap: 12px; margin: -4px 0 10px; font-size: 13px; color: var(--sub); }
+  .acct:empty { display: none; }
+  .acct .sp { flex: 1; }
+  .acct b { color: var(--ink); }
+  .acct button, .acct a { border: 0; background: none; padding: 4px 0; font: inherit; font-size: 13px; color: var(--sub); cursor: pointer; text-decoration: none; }
+  .acct button:hover, .acct a:hover { color: var(--ink); }
+  .acct a.login { font-weight: 700; color: var(--accent); }
+  .famrow { display: flex; gap: 8px; margin-top: 8px; }
+  .famrow[hidden] { display: none; }
+  .famrow input { flex: 1; min-width: 0; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; font: inherit; font-size: 13px; }
+  .famrow button { border: 1px solid var(--accent); background: #fff; color: var(--accent); border-radius: 8px; padding: 0 10px; font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; }
+  .famrow button.plain { border: 0; padding: 4px 0; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; margin-left: auto; }
+  /* 시안 보기(서비스 화면 아님): 진짜 로그인 없이 로그인 전/후 모습을 바꿔 본다 */
+  .mock { position: fixed; left: 50%; bottom: 14px; transform: translateX(-50%); z-index: 60; background: #1b232b; color: #fff; border-radius: 8px; padding: 6px 8px; font-size: 12px; display: flex; gap: 6px; align-items: center; }
+  .mock[hidden] { display: none; }
+  .mock button { border: 0; border-radius: 6px; padding: 5px 10px; font: inherit; font-size: 12px; background: #323c46; color: #fff; cursor: pointer; }
+  .mock button[aria-pressed="true"] { background: #fff; color: var(--ink); font-weight: 700; }
   /* 화면 이동 탭: 예보(이 화면) · 동네별 비교(screens/compare.html) · 동네 상세(screens/detail.html) */
   .ptabs { display: flex; gap: 4px; margin: -4px 0 14px; padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   .ptabs a { flex: 1; text-align: center; padding: 8px 4px; border-radius: 8px; font-size: 14px; font-weight: 700; color: var(--sub); text-decoration: none; }
@@ -309,6 +330,7 @@
     <nav class="ptabs" aria-label="페이지">
       <a href="/" aria-current="page">예보</a><a id="tabCompare" href="/screens/compare.html">동네별 비교</a><a id="tabDetail" href="/screens/detail.html">동네 상세</a>
     </nav>
+    <div class="acct" id="acct"></div>
     <h1><span>숨길</span> 우리 동네 냄새 예보</h1>
     <p class="lead">서구와 북구 아래쪽 동네에 냄새가 언제·어디로 흐를지, 바람과 건물, 땅 모양을 따져 미리 알려 드려요.</p>
 
@@ -349,13 +371,15 @@
         <button id="play" aria-label="재생">▶</button>
         <input type="range" id="slider" min="0" max="19" value="8" aria-label="시각">
       </div>
-      <div class="sec">이렇게 하세요</div>
+      <div class="sec" id="todoTitle">이렇게 하세요</div>
       <dl class="todo" id="todo"></dl>
+      <div class="famrow" id="famRow" hidden></div>
     </div>
 
     <div class="acts">
-      <div class="row"><button class="cta" id="repBtn">냄새 제보하기</button><button class="subbtn" id="alertBtn">알림 받기</button></div>
-      <p>로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요.</p>
+      <p class="cnt" id="repCount" hidden></p>
+      <div class="row"><button class="cta" id="repBtn">냄새 제보하기</button><button class="subbtn" id="alertBtn" aria-pressed="false">알림 받기</button></div>
+      <p id="actsNote">로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요.</p>
     </div>
 
 
@@ -380,6 +404,7 @@
     <p id="nlDesc"></p>
     <div class="mrow"><button class="plain" id="nlNo">취소</button><a class="cta" id="nlYes" href="/screens/login.html">로그인 · 회원가입</a></div>
   </div></div>
+  <div class="mock" id="mock" hidden>시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
 </div>
 
 <!-- 모델을 다시 돌리면 data.js가 바뀌므로 브라우저 캐시를 피해 항상 새로 읽는다 -->
@@ -1313,7 +1338,13 @@ const locMsg = document.getElementById("locMsg"), pickBtn = document.getElementB
 const homeBtn = document.getElementById("homeBtn"), homeDel = document.getElementById("homeDel");
 const HOME_KEY = "sumgil.home", LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.";
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
+// 로그인한 주민(screens/login.html)은 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다.
+// 시안 보기 "로그인 후"는 가상 집을 쓴다. 로그인하면 이 기기에 저장한 우리 집 대신 계정의 우리 집을 보여 준다.
+const ACC = { logged: false, real: false, home: null, family: false, alert: false };
+const MOCK_HOME = { x: 1942, y: 620 };  // 시연용 가상 집(비산동 가운데, 실제 주소 아님)
+const MOCK_KEY = "sumgil-mock-login";  // 시안 보기 "로그인 후"를 화면을 옮겨도 이어 가게 이 탭에만 기억한다(주민 화면 resident.js와 같은 이름)
 function readHome() {
+  if (ACC.logged) return ACC.home;
   try {
     const h = JSON.parse(localStorage.getItem(HOME_KEY));
     return h && Number.isFinite(h.x) && Number.isFinite(h.y) && inDomain(h.x, h.y) ? h : null;
@@ -1324,7 +1355,7 @@ function renderHome() {
   homeBtn.textContent = h ? "🏠 우리 집 보기" : "🏠 우리 집으로 저장";
   homeBtn.disabled = !h && !state.me;
   homeBtn.title = !h && !state.me ? "먼저 내 위치를 보거나 지도에서 위치를 찍어 주세요" : "";
-  homeDel.hidden = !h;
+  homeDel.hidden = !h || ACC.logged;  // 계정의 우리 집은 여기서 지우지 않는다(내 계정 화면에서 바꾼다)
 }
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
@@ -1341,7 +1372,8 @@ function setMe(x, y, how) {
   locMsg.textContent = (z ? `${z.name} 안의 ${who} 한 칸(${RES}m)의 예측을 보여 드려요.`
     : inSeogu(x, y) ? `${who}${josa} 서구 안의 산업단지·하천 구역이라 동 구역에 들지 않아요. 그 한 칸(${RES}m)의 예측만 보여 드려요.`
     : `${who}${josa} 예보하는 동네 밖이지만 계산 범위 안이라 그 한 칸(${RES}m)의 예측을 보여 드려요.`) +
-    (how === "home" ? " 우리 집 위치는 이 기기에만 저장돼 있어요." : " '우리 집으로 저장'을 누르면 이 기기에만 저장돼요.");
+    (how === "home" ? (ACC.logged ? " 내 계정에 등록한 우리 집이에요." : " 우리 집 위치는 이 기기에만 저장돼 있어요.")
+      : ACC.logged ? "" : " '우리 집으로 저장'을 누르면 이 기기에만 저장돼요.");
   zc.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", false));
   pickBtn.setAttribute("aria-pressed", false); stage.classList.remove("picking");
   renderHome(); update();
@@ -1539,10 +1571,26 @@ function renderSchedule() {
   const bad = ranges(lvls.map((l, i) => l >= 4 ? i : -1).filter(i => i >= 0));
   const good = ranges(lvls.map((l, i) => l <= 1 ? i : -1).filter(i => i >= 0));
   const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1));
+  // 로그인하고 우리 집을 보고 있으면 가족 상황에 맞춘 시간표(시안: AI 생활 코치 자리, 수치는 위 예보 그대로)
+  const atHome = ACC.logged && state.meHow === "home", fam = atHome && ACC.family;
+  const badI = lvls.map((l, i) => l >= 4 ? i : -1).filter(i => i >= 0), run = badI.slice(0, 1);
+  for (let k = 1; k < badI.length && badI[k] === badI[k - 1] + 1; k++) run.push(badI[k]);
+  const early = run.length ? ranges([...(run[0] > 0 ? [run[0] - 1] : []), ...run])[0] : null;  // 첫 짙은 때보다 1시간 일찍
+  const go = D.timeline.findIndex((t, i) => i > state.idx && t.hour === 8);
+  const todoTitle = document.getElementById("todoTitle");
+  todoTitle.innerHTML = fam ? `우리 가족 시간표 <small style="font-weight:400">AI 생활 코치 · 시안</small>` : "이렇게 하세요";
   document.getElementById("todo").innerHTML =
-    `<div><dt>창문 닫기</dt><dd>${bad.length ? bad.join(", ") : REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요"}</dd></div>`
+    `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : fam ? `${early}<small style="display:block;font-size:13px;font-weight:400;color:var(--sub)">천식이 있는 아이가 있어 1시간 일찍 닫아요</small>` : bad.join(", ")}</dd></div>`
     + `<div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).join(", ") : "짧게만 해 주세요"}</dd></div>`
-    + `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`;
+    + (fam && go >= 0
+      ? `<div><dt>${hourLabel(go)} 등원</dt><dd>${lv1[go]}단계 ${LEVELS[lv1[go]].w}<small style="display:block;font-size:13px;font-weight:400;color:var(--sub)">${lv1[go] >= 4 ? "바깥에 오래 머물지 않게 해 주세요" : "평소처럼 다녀와도 괜찮아요"}</small></dd></div>`
+      : `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`);
+  const famRow = document.getElementById("famRow");
+  famRow.hidden = !atHome;
+  famRow.innerHTML = !atHome ? "" : fam ? `<button class="plain" data-fam="edit">가족 상황 바꾸기</button>`
+    : `<input id="famIn" aria-label="가족 상황" value="6살 아이가 천식이 있고, 내일 아침 8시에 등원해요"><button data-fam="set">가족에 맞추기</button>`;
+  famRow.querySelectorAll("[data-fam]").forEach(b => b.onclick = () => { ACC.family = b.dataset.fam === "set"; update(); });
+  renderActs();
   // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
   let nx = "";
   if (D.timeline.length > 1) {
@@ -1927,17 +1975,83 @@ async function loadLive() {
   }
   tellParent();  // 끼워 넣은 지도라면 준비가 끝났다고 알려, 바깥 화면이 보던 시점을 다시 보내게 한다
 }
-// 제보·알림은 로그인해야 쓴다. 이 화면에서는 로그인 안내 창만 띄우고 로그인은 screens/login.html 에서 한다.
-{
+// 제보·알림은 로그인해야 쓴다. 로그인 전에는 로그인 안내 창을 띄우고, 로그인은 screens/login.html 에서 한다.
+// 로그인하면 제보는 screens/report.html 로 가고, 알림 받기를 켜고 끌 수 있다.
+const needLogin = (() => {
   const box = document.getElementById("needLogin"), desc = document.getElementById("nlDesc");
   let back = null;
   const open = (t, from) => { desc.textContent = t; box.hidden = false; back = from; document.getElementById("nlYes").focus(); };
   const close = () => { box.hidden = true; if (back) back.focus(); };
-  document.getElementById("repBtn").onclick = e => open("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.", e.currentTarget);
-  document.getElementById("alertBtn").onclick = e => open("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.", e.currentTarget);
   document.getElementById("nlNo").onclick = close;
   box.onclick = e => { if (e.target === box) close(); };
   addEventListener("keydown", e => { if (e.key === "Escape" && !box.hidden) close(); });
+  return open;
+})();
+document.getElementById("repBtn").onclick = e => ACC.logged ? location.href = `/screens/report.html?dong=${state.zone}`
+  : needLogin("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.", e.currentTarget);
+document.getElementById("alertBtn").onclick = e => {
+  if (!ACC.logged) return needLogin("로그인하면 우리 집 주변에 냄새가 짙어지기 1시간 전에 알려 드려요.", e.currentTarget);
+  ACC.alert = !ACC.alert; renderActs();
+};
+// 제보 현황(가상)과 알림 단추. 제보 수는 시연용 가상 값이다
+function renderActs() {
+  const rc = document.getElementById("repCount"), ab = document.getElementById("alertBtn");
+  const z = D.zones.find(o => o.id === state.zone), cnt = ACC.logged && ACC.home && (zoneAt(ACC.home.x, ACC.home.y) || {}).id === state.zone ? 2 : 0;
+  rc.hidden = !ACC.logged;
+  rc.innerHTML = ACC.logged && z ? `${z.name} 최근 30분 제보 <b>${cnt}/3명</b> <span style="color:var(--faint, #8a949c)">가상</span>. ${cnt ? "1명 더 제보하면 예보에 반영돼요." : "3명이 모이면 예보에 반영돼요."}` : "";
+  ab.textContent = ACC.logged && ACC.alert ? "알림 받는 중" : "알림 받기";
+  ab.setAttribute("aria-pressed", String(ACC.logged && ACC.alert));
+  document.getElementById("actsNote").textContent = !ACC.logged ? "로그인하면 우리 집 기준 예보, 가족 시간표, 냄새 알림을 쓸 수 있어요."
+    : ACC.alert ? "우리 집 주변에 짙음 이상이 예상되면 1시간 전에 알려 드려요." : "짙음 이상이 예상되면 1시간 전에 알려 드려요.";
+}
+// 맨 위 계정 줄: 로그인 전에는 로그인, 로그인 후에는 우리 집 동과 메뉴
+function renderAcct() {
+  const el = document.getElementById("acct"), hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y);
+  el.innerHTML = ACC.logged
+    ? `<span>🏠 우리 집 <b>${hz ? hz.name : "예보 범위 밖"}</b></span><span class="sp"></span><button data-a="mine">내 냄새 기록</button><button data-a="alerts">알림 설정</button><button data-a="logout">로그아웃</button>`
+    : `<span class="sp"></span><a class="login" href="/screens/login.html">로그인</a>`;
+  el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout()
+    : alert(b.dataset.a === "mine" ? "(시안) 내 냄새 기록으로 이동" : "(시안) 알림 설정으로 이동"));
+  const mock = document.getElementById("mock");
+  mock.hidden = IS_EMBED || ACC.real;  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
+  mock.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String((b.dataset.l === "1") === ACC.logged)));
+}
+// 로그인 상태 바꾸기. home: 우리 집 지도 좌표(null 이면 로그아웃), keepZone: 다른 화면에서 ?dong= 으로 고른 동을 그대로 둘지
+function setLogin(home, real = false, keepZone = false) {
+  const wasHome = state.meHow === "home";
+  Object.assign(ACC, { logged: !!home, real: !!home && real, home, family: false, alert: false });
+  renderAcct();
+  const hz = home && zoneAt(home.x, home.y);
+  if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
+  else if (!home && wasHome) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); else { clearMe(); selectZone(state.zone); } }
+  else { renderHome(); update(); }
+}
+document.querySelectorAll("#mock button").forEach(b => b.onclick = () => {
+  sessionStorage.setItem(MOCK_KEY, b.dataset.l);
+  setLogin(b.dataset.l === "1" ? MOCK_HOME : null);
+});
+const loadScript = src => new Promise((ok, no) => { const el = document.createElement("script"); el.src = src; el.onload = ok; el.onerror = no; document.head.appendChild(el); });
+let sb = null;
+// 진짜 로그인: 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다. 서버나 키가 없으면 로그인 전 화면 그대로 둔다
+async function loadAccount(keepZone) {
+  try {
+    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
+    await loadScript("/auth.js");
+    sb = await window.sumgilAuth();
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return;
+    const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    if (!r.ok) return;
+    const { home } = await r.json();
+    if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
+    const h = toLocal(home.lat, home.lon);
+    if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
+  } catch { /* 로그인 전 화면 그대로 */ }
+}
+async function logout() {
+  if (ACC.real && sb) await sb.auth.signOut().catch(() => {});
+  sessionStorage.removeItem(MOCK_KEY);
+  setLogin(null);
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
 // 두 화면이 같은 계산값을 보게 하려는 것이라 이 지도는 값을 새로 만들지 않는다.
@@ -1948,7 +2062,7 @@ if (EMBED) {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
     const { view: v, idx, zone, focus } = e.data;
     if (zone && D.zones.some(z => z.id === zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
-    // focus: 주민 화면(screens/home.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
+    // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
     const fz = focus && D.zones.find(z => z.id === zone);
     if (fz) {
       const [lx, ly] = fz.labelAt || [(fz.rect[0] + fz.rect[2]) / 2, (fz.rect[1] + fz.rect[3]) / 2], c = camState();
@@ -2013,13 +2127,18 @@ if (EMBED) {
 }
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
 // 다른 화면에서 ?dong= 으로 넘어오면 그 동을 골라 둔다. 그냥 열면 처음에는 어느 동도 어둡게 덮지 않는다
-const START_DONG = new URLSearchParams(location.search).get("dong");
-if (D.zones.some(z => z.id === START_DONG)) selectZone(START_DONG);
+const START_DONG = new URLSearchParams(location.search).get("dong"), startOk = D.zones.some(z => z.id === START_DONG);
+if (startOk) selectZone(START_DONG);
 else { selectZone(state.zone); state.focus = false; update(); }
 // 동네별 비교·동네 상세 탭은 지금 보고 있는 동을 들고 간다
 ["tabCompare", "tabDetail"].forEach(id => { const a = document.getElementById(id); if (a) a.addEventListener("click", () => { a.href = `${a.getAttribute("href").split("?")[0]}?dong=${state.zone}`; }); });
 setView("past", state.idx);
-if (!EMBED) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로
+if (!EMBED) {
+  if (!startOk) { const h = readHome(); if (h) setMe(h.x, h.y, "home"); }  // 저장해 둔 우리 집이 있으면 그곳을 화면 가운데로(다른 화면에서 동을 골라 왔으면 그 동)
+  renderAcct();
+  if (sessionStorage.getItem(MOCK_KEY) === "1") setLogin(MOCK_HOME, false, startOk);
+  loadAccount(startOk);
+}
 loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints();

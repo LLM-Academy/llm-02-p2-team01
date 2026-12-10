@@ -42,7 +42,7 @@
     </form>
     <button class="plain" id="logout">로그아웃</button>
   </section>
-  <p><a href="/screens/home.html">메인으로 돌아가기</a></p>
+  <p><a href="/">메인으로 돌아가기</a></p>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -50,7 +50,7 @@
 <script>
 const $ = (id) => document.getElementById(id);
 let sb;
-const MAIN = "/screens/home.html";                                    // 주민 메인 화면
+const MAIN = "/";  // 주민 메인 화면(3D 지도 첫 화면)
 const EDIT = new URLSearchParams(location.search).has("edit");  // account.html?edit 이면 넘어가지 않고 주소를 바꿀 수 있다
 
 async function api(path, opts = {}) {

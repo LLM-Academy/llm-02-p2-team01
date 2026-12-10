@@ -1,4 +1,4 @@
-/* 주민 화면(screens/home.html 예보, compare.html 동네별 비교, detail.html 동네 상세)이 같이 쓰는 모양.
+/* 주민 화면(screens/compare.html 동네별 비교, detail.html 동네 상세, report.html 냄새 제보)이 같이 쓰는 모양.
    냄새 단계 색은 /levels.css 에 있다. 화면마다 다른 부분은 body data-view 로 나눈다. */
 :root {
   --paper: #f6f8f7; --white: #fff; --ink: #16202a; --sub: #56626d; --faint: #8a949c; --rule: #dce3e3;
