@@ -1,20 +1,25 @@
 """도로·녹지 원자료 → 3D 지도 바닥에 깔 화면용 자료(prototype/data/layers.js).
 
 실행: .venv/bin/python scripts/export_layers.py        (원자료는 scripts/fetch_layers.py 로 먼저 받는다)
-결과: prototype/data/layers.js   window.SUMGIL_LAYERS = { meta, roads, roadNames, parks, green }
+결과: prototype/data/layers.js   window.SUMGIL_LAYERS = { meta, roads, bridges, roadNames, parks, green }
 
 확산 계산(odor_model_v1.py, 약 2분)과 따로 둔 까닭: 바닥 그림만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
 좌표는 모델과 같은 지도 좌표(geo_local.py, m, x = 동, y = 북)이고 1m 로 반올림한다.
 
 roads  [[등급, x0, y0, x1, y1, ...], ...]   등급은 ROAD_CLASS 의 번호. 어느 등급까지 그릴지는 화면(index.html)이 정한다.
+                                             아래 bridges 에 든 구간은 여기서 뺀다(같은 길을 바닥과 다리에 두 번 그리지 않게).
+bridges  [[등급, 덧너비, x0, y0, ...], ...]  강·하천을 건너는 다리. 화면이 바닥에서 띄워 3D로 세운다. 고르는 기준은 split_bridges 참고.
+                                             덧너비(m)는 상행·하행 두 선을 한 다리로 합쳤을 때 두 선 사이 거리다(한 선이면 0). 화면은 등급 너비에 이것을 더한다.
 roadNames  [[이름, 등급, x0, y0, x1, y1, ...], ...]   가까이 볼 때 길 위에 쓸 도로 이름. 이름 없는 길과 NAME_MIN_M 보다 짧은 토막은 뺀다.
 parks  [[[x0, y0, ...], [구멍...]], ...]     도시계획 공원·녹지 가운데 다 만들었거나 일부 만든 곳(exc_nam 이 PARK_DONE 에 든 것).
                                              계획만 있는 곳('미집행')은 뺀다. 일부 만든 곳은 계획 구역 전체가 칠해진다.
 green  [[[x0, y0, ...], [구멍...]], ...]     녹지지역(용도지역). 산·강변을 넓게 덮는 '구역'이라 실제 숲·풀밭과는 다를 수 있다.
 
-데이터 라벨: 공개 데이터(브이월드). 계산값이나 가정값은 없다.
+데이터 라벨: 공개 데이터(브이월드). 다리는 도로의 '교량' 표시와 하천 면을 겹쳐 고른 것(계산)이고 다리 이름·높이·폭 자료는 없다.
+화면에 세우는 다리 높이와 모양은 index.html 이 정한 가정값이다.
 """
 import json
+import math
 import sys
 import time
 from collections import defaultdict
@@ -26,6 +31,7 @@ from shapely.ops import linemerge, unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "layers"
+RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM). 확산 모델이 물을 그릴 때 쓰는 것과 같은 파일
 OUT = ROOT / "prototype" / "data" / "layers.js"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
@@ -36,6 +42,18 @@ DOMAIN = box(-G.L / 2, -G.L / 2, G.L / 2, G.L / 2)
 ROAD_CLASS = ["고속도로·도시고속도로", "국도·큰길(제한속도 시속 60km 이상)", "시내 길(시속 50km)", "동네 길(시속 40km 이하)"]
 PARK_DONE = ("집행완료", "부분집행")
 GREEN_KINDS = ("공원", "녹지")  # green_facility 의 lcl_nam. 광장·공공공지는 풀밭이 아니라서 뺀다.
+
+# 다리 고르기. 표준노드링크에는 다리 이름·높이·폭이 없어 '교량' 표시(rd_type_h)와 하천 면만으로 고른다.
+BRIDGE_TYPE = "교량"
+BRIDGE_WET_MIN_M = 1.0   # '교량' 표시가 있는 링크라도 물에 이만큼은 닿아야 강 다리로 본다(땅 위 고가는 바닥 도로로 둔다)
+CROSS_MIN_M = 15.0       # 표시가 없는 길은 물 위를 이만큼 넘게 지나고,
+CROSS_DEPTH_M = 4.0      #   물가에서 이만큼 넘게 들어가며,
+CROSS_RATIO = 5.0        #   물 위 길이가 '물가에서 들어간 깊이'의 이 배수 이하일 때만 건너는 길로 본다(물길을 따라가는 길은 뺀다)
+BRIDGE_PAD_M = 15.0      # 건너는 토막은 물가 밖으로 이만큼 더 이어 다리 끝이 둑 위에 놓이게 한다
+BRIDGE_MIN_M = 30.0      # 이보다 짧은 선은 다리로 세우지 않고 바닥 도로로 둔다
+BRIDGE_PAIR_M = 25.0     # 상행·하행처럼 이 거리 안에서 나란히 가는 두 선은 가운데 선 하나로 합친다(한 다리를 두 번 세우지 않게)
+BRIDGE_PAIR_SHARE = 0.85  # 두 선이 서로 이 비율 이상 겹쳐 갈 때만 나란한 선으로 본다
+BRIDGE_FOLD_DEG = 60.0   # 이어 붙인 선이 한 점에서 이보다 크게 꺾이면 거기서 끊는다(갈라지는 램프가 본선과 한 선으로 접혀 붙는 것을 막는다)
 
 
 def road_class(p: dict) -> int:
@@ -70,21 +88,158 @@ def local(feature: dict):
     return G.geom_to_local(shape(feature["geometry"])).intersection(DOMAIN)
 
 
-def roads_out(feats: list[dict]) -> list[list[int]]:
+def lines_of(g) -> list:
+    """도형에서 선(LineString)만 꺼낸다. 점이나 빈 도형은 버린다."""
+    if g is None or g.is_empty:
+        return []
+    if g.geom_type == "LineString":
+        return [g]
+    return [ln for part in getattr(g, "geoms", []) for ln in lines_of(part)]
+
+
+def merge_lines(geoms: list, tol: float) -> list:
+    """선 여러 개를 이어 붙이고 tol(m) 안쪽 굴곡을 편다."""
+    u = unary_union(geoms)
+    merged = linemerge(u) if u.geom_type == "MultiLineString" else u  # 한 토막뿐이면 이을 것이 없다
+    return lines_of(merged.simplify(tol))
+
+
+def load_water():
+    """하천 면(지도 좌표, 계산 범위 안). 파일이 없으면 None 이고, 그러면 다리를 고르지 않는다."""
+    if not RIVERS.exists():
+        return None
+    ws = [G.geom_to_local(shape(f["geometry"])).buffer(0).intersection(DOMAIN) for f in json.loads(RIVERS.read_text())["features"]]
+    ws = [w for w in ws if not w.is_empty]
+    return unary_union(ws) if ws else None
+
+
+def crossing_parts(g, water, wet) -> list:
+    """'교량' 표시가 없는 길 g 에서 물을 가로지르는 토막들. wet 은 물가 밖 BRIDGE_PAD_M 까지 넓힌 물 면이다.
+
+    물길을 따라 물 면 가장자리를 길게 스치는 길(강변 도로, 복개 하천 위 도로)은 물 위 길이에 견줘 물가에서 얕게만 들어가므로 뺀다.
+    """
+    out = []
+    for piece in lines_of(g.intersection(wet)):
+        over = lines_of(piece.intersection(water))
+        wet_len = sum(ln.length for ln in over)
+        if wet_len < CROSS_MIN_M:
+            continue
+        pts = [ln.interpolate(i / 8, normalized=True) for ln in over for i in range(9)]
+        depth = float(shapely.distance(water.boundary, pts).max())
+        if depth >= CROSS_DEPTH_M and wet_len <= CROSS_RATIO * depth:
+            out.append(piece)
+    return out
+
+
+def split_at_folds(line, max_turn_deg: float = BRIDGE_FOLD_DEG) -> list:
+    """선이 한 점에서 max_turn_deg 넘게 꺾이면 그 점에서 끊어 여러 선으로 돌려준다."""
+    cs, out, start, limit = list(line.coords), [], 0, math.cos(math.radians(max_turn_deg))
+    for i in range(1, len(cs) - 1):
+        ax, ay = cs[i][0] - cs[i - 1][0], cs[i][1] - cs[i - 1][1]
+        bx, by = cs[i + 1][0] - cs[i][0], cs[i + 1][1] - cs[i][1]
+        na, nb = math.hypot(ax, ay), math.hypot(bx, by)
+        if na and nb and (ax * bx + ay * by) / (na * nb) < limit:
+            out.append(shapely.LineString(cs[start:i + 1]))
+            start = i
+    out.append(shapely.LineString(cs[start:]))
+    return out
+
+
+def pair_up(lines: list[tuple[int, object]]) -> list[tuple[int, object, float]]:
+    """나란히 가는 두 선(상행·하행)을 가운데 선 하나로 합친다. [(등급, 선)] → [(등급, 선, 덧너비 m)].
+
+    덧너비는 두 선 사이 평균 거리다. 등급은 둘 가운데 큰 길 것을 쓴다.
+    긴 다리 곁을 처음부터 끝까지 따라가는 짧은 선(본선에서 갈라지는 램프, 한 쌍에 겹치는 셋째 선)은 그 다리에 든 것으로 보고 버린다.
+    """
+    def share(a, b) -> float:  # a 가운데 b 와 BRIDGE_PAIR_M 안에서 같이 가는 비율
+        return a.intersection(b.buffer(BRIDGE_PAIR_M)).length / a.length
+
+    left = sorted(lines, key=lambda t: (-t[1].length, t[0], t[1].coords[0]))  # 긴 것부터
+    out = []
+    while left:
+        k, a = left.pop(0)
+        j = next((i for i, (_, b) in enumerate(left)
+                  if share(a, b) >= BRIDGE_PAIR_SHARE and share(b, a) >= BRIDGE_PAIR_SHARE), None)
+        if j is None:
+            left = [(kc, c) for kc, c in left if share(c, a) < BRIDGE_PAIR_SHARE]
+            out.append((k, a, 0.0))
+            continue
+        kb, b = left.pop(j)
+        n = max(2, int(a.length // 10) + 1)
+        mids, gaps = [], []
+        for i in range(n):
+            pa = a.interpolate(i / (n - 1), normalized=True)
+            pb = b.interpolate(b.project(pa))
+            mids.append(((pa.x + pb.x) / 2, (pa.y + pb.y) / 2))
+            gaps.append(pa.distance(pb))
+        mid = shapely.LineString(mids).simplify(1.0)
+        left = [(kc, c) for kc, c in left if share(c, mid) < BRIDGE_PAIR_SHARE]
+        out.append((min(k, kb), mid, sum(gaps) / len(gaps)))
+    return sorted(out, key=lambda t: (t[0], t[1].coords[0]))
+
+
+def split_bridges(items: list[tuple[dict, object]], water) -> tuple[list[tuple[int, object, float]], list[tuple[int, object]]]:
+    """도로 링크를 (다리, 바닥 도로)로 나눈다. items 는 [(링크 속성, 지도 좌표 도형), ...].
+
+    다리로 보는 것
+    1. '교량' 표시가 있고 물 위를 BRIDGE_WET_MIN_M 넘게 지나는 링크는 링크 전체.
+    2. 표시가 없어도 물을 가로지르는 토막(crossing_parts). 다리 링크가 물 한가운데서 끝나 옆 링크가 나머지를 건너는 곳을 메운다.
+    돌려주는 값은 ([(등급, 선, 덧너비 m)], [(등급, 도형)]). 다리 선은 등급별로 이어 붙인 뒤 나란한 두 선을 하나로 합친 것이다(pair_up).
+    덧너비는 1m 로 반올림한다.
+    """
+    flat_roads, cand = [], defaultdict(list)
+    wet = water.buffer(BRIDGE_PAD_M) if water is not None else None
+    for p, g in items:
+        if g.is_empty:
+            continue
+        k = road_class(p)
+        if water is None:
+            flat_roads.append((k, g))
+        elif p.get("rd_type_h") == BRIDGE_TYPE:
+            if g.intersection(water).length >= BRIDGE_WET_MIN_M:
+                cand[k].append(g)
+            else:
+                flat_roads.append((k, g))
+        else:
+            parts = crossing_parts(g, water, wet)
+            cand[k] += parts
+            rest = g.difference(unary_union(parts).buffer(0.5)) if parts else g
+            if not rest.is_empty:
+                flat_roads.append((k, rest))
+    lines = []
+    for k in sorted(cand):
+        for ln in (part for merged in merge_lines(cand[k], 2.0) for part in split_at_folds(merged)):
+            (lines if ln.length >= BRIDGE_MIN_M else flat_roads).append((k, ln))
+    # 램프를 버리고 나면 한 점에서 두 선만 만나는 곳이 생긴다. 그런 곳은 한 다리로 다시 잇는다(등급과 덧너비가 같은 것끼리).
+    groups = defaultdict(list)
+    for k, ln, extra in pair_up(lines):
+        groups[(k, round(extra))].append(ln)
+    bridges = []
+    for (k, extra), lns in groups.items():
+        joined = lines_of(linemerge(shapely.MultiLineString(lns))) if len(lns) > 1 else lns  # 끝점이 같은 선만 잇는다(엇갈리는 선은 자르지 않는다)
+        bridges += [(k, part, float(extra)) for ln in joined for part in split_at_folds(ln)]
+    return sorted(bridges, key=lambda t: (t[0], t[1].coords[0])), flat_roads
+
+
+def roads_out(items: list[tuple[int, object]]) -> list[list[int]]:
+    """[(등급, 지도 좌표 도형), ...] → [[등급, x0, y0, ...], ...]."""
     by_class = defaultdict(list)
-    for f in feats:
-        g = local(f)
+    for k, g in items:
         if not g.is_empty:
-            by_class[road_class(f["properties"])].append(g)
+            by_class[k].append(g)
     out = []
     for k in sorted(by_class):
         # 같은 등급끼리 이어 붙여 선 개수를 줄이고, 2m 안쪽 굴곡은 편다(화면 한 점이 약 2~4m).
-        merged = linemerge(unary_union(by_class[k])).simplify(2.0)
-        for line in getattr(merged, "geoms", [merged]):
+        for line in merge_lines(by_class[k], 2.0):
             pts = flat(line.coords)
             if len(pts) >= 4:
                 out.append([k, *pts])
     return out
+
+
+def bridges_out(bridges: list[tuple[int, object, float]]) -> list[list[int]]:
+    """[(등급, 선, 덧너비), ...] → [[등급, 덧너비, x0, y0, ...], ...]."""
+    return [[k, round(extra), *pts] for k, ln, extra in bridges if len(pts := flat(ln.coords)) >= 4]
 
 
 NAME_MIN_M = 60.0  # 이보다 짧은 토막에는 이름을 쓸 자리가 없다
@@ -126,20 +281,22 @@ def polys_out(geoms: list, tol: float, min_area: float) -> list[list[list[int]]]
 
 def build() -> dict:
     road_feats, fac, zone = load("roads_moctlink.json"), load("green_facility.json"), load("green_zone.json")
-    roads = roads_out(road_feats)
+    bridges, flat_roads = split_bridges([(f["properties"], local(f)) for f in road_feats], load_water())
+    roads = roads_out(flat_roads)
     done = [f for f in fac if f["properties"].get("exc_nam") in PARK_DONE and f["properties"].get("lcl_nam") in GREEN_KINDS]
     parks = polys_out([local(f) for f in done], tol=1.5, min_area=100.0)
     green = polys_out([local(f) for f in zone], tol=4.0, min_area=400.0)
     return {
         "meta": {
             "label": "도로: 공개 데이터(브이월드 국가교통정보 표준노드링크) · "
+                     "다리: 도로의 교량 표시와 하천 면(브이월드)을 겹쳐 고름, 높이·모양은 가정 · "
                      "공원·녹지: 공개 데이터(브이월드 도시계획 공간시설, 다 만들었거나 일부 만든 곳) · "
                      "녹지지역: 공개 데이터(브이월드 용도지역)",
             "roadClass": ROAD_CLASS,
-            "parksUsed": len(done), "parksRaw": len(fac),
+            "parksUsed": len(done), "parksRaw": len(fac), "bridges": len(bridges),
             "generated": time.strftime("%Y-%m-%d %H:%M"),
         },
-        "roads": roads, "roadNames": road_names_out(road_feats), "parks": parks, "green": green,
+        "roads": roads, "bridges": bridges_out(bridges), "roadNames": road_names_out(road_feats), "parks": parks, "green": green,
     }
 
 
@@ -151,6 +308,8 @@ def main() -> None:
         km[k] += sum(((pts[i] - pts[i - 2]) ** 2 + (pts[i + 1] - pts[i - 1]) ** 2) ** 0.5 for i in range(2, len(pts), 2)) / 1000
     for k, name in enumerate(ROAD_CLASS):
         print(f"  도로 {k} {name}: {km[k]:.0f}km")
+    br_km = sum(((b[i] - b[i - 2]) ** 2 + (b[i + 1] - b[i - 1]) ** 2) ** 0.5 for b in data["bridges"] for i in range(4, len(b), 2)) / 1000
+    print(f"  다리(강·하천을 건너는 길): {len(data['bridges'])}개 · {br_km:.1f}km")
     print(f"  도로 이름: {len({r[0] for r in data['roadNames']}):,}개 · 토막 {len(data['roadNames']):,}개")
     print(f"  공원·녹지(다 만들었거나 일부 만든 곳): 원자료 {data['meta']['parksRaw']}곳 중 {data['meta']['parksUsed']}곳 → 면 {len(data['parks'])}개")
     print(f"  녹지지역: 면 {len(data['green'])}개")

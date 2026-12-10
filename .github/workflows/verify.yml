@@ -1,0 +1,26 @@
+# 예측 검증: 1시간마다 배포한 서버의 /api/cron/verify 를 부른다(backend/verify.py).
+# 예보를 새로 만들고, 서구청 악취 센서 값을 받아, 시각이 지난 예보를 채점하고, 검증 에이전트가 평가를 쓴다.
+# 저장소 Secrets 에 CRON_SECRET(Vercel 환경 변수와 같은 값)을 넣어야 한다. 손으로 돌리려면 Actions → 예측 검증 → Run workflow
+name: 예측 검증
+
+on:
+  schedule:
+    - cron: "7 * * * *"  # 매시 7분(UTC 기준이지만 1시간마다라 같다)
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: verify
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: 검증 실행
+        env:
+          CRON_SECRET: ${{ secrets.CRON_SECRET }}
+        run: |
+          curl -sS --fail-with-body --max-time 280 -H "Authorization: Bearer $CRON_SECRET" https://soomgil-daegu.vercel.app/api/cron/verify
