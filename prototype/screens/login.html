@@ -7,14 +7,14 @@
 <link rel="icon" href="/brand/character.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
 <!--
-  로그인 한 화면: 위 탭으로 일반(주민) 로그인과 관리자(구청 담당자) 로그인을 고른다. 시안: research/1210/1210_login_merge_variants.html A안
+  로그인 한 화면: 위 탭으로 일반(주민) 로그인과 공무원(구청 담당자) 로그인을 고른다. 시안: research/1210/1210_login_merge_variants.html A안
   주소: login.html            일반 로그인
-        login.html?admin      관리자 로그인 탭부터 (?admin&need 면 "권한이 필요해요" 안내)
+        login.html?officer      공무원 로그인 탭부터 (?officer&need 면 "권한이 필요해요" 안내)
         login.html#signup     회원가입부터
   - 일반 로그인: 이메일·비밀번호(Supabase Auth). 카카오는 로그인 뒤 내 계정(screens/account.html)에서 집 주소를 넣는다.
   - 회원가입: 서버(/api/signup)가 계정과 집 위치를 한 번에 만든다. 주소 글자는 서버에 저장하지 않는다.
   - 비밀번호 찾기: Supabase 재설정 메일. 메일 링크로 이 화면에 돌아오면 새 비밀번호 칸을 연다.
-  - 관리자 로그인: 아이디는 Supabase Auth 이메일 칸에 "아이디@officer.sumgil.local"로 들어간다(backend/officers.py).
+  - 공무원 로그인: 아이디는 Supabase Auth 이메일 칸에 "아이디@officer.sumgil.local"로 들어간다(backend/officers.py).
     주민 로그인과 섞이지 않게 세션 저장 이름(storageKey)을 따로 쓴다. 담당자인지는 서버(/api/officer/me)가 확인한다.
 -->
 <style>
@@ -84,7 +84,7 @@
   <a class="logo" id="logo" href="/">숨길</a>
   <div class="tabs" role="tablist" id="tabs">
     <button role="tab" id="tabUser" aria-selected="true" aria-controls="login">일반 로그인</button>
-    <button role="tab" id="tabOfficer" aria-selected="false" aria-controls="officer">관리자 로그인</button>
+    <button role="tab" id="tabOfficer" aria-selected="false" aria-controls="officer">공무원 로그인</button>
   </div>
   <button class="back" id="back" type="button" hidden>← 로그인으로</button>
 
@@ -101,7 +101,7 @@
     <button class="primary" id="loginBtn">로그인</button>
   </form>
 
-  <!-- 관리자(구청 담당자) 로그인 -->
+  <!-- 공무원(구청 담당자) 로그인 -->
   <form id="officer" novalidate hidden>
     <label class="f" for="oId">아이디</label>
     <input id="oId" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" maxlength="30" placeholder="예: seogu_env_01" required>
@@ -169,7 +169,7 @@
     <button class="primary" id="rBtn">바꾸고 시작하기</button>
   </form>
 
-  <!-- 관리자 계정 찾기 -->
+  <!-- 공무원 계정 찾기 -->
   <section id="foff" hidden>
     <h1>담당자 계정 찾기</h1>
     <p class="desc">구청 담당자 계정은 숨길 관리자가 직접 발급해요. 아이디나 비밀번호를 잊었다면 관리자에게 <b>비밀번호 초기화</b>를 요청해 주세요.</p>
@@ -217,16 +217,16 @@ function setMode(mode) {
   $("tabs").hidden = !tabbed;
   $("tabUser").setAttribute("aria-selected", mode === "login");
   $("tabOfficer").setAttribute("aria-selected", mode === "officer");
-  // 왼쪽 위 숨길: 주민 쪽은 주민 홈, 관리자 쪽은 구청 화면(로그인 전이면 구청 화면이 다시 이 탭으로 보낸다)
+  // 왼쪽 위 숨길: 주민 쪽은 주민 홈, 공무원 쪽은 구청 화면(로그인 전이면 구청 화면이 다시 이 탭으로 보낸다)
   $("logo").href = officerSide ? "/screens/public.html" : "/";
   $("back").hidden = tabbed || mode === "reset";
-  $("back").textContent = officerSide ? "← 관리자 로그인으로" : "← 로그인으로";
+  $("back").textContent = officerSide ? "← 공무원 로그인으로" : "← 로그인으로";
   $("kakaoBox").hidden = !(mode === "login" || mode === "signup");
   $("footUser").hidden = mode !== "login";
   $("footSignup").hidden = mode !== "signup";
   $("footOfficer").hidden = mode !== "officer";
   // 재설정 메일로 왔을 때는 주소 끝(#)의 값을 supabase-js가 읽어야 하므로 주소를 건드리지 않는다
-  if (mode !== "reset") history.replaceState(null, "", mode === "signup" ? "#signup" : officerSide ? "?admin" : location.pathname);
+  if (mode !== "reset") history.replaceState(null, "", mode === "signup" ? "#signup" : officerSide ? "?officer" : location.pathname);
   say("");
 }
 $("tabUser").onclick = () => setMode("login");
@@ -297,7 +297,7 @@ $("reset").onsubmit = async (e) => {
   finally { $("rBtn").disabled = false; }
 };
 
-/* ── 관리자 로그인 ── */
+/* ── 공무원 로그인 ── */
 const OFFICER_DOMAIN = "officer.sumgil.local";  // backend/officers.py 와 같은 값
 // shortcut: 내 컴퓨터(localhost)에서는 아무 아이디·비밀번호로 구청 화면에 들어간다. 화면을 만드는 동안만 쓴다.
 // 배포한 사이트는 진짜 로그인을 거친다. 담당자 전용 API(/api/officer/*)는 여기서도 서버가 막는다.
@@ -311,7 +311,7 @@ async function officerProblem() {
   const r = await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
   return r.ok ? "" : ((await r.json().catch(() => ({}))).detail || NEED_OFFICER);
 }
-// 관리자 탭을 처음 열 때 담당자 세션을 준비한다. 이미 담당자로 로그인했으면 바로 구청 화면으로
+// 공무원 탭을 처음 열 때 담당자 세션을 준비한다. 이미 담당자로 로그인했으면 바로 구청 화면으로
 let officerStarted = false;
 async function initOfficer() {
   if (officerStarted) return;
@@ -421,7 +421,7 @@ $("kakao").onclick = async () => {
 /* ── 처음 열 때 ── */
 const q = new URLSearchParams(location.search);
 if (S.mode !== "reset") {
-  if (q.has("admin")) {
+  if (q.has("officer") || q.has("admin")) {
     const need = q.has("need");
     setMode("officer"); initOfficer();
     if (need) say(NEED_OFFICER);  // 구청 화면에서 막혀서 온 경우

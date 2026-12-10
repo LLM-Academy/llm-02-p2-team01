@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <title>숨길 · 로그인</title>
-<!-- 구청 담당자 로그인은 login.html 의 "관리자 로그인" 탭으로 합쳤다. 예전 주소로 오면 그 탭으로 보낸다(?need 같은 값은 그대로 넘긴다). -->
-<script>location.replace("/screens/login.html?admin" + (location.search ? "&" + location.search.slice(1) : ""));</script>
+<!-- 구청 담당자 로그인은 login.html 의 "공무원 로그인" 탭으로 합쳤다. 예전 주소로 오면 그 탭으로 보낸다(?need 같은 값은 그대로 넘긴다). -->
+<script>location.replace("/screens/login.html?officer" + (location.search ? "&" + location.search.slice(1) : ""));</script>
 </head>
-<body><a href="/screens/login.html?admin">로그인 화면으로 가기</a></body>
+<body><a href="/screens/login.html?officer">로그인 화면으로 가기</a></body>
 </html>
