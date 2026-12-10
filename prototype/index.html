@@ -255,6 +255,12 @@
   /* 로그인이 필요할 때, 자료와 가정을 볼 때 뜨는 작은 창 */
   .modal { position: fixed; inset: 0; background: rgba(22,32,42,.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
   .modal[hidden] { display: none; }
+  #boot { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
+    background: var(--bg); color: var(--sub); font-size: 15px; }
+  #boot img { width: 120px; height: auto; animation: bob 1.4s ease-in-out infinite; }
+  @keyframes bob { 50% { transform: translateY(-10px); } }
+  @media (prefers-reduced-motion: reduce) { #boot img { animation: none; } }
+  #boot[hidden] { display: none; }
   .modal .box { background: #fff; border-radius: 8px; padding: 28px; width: min(380px, 100%); }
   .modal .box.wide { width: min(680px, 100%); max-height: 84vh; overflow: auto; }
   .modal h3 { margin: 0 0 6px; font-size: 19px; }
@@ -317,6 +323,7 @@
 </style>
 </head>
 <body>
+<div id="boot" role="status"><img src="/brand/character.png" alt="">지금 바람으로 예측을 불러오고 있어요.</div>  <!-- 내장된 지난 기록이 먼저 보이지 않게, 첫 바람을 받을 때까지 가린다 -->
 <header class="top hm" id="top">
   <h1 class="logo">숨길</h1>
   <button class="pick" id="zonePick" aria-haspopup="dialog" aria-expanded="false" aria-controls="zonePop">
@@ -2287,7 +2294,9 @@ if (!EMBED) {
   if (sessionStorage.getItem(MOCK_KEY) === "1") setLogin(MOCK_HOME, false, startOk);
   loadAccount(startOk);
 }
-loadLive().then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
+const boot = document.getElementById("boot"), unboot = () => { boot.hidden = true; };
+setTimeout(unboot, 8000);  // 바람이 늦으면 8초 뒤에는 지난 기록이라도 보여 준다
+loadLive().then(() => { unboot(); setTimeout(introFly, 1200); }); setInterval(loadLive, 600000);
 loadAgent(); setInterval(() => { loadAgent(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints();
