@@ -11,7 +11,7 @@
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   - 제보는 가상 자료(virtual_reports.js, 지난 기록 기간)이고 화면에 "가상"이라고 적는다. 실시간 제보는 저장이 연결되면 보인다.
   - 사업장 이름은 넣지 않았다. 배출원은 종류 단위 "의심 후보"로만 보인다.
-  - 구청 담당자로 로그인해야 열린다(admin-login.html). 서버(uvicorn)로 열어야 한다.
+  - 구청 담당자로 로그인해야 열린다(login.html 관리자 로그인 탭). 서버(uvicorn)로 열어야 한다.
   shortcut: 리포트 에이전트·제보 저장·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
 <style>
@@ -28,7 +28,7 @@
 
   /* 맨 위 */
   .top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: baseline; gap: 10px; }
+  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
   .brand b { font-size: 18px; }
   .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -171,7 +171,7 @@
 </head>
 <body>
 <header class="top">
-  <div class="brand"><b>숨길</b><span>서구청 환경관제</span></div>
+  <a class="brand" href="/screens/admin.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
   <div class="right">
     <span class="tag">보기 전용</span><span class="tag pred">예측</span>
     <a href="/">주민 화면</a>
@@ -221,10 +221,10 @@
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
 var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에이전트 API를 부를 때 토큰을 꺼낸다
 (async () => {
-  // shortcut: 내 컴퓨터에서는 시험용 로그인(admin-login.html)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
+  // shortcut: 내 컴퓨터에서는 시험용 로그인(login.html 관리자 로그인 탭)으로 들어온 것도 통과시킨다. 배포한 사이트에는 해당하지 않는다.
   if (["localhost", "127.0.0.1"].includes(location.hostname) && sessionStorage.getItem("sumgil-officer-dev")) {
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/admin-login.html"); };
+    document.getElementById("logout").onclick = () => { sessionStorage.removeItem("sumgil-officer-dev"); location.replace("/screens/login.html?admin"); };
     return;
   }
   try {
@@ -232,11 +232,11 @@ var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
     const { data } = await sb.auth.getSession();
     const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
-    if (!ok) return location.replace("/screens/admin-login.html?need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
+    if (!ok) return location.replace("/screens/login.html?admin&need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
     OFFICER = sb;
     document.documentElement.classList.remove("locked");
-    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/admin-login.html"); };
-  } catch { location.replace("/screens/admin-login.html"); }
+    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/login.html?admin"); };
+  } catch { location.replace("/screens/login.html?admin"); }
 })();
 </script>
 <script src="/data/data.js"></script>
