@@ -12,7 +12,6 @@ const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
 const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를 쓴다
 
 /* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
-   구청 리포트에 들어갔는지는 주민에게 보여 주지 않는다.
    3명이 모이면 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
 // 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
 const MY_STEPS = PG.STEPS, myLabel = PG.label, myGet = r => PG.mineState(r);
