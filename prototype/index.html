@@ -10,7 +10,9 @@
   :root {
     --bg: #f4f2ee; --panel: #ffffff; --ink: #1f2328; --sub: #5b636e; --line: #e3e0da;
     --accent: #2f6f8f; --chip: #eef3f6;
-    --l0: #9aa5ad; --l1: #3fa66b; --l2: #9cc63f; --l3: #f0b72f; --l4: #ee7b30; --l5: #d6423f;
+    /* 위험 단계 색: 초록은 쓰지 않는다(2026-12-10 팀 결정). 1단계는 회색이고 지도에는 칠하지 않는다. 2~5단계는 노랑→주황→빨강→검붉은색.
+       색 값은 research/1209/1209_risk_color_candidates.html 의 '다 안'(이웃 단계가 색각 이상 보기에서도 구분된다) */
+    --l0: #9aa5ad; --l1: #b3b8b1; --l2: #f7d35e; --l3: #ef8a34; --l4: #cb4429; --l5: #7c1727;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; height: 100%; background: var(--bg); color: var(--ink);
@@ -96,7 +98,7 @@
   .nlabel.school { color: #4d6b8a; font-weight: 600; } .nlabel.hospital { color: #a3505a; font-weight: 600; }
   .nlabel.station { color: #2b3440; font-weight: 700; opacity: .95; } .nlabel.park { color: #4c7a43; font-weight: 600; }
   .nlabel.water { color: #3b7aa3; font-weight: 600; } .nlabel.theme { color: #7a5a8c; font-weight: 600; }
-  /* 역 이름 앞 호선 표시: 위험 단계 색(초록·노랑·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
+  /* 역 이름 앞 호선 표시: 위험 단계 색(노랑·주황·빨강)과 헷갈리지 않게 호선 색을 쓰지 않고 숫자로 적는다 */
   .nlabel[data-b]:not([data-b=""])::before { content: attr(data-b); display: inline-block; margin-right: 4px; padding: 0 5px; border-radius: 8px;
     background: #2b3440; color: #fff; font-size: 10px; font-weight: 700; line-height: 15px; text-shadow: none; vertical-align: 1px; }
 
@@ -122,7 +124,7 @@
   .hours { display: grid; grid-template-columns: repeat(20, 1fr); font-size: 10px; color: var(--sub); margin-top: 3px; }
   .hours span { text-align: left; }
   .tips { font-size: 14px; line-height: 1.6; margin-top: 10px; background: #f6f8f9; border-radius: 12px; padding: 10px 12px; }
-  .tips b.good { color: var(--l1); } .tips b.bad { color: var(--l5); }
+  .tips b.good { color: var(--accent); } .tips b.bad { color: var(--l5); }
   .player { display: flex; gap: 10px; align-items: center; margin-top: 12px; }
   .player button { width: 44px; height: 44px; border-radius: 50%; border: 0; background: var(--accent); color: #fff; font-size: 16px; cursor: pointer; }
   .player input { flex: 1; accent-color: var(--accent); }
@@ -477,7 +479,7 @@ const gx = gcv.getContext("2d");
 const FULL = { cv: gcv, x: gx, size: GS, west: -L / 2, north: L / 2, span: L };
 const gtex = new THREE.CanvasTexture(gcv);
 gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.getMaxAnisotropy();
-// 색: 위험 단계 색(초록~빨강)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
+// 색: 위험 단계 색(노랑~검붉은색)과 헷갈리지 않게 도로는 회색, 공원·녹지는 탁한 풀색에 점무늬를 넣는다.
 let PL = null;  // 지하철역·지상철·공원·호수(places.json, scripts/export_places.py). 늦게 도착하며 없어도 지도는 그대로 뜬다
 const RAIL_COL = "#7f8791", RAIL_DASH = "#f4f5f7";  // 땅 위 철길: 회색 줄에 흰 토막(철도 기호)
 const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
@@ -690,7 +692,7 @@ overlay.renderOrder = 2; scene.add(overlay);
 const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
 const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
 shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
-const ALPHA = [0, 70, 95, 130, 160, 185];
+const ALPHA = [0, 0, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 지도에 칠하지 않는다
 
 // 건물
 const bl = D.buildings;
@@ -1065,7 +1067,7 @@ function stepParticles(dt) {
     pPos[i * 3] += wind.x * dt * 28 + (Math.random() - .5) * 2;
     pPos[i * 3 + 2] -= wind.y * dt * 28 + (Math.random() - .5) * 2;
     const lv = curFrame[cellOf(x, y)];
-    if (lv < 1) { spawn(i); continue; }
+    if (lv < 2) { spawn(i); continue; }  // 색을 칠하지 않는 1단계 칸에서는 입자도 띄우지 않는다
     tmpC.set(lvColor(lv)); pCol[i * 3] = tmpC.r; pCol[i * 3 + 1] = tmpC.g; pCol[i * 3 + 2] = tmpC.b;
   }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
@@ -1367,7 +1369,7 @@ function update() {
   const zl = state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone);
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
-  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl === 2 || zl === 3);
+  st.style.background = lvColor(Math.max(zl, 1)); st.classList.toggle("dark", zl <= 3);  // 회색·노랑·주황 바탕에는 어두운 글자
   document.getElementById("sWhen").textContent = `${zname} · ${hourLabel(state.idx)} ${modeWord(state.idx)}`;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
