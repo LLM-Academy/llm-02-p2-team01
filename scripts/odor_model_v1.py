@@ -9,8 +9,9 @@
 
 범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 서구 법정동 9곳.
 배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구산단(섬유 염색·가공 사업장 19곳) · 제3산단(면 배출).
-  세기는 염색산단 전체를 1로 둔 상대값이다. 처리 시설은 부지경계선 복합악취 측정값 비율로, 다른 산단은 주민 지역 조사 비율로 정했다
-  (2026-12-10, research/1210/1210_weight_levels_model_range_note.md). 실제 배출량이 아니라 근거 있는 순서와 비율을 따르는 가정값이다.
+  세기 1 = 염색산단 악취배출총량 실측값(대구시 2024 실태조사 25,180 OU·10³·m³/min, DYE_OER)이다.
+  처리 시설은 부지경계선 복합악취 측정값 비율로, 다른 산단은 주민 지역 조사 비율로 그 값에 곱한다
+  (2026-12-10, research/1210/1210_weight_levels_model_range_note.md). 처리 시설·다른 산단의 배출량 실측은 아직 없다.
   동네마다 냄새가 어느 종류에서 왔는지 비율(zoneSources)을 함께 저장한다.
 
 무엇을 반영하나
@@ -22,7 +23,8 @@
 - 지형: 밤에 바람이 약하면 찬 공기가 경사를 따라 낮은 곳으로 흐르는 성분(배수류)을 더함.
 
 한계 (발표 때 그대로 말할 것)
-- CFD가 아니다. 결과는 농도가 아니라 상대 위험 단계(1~5)다.
+- CFD가 아니다. 결과는 계산한 악취 농도(OU)를 정해진 기준(OU_EDGES)으로 나눈 1~5단계다(그림마다 바뀌는 상대 단계가 아님).
+  공기층 높이는 실측이 없어 대구시 2024 확산 모델링 결과(10배 영향 100~500m)에 맞춘 값이다(mix_height).
 - 데이터 라벨: 바람은 공개 데이터(기상청 AWS 846 실측, 없으면 ASOS 대구 143), 나머지는 가상 샘플(자체 생성).
   건물 배치·지형·배출원·동 경계는 시험용 가정값이다.
   실측 바람은 8방위 × 3풍속(1·2.5·5m/s) 중 가장 가까운 값으로 맞춰 계산한다.
@@ -72,6 +74,16 @@ GROUPS = [
 ]
 GI = {g["id"]: i for i, g in enumerate(GROUPS)}
 INDUSTRY_WEIGHT = {"서대구": 0.08, "대구3": 0.08}  # 산단 전체 세기(위 근거). 서대구는 염색 업체 자리에, 제3산단은 산단 안에 고르게 나눈다
+# 절대값: 염색산단 악취배출총량(실측). 대구시 2024년 염색산단 악취실태조사, 37개 사업장 25,180 OU·10³·m³/min
+# (docs/mentoring/1210_dyeing_complex_odor_survey_2024.pdf). 세기 1 = 이 값이고, 다른 배출원은 위 비율만큼이다.
+DYE_OER = 25180e3 / 60  # OU·m³/s
+# 절대 단계: 계산한 악취 농도(OU, 희석배수)로 나눈다. 0단계 < 0.3 ≤ 1단계 < 1 ≤ 2단계 < 3 ≤ 3단계 < 10 ≤ 4단계 < 15 ≤ 5단계
+# 1 OU = 사람이 처음 느끼는 농도(최소감지, 정의), 10 OU = 대구시 2024 확산 모델링의 '복합악취 10배' 영향 기준,
+# 15 OU = 악취방지법 복합악취 배출허용기준(부지경계선, 기타지역 15배). 3 OU 는 냄새 종류를 알아차리는 정도(감지의 약 3배, 가정값).
+OU_FLOOR, OU_EDGES = 0.3, [1.0, 3.0, 10.0, 15.0]
+# 냄새가 섞이는 공기층 높이(m)는 실측이 없어, 대구시 2024 모델링 결과(복합악취 10배가 염색산단에서 100~500m)에 맞춰
+# 실행할 때마다 정한다(가운데 300m, 계산 조건들의 가운데 값 기준). mix_height() 참고.
+OU_REACH_M = 300.0
 FACILITY_TOTAL = 0.75  # 처리 시설 다섯 곳의 세기 합계. 처음 가정값의 합(하수·폐수 0.4 + 매립장 0.2 + 음식물 0.15)을 그대로 둔다
 
 # 배출원 (x, y, 상대 강도, 종류 번호). 가정값: 가상 배출원 — 실제 지리를 읽으면 바뀐다.
@@ -603,6 +615,30 @@ def rle(lv: np.ndarray) -> str:
     return ",".join(f"{flat[s]}{np.base_repr(n, 36).lower()}" for s, n in zip(starts, lens))
 
 
+def mix_height(raw: dict) -> tuple[float, float]:
+    """냄새가 섞이는 공기층 높이(m)를 대구시 2024 모델링 결과에 맞춰 정한다.
+
+    염색산단만의 계산값(종류 0)에서 10 OU 이상인 칸이 산단 경계로부터 가장 멀리 간 거리를 조건마다 재고,
+    그 가운데 값이 OU_REACH_M(300m)이 되는 높이를 찾는다(높이가 낮을수록 진해져 멀리 간다).
+    """
+    from scipy.ndimage import distance_transform_edt
+    import shapely
+    zx = (np.arange(NO) + 0.5) * OUT_RES - L / 2
+    gx, gy = np.meshgrid(zx, zx)
+    inside = shapely.contains_xy(PARK, gx, gy) if PARK is not None else np.zeros((NO, NO), bool)
+    dist = distance_transform_edt(~inside) * OUT_RES
+    fields = [c[GI["dye"]] for k, c in raw.items() if k.endswith("_b1_t1")]
+
+    def reach(h):
+        per = DYE_OER * 10.0 / (150 * RES * RES * h)
+        return float(np.median([dist[f * per >= 10.0].max() if (f * per >= 10.0).any() else 0.0 for f in fields]))
+    lo, hi = 0.01, 1e5
+    for _ in range(60):  # 높이 로그 눈금에서 반씩 줄여 찾기
+        mid = math.sqrt(lo * hi)
+        lo, hi = (mid, hi) if reach(mid) > OU_REACH_M else (lo, mid)
+    return hi, reach(hi)
+
+
 def night_factor(e: float) -> np.ndarray:
     """밤 배출 배율 e 를 종류별로: 산업단지 종류만 e, 처리 시설(하수·폐수·음식물)·매립장은 24시간 같다고 본다(가정)."""
     return np.array([e if g["night"] else 1.0 for g in GROUPS], np.float32)
@@ -641,18 +677,15 @@ def main():
             for e in EMIT_NIGHT:
                 variants[f"{k}_e{e}"] = cg * night_factor(e)[:, None, None]
 
-    # 전체 조건에 같은 기준을 적용한 상대 위험 단계 (조건끼리 비교 가능하게). 기준은 기본 가정(배율 1)에서만 정한다.
-    allpos = np.concatenate([c.sum(0)[c.sum(0) > 0].ravel() for c in raw.values()])
-    gmax = allpos.max()
-    pos = np.log10(allpos[allpos > gmax * 1e-5])
-    edges = np.percentile(pos, [30, 58, 80, 93])
-    floor = math.log10(gmax * 1e-5)
-    print("단계 경계(log10):", np.round(edges, 2))
+    # 절대 단계: 계산값 → 악취 농도(OU) → 정해진 OU 기준으로 1~5단계(조건끼리, 날마다 같은 기준).
+    hmix, reach = mix_height(raw)
+    ou_per = DYE_OER * 10.0 / (150 * RES * RES * hmix)  # simulate(): 한 단계(10초)에 입자 150개, 입자 하나 = 세기 합, 20m 칸
+    print(f"공기층 높이 {hmix:.1f}m (염색산단 10 OU 범위 가운데 값 {reach:.0f}m 에 맞춤) · 1 계산값 = {ou_per:.3g} OU")
 
     def levels(c):
-        lg = np.log10(np.maximum(c, 1e-30))
-        lv = np.digitize(lg, edges) + 1
-        lv[lg < floor] = 0
+        ou = c * ou_per
+        lv = np.digitize(ou, OU_EDGES) + 1
+        lv[ou < OU_FLOOR] = 0
         return lv.astype(np.uint8)
 
     zx = (np.arange(NO) + 0.5) * OUT_RES - L / 2
@@ -683,8 +716,8 @@ def main():
                 f"바람: 공개 데이터(기상청 {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
                 f"염색산단 배출원: 공개 데이터(한국산업단지공단 등록공장 {n_by['dye']}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
                 ("산단 밖 배출원: 공개 데이터(브이월드 장소·주소 검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
-                 ") · 서대구산단은 섬유 염색·가공 사업장 자리(대구시 대기배출시설 자료 2025년 7월), 제3산단은 산단 경계 안에 고르게 · 세기는 가정값(처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
-                 "다른 산단은 주민 지역 조사 2012~2018년 비율로 나눔)") if PARK is not None else "",
+                 ") · 서대구산단은 섬유 염색·가공 사업장 자리(대구시 대기배출시설 자료 2025년 7월), 제3산단은 산단 경계 안에 고르게 · 세기: 염색산단은 실측 악취배출총량(대구시 2024 실태조사 25,180 OU·10³·m³/min), 처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
+                 "다른 산단은 주민 지역 조사 2012~2018년 비율로 그 값에 곱함 · 단계: 계산 농도 1·3·10·15 OU 기준(공기층 높이는 대구시 2024 모델링 10배 영향 범위에 맞춤)") if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
                 ("동 경계: 공개 데이터(브이월드 법정동 경계, " +
                  " · ".join(f"{gu} {sum(1 for z in ZONES if z['gu'] == gu)}곳" for gu in ZONE_GU) +

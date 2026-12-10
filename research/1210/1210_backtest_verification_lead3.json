@@ -1,0 +1,883 @@
+{
+ "note": "지난 실제 날짜로 다시 예측해 보고 검증 에이전트로 검증한다. 그 검증(AI 등급·주장)도 정답과 맞춘다. 내 컴퓨터에서 실행한다.",
+ "lead_hours": 3,
+ "summary": {
+  "weeks": 8,
+  "agent_answered": 0,
+  "grade_match_rate": null,
+  "claim_accuracy": null,
+  "claims_checked": 0
+ },
+ "runs": [
+  {
+   "kind": "backtest",
+   "period_start": "2026-10-13T00:00:00+09:00",
+   "period_end": "2026-10-20T00:00:00+09:00",
+   "metrics": {
+    "n": 672,
+    "events": 385,
+    "event_rate": 0.573,
+    "model": {
+     "hit_rate": 0.805,
+     "false_alarm": 0.339,
+     "accuracy": 0.652,
+     "auc": 0.723
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.427
+    },
+    "persistence": {
+     "hit_rate": 0.76,
+     "false_alarm": 0.24,
+     "accuracy": 0.725,
+     "n": 668
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 252,
+      "pred_rate": 0.683,
+      "obs_rate": 0.56,
+      "bias": 0.123
+     },
+     "낮밤:밤": {
+      "n": 420,
+      "pred_rate": 0.707,
+      "obs_rate": 0.581,
+      "bias": 0.126
+     },
+     "예보 시간:0~2시간": {
+      "n": 672,
+      "pred_rate": 0.698,
+      "obs_rate": 0.573,
+      "bias": 0.125
+     },
+     "풍향:남": {
+      "n": 12,
+      "pred_rate": 0.75,
+      "obs_rate": 0.5,
+      "bias": 0.25
+     },
+     "풍향:남동": {
+      "n": 80,
+      "pred_rate": 0.613,
+      "obs_rate": 0.5,
+      "bias": 0.113
+     },
+     "풍향:남서": {
+      "n": 80,
+      "pred_rate": 0.713,
+      "obs_rate": 0.562,
+      "bias": 0.15
+     },
+     "풍향:동": {
+      "n": 60,
+      "pred_rate": 0.617,
+      "obs_rate": 0.417,
+      "bias": 0.2
+     },
+     "풍향:북": {
+      "n": 68,
+      "pred_rate": 0.765,
+      "obs_rate": 0.618,
+      "bias": 0.147
+     },
+     "풍향:북동": {
+      "n": 104,
+      "pred_rate": 0.702,
+      "obs_rate": 0.577,
+      "bias": 0.125
+     },
+     "풍향:북서": {
+      "n": 124,
+      "pred_rate": 0.685,
+      "obs_rate": 0.613,
+      "bias": 0.073
+     },
+     "풍향:서": {
+      "n": 144,
+      "pred_rate": 0.743,
+      "obs_rate": 0.632,
+      "bias": 0.111
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "좋음",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-10-20T00:00:00+09:00",
+   "period_end": "2026-10-27T00:00:00+09:00",
+   "metrics": {
+    "n": 672,
+    "events": 236,
+    "event_rate": 0.351,
+    "model": {
+     "hit_rate": 0.826,
+     "false_alarm": 0.574,
+     "accuracy": 0.548,
+     "auc": 0.756
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.649
+    },
+    "persistence": {
+     "hit_rate": 0.691,
+     "false_alarm": 0.309,
+     "accuracy": 0.783,
+     "n": 672
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 252,
+      "pred_rate": 0.631,
+      "obs_rate": 0.365,
+      "bias": 0.266
+     },
+     "낮밤:밤": {
+      "n": 420,
+      "pred_rate": 0.712,
+      "obs_rate": 0.343,
+      "bias": 0.369
+     },
+     "예보 시간:0~2시간": {
+      "n": 672,
+      "pred_rate": 0.682,
+      "obs_rate": 0.351,
+      "bias": 0.33
+     },
+     "풍향:남": {
+      "n": 24,
+      "pred_rate": 0.75,
+      "obs_rate": 0.333,
+      "bias": 0.417
+     },
+     "풍향:남동": {
+      "n": 72,
+      "pred_rate": 0.417,
+      "obs_rate": 0.264,
+      "bias": 0.153
+     },
+     "풍향:남서": {
+      "n": 36,
+      "pred_rate": 0.806,
+      "obs_rate": 0.556,
+      "bias": 0.25
+     },
+     "풍향:동": {
+      "n": 88,
+      "pred_rate": 0.523,
+      "obs_rate": 0.284,
+      "bias": 0.239
+     },
+     "풍향:북": {
+      "n": 72,
+      "pred_rate": 0.736,
+      "obs_rate": 0.347,
+      "bias": 0.389
+     },
+     "풍향:북동": {
+      "n": 160,
+      "pred_rate": 0.75,
+      "obs_rate": 0.319,
+      "bias": 0.431
+     },
+     "풍향:북서": {
+      "n": 112,
+      "pred_rate": 0.732,
+      "obs_rate": 0.375,
+      "bias": 0.357
+     },
+     "풍향:서": {
+      "n": 108,
+      "pred_rate": 0.741,
+      "obs_rate": 0.426,
+      "bias": 0.315
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "좋음",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-10-27T00:00:00+09:00",
+   "period_end": "2026-11-03T00:00:00+09:00",
+   "metrics": {
+    "n": 672,
+    "events": 191,
+    "event_rate": 0.284,
+    "model": {
+     "hit_rate": 0.67,
+     "false_alarm": 0.673,
+     "accuracy": 0.513,
+     "auc": 0.637
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.716
+    },
+    "persistence": {
+     "hit_rate": 0.518,
+     "false_alarm": 0.487,
+     "accuracy": 0.723,
+     "n": 672
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 252,
+      "pred_rate": 0.444,
+      "obs_rate": 0.258,
+      "bias": 0.187
+     },
+     "낮밤:밤": {
+      "n": 420,
+      "pred_rate": 0.667,
+      "obs_rate": 0.3,
+      "bias": 0.367
+     },
+     "예보 시간:0~2시간": {
+      "n": 672,
+      "pred_rate": 0.583,
+      "obs_rate": 0.284,
+      "bias": 0.299
+     },
+     "풍향:남": {
+      "n": 16,
+      "pred_rate": 0.625,
+      "obs_rate": 0.312,
+      "bias": 0.312
+     },
+     "풍향:남동": {
+      "n": 8,
+      "pred_rate": 0.75,
+      "obs_rate": 0.375,
+      "bias": 0.375
+     },
+     "풍향:남서": {
+      "n": 72,
+      "pred_rate": 0.5,
+      "obs_rate": 0.222,
+      "bias": 0.278
+     },
+     "풍향:동": {
+      "n": 16,
+      "pred_rate": 0.625,
+      "obs_rate": 0.312,
+      "bias": 0.312
+     },
+     "풍향:북": {
+      "n": 120,
+      "pred_rate": 0.617,
+      "obs_rate": 0.308,
+      "bias": 0.308
+     },
+     "풍향:북동": {
+      "n": 104,
+      "pred_rate": 0.577,
+      "obs_rate": 0.337,
+      "bias": 0.24
+     },
+     "풍향:북서": {
+      "n": 144,
+      "pred_rate": 0.569,
+      "obs_rate": 0.278,
+      "bias": 0.292
+     },
+     "풍향:서": {
+      "n": 192,
+      "pred_rate": 0.594,
+      "obs_rate": 0.26,
+      "bias": 0.333
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "보통",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-11-03T00:00:00+09:00",
+   "period_end": "2026-11-10T00:00:00+09:00",
+   "metrics": {
+    "n": 672,
+    "events": 133,
+    "event_rate": 0.198,
+    "model": {
+     "hit_rate": 0.466,
+     "false_alarm": 0.806,
+     "accuracy": 0.512,
+     "auc": 0.513
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.802
+    },
+    "persistence": {
+     "hit_rate": 0.308,
+     "false_alarm": 0.692,
+     "accuracy": 0.726,
+     "n": 672
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 252,
+      "pred_rate": 0.349,
+      "obs_rate": 0.179,
+      "bias": 0.171
+     },
+     "낮밤:밤": {
+      "n": 420,
+      "pred_rate": 0.55,
+      "obs_rate": 0.21,
+      "bias": 0.34
+     },
+     "예보 시간:0~2시간": {
+      "n": 672,
+      "pred_rate": 0.475,
+      "obs_rate": 0.198,
+      "bias": 0.277
+     },
+     "풍향:남": {
+      "n": 44,
+      "pred_rate": 0.318,
+      "obs_rate": 0.114,
+      "bias": 0.205
+     },
+     "풍향:남동": {
+      "n": 8,
+      "pred_rate": 0.5,
+      "obs_rate": 0.375,
+      "bias": 0.125
+     },
+     "풍향:남서": {
+      "n": 52,
+      "pred_rate": 0.404,
+      "obs_rate": 0.135,
+      "bias": 0.269
+     },
+     "풍향:동": {
+      "n": 16,
+      "pred_rate": 0.375,
+      "obs_rate": 0.188,
+      "bias": 0.188
+     },
+     "풍향:북": {
+      "n": 104,
+      "pred_rate": 0.471,
+      "obs_rate": 0.202,
+      "bias": 0.269
+     },
+     "풍향:북동": {
+      "n": 120,
+      "pred_rate": 0.483,
+      "obs_rate": 0.242,
+      "bias": 0.242
+     },
+     "풍향:북서": {
+      "n": 136,
+      "pred_rate": 0.5,
+      "obs_rate": 0.25,
+      "bias": 0.25
+     },
+     "풍향:서": {
+      "n": 192,
+      "pred_rate": 0.516,
+      "obs_rate": 0.161,
+      "bias": 0.354
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "나쁨",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-11-10T00:00:00+09:00",
+   "period_end": "2026-11-17T00:00:00+09:00",
+   "metrics": {
+    "n": 672,
+    "events": 173,
+    "event_rate": 0.257,
+    "model": {
+     "hit_rate": 0.659,
+     "false_alarm": 0.699,
+     "accuracy": 0.518,
+     "auc": 0.596
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.743
+    },
+    "persistence": {
+     "hit_rate": 0.451,
+     "false_alarm": 0.547,
+     "accuracy": 0.719,
+     "n": 672
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 252,
+      "pred_rate": 0.377,
+      "obs_rate": 0.214,
+      "bias": 0.163
+     },
+     "낮밤:밤": {
+      "n": 420,
+      "pred_rate": 0.676,
+      "obs_rate": 0.283,
+      "bias": 0.393
+     },
+     "예보 시간:0~2시간": {
+      "n": 672,
+      "pred_rate": 0.564,
+      "obs_rate": 0.257,
+      "bias": 0.307
+     },
+     "풍향:남": {
+      "n": 12,
+      "pred_rate": 0.75,
+      "obs_rate": 0.25,
+      "bias": 0.5
+     },
+     "풍향:남동": {
+      "n": 36,
+      "pred_rate": 0.333,
+      "obs_rate": 0.222,
+      "bias": 0.111
+     },
+     "풍향:남서": {
+      "n": 76,
+      "pred_rate": 0.513,
+      "obs_rate": 0.263,
+      "bias": 0.25
+     },
+     "풍향:동": {
+      "n": 28,
+      "pred_rate": 0.821,
+      "obs_rate": 0.286,
+      "bias": 0.536
+     },
+     "풍향:북": {
+      "n": 112,
+      "pred_rate": 0.652,
+      "obs_rate": 0.321,
+      "bias": 0.33
+     },
+     "풍향:북동": {
+      "n": 112,
+      "pred_rate": 0.67,
+      "obs_rate": 0.348,
+      "bias": 0.321
+     },
+     "풍향:북서": {
+      "n": 156,
+      "pred_rate": 0.551,
+      "obs_rate": 0.263,
+      "bias": 0.288
+     },
+     "풍향:서": {
+      "n": 140,
+      "pred_rate": 0.443,
+      "obs_rate": 0.129,
+      "bias": 0.314
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "보통",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-11-17T00:00:00+09:00",
+   "period_end": "2026-11-24T00:00:00+09:00",
+   "metrics": {
+    "n": 248,
+    "events": 59,
+    "event_rate": 0.238,
+    "model": {
+     "hit_rate": 0.593,
+     "false_alarm": 0.646,
+     "accuracy": 0.645,
+     "auc": 0.639
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.762
+    },
+    "persistence": {
+     "hit_rate": 0.508,
+     "false_alarm": 0.483,
+     "accuracy": 0.77,
+     "n": 248
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 96,
+      "pred_rate": 0.198,
+      "obs_rate": 0.198,
+      "bias": 0.0
+     },
+     "낮밤:밤": {
+      "n": 152,
+      "pred_rate": 0.526,
+      "obs_rate": 0.263,
+      "bias": 0.263
+     },
+     "예보 시간:0~2시간": {
+      "n": 248,
+      "pred_rate": 0.399,
+      "obs_rate": 0.238,
+      "bias": 0.161
+     },
+     "풍향:남": {
+      "n": 8,
+      "pred_rate": 0.5,
+      "obs_rate": 0.125,
+      "bias": 0.375
+     },
+     "풍향:남동": {
+      "n": 8,
+      "pred_rate": 0.0,
+      "obs_rate": 0.25,
+      "bias": -0.25
+     },
+     "풍향:남서": {
+      "n": 16,
+      "pred_rate": 0.812,
+      "obs_rate": 0.375,
+      "bias": 0.438
+     },
+     "풍향:동": {
+      "n": 40,
+      "pred_rate": 0.3,
+      "obs_rate": 0.225,
+      "bias": 0.075
+     },
+     "풍향:북": {
+      "n": 32,
+      "pred_rate": 0.344,
+      "obs_rate": 0.219,
+      "bias": 0.125
+     },
+     "풍향:북동": {
+      "n": 28,
+      "pred_rate": 0.393,
+      "obs_rate": 0.25,
+      "bias": 0.143
+     },
+     "풍향:북서": {
+      "n": 52,
+      "pred_rate": 0.365,
+      "obs_rate": 0.288,
+      "bias": 0.077
+     },
+     "풍향:서": {
+      "n": 64,
+      "pred_rate": 0.453,
+      "obs_rate": 0.188,
+      "bias": 0.266
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "보통",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-11-24T00:00:00+09:00",
+   "period_end": "2026-12-01T00:00:00+09:00",
+   "metrics": {
+    "n": 32,
+    "events": 9,
+    "event_rate": 0.281,
+    "model": {
+     "hit_rate": 0.444,
+     "false_alarm": 0.714,
+     "accuracy": 0.531,
+     "auc": 0.556
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.719
+    },
+    "persistence": {
+     "hit_rate": 0.333,
+     "false_alarm": 0.6,
+     "accuracy": 0.708,
+     "n": 24
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 4,
+      "pred_rate": 0.0,
+      "obs_rate": 0.5,
+      "bias": -0.5
+     },
+     "낮밤:밤": {
+      "n": 28,
+      "pred_rate": 0.5,
+      "obs_rate": 0.25,
+      "bias": 0.25
+     },
+     "예보 시간:0~2시간": {
+      "n": 32,
+      "pred_rate": 0.438,
+      "obs_rate": 0.281,
+      "bias": 0.156
+     },
+     "풍향:남": {
+      "n": 4,
+      "pred_rate": 0.0,
+      "obs_rate": 0.5,
+      "bias": -0.5
+     },
+     "풍향:남서": {
+      "n": 4,
+      "pred_rate": 0.0,
+      "obs_rate": 0.25,
+      "bias": -0.25
+     },
+     "풍향:서": {
+      "n": 24,
+      "pred_rate": 0.583,
+      "obs_rate": 0.25,
+      "bias": 0.333
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "보통",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-12-01T00:00:00+09:00",
+   "period_end": "2026-12-08T00:00:00+09:00",
+   "metrics": {
+    "n": 672,
+    "events": 159,
+    "event_rate": 0.237,
+    "model": {
+     "hit_rate": 0.623,
+     "false_alarm": 0.645,
+     "accuracy": 0.643,
+     "auc": 0.67
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.763
+    },
+    "persistence": {
+     "hit_rate": 0.472,
+     "false_alarm": 0.528,
+     "accuracy": 0.75,
+     "n": 672
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 252,
+      "pred_rate": 0.258,
+      "obs_rate": 0.198,
+      "bias": 0.06
+     },
+     "낮밤:밤": {
+      "n": 420,
+      "pred_rate": 0.51,
+      "obs_rate": 0.26,
+      "bias": 0.25
+     },
+     "예보 시간:0~2시간": {
+      "n": 672,
+      "pred_rate": 0.415,
+      "obs_rate": 0.237,
+      "bias": 0.179
+     },
+     "풍향:남": {
+      "n": 40,
+      "pred_rate": 0.3,
+      "obs_rate": 0.225,
+      "bias": 0.075
+     },
+     "풍향:남동": {
+      "n": 28,
+      "pred_rate": 0.286,
+      "obs_rate": 0.321,
+      "bias": -0.036
+     },
+     "풍향:남서": {
+      "n": 60,
+      "pred_rate": 0.3,
+      "obs_rate": 0.2,
+      "bias": 0.1
+     },
+     "풍향:동": {
+      "n": 88,
+      "pred_rate": 0.341,
+      "obs_rate": 0.239,
+      "bias": 0.102
+     },
+     "풍향:북": {
+      "n": 84,
+      "pred_rate": 0.393,
+      "obs_rate": 0.214,
+      "bias": 0.179
+     },
+     "풍향:북동": {
+      "n": 124,
+      "pred_rate": 0.556,
+      "obs_rate": 0.25,
+      "bias": 0.306
+     },
+     "풍향:북서": {
+      "n": 72,
+      "pred_rate": 0.347,
+      "obs_rate": 0.319,
+      "bias": 0.028
+     },
+     "풍향:서": {
+      "n": 176,
+      "pred_rate": 0.477,
+      "obs_rate": 0.205,
+      "bias": 0.273
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "좋음",
+    "agent": "답 없음"
+   }
+  },
+  {
+   "kind": "backtest",
+   "period_start": "2026-10-13T00:00:00+09:00",
+   "period_end": "2026-12-08T00:00:00+09:00",
+   "metrics": {
+    "n": 4312,
+    "events": 1345,
+    "event_rate": 0.312,
+    "model": {
+     "hit_rate": 0.704,
+     "false_alarm": 0.607,
+     "accuracy": 0.569,
+     "auc": 0.68
+    },
+    "never": {
+     "hit_rate": 0.0,
+     "false_alarm": null,
+     "accuracy": 0.688
+    },
+    "persistence": {
+     "hit_rate": 0.581,
+     "false_alarm": 0.418,
+     "accuracy": 0.739,
+     "n": 4300
+    },
+    "groups": {
+     "낮밤:낮": {
+      "n": 1612,
+      "pred_rate": 0.44,
+      "obs_rate": 0.29,
+      "bias": 0.15
+     },
+     "낮밤:밤": {
+      "n": 2700,
+      "pred_rate": 0.629,
+      "obs_rate": 0.325,
+      "bias": 0.304
+     },
+     "예보 시간:0~2시간": {
+      "n": 4312,
+      "pred_rate": 0.559,
+      "obs_rate": 0.312,
+      "bias": 0.247
+     },
+     "풍향:남": {
+      "n": 160,
+      "pred_rate": 0.475,
+      "obs_rate": 0.244,
+      "bias": 0.231
+     },
+     "풍향:남동": {
+      "n": 240,
+      "pred_rate": 0.454,
+      "obs_rate": 0.35,
+      "bias": 0.104
+     },
+     "풍향:남서": {
+      "n": 396,
+      "pred_rate": 0.538,
+      "obs_rate": 0.321,
+      "bias": 0.217
+     },
+     "풍향:동": {
+      "n": 336,
+      "pred_rate": 0.488,
+      "obs_rate": 0.286,
+      "bias": 0.202
+     },
+     "풍향:북": {
+      "n": 592,
+      "pred_rate": 0.583,
+      "obs_rate": 0.314,
+      "bias": 0.269
+     },
+     "풍향:북동": {
+      "n": 752,
+      "pred_rate": 0.62,
+      "obs_rate": 0.335,
+      "bias": 0.285
+     },
+     "풍향:북서": {
+      "n": 796,
+      "pred_rate": 0.562,
+      "obs_rate": 0.34,
+      "bias": 0.221
+     },
+     "풍향:서": {
+      "n": 1040,
+      "pred_rate": 0.566,
+      "obs_rate": 0.279,
+      "bias": 0.287
+     }
+    }
+   },
+   "content": null,
+   "meta": {
+    "rule_grade": "좋음",
+    "agent": "답 없음"
+   }
+  }
+ ]
+}
