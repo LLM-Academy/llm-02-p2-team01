@@ -6,7 +6,7 @@
 <title>숨길 · 서구청 환경관제</title>
 <!--
   숨길 구청 화면. 보기 전용이다(신고 접수·승인·처리·점검 순위 기능 없음). 담당자가 누르는 일은 "리포트 작성" 하나다.
-  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 과거 이력(지난 기록). 도구: 예측·제보 비교, 의심 구역, 리포트 작성.
+  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 예측·제보 비교(지난 기록) · 의심 구역(역추적) · 주간 리포트. 버튼: 리포트 작성.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   - 제보는 가상 자료(virtual_reports.js, 지난 기록 기간)이고 화면에 "가상"이라고 적는다. 실시간 제보는 저장이 연결되면 보인다.
   - 사업장 이름은 넣지 않았다. 배출원은 종류 단위 "의심 후보"로만 보인다.
@@ -112,29 +112,14 @@
   .zonecard p { margin: 10px 0 0; color: var(--sub); font-size: 12px; line-height: 1.6; }
 
   /* 예측·제보 비교 */
-  .filters { display: flex; flex-wrap: wrap; gap: 6px; }
-  .filters button { border: 1px solid var(--line); background: var(--panel); border-radius: 999px; padding: 5px 12px; font-size: 12px; }
-  .filters button[aria-pressed="true"] { background: var(--ink); color: #fff; border-color: var(--ink); }
-  .flow { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); margin: 0 0 12px; }
-  .flow b { color: var(--ink); background: var(--chip); border-radius: 8px; padding: 4px 9px; font-weight: 600; }
-  .steps { display: flex; align-items: flex-start; min-width: 300px; }
-  .step { flex: 1; position: relative; text-align: center; font-size: 12px; color: var(--sub); }
-  .step::before { content: ""; position: absolute; top: 6px; left: -50%; width: 100%; height: 2px; background: var(--line); }
-  .step:first-child::before { display: none; }
-  .step i { position: relative; display: block; width: 14px; height: 14px; border-radius: 50%; margin: 0 auto 4px; background: var(--panel); border: 2px solid var(--line); }
-  .step.done i { background: var(--accent); border-color: var(--accent); }
-  .step.done::before { background: var(--accent); }
-  .step.done { color: var(--ink); }
-  .step.stop i { border-color: var(--sub); border-style: dashed; }
-  .step small { display: block; font-size: 11px; color: var(--sub); }
 
-  /* 과거 이력 */
+  /* 예측·제보 비교, 의심 구역, 주간 리포트: 넓게 쓰는 화면 */
   .grid.full { grid-template-columns: minmax(0, 1fr); }
   .grid.full .side { display: none; }
   .grid.full #mainCard { background: none; border: 0; padding: 0; display: grid; gap: 16px; }
   .filterbar { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; padding: 12px 16px; }
   .filterbar label { display: flex; align-items: center; gap: 8px; font-size: 12px; color: var(--sub); }
-  .filterbar select { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--chip); color: var(--ink); }
+  .filterbar select, select.sel { font: inherit; font-size: 13px; font-weight: 700; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; background: var(--chip); color: var(--ink); }
   .filterbar .lbl { font-size: 12px; color: var(--sub); margin-left: 8px; }
   .filterbar .val { font-size: 13px; padding: 6px 10px; border: 1px solid var(--line); border-radius: 8px; }
   .filterbar .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -156,12 +141,22 @@
   #tip { position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px; padding: 6px 9px; border-radius: 8px; z-index: 10; display: none; max-width: 250px; line-height: 1.5; }
 
   /* 의심 구역 */
-  .suspects { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
-  .suspect { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; cursor: pointer; }
-  .suspect:hover { border-color: var(--accent); }
-  .suspect.sel { border-color: var(--accent); background: #f7fbfd; }
-  .suspect .hd { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; font-weight: 700; }
-  .suspect .hd .note { margin-left: auto; }
+  .notice { display: flex; align-items: center; gap: 8px; padding: 12px 16px; font-size: 13px; color: var(--sub); }
+  .notice svg { flex: none; color: var(--up); }
+  .sgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .scol { display: grid; gap: 16px; min-width: 0; }
+  svg.smap { width: 100%; height: auto; max-height: 560px; display: block; }
+  svg.smap .zl { fill: var(--sub); font-weight: 600; }
+  svg.smap [data-cand] { cursor: pointer; }
+  .rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; margin-right: 6px; }
+  .hbars { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin-top: 8px; }
+  .hbars i { flex: 1; border-radius: 4px 4px 0 0; min-height: 6px; }
+  .hlabels { display: flex; justify-content: space-between; font-size: 11px; color: var(--faint); margin-top: 4px; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+  .chips span { background: var(--chip); border-radius: 8px; padding: 4px 10px; font-size: 12px; }
+  .kv { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; font-size: 13px; margin-top: 6px; }
+  .kv .note { text-align: right; }
+  ol.items { margin: 6px 0 0; padding-left: 20px; line-height: 1.9; font-size: 13px; }
 
   /* 리포트 */
   dialog { border: 0; border-radius: 14px; padding: 0; width: min(720px, 92vw); box-shadow: 0 20px 60px rgba(0,0,0,.25); }
@@ -170,7 +165,7 @@
   .dlg .hd { display: flex; align-items: center; gap: 8px; }
   .dlg .hd .r { margin-left: auto; display: flex; gap: 8px; }
   .report { font-family: inherit; white-space: pre-line; background: var(--chip); border-radius: 10px; padding: 14px 16px; font-size: 14px; line-height: 1.7; max-height: 60vh; overflow: auto; margin: 0; }
-  @media (max-width: 1100px) { .grid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } .suspects { grid-template-columns: 1fr; } }
+  @media (max-width: 1100px) { .grid, .sgrid { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
 </style>
 </head>
 <body>
@@ -186,11 +181,11 @@
   <div class="seg" id="tabs">
     <button data-view="live">실시간 현황</button>
     <button data-view="hourly">시간별 예보</button>
-    <button data-view="past">과거 이력</button>
+    <button data-view="compare">예측·제보 비교</button>
+    <button data-view="suspect">의심 구역</button>
+    <button data-view="weekly">주간 리포트</button>
   </div>
   <div class="tools">
-    <button class="tool" data-view="compare">예측·제보 비교</button>
-    <button class="tool" data-view="suspect">의심 구역</button>
     <button class="btn" id="reportBtn">리포트 작성</button>
   </div>
 </nav>
@@ -266,7 +261,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { view: "live", pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, filter: "all", horizon: 6, from: null };
+const S = { view: "live", pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, from: null, cand: 0 };
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
 // 시간 칸. live: 첫 칸이 실측(지금), 나머지가 예보. past: 지난 기록의 실측 바람.
@@ -302,7 +297,7 @@ function situation(b) {
   return { cur, fut, rows, rep };
 }
 
-/* ── 실시간 현황 · 과거 이력 ── */
+/* ── 실시간 현황 ── */
 function renderSituation() {
   const b = base(), s = situation(b), isNow = b.live && s.cur.now;
   $("title").textContent = "악취 관제 현황";
@@ -313,7 +308,7 @@ function renderSituation() {
   $("kpis").innerHTML = [
     kpi(`${isNow ? "지금" : "그 시각"} 4단계 이상인 동`, TAG.pred, `${high.length}곳`, high.length ? high.map(r => r.z.name).join(" · ") : "짙음 이상인 동이 없어요"),
     reps ? kpi("그 시각 1시간 제보", TAG.virt, `${people}명`, reps.length ? reps.map(([id, o]) => `${name(id)} ${o.people}명`).join(" · ") : "들어온 제보가 없어요")
-         : kpi("최근 1시간 제보", "", "연결 전", "실제 제보 저장이 연결되면 보여요. 가상 제보는 '과거 이력'에서 볼 수 있어요"),
+         : kpi("최근 1시간 제보", "", "연결 전", "실제 제보 저장이 연결되면 보여요. 가상 제보는 '예측·제보 비교'에서 볼 수 있어요"),
     reps ? kpi("예측에 반영된 제보 묶음", TAG.virt, `${applied.length}곳`, applied.length ? applied.map(([id]) => name(id)).join(" · ") + ` (30분 안 ${VR.minPeople}명 이상)` : `기준(30분 안 서로 다른 ${VR.minPeople}명)을 채운 곳이 없어요`)
          : kpi("예측에 반영된 제보", "", "연결 전", `같은 동에서 30분 안에 서로 다른 ${VR.minPeople}명이 제보하면 반영돼요`),
     kpi(`앞으로 ${s.fut.length}시간 최고 단계`, TAG.pred, top && top.peak ? `${top.peak}단계` : "자료 없음", top && top.peak ? `${top.z.name} ${top.peakAt.head} 예상 · ${WORD[top.peak]}` : "그 뒤 자료가 없어요"),
@@ -376,7 +371,7 @@ function renderHourly() {
   M = { cols: b.cols, idx: b.i + 1 + S.hSel, live: b.live };
 }
 
-/* ── 예측·제보 비교 (가상 제보, 지난 기록 기간) ── */
+/* ── 가상 제보 묶음과 그 시각 예측 ── */
 function reportRows() {
   return VR.reports.map(r => {
     const i = D.timeline.findIndex(t => pastLabel(t) === r.slot), z = D.zones.find(q => q.name === r.zone);
@@ -386,42 +381,7 @@ function reportRows() {
       diff: l == null ? "" : Math.abs(d) < 2 ? "비슷해요" : d > 0 ? "제보가 예측보다 강해요" : "예측이 제보보다 높아요" };
   });
 }
-function renderCompare() {
-  const all = reportRows(), n = { all: all.length, applied: all.filter(x => x.applied).length, differs: all.filter(x => x.differs).length };
-  n.shown = n.all - n.applied;
-  const near = all.filter(x => x.l != null && !x.differs).length, cmp = all.filter(x => x.l != null).length;
-  $("title").textContent = "예측·제보 비교";
-  $("sub").textContent = `지난 기록 ${D.meta.timelineTitle} · ${VR.note}`;
-  $("kpis").innerHTML = [
-    kpi("들어온 제보 묶음", TAG.virt, `${n.all}묶음`, `서로 다른 사람 ${VR.reports.reduce((a, r) => a + r.people, 0)}명 (묶음별 합)`),
-    kpi("예측에 반영", TAG.virt, `${n.applied}묶음`, `같은 동 · 30분 안 서로 다른 ${VR.minPeople}명 이상`),
-    kpi("표시만", TAG.virt, `${n.shown}묶음`, `${VR.minPeople}명이 안 돼 예측은 그대로예요`),
-    kpi("예측과 비슷했던 제보", TAG.virt, cmp ? `${near} / ${cmp}` : "—", `2단계 이상 달랐던 제보 ${n.differs}건`),
-  ].join("");
-  const pick = { all: () => true, applied: x => x.applied, shown: x => !x.applied, differs: x => x.differs }[S.filter];
-  const step = (cls, word, sub) => `<div class="step ${cls}"><i></i>${word}<small>${sub}</small></div>`;
-  const rows = all.filter(pick).map(x => {
-    const r = x.r, met = r.people >= VR.minPeople;
-    const steps = `<div class="steps">${step("done", "제보 받음", r.firstAt)}` +
-      step(met ? "done" : "stop", met ? `${r.people}명 확인` : `${r.people}명뿐`, met ? r.metAt : `기준 ${VR.minPeople}명`) +
-      step(x.applied ? "done" : "stop", x.applied ? "예측 반영" : "표시만", x.applied ? r.appliedAt : "예측은 그대로") + `</div>`;
-    return `<tr class="${x.l != null ? "row" : ""} ${x.z && x.z.id === S.zone ? "sel" : ""}" data-i="${x.i}" data-zone="${x.z ? x.z.id : ""}"><td>${r.zone}<div class="note">${r.slot}</div></td>` +
-      `<td>${r.type}<div class="note">세기 ${r.strength}</div></td><td>${steps}</td>` +
-      (x.l != null ? `<td>${chipW(x.l)}</td><td>${x.differs ? `<b>${x.diff}</b>` : x.diff}</td>` : `<td colspan="2" class="note">지난 기록 범위 밖이라 견줄 예측이 없어요.</td>`) + `</tr>`;
-  });
-  $("mainCard").innerHTML =
-    `<div class="cardhead"><h2>주민 제보와 그 시각 예측 ${TAG.virt}</h2><span class="r"><div class="filters">` +
-    [["all", "전체"], ["applied", "예측 반영"], ["shown", "표시만"], ["differs", "예측과 달랐던 제보"]].map(([k, w]) => `<button data-f="${k}" aria-pressed="${S.filter === k}">${w} ${n[k]}</button>`).join("") +
-    `</div></span></div>` +
-    `<div class="flow"><b>① 제보 받음</b>→<b>② 같은 동 · 30분 안 서로 다른 ${VR.minPeople}명 확인</b>→<b>③ 예측 반영</b><span>(${VR.minPeople}명이 안 되면 "표시만")</span>→<b>리포트에 들어감</b></div>` +
-    `<div class="scroll"><table class="list"><thead><tr><th>동 · 시각</th><th>냄새</th><th>진행 상태 (시각)</th><th>그 시각 예측</th><th>견줘 보면</th></tr></thead><tbody>` +
-    (rows.length ? rows.join("") : `<tr><td colspan="5" class="note">해당하는 제보가 없어요.</td></tr>`) + `</tbody></table></div>` +
-    `<p class="note" style="margin-top:10px">상태는 규칙에 따라 자동으로 바뀌고 담당자가 처리하는 단계는 없어요. 가정 기준(시험판): 제보 세기를 약함 2 · 보통 3 · 강함 4단계로 보고 예측과 2단계 이상 다를 때만 다르다고 적어요. 줄을 누르면 과거 이력에서 그 시각·동을 보여 줘요.</p>`;
-  const sel = all.find(x => x.z && x.z.id === S.zone && x.i >= 0) || all.find(x => x.i >= 0);
-  M = { cols: pastCols(), idx: sel ? sel.i : S.pastCol, live: false };
-}
-
-/* ── 과거 이력: 한 동의 시간대별 예측 단계와 가상 제보 ── */
+/* ── 예측·제보 비교: 한 동의 지난 기록 시간대별 예측 단계와 가상 제보 ── */
 function pastSeries(zid) {
   const rows = reportRows();
   return pastCols().map((c, i) => {
@@ -461,13 +421,13 @@ function chartSvg(ser) {
   });
   return `<svg class="chart" viewBox="0 0 ${W} ${B1 + 42}" role="img" aria-label="시간대별 예측 단계와 제보한 사람 수">${g}</svg>`;
 }
-function renderPast() {
+function renderCompare() {
   const z = D.zones.find(q => q.id === S.zone), cols = pastCols(), cur = cols[S.pastCol], ser = pastSeries(z.id);
   const named = new Set(VR.reports.map(r => r.zone)), hh = String(cur.t.hour).padStart(2, "0");
   const rows = reportRows().filter(x => x.i === S.pastCol)
     .sort((a, b) => ((b.z && b.z.id === z.id) - (a.z && a.z.id === z.id)) || a.r.firstAt.localeCompare(b.r.firstAt));
   const people = rows.reduce((a, x) => a + x.r.people, 0), applied = rows.filter(x => x.applied);
-  $("title").textContent = "과거 이력";
+  $("title").textContent = "예측·제보 비교";
   $("sub").textContent = `${D.meta.timelineTitle} 실제 바람으로 다시 계산한 예측과 가상 제보`;
   $("kpis").innerHTML = "";
   $("mainCard").innerHTML =
@@ -490,31 +450,131 @@ function renderPast() {
   M = { cols, idx: S.pastCol, live: false };
 }
 
-/* ── 의심 구역: 냄새가 온 쪽(배출원 종류 단위 의심 후보) ── */
+/* ── 의심 구역: 고른 동에서 바람이 불어온 쪽의 배출원을 의심 후보로(원인 확정 아님) ── */
 const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
 const barsHtml = src => src.map(([v, n]) => `<div class="barrow"><span>${n}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join("");
+// 역추적 부채꼴: 고른 동 가운데에서 바람이 불어온 쪽으로 반각 30°, 3.5km 안. 가정값이다
+const WEDGE = { half: 30, reach: 3500 };
+const GROUP = Object.fromEntries(D.meta.groups.map(g => [g.id, g]));
+const CELL = 500;  // 사업장 이름 자료가 없어 염색산단 등록 공장은 500m 칸으로 묶어 후보 하나로 본다
+const CANDS = (() => {
+  const cells = {};
+  D.sources.forEach(([x, y]) => {
+    const c = cells[`${Math.floor(x / CELL)},${Math.floor(y / CELL)}`] ||= { group: "dye", n: 0, x: 0, y: 0 };
+    c.n++; c.x += x; c.y += y;
+  });
+  return Object.values(cells).map(c => ({ ...c, x: c.x / c.n, y: c.y / c.n }))
+    .concat(D.facilities.map(f => ({ group: f.group, n: 1, x: f.x, y: f.y })));
+})();
+const RANKC = ["#d6423f", "#ee7b30", "#e0a21a"], LETTER = "ABC";
+const centerOf = z => ({ x: z.labelAt[0], y: z.labelAt[1] });
+const candName = c => (c.group === "dye" ? "염색산단 사업장 묶음" : GROUP[c.group].label);
+// q가 p에서 본 바람이 불어온 쪽 부채꼴 안에 드는지. off: 바람 축에서 벗어난 각도
+function wedgeOf(t, p, q) {
+  const dx = q.x - p.x, dy = q.y - p.y, dist = Math.hypot(dx, dy);
+  const off = Math.abs(((Math.atan2(dx, dy) * 180 / Math.PI - t.dir + 540) % 360) - 180);  // 북쪽 0°, 시계 방향
+  return { dist, off, in: dist > 50 && dist <= WEDGE.reach && off <= WEDGE.half };
+}
+// 부채꼴 안의 후보를 순서대로. 점수(배출원 크기 × 종류 무게 × 가까움 × 바람 축과 맞음)는 순서를 정하는 데만 쓴다
+function upwind(t, p) {
+  return CANDS.map(c => ({ ...c, ...wedgeOf(t, p, c) })).filter(c => c.in)
+    .map(c => ({ ...c, score: c.n * GROUP[c.group].weight * (1 - 0.7 * c.dist / WEDGE.reach) * Math.cos(c.off * Math.PI / 180) }))
+    .sort((a, b) => b.score - a.score).slice(0, 3);
+}
+function suspectMap(z, t, cands) {
+  const p = centerOf(z), a = t.dir * Math.PI / 180, h = WEDGE.half * Math.PI / 180;
+  const at = (ang, r) => ({ x: p.x + r * Math.sin(ang), y: p.y + r * Math.cos(ang) });
+  const arc = Array.from({ length: 13 }, (_, k) => at(a - h + 2 * h * k / 12, WEDGE.reach));
+  const pts = z.poly.map(([x, y]) => ({ x, y })).concat(arc, [p]), xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+  const x0 = Math.min(...xs) - 300, x1 = Math.max(...xs) + 300, y0 = Math.min(...ys) - 300, y1 = Math.max(...ys) + 300;
+  const W = x1 - x0, H = y1 - y0, u = W / 760;  // u: 화면 1px에 해당하는 m
+  const X = x => (x - x0).toFixed(0), Y = y => (y1 - y).toFixed(0);
+  const ring = r => "M" + r.map(([x, y]) => `${X(x)} ${Y(y)}`).join("L") + "Z";
+  const FILL = ["", "#eef1f4", "#eef1f4", "#fbe9c0", "#f9d3b8", "#f4c2bf"];
+  let g = "";
+  D.zones.forEach(q => {
+    const lq = lvOf(t, q.id);
+    g += `<path d="${ring(q.poly)}${(q.holes || []).map(ring).join("")}" fill-rule="evenodd" fill="${FILL[lq]}" stroke="#c9d0d6" stroke-width="${u}" data-z="${q.id}" style="cursor:pointer"><title>${q.name} · ${lq}단계 ${WORD[lq]} (예측)</title></path>`;
+  });
+  g += `<path d="${ring(z.poly)}" fill="none" stroke="#1b2430" stroke-width="${2.5 * u}"/>`;
+  D.sources.forEach(([x, y]) => { g += `<circle cx="${X(x)}" cy="${Y(y)}" r="${1.8 * u}" fill="#8b95a1" opacity=".5"/>`; });
+  g += `<path d="M${X(p.x)} ${Y(p.y)}L${arc.map(q => `${X(q.x)} ${Y(q.y)}`).join("L")}Z" fill="rgba(214,66,63,.12)" stroke="#d6423f" stroke-width="${1.5 * u}"/>`;
+  D.zones.forEach(q => {
+    const [lx, ly] = q.labelAt;
+    if (lx < x0 || lx > x1 || ly < y0 || ly > y1 || q.id === z.id) return;
+    g += `<text x="${X(lx)}" y="${Y(ly)}" text-anchor="middle" font-size="${12 * u}" class="zl">${q.name}</text>`;
+  });
+  cands.forEach((c, i) => {
+    g += `<g data-cand="${i}"><circle cx="${X(c.x)}" cy="${Y(c.y)}" r="${(i === S.cand ? 14 : 11) * u}" fill="${RANKC[i]}" stroke="#fff" stroke-width="${2.5 * u}"/>` +
+      `<text x="${X(c.x)}" y="${Y(c.y)}" dy="${4 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="700" fill="#fff">${i + 1}</text><title>의심 후보 ${LETTER[i]} · ${candName(c)}</title></g>`;
+  });
+  const lw = 150 * u;
+  g += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${6 * u}" fill="#1b2430" stroke="#fff" stroke-width="${2 * u}"/>` +
+    `<rect x="${+X(p.x) + 10 * u}" y="${+Y(p.y) - 11 * u}" width="${lw}" height="${22 * u}" rx="${11 * u}" fill="#1d5a78"/>` +
+    `<text x="${+X(p.x) + 10 * u + lw / 2}" y="${Y(p.y)}" dy="${4 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="700" fill="#fff">기준 · ${z.name} 가운데</text>`;
+  return `<svg class="smap" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${z.name}에서 바람이 불어온 쪽 의심 구역">${g}</svg>`;
+}
 function renderSuspect() {
-  // 과거 이력에서 넘어오면 그 지난 시각 기준으로 본다
-  const b = base(S.from === "past"), cur = b.cols[b.i], zs = zonesShown().map(z => ({ z, l: lvOf(cur.t, z.id) })).filter(x => x.l >= WATCH).sort((a, b) => b.l - a.l);
-  $("title").textContent = "의심 구역";
-  $("sub").textContent = `기준 ${b.live && cur.now ? cur.t.label : bare(cur.full)} · ${windText(cur.t)} · 구청 화면에만 보여요`;
-  // 보통 이상인 동들에서 몫이 가장 큰 배출원 종류(동마다 같은 무게로 평균)
-  const sum = {};
-  zs.forEach(x => sourcesOf(cur.t, x.z.id).forEach(([v, n]) => (sum[n] = (sum[n] || 0) + v / zs.length)));
-  const topSrc = Object.entries(sum).sort((a, b) => b[1] - a[1])[0];
-  $("kpis").innerHTML = [
-    kpi("보통 이상인 동", TAG.pred, `${zs.length}곳`, zs.length ? zs.map(x => x.z.name).join(" · ") : "의심 구역을 볼 동이 없어요"),
-    kpi("가장 큰 몫의 배출원 종류", TAG.pred, topSrc ? topSrc[0] : "—", topSrc ? `보통 이상 동 평균 ${Math.round(topSrc[1])}% · 의심 후보` : "계산할 동이 없어요"),
-    kpi("냄새가 흘러가는 쪽", b.live && cur.now ? TAG.obs : TAG.pred, `${DIRNAME[(cur.t.dir + 180) % 360]}쪽`, `${DIRNAME[cur.t.dir]}풍 · ${cur.t.speed}m/s 구간`),
-    kpi("사업장 이력", "", "연결 전", "인허가·점검 이력은 구청 자료를 받을 수 있는지 확인하고 있어요"),
-  ].join("");
+  // 예측·제보 비교에서 넘어오면 그 지난 시각, 아니면 지금(기상청 바람) 기준으로 본다
+  const b = base(S.from === "past"), cur = b.cols[b.i], t = cur.t, z = D.zones.find(q => q.id === S.zone), p = centerOf(z);
+  const cands = upwind(t, p);
+  S.cand = Math.min(S.cand, Math.max(0, cands.length - 1));
+  const c = cands[S.cand], share = ((D.zoneSources[keyOf(t)] || {})[z.id] || []);
+  const shareOf = g => share[D.meta.groups.findIndex(x => x.id === g)] || 0;
+  const ws = t.ws != null ? t.ws : t.obs ? t.obs.ws : t.speed, isObs = (b.live && cur.now) || !b.live;
+  $("title").textContent = "의심 구역과 사업장 이력";
+  $("sub").textContent = `기준 ${b.live && cur.now ? `지금 · ${t.label}` : bare(cur.full)} · ${windText(t)} · 구청 화면에만 보여요`;
+  $("kpis").innerHTML = "";
+  // 지난 기록에서 이 후보가 고른 동의 바람 위쪽에 들고, 그 동이 보통 이상이던 시간
+  const hist = D.timeline.map(tt => ({ tt, lv: lvOf(tt, z.id), on: !!c && wedgeOf(tt, p, c).in && lvOf(tt, z.id) >= WATCH }));
+  const hits = hist.filter(x => x.on).length;
+  // 이 동의 가상 제보 냄새 종류(서로 다른 사람 수 기준)
+  const smell = {};
+  VR.reports.filter(r => r.zone === z.name).forEach(r => (smell[r.type] = (smell[r.type] || 0) + r.people));
+  const total = Object.values(smell).reduce((s, v) => s + v, 0);
+  const named = new Set(VR.reports.map(r => r.zone));
   $("mainCard").innerHTML =
-    `<div class="cardhead"><h2>냄새가 온 쪽 <small>의심 후보 · 배출원 종류 단위 · 예측</small></h2><span class="r">${guSeg()}</span></div>` +
-    (zs.length ? `<div class="suspects">${zs.map(x => `<div class="suspect ${x.z.id === S.zone ? "sel" : ""}" data-z="${x.z.id}"><div class="hd">${chip(x.l)} ${x.z.name}<span class="note">${x.z.gu} · ${WORD[x.l]}</span></div>` +
-      `<div class="bars">${barsHtml(sourcesOf(cur.t, x.z.id).slice(0, 3)) || '<span class="note">원인 비율이 없어요</span>'}</div></div>`).join("")}</div>`
-      : `<div class="empty">기준 시각에 보통(3단계) 이상인 동이 없어요. 시간별 예보에서 짙어지는 시각을 확인해 보세요.</div>`) +
-    `<h3>사업장 단위 의심 후보 · 인허가·점검 이력</h3><div class="empty">아직 연결된 자료가 없어요. 연결되면 위 동마다 바람 위쪽 사업장을 "의심 후보"로만 보여 줘요. 이 내용은 로그인한 구청 담당자에게만 보내요.</div>` +
-    `<p class="note" style="margin-top:10px">비율은 배출원 종류별 세기를 가정해 계산한 예측이에요. 특정 사업장이 원인이라는 뜻이 아니에요.</p>`;
+    `<div class="card notice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>의심 후보는 원인을 확정한 것이 아니에요. 점검 판단을 돕는 참고 자료예요.</div>` +
+    `<div class="sgrid"><section class="card"><div class="cardhead"><h2>역추적 의심 구역 ${TAG.pred}</h2><span class="r">` +
+    `<label class="note">대상 동 <select id="zoneSel" class="sel">${D.zones.map(q => `<option value="${q.id}" ${q.id === z.id ? "selected" : ""}>${q.name} (${q.gu})${named.has(q.name) ? " · 제보 있음" : ""}</option>`).join("")}</select></label>` +
+    `<span class="tag ${isObs ? "obs" : ""}">${DIRNAME[t.dir]}풍 ${ws}m/s · 역방향</span></span></div>` +
+    suspectMap(z, t, cands) +
+    `<p class="note" style="margin:8px 0 0">빨간 부채꼴은 ${z.name} 가운데에서 바람이 불어온 쪽 ±${WEDGE.half}°, ${WEDGE.reach / 1000}km 안이에요(가정값). 회색 점은 염색산단 등록 공장 위치, 동 색은 그 시각 예측 단계예요. 동을 누르면 그 동으로 바뀌어요.</p></section>` +
+    `<div class="scol"><section class="card"><div class="cardhead"><h2>의심 후보 목록</h2><span class="r">${TAG.pred}</span></div>` +
+    (cands.length ? `<table class="list"><thead><tr><th>후보 · 종류</th><th>근거</th><th>이 동 냄새 몫</th></tr></thead><tbody>` +
+      cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}">${i + 1}</i>후보 ${LETTER[i]} · ${candName(x)}</td>` +
+        `<td style="white-space:nowrap">바람 위쪽 · ${(x.dist / 1000).toFixed(1)}km${x.group === "dye" ? ` · 공장 ${x.n}곳` : ""}</td><td style="white-space:nowrap">${GROUP[x.group].label} ${shareOf(x.group)}%</td></tr>`).join("") + `</tbody></table>`
+      : `<div class="empty">바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안에 알려진 배출원이 없어요. 다른 산업단지처럼 위치를 점으로 알 수 없는 배출원일 수 있어요.</div>`) +
+    `<p class="note" style="margin:8px 0 0">"이 동 냄새 몫"은 그 시각 이 동 냄새를 배출원 종류별로 나눈 예측 비율이에요.</p></section>` +
+    (c ? `<section class="card"><div class="cardhead"><h2>의심 후보 ${LETTER[S.cand]} · ${candName(c)} 이력</h2><span class="r note">지난 기록</span></div>` +
+      `<div class="note">인허가: 구청 자료 연결 전${c.group === "dye" ? ` · 이 묶음은 등록 공장 ${c.n}곳의 가운데 위치예요` : ""}</div>` +
+      `<h3>시간별 의심 횟수 <span class="note">· ${D.meta.timelineTitle} 중 ${hits}시간</span></h3>` +
+      `<div class="hbars">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 바람 위쪽에 있었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
+      `<div class="hlabels"><span>${pastLabel(D.timeline[0])}</span><span>${pastLabel(D.timeline.at(-1))}</span></div>` +
+      `<p class="note" style="margin:6px 0 0">색 막대는 이 후보가 ${z.name}의 바람 위쪽에 있고 ${z.name}이 보통(3단계) 이상이던 시간이에요.</p>` +
+      `<h3>이 동 주민 제보 냄새 종류 ${TAG.virt}</h3>` +
+      (total ? `<div class="chips">${Object.entries(smell).sort((a, b) => b[1] - a[1]).map(([k, v]) => `<span>${k} ${Math.round(v / total * 100)}%</span>`).join("")}</div>`
+        : `<div class="note">${z.name}에는 가상 제보가 없어요.</div>`) +
+      `<h3 style="display:flex;justify-content:space-between">과거 점검 이력 <span class="note">구청 연계 확인 필요</span></h3>` +
+      `<div class="empty">구청 점검 자료가 연결되면 날짜별 점검 내용과 결과가 여기에 보여요.</div></section>` : "") +
+    `</div></div>`;
+  M = { cols: b.cols, idx: b.i, live: b.live };
+}
+
+/* ── 주간 리포트: 매주 한 번 자동으로 만든 리포트를 모아 본다 ── */
+function renderWeekly() {
+  const b = base();
+  $("title").textContent = "주간 리포트";
+  $("sub").textContent = "매주 한 번 자동으로 만들어요 · 구청 화면에만 보여요";
+  $("kpis").innerHTML = "";
+  $("mainCard").innerHTML =
+    `<div class="card"><div class="cardhead"><h2>지난 주간 리포트</h2></div>` +
+    `<div class="empty">아직 만든 주간 리포트가 없어요. 리포트 에이전트와 7일치 저장 자료가 연결되면 매주 자동으로 여기에 쌓여요. 지금 시점의 현황은 오른쪽 위 "리포트 작성"으로 바로 만들 수 있어요.</div></div>` +
+    `<div class="card"><div class="cardhead"><h2>주간 리포트에 들어가는 내용</h2><span class="r">${TAG.pred}</span></div><ol class="items">` +
+    `<li>7일 동안 동별 짙음(4단계) 이상 시간과 가장 짙었던 때</li>` +
+    `<li>예측·제보 비교: 들어온 제보 묶음, 예측에 반영된 묶음, 예측과 어긋난 시각</li>` +
+    `<li>의심 구역에 자주 든 배출원 종류 (의심 후보 · 원인 확정 아님)</li>` +
+    `<li>숫자는 코드가 계산하고, AI는 그 숫자로 설명 글만 써요</li></ol></div>`;
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
@@ -541,12 +601,13 @@ function render() {
   const usesLive = ["live", "hourly"].includes(S.view) || (S.view === "suspect" && S.from !== "past");
   $("banner").hidden = !(usesLive && !live);
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
-  $("grid").classList.toggle("full", S.view === "past");  // 과거 이력은 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
+  // 비교·의심 구역·주간 리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
+  $("grid").classList.toggle("full", ["compare", "suspect", "weekly"].includes(S.view));
   if (S.view === "live") renderSituation();
-  else if (S.view === "past") renderPast();
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "compare") renderCompare();
-  else renderSuspect();
+  else if (S.view === "suspect") renderSuspect();
+  else renderWeekly();
   if (live && usesLive) $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
   renderZone();
   syncMap();
@@ -592,22 +653,21 @@ $("copyBtn").onclick = async () => {
 
 // 누르기
 document.addEventListener("click", e => {
-  const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-c],[data-f],#more,tr[data-i],[data-z]"); if (!el) return;
+  const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-c],[data-cand],#more,[data-z]"); if (!el) return;
   const d = el.dataset;
   if (d.view) { S.from = d.from || null; if (S.view !== d.view) { S.view = d.view; S.all = false; } }
   else if (d.gu) S.gu = d.gu;
   else if (d.hz != null) { S.horizon = +d.hz; S.hSel = null; }
   else if (d.h != null) S.hSel = +d.h;
   else if (d.c != null) S.pastCol = +d.c;
-  else if (d.f) S.filter = d.f;
+  else if (d.cand != null) S.cand = +d.cand;
   else if (el.id === "more") S.all = !S.all;
-  else if (d.i != null) { if (+d.i < 0) return; S.view = "past"; S.pastCol = +d.i; S.zone = d.zone; }
-  else if (d.z) S.zone = d.z;
+  else if (d.z) { S.zone = d.z; S.cand = 0; }
   render();
 });
 
 // 지도가 준비됐다고 알리면 보던 시점을 다시 보낸다
-document.addEventListener("change", e => { if (e.target.id === "zoneSel") { S.zone = e.target.value; render(); } });
+document.addEventListener("change", e => { if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); } });
 
 // 그림의 시간대에 마우스를 올리면 설명
 const tip = $("tip");
