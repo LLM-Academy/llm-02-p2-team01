@@ -178,6 +178,7 @@
   .acct { display: flex; gap: 14px; align-items: center; }
   .acct .nav { border: 0; background: none; font-size: 16px; color: var(--sub); padding: 8px 4px; text-decoration: none; white-space: nowrap; }
   .acct .nav:hover { color: var(--ink); }
+  .navdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d63b2f; margin-left: 5px; vertical-align: 6px; }  /* 내 제보의 진행 단계가 바뀌었을 때 */
   .acct .nav.strong { color: var(--ink); font-weight: 700; }
   .officer { flex: none; margin-left: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .officer:hover { color: var(--ink); border-color: var(--sub); }
@@ -469,6 +470,7 @@
 <script>document.write('<script src="data/data.js?v=' + Date.now() + '"><\/script>');</script>
 <!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
 <script>document.write('<script src="data/layers.js?v=' + Date.now() + '"><\/script>');</script>
+<script src="/progress.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -2143,7 +2145,7 @@ function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">내 제보 내역</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? `<button class="nav" data-a="mine">내 제보 내역${window.SUMGIL_PROGRESS && SUMGIL_PROGRESS.news().length ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout()
     : b.dataset.a === "mine" ? (location.href = "/screens/myreports.html") : alert("(시안) 알림 설정으로 이동"));

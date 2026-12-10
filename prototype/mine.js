@@ -8,7 +8,7 @@
 const MY_KEY = "sumgil-my-reports";   // 이 탭에서 한 제보(동 단위)
 const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"]];
-const MY = { days: 30, sel: null };
+const MY = { days: 30, sel: null, news: null };
 
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계(progress.js). 가상 기록도 거기에 있어 구청 화면과 같은 묶음을 본다
 function myList() {
@@ -94,6 +94,9 @@ function renderMine() {
   const since = Date.now() - MY.days * 864e5;
   const list = myList().filter(r => r.at >= since);
   if (!MY.sel) MY.sel = new Set(list.map(r => r.id));
+  // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
+  if (!MY.news) MY.news = new Set();
+  PG.news().forEach(k => MY.news.add(k)); PG.markSeen();
   const picked = list.filter(r => MY.sel.has(r.id));
   // 요약: 가장 많이 제보한 3시간 구간과 냄새
   const byH = Array(24).fill(0); list.forEach(r => byH[myParts(r.at).h]++);
@@ -117,7 +120,7 @@ function renderMine() {
       </section>
       <ol class="mylist">${list.map(r => `<li class="myrow ${MY.sel.has(r.id) ? "on" : ""}">
         <label class="mychk"><input type="checkbox" data-id="${r.id}" ${MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
-        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myWhen(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${r.virtual ? `<span class="vtag">가상</span>` : `<em class="mynew">방금 제보</em>`}</span>
+        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myWhen(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${r.virtual ? `<span class="vtag">가상</span>` : `<em class="mynew">방금 제보</em>`}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
           <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
         <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`).join("")}</ol>
       ${list.length ? "" : `<p class="muted">기간을 늘려 보거나, 냄새가 나면 제보해 주세요.</p>`}

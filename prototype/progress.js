@@ -10,6 +10,11 @@
   const NEXT = ["확인했어요", "현장 점검했어요", "처리 완료"];   // 담당자가 누르는 버튼 글자
   const KEY = "sumgil-progress";        // { 묶음키: { step, times[], memo } }
   const FEED = "sumgil-demo-bundles";   // 이 브라우저에서 방금 한 제보 묶음(동 단위)
+  const SEEN = "sumgil-pg-seen";        // 주민이 마지막으로 본 단계 { 묶음키: step }. 그 뒤로 바뀌면 "새 소식"
+  const MINE = "sumgil-my-reports";     // 이 탭에서 한 내 제보(mine.js 가 sessionStorage 에 남긴다)
+  // 담당자가 고르는 결과 문구. 직접 쓰지 않고 고르기만 해서 사업장 이름이 들어갈 일이 없다
+  const NOTES = ["순찰 구간에 넣었어요", "현장 점검 결과 이상 없었어요", "관련 부서에 전달했어요", "계속 지켜볼게요"];
+  const DAY = 864e5;
   const BISAN = "27170102", PYEONGRI = "27170103", IHYEON = "27170106";
 
   // 가상 기록. mine: 주민 "내 제보 내역"에도 나오는 줄. step: 처음 보여 줄 단계(담당자가 누르면 그 값이 우선).
@@ -75,8 +80,23 @@
     const seen = new Set(fresh.map(x => x.key));
     return [...fresh, ...virtual().filter(v => !seen.has(v.key))].sort((a, b) => b.at - a.at);
   }
+  // 하루 넘게 "접수"에 머문 묶음은 며칠 지났는지(구청 목록에서 먼저 보여 준다). 아니면 0
+  const overdue = (b, st) => st.step === 0 ? Math.floor((Date.now() - b.at) / DAY) : 0;
+
+  /* 주민 쪽 새 소식: 내 제보 가운데 마지막으로 본 뒤 단계가 바뀐 것 */
+  function mine() {
+    let own = [];
+    try { own = JSON.parse(sessionStorage.getItem(MINE) || "[]").filter(r => r.key); } catch { }
+    return [...own, ...virtual().filter(r => r.mine)];
+  }
+  function news() {
+    const seen = read(SEEN) || {};
+    return mine().filter(b => get(b).step > (seen[b.key] ?? (b.virtual ? b.step || 0 : 0))).map(b => b.key);
+  }
+  function markSeen() { const seen = read(SEEN) || {}; mine().forEach(b => { seen[b.key] = get(b).step; }); write(SEEN, seen); }
+
   const dept = zone => `${String(zone).startsWith("27230") ? "북구청" : "서구청"} 환경과`;   // 주민에게는 이름 대신 부서까지만
   const stamp = ms => { const k = new Date(ms + 9 * 3600e3), p = n => String(n).padStart(2, "0"); return `${p(k.getUTCMonth() + 1)}/${p(k.getUTCDate())} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`; };
 
-  window.SUMGIL_PROGRESS = { STEPS, NEXT, KEY, keyOf, virtual, get, advance, undo, setMemo, feed, bundles, dept, stamp };
+  window.SUMGIL_PROGRESS = { STEPS, NEXT, NOTES, KEY, keyOf, virtual, get, advance, undo, setMemo, feed, bundles, overdue, news, markSeen, dept, stamp };
 })();
