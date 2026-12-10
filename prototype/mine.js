@@ -22,9 +22,10 @@ function mySave(r) {
   let list = [];
   try { list = JSON.parse(sessionStorage.getItem(MY_KEY) || "[]"); } catch { }
   const i = nowIdx(), t = S.timeline[i], kind = r.kind === "기타" && r.other ? r.other : r.kind, n = people(r.zone);
+  const ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed;
   const rec = { id: `s${Date.now()}`, at: r.at, zone: r.zone, kind, power: r.power, place: r.place,
-    dir: t.dir, ws: t.ws ?? (t.obs && t.obs.ws) ?? t.speed, lv: lvl(r.zone, i), people: n, memo: r.memo || "", src: S.live ? "실측" : "시험판",
-    key: PG.feed(r.zone, kind, r.at, n, lvl(r.zone, i), r.kind === "기타") };   // 관리자 화면이 볼 묶음(동·냄새·시각·사람 수). 냄새를 직접 적었으면 보류된다
+    dir: t.dir, ws, lv: lvl(r.zone, i), people: n, memo: r.memo || "", src: S.live ? "실측" : "시험판",
+    key: PG.feed(r.zone, kind, r.at, n, lvl(r.zone, i), r.kind === "기타", t.dir, ws) };   // 관리자 화면이 볼 묶음(동·냄새·시각·사람 수). 냄새를 직접 적었으면 보류된다
   list.push(rec);
   sessionStorage.setItem(MY_KEY, JSON.stringify(list.slice(-50)));
   return rec;

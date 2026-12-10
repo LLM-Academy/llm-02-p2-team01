@@ -41,10 +41,10 @@
     { d: 41, hm: "21:40", kind: "음식물 썩는 냄새", power: "약함", place: "out", dir: 180, ws: 2.4, lv: 2, people: 1, memo: "", mine: true },
     { d: 63, hm: "23:05", kind: "다림질·탄 냄새", power: "심함", place: "out", dir: 315, ws: 1.1, lv: 4, people: 3, memo: "", mine: true },
     // 다른 주민들의 묶음(관리자 화면에만 나온다)
-    { d: 1, hm: "20:40", kind: "화학약품 냄새", lv: 4, people: 3, zone: PYEONGRI, sent: false },
-    { d: 1, hm: "19:10", kind: "분뇨·하수 냄새", lv: 1, people: 5, zone: IHYEON, flag: "예측은 1단계(거의 없음)인데 5명이 제보했어요" },
-    { d: 1, hm: "08:20", kind: "뭔지 모를 이상한 냄새", lv: 3, people: 3, zone: PYEONGRI, odd: true },
-    { d: 3, hm: "22:20", kind: "다림질·탄 냄새", lv: 4, people: 4, zone: PYEONGRI },
+    { d: 1, hm: "20:40", kind: "화학약품 냄새", dir: 315, ws: 1.1, lv: 4, people: 3, zone: PYEONGRI, sent: false },
+    { d: 1, hm: "19:10", kind: "분뇨·하수 냄새", dir: 135, ws: 2.2, lv: 1, people: 5, zone: IHYEON, flag: "예측은 1단계(거의 없음)인데 5명이 제보했어요" },
+    { d: 1, hm: "08:20", kind: "뭔지 모를 이상한 냄새", dir: 270, ws: 0.9, lv: 3, people: 3, zone: PYEONGRI, odd: true },
+    { d: 3, hm: "22:20", kind: "다림질·탄 냄새", dir: 315, ws: 1.3, lv: 4, people: 4, zone: PYEONGRI },
   ];
   // 한국 시간 기준 d일 전 hm
   function atOf(d, hm) {
@@ -104,10 +104,10 @@
       off: "지도에는 반영하지 않았어요." }[st.state];
   }
 
-  // 주민이 방금 한 제보를 묶음으로 남긴다(report.html). odd: 냄새 종류를 직접 적었는지
-  function feed(zone, kind, at, people, lv, odd) {
+  // 주민이 방금 한 제보를 묶음으로 남긴다(report.html). odd: 냄새 종류를 직접 적었는지. dir·ws: 그때 바람(관리자가 보류를 판단할 때 본다)
+  function feed(zone, kind, at, people, lv, odd, dir, ws) {
     const list = read(FEED) || [], key = keyOf(zone, kind, at), old = list.find(x => x.key === key);
-    if (old) old.people = Math.max(old.people, people); else list.push({ key, zone, kind, at, people, lv, odd: !!odd });
+    if (old) old.people = Math.max(old.people, people); else list.push({ key, zone, kind, at, people, lv, odd: !!odd, dir, ws });
     write(FEED, list.slice(-50)); live.at = 0;
     const b = list.find(x => x.key === key), seen = read(SEEN) || {};
     if (seen[key] == null) { seen[key] = get(b).step; write(SEEN, seen); }   // 방금 본 단계는 새 소식이 아니다
