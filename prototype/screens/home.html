@@ -24,9 +24,7 @@
 
   /* 상단바 */
   .top { height: 64px; background: var(--white); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 22px; padding: 0 32px; }
-  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 24px; letter-spacing: -.03em; color: var(--accent); }
-  .logo img { height: 40px; width: auto; }
-  .top { position: relative; }
+  .logo { display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 24px; letter-spacing: -.03em; color: var(--accent); }  .top { position: relative; }
   .place { display: flex; align-items: center; gap: 12px; }
   /* 동네 고르기: 진한 테두리 상자 + 위치 표시 */
   .pick { display: flex; align-items: center; gap: 10px; height: 46px; padding: 0 14px; border: 1.5px solid var(--ink); border-radius: 10px; background: var(--white); font-size: 19px; font-weight: 800; white-space: nowrap; }
@@ -100,6 +98,9 @@
 
   .pane { flex: 1; display: flex; flex-direction: column; min-height: 0; }
   .pane[hidden] { display: none; }
+  /* 구청 담당자 로그인: 맨 위 줄 오른쪽 끝, 주민 메뉴와 구분되게 테두리를 두른다 */
+  .officer { flex: none; margin-left: 6px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 999px; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
+  .officer:hover { color: var(--ink); border-color: var(--sub); }
 
   /* 머리줄 페이지 탭: 예보 / 동네별 비교 / 동네 상세 */
   .ptabs { display: flex; align-self: stretch; gap: 26px; margin-left: 10px; }
@@ -377,7 +378,7 @@
 <body>
 
 <header class="top">
-  <span class="logo"><img src="/brand/character.png" alt="" width="36" height="40">숨길</span>
+  <span class="logo">숨길</span>
   <div class="place" id="place"></div>
   <div class="pop" id="pop" role="dialog" aria-label="동네 고르기" hidden></div>
   <nav class="ptabs" id="ptabs" aria-label="페이지">
@@ -385,6 +386,7 @@
   </nav>
   <span class="sp"></span>
   <nav id="nav" style="display:flex;gap:14px;align-items:center"></nav>
+  <a class="officer" href="/screens/admin-login.html">구청 담당자 로그인</a>
 </header>
 
 <main class="body">
@@ -427,6 +429,8 @@
 
 <div class="mock">시안 보기 <button data-l="0" aria-pressed="true">로그인 전</button><button data-l="1" aria-pressed="false">로그인 후</button></div>
 
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/auth.js"></script>
 <script src="/data/data.js"></script>
 <script>
 const D = window.SUMGIL_DATA;
@@ -437,7 +441,9 @@ const F = ["", "var(--f1)", "var(--f2)", "var(--f3)", "var(--f4)", "var(--f5)"];
 const T = ["", "var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
 const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 // 시연용 가상 집 (실제 주소 아님)
-const HOME = { zone: "27170102", x: 1880, y: 460, addr: "비산동 원대로 123" };
+// 시안 보기("로그인 후")용 가짜 집. 진짜 로그인하면 서버에서 받은 우리 집(동과 약 100m 좌표)으로 바뀐다
+const MOCK_HOME = { zone: "27170102", x: 1880, y: 460, addr: "비산동 원대로 123" };
+let HOME = MOCK_HOME;
 
 const S = { view: "home", grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null };
@@ -982,8 +988,8 @@ function bind() {
 function toast(msg) { const t = $("toast"); t.textContent = msg; t.style.opacity = 1; clearTimeout(toast.h); toast.h = setTimeout(() => t.style.opacity = 0, 2200); }
 function act(a, t) {
   if (a === "home") { goZone(HOME.zone); toast("우리 집으로 이동했어요"); }
-  else if (a === "login") setLogged(true);
-  else if (a === "logout") setLogged(false);
+  else if (a === "login") location.href = "/screens/login.html";
+  else if (a === "logout") logout();
   else if (a === "family") { S.family = true; toast("가족 상황에 맞춰 시간표를 바꿨어요"); render(); }
   else if (a === "familyEdit") { S.family = false; render(); }
   else if (a === "report") S.logged ? openReport() : modal("냄새를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
@@ -1007,7 +1013,7 @@ function act(a, t) {
 }
 function modal(desc) { $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
 $("mNo").onclick = () => $("modal").classList.remove("on");
-$("mYes").onclick = () => { $("modal").classList.remove("on"); setLogged(true); };
+$("mYes").onclick = () => { location.href = "/screens/login.html"; };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });
 function setLogged(v) {
   S.logged = v; document.body.classList.toggle("logged", v); S.family = false; S.alert = false; S.mode = "fc"; R = null; S.idx = nowIdx();
@@ -1015,13 +1021,37 @@ function setLogged(v) {
   if (v) act("home");
   else { S.zone = D.meta.defaultZone || D.zones[0].id; send({ type: "clearHome" }); send({ type: "zone", id: S.zone }); render(); }
 }
-document.querySelectorAll(".mock button").forEach(b => b.onclick = () => setLogged(b.dataset.l === "1"));
+document.querySelectorAll(".mock button").forEach(b => b.onclick = () => { HOME = MOCK_HOME; setLogged(b.dataset.l === "1"); });
+
+// 진짜 로그인(login.html): 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다
+let sb = null;
+async function loadAccount() {
+  try {
+    sb = await sumgilAuth();
+    const { data } = await sb.auth.getSession();
+    if (!data.session) return;
+    const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    if (!r.ok) return;
+    const { home } = await r.json();
+    if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
+    const g = D.meta.geo, dl = home.lon - g.lon0, dp = home.lat - g.lat0;  // 위경도 → 지도 좌표(m), index.html 의 toLocal 과 같은 식
+    HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: `${home.gu} ${home.zone_name}` };
+    document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
+    setLogged(true);
+  } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
+}
+async function logout() {
+  if (sb) await sb.auth.signOut().catch(() => {});
+  HOME = MOCK_HOME;
+  document.querySelector(".mock").style.display = "";
+  setLogged(false);
+}
 // 페이지 탭: 주소 끝(#compare, #detail)으로 나눠 뒤로 가기가 되게 한다
 const viewFromHash = () => ({ "#compare": "compare", "#detail": "detail" }[location.hash] || "home");
 $("ptabs").querySelectorAll("button").forEach(b => b.onclick = () => gotoView(b.dataset.view));
 addEventListener("hashchange", () => { S.view = viewFromHash(); if (S.view !== "home" && S.mode !== "fc") { S.mode = "fc"; R = null; } render(); if (S.view === "detail") syncMap(true); });
 S.view = viewFromHash();
-render(); loadLive();
+render(); loadLive(); loadAccount();
 </script>
 </body>
 </html>
