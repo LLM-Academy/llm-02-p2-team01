@@ -631,7 +631,10 @@ function sampleWeekly() {
   });
 }
 let SAMPLES = null;
-const repList = () => (REPORTS && REPORTS.length) ? REPORTS : OFFICER ? [] : (SAMPLES ||= sampleWeekly());
+// 리포트 에이전트에 연결되지 않아 서버에 저장되지 않은 현황 리포트는 이 탭(sessionStorage)에만 둔다. 탭을 닫으면 사라진다
+const LOCAL_KEY = "sumgil-public-reports";
+const localReps = () => { try { return JSON.parse(sessionStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } };
+const repList = () => [...localReps(), ...((REPORTS && REPORTS.length) ? REPORTS : OFFICER ? [] : (SAMPLES ||= sampleWeekly()))];
 const repTitle = rep => (rep.content && rep.content.title) || (rep.kind === "weekly" ? `${weekLabel(rep)} 악취 주간 리포트` : `현황 리포트 · ${mdhm(rep.created_at)}`);
 
 // 저장된 리포트 한 건(주간·현황)의 집계를 꺼낸다. 숫자는 서버 코드가 계산한 값이다
@@ -696,8 +699,8 @@ function renderWeekly() {
     `<aside class="card rlist"><h2>주간 리포트 ${list.some(r => r.sample) ? SAMPLE_TAG : ""}</h2>` +
       (weekly.length ? weekly.map((r, i) => item(r, i, true)).join("") : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? "불러오고 있어요." : "아직 만든 주간 리포트가 없어요."}</p>`) +
       (current.length ? `<h3>작성한 현황 리포트</h3>` + current.map((r, i) => item(r, i, false)).join("") : "") + `</aside>` +
-    (sel ? repHtml(sel) : `<section class="card doc"><div class="empty">${LOADING ? "리포트를 불러오고 있어요." : "아직 만든 리포트가 없어요. 주간 리포트는 매주 월요일 9시에 자동으로 만들어져요. 지금 상황은 오른쪽 위 「리포트 작성」으로 바로 만들 수 있어요."}</div></section>`) + `</div>`;
-  DOC = sel ? () => repText(sel) : null;
+    (sel ? (sel.local ? sel.html : repHtml(sel)) : `<section class="card doc"><div class="empty">${LOADING ? "리포트를 불러오고 있어요." : "아직 만든 리포트가 없어요. 주간 리포트는 매주 월요일 9시에 자동으로 만들어져요. 지금 상황은 오른쪽 위 「리포트 작성」으로 바로 만들 수 있어요."}</div></section>`) + `</div>`;
+  DOC = sel ? () => (sel.local ? sel.text : repText(sel)) : null;
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
@@ -791,10 +794,10 @@ const CUR_NOTES = d => [
   "주민 제보는 가상 자료이며, 같은 동에서 30분 안에 서로 다른 3명 이상이 제보한 묶음만 반영합니다. 위치는 동 단위입니다.",
   ...(d.live ? [] : [`기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각을 기준으로 작성했습니다.`]),
 ];
-function curHtml() {
+function curHtml(close = true) {
   const d = CUR.d, c = CUR.rep && CUR.rep.content, p = curParts(d), ps = xs => xs.map(t => `<p>${escH(t)}</p>`).join(""), ul = xs => xs.length ? `<ul>${xs.map(t => `<li>${escH(t)}</li>`).join("")}</ul>` : "";
   return `<section class="card doc one" id="doc">` +
-    `<div class="dochead"><h2>현황 리포트 · ${mdhm(d.at)} 기준</h2>${c ? AI_TAG : ""}${TAG.pred}${docBtns(true)}</div>` +
+    `<div class="dochead"><h2>현황 리포트 · ${mdhm(d.at)} 기준</h2>${c ? AI_TAG : ""}${TAG.pred}${docBtns(close)}</div>` +
     `<p class="docmeta">대상 ${d.area} · 기준 시각 ${escH(d.basis)} · 바람 ${escH(d.wind)}</p>` +
     (c ? `<div class="lead"><b>요약 (AI 작성)</b><p>${escH(c.summary)}</p>${c.now ? `<p>${escH(c.now)}</p>` : ""}</div>`
        : `<div class="empty" style="margin-bottom:16px">${OFFICER ? "AI 요약을 만들지 못해 화면 집계만 표시합니다." : "시험용 로그인이라 리포트 에이전트에 연결되지 않았습니다. 화면 집계만 표시합니다."}</div>`) +
@@ -840,7 +843,13 @@ $("reportBtn").onclick = async () => {
   await wait(500); CUR.d = curData(sentNow); CUR.step = 1; render();
   await wait(500); CUR.step = 2; render();
   CUR.rep = await api; CUR.step = 3; render();
-  await wait(400); CUR.busy = false; REPORTS = null; render();
+  await wait(400); CUR.busy = false; REPORTS = null;
+  if (!CUR.rep) {  // 서버에 저장되지 않았으면 이 탭에 보관해 주간 리포트 탭의 "작성한 현황 리포트"에서 다시 볼 수 있게 한다
+    const id = "local" + CUR.at, at = new Date(CUR.at).toISOString();
+    try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ id, kind: "current", local: true, created_at: at, html: curHtml(false), text: curText() }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
+    S.rep = id;
+  } else S.rep = CUR.rep.id;
+  render();
 };
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act],[data-rep]"); if (!el) return;
