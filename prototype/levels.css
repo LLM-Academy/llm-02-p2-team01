@@ -1,7 +1,7 @@
 /* 냄새 예측 단계 색 — 숨길 화면이 같이 쓰는 한 곳.
    여기만 고치면 이 파일을 불러 쓰는 화면이 모두 같이 바뀐다. 각 화면 <head>에 다음 한 줄을 넣는다.
      <link rel="stylesheet" href="/levels.css">
-   지금 불러 쓰는 화면: index.html(3D 지도), screens/home.html(주민), screens/admin.html(구청).
+   지금 불러 쓰는 화면: index.html(3D 지도), screens/home.html·compare.html·detail.html(주민), screens/admin.html(구청).
 
    2026-12-10 팀 결정: 초록은 쓰지 않고 1단계 노랑 → 2 주황 → 3 진한 주황 → 4 빨강 → 5 자주.
    5단계 자주는 화학약품 냄새 느낌을 낸다.
