@@ -27,7 +27,7 @@
 
 <section class="page">
   <h1>숨길 DB 설계서 (ERD)</h1>
-  <p class="sub">Supabase (PostgreSQL) · 마이그레이션 <code>supabase/migrations/20261209150000_create_core_tables.sql</code> 기준 · 2026.12.10 · 데이터1팀 백엔드</p>
+  <p class="sub">Supabase (PostgreSQL) · 마이그레이션 <code>supabase/migrations/</code> 2개 파일 기준 · 2026.12.10 · 데이터1팀 백엔드</p>
 
   <svg viewBox="0 0 1090 560" width="100%" style="max-height:150mm">
     <defs>
@@ -64,6 +64,18 @@
     <text class="c" x="50" y="97">provider</text><text class="d" x="125" y="97">kakao</text>
     <text class="c" x="50" y="119">email</text><text class="d" x="110" y="119">카카오 이메일</text>
     <text class="c" x="50" y="141">metadata</text><text class="d" x="122" y="141">닉네임, 프로필 사진</text>
+
+    <path class="ln" d="M260,206 H290"/>                   <text class="card" x="264" y="200">1</text><text class="card" x="280" y="200">1</text>
+
+    <!-- officers -->
+    <rect class="box" x="20" y="172" width="240" height="140" rx="6"/>
+    <rect class="head" x="20" y="172" width="240" height="30" rx="6"/>
+    <text class="ht" x="30" y="192">officers</text><text class="hs" x="100" y="192">구청 담당자 명단</text>
+    <text class="k" x="26" y="217">PK FK</text><text class="c" x="66" y="217">id</text><text class="d" x="110" y="217">profiles.id</text>
+    <text class="c" x="66" y="239">login_id</text><text class="d" x="140" y="239">로그인 아이디</text>
+    <text class="c" x="66" y="261">name, department</text><text class="d" x="190" y="261">이름, 부서</text>
+    <text class="c" x="66" y="283">active</text><text class="d" x="130" y="283">사용 / 중지</text>
+    <text class="c" x="66" y="305">created_at</text><text class="d" x="150" y="305">만든 시각</text>
 
     <!-- profiles -->
     <rect class="box" x="290" y="30" width="250" height="184" rx="6"/>
@@ -187,6 +199,7 @@
         <tr><th>표</th><th>저장하는 것</th><th>언제 생기나</th></tr>
         <tr><td><code>auth.users</code></td><td>Supabase가 관리하는 로그인 정보. 카카오가 준 이메일, 닉네임, 프로필 사진</td><td>카카오로 처음 로그인할 때</td></tr>
         <tr><td><code>profiles</code></td><td>역할(주민/구청), 집 동, 집 좌표(소수 셋째 자리, 약 100m), 같은 집 암호값. 서비스 지역 밖이면 동은 빈칸</td><td>우리 집 주소를 저장할 때</td></tr>
+        <tr><td><code>officers</code></td><td>구청 담당자 명단: 아이디, 이름, 부서, 사용 여부. 담당자인지는 이 표로 확인해요</td><td>관리자가 <code>create_officer.py</code>를 실행할 때</td></tr>
         <tr><td><code>reports</code></td><td>누가, 어느 동에서, 어떤 냄새를, 얼마나 세게 맡았는지. 가상 제보 표시</td><td>제보할 때 (<code>submit_report</code> 함수)</td></tr>
       </table>
       <h2>예보와 설명</h2>
@@ -205,6 +218,7 @@
         <tr><td>같은 사람이 30분 안에 같은 동·같은 냄새를 다시 제보하면 중복</td><td><code>submit_report</code>가 새로 저장하지 않고 세기만 바꿔요. 동시에 두 번 눌러도 한 건만 남아요</td></tr>
         <tr><td>제보는 건수가 아니라 서로 다른 사람 수로 세요</td><td><code>count_reporters</code>: 최근 30분, 같은 계정이나 같은 집(<code>household_key</code>)은 1명</td></tr>
         <tr><td>예보를 제보로 고쳤는지 알 수 있어야 해요</td><td><code>risk</code>가 <code>base_risk</code>와 다르면 <code>adjusted_at</code>이 꼭 있어야 해요</td></tr>
+        <tr><td>담당자 화면은 명단에 있고 사용 중인 계정만</td><td><code>officers.active</code>가 false면 다음 요청부터 막혀요. 계정은 지우지 않아요</td></tr>
         <tr><td>위험도는 1~5, 세기는 1~3</td><td>범위를 벗어나면 저장이 거부돼요</td></tr>
         <tr><td>주간 리포트는 주마다 하나</td><td>같은 시작일의 weekly 리포트는 하나만 저장돼요</td></tr>
         <tr><td>탈퇴하면 개인 자료도 지워져요</td><td>auth.users를 지우면 profiles와 reports가 함께 지워져요</td></tr>
