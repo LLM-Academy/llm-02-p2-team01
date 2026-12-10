@@ -5,7 +5,7 @@
       .venv/bin/python scripts/odor_model_v1.py --asos       (AWS 846 대신 ASOS 대구 143 바람)
       .venv/bin/python scripts/odor_model_v1.py --virtual    (예전 가상 예보)
       .venv/bin/python scripts/odor_model_v1.py --quick      (북서풍 약풍 밤 한 가지만 계산해 보는 시험, 저장 안 함)
-결과: prototype/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
+결과: prototype/data/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
 
 범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 서구 법정동 9곳.
 배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구·제3산단(면 배출).
@@ -35,7 +35,7 @@ import numpy as np
 from scipy.ndimage import uniform_filter
 
 ROOT = Path(__file__).resolve().parents[1]
-OUT = ROOT / "prototype" / "data.js"
+OUT = ROOT / "prototype" / "data" / "data.js"
 
 import sys
 sys.path.insert(0, str(ROOT / "scripts"))

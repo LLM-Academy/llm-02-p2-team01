@@ -1,7 +1,7 @@
-"""도로·녹지 원자료 → 3D 지도 바닥에 깔 화면용 자료(prototype/layers.js).
+"""도로·녹지 원자료 → 3D 지도 바닥에 깔 화면용 자료(prototype/data/layers.js).
 
 실행: .venv/bin/python scripts/export_layers.py        (원자료는 scripts/fetch_layers.py 로 먼저 받는다)
-결과: prototype/layers.js   window.SUMGIL_LAYERS = { meta, roads, roadNames, parks, green }
+결과: prototype/data/layers.js   window.SUMGIL_LAYERS = { meta, roads, roadNames, parks, green }
 
 확산 계산(odor_model_v1.py, 약 2분)과 따로 둔 까닭: 바닥 그림만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
 좌표는 모델과 같은 지도 좌표(geo_local.py, m, x = 동, y = 북)이고 1m 로 반올림한다.
@@ -26,7 +26,7 @@ from shapely.ops import linemerge, unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "layers"
-OUT = ROOT / "prototype" / "layers.js"
+OUT = ROOT / "prototype" / "data" / "layers.js"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 

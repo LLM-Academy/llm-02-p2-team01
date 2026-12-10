@@ -16,7 +16,8 @@
 
 | 폴더 | 내용 |
 | --- | --- |
-| `prototype/` | 3D 화면. `data.js`는 모델이 만든 파일이라 직접 고치지 않는다 |
+| `prototype/` | 화면. `index.html`(첫 화면, 3D 지도), `screens/`(화면 하나에 파일 하나: `login`, `home`, `admin`), `data/`(스크립트가 만든 지도 자료라 직접 고치지 않는다) |
+| `brand/` | 로고와 캐릭터 이미지. 서버가 `/brand/` 주소로 보여 준다 |
 | `scripts/` | 자료 수집, 확산 모델(`odor_model_v1.py`), 바람 연결 시험 서버(`live_server.py`) |
 | `tests/` | 계산 테스트 |
 | `data/` | 원본(`raw`, 자료 종류별 폴더)과 정리한 자료(`processed`) |

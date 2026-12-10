@@ -1,7 +1,7 @@
 """장소 찾기용 주소 목록 — 예보하는 동(서구 + 북구 아래쪽)의 도로명 주소와 지번을 지도 좌표로.
 
 실행: .venv/bin/python scripts/export_address.py
-결과: prototype/address.json   화면(index.html)의 장소 찾기가 처음 쓸 때 한 번 읽는다
+결과: prototype/data/address.json   화면(index.html)의 장소 찾기가 처음 쓸 때 한 번 읽는다
 필요: data/raw/bldrgst (scripts/fetch_bldrgst.py, 주소 칸 platPlc·newPlatPlc 포함)
       data/raw/parcels/cbnd.geojson (scripts/fetch_parcels.py, 지번 경계)
 
@@ -25,7 +25,7 @@ import geo_local as G  # noqa: E402
 
 RGST = ROOT / "data" / "raw" / "bldrgst"
 PARCELS = ROOT / "data" / "raw" / "parcels" / "cbnd.geojson"
-OUT = ROOT / "prototype" / "address.json"
+OUT = ROOT / "prototype" / "data" / "address.json"
 
 # "대구광역시 서구 국채보상로 341 (평리동)" → ("국채보상로", 341, 0).  "평리로12길 5-3" → ("평리로12길", 5, 3)
 ROAD_RE = re.compile(r"([가-힣A-Za-z0-9·.]+(?:로|길))\s+(\d+)(?:-(\d+))?")
