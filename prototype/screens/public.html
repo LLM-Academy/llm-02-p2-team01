@@ -10,7 +10,7 @@
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 이 화면과 리포트에는 주민 제보를 싣지 않는다(건수도, 내용도).
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(주간 / 현황). 버튼: 리포트 작성.
+  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위).
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
@@ -285,7 +285,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { view: "live", rkind: "weekly", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0 };
+const S = { view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0 };
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
 // 시간 칸. live: 첫 칸이 실측(지금), 나머지가 예보. past: 지난 기록의 실측 바람.
@@ -555,7 +555,7 @@ function renderWeekly() {
   const item = (r, i) => `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}"><span>${wk ? weekLabel(r) : mdhm(r.created_at)}</span><small>${i === 0 && !busy ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`;
   const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 지금 상황으로 바로 만들어요.";
   $("mainCard").innerHTML = `<div class="wgrid">` +
-    `<aside class="card rlist"><div class="seg" style="display:flex">${[["weekly", "주간"], ["current", "현황"]].map(([k, w]) =>
+    `<aside class="card rlist"><div class="seg" style="display:flex">${[["current", "현황"], ["weekly", "주간"]].map(([k, w]) =>
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
       (wk ? "" : `<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${mdhm(CUR.at)}</span><small>작성 중</small></button>` : "") +
