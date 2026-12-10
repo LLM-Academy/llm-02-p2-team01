@@ -98,7 +98,7 @@ function render() {
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="need" data-t="(시안) 내 냄새 기록으로 이동">내 냄새 기록</button><button class="nav" data-act="need" data-t="(시안) 알림 설정으로 이동">알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>내 제보 내역</button><button class="nav" data-act="need" data-t="(시안) 알림 설정으로 이동">알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
   // 지도 위 안내 (3D 지도가 있는 화면만)
@@ -116,6 +116,8 @@ function render() {
   if (v === "compare") renderCompare();
   if (v === "detail") renderDetail();
   if (v === "history") renderHistory();
+  if (v === "mine") renderMine();
+  if (v === "doc") renderDoc();
   if (v === "report") renderRpMap();
   if (v === "report" && S.mode === "fc") renderNeedLogin();
   bind();
@@ -178,7 +180,7 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button>
   <button class="sub-btn" data-act="now">현재 시각</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 내 제보 내역(myreports.html) · 신고 자료(report-doc.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
@@ -411,7 +413,7 @@ function closeReport() {
 // 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
 function renderNeedLogin() {
   $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>악취 제보하기</h2></div>
-    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "악취를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요."}</p>
+    <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요."}</p>
     ${S.checking ? "" : `<div class="btnrow" style="margin-top:18px"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">3D 지도로 가기</button></div>`}</div>`;
 }
 const segBtns = (list, cur, name, cls = "") => list.map(([v, t, s], i) =>
@@ -546,7 +548,7 @@ addEventListener("message", e => {
 });
 // 지도에 찍은 곳: 예보하는 동 안인지 보고, 동과 주소를 채운다
 function pickLocal(x, y) {
-  if (!R || S.mode !== "rp") return S.logged ? null : modal("악취를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
+  if (!R || S.mode !== "rp") return S.logged ? null : modal("악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.");
   const z = zoneAt(x, y);
   K.seq++;
   if (!z) { Object.assign(R, { where: "map", err: "그곳은 예보하는 동(서구·북구 하단) 밖이에요. 동 안을 찍어 주세요.", out: true, addr: "" }); return renderReport(); }
@@ -624,6 +626,7 @@ function submitReport() {
   // 위치는 동까지만 남긴다. 메모는 이 화면(내 기록) 안에서만 쓰고 어디에도 보내지 않는다
   const other = R.kind === "기타" ? ($("rpOther").value || "").trim().slice(0, OTHER_MAX) : "";
   S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
+  if (typeof mySave === "function") mySave(S.reports.at(-1));  // 내 제보 내역에 동 단위로 남긴다
   const now = people(R.zone);
   if (now >= 3 && was < 3) S.reflected = { zone: R.zone, from: S.idx };
   // 주소는 완료 화면에만 보여 주고 제보(S.reports)에는 넣지 않는다
@@ -652,7 +655,7 @@ function renderDone() {
         <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
         <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.power} ${r.score}/10</b></div>
         <div class="tile"><small>발생 시각 · 장소</small><b>${r.time}${x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`} · ${PLACES.find(p => p[0] === r.place)[1]}</b></div>
-        <div class="tile"><small>저장 상태</small><b>내 냄새 기록 · 신고 자료에 저장됨</b></div>
+        <div class="tile"><small>저장 상태</small><b>내 제보 내역 · 신고 자료에 저장됨</b></div>
         ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
       </div>
       <p class="muted dn-note">위치는 동까지만 저장해요. 숨길이 대신 신고하지 않아요.</p>
@@ -667,10 +670,10 @@ function renderDone() {
     <div class="dn-act">
       <button class="cta" data-r="back">${zn} 예보 보기</button>
       <button class="sub-btn" data-r="again">다른 냄새 또 제보하기</button>
-      <button class="sub-btn" data-r="mine">내 냄새 기록</button>
+      <button class="sub-btn" data-r="mine">내 제보 내역</button>
     </div>`;
   el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
-  el.querySelector("[data-r=mine]").onclick = () => alert("(시안) 내 냄새 기록으로 이동");
+  el.querySelector("[data-r=mine]").onclick = () => { location.href = "/screens/myreports.html"; };
   // 같은 곳에서 다른 냄새를 이어서 제보한다(위치는 그대로 둔다)
   el.querySelector("[data-r=again]").onclick = () => {
     const keep = { where: R.where, x: R.x, y: R.y, zone: R.zone, addr: R.addr };
@@ -695,9 +698,10 @@ function act(a, t) {
     toast(on ? `${zoneName(S.zone)} 알림을 껐어요` : `${zoneName(S.zone)} 알림을 켰어요`); render();
   }
   else if (a === "reportHere") {
-    if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 내 냄새 기록에도 남아요.");
+    if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 내 제보 내역에도 남아요.");
     gotoView("report");
   }
+  else if (a === "mine") S.logged ? location.href = "/screens/myreports.html" : modal("로그인하면 내가 제보한 냄새를 모아 보고 신고 자료를 만들 수 있어요.");
   else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
   else if (a === "need") S.logged ? alert(t) : modal(t);
 }
@@ -733,7 +737,7 @@ async function loadAccount() {
     document.querySelector(".mock").style.display = "none";  // 진짜 로그인했으면 시안 전환 단추는 숨긴다
     setLogged(true, START_ZONE);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
-  finally { S.checking = false; if (S.view === "report" && S.mode === "fc") render(); }
+  finally { S.checking = false; if ((S.view === "report" && S.mode === "fc") || S.view === "mine" || S.view === "doc") render(); }
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
