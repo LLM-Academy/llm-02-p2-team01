@@ -12,7 +12,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 MASCOT = ROOT / "prototype" / "mascot.js"
-POSES = ["wave", "idle", "blow", "thank"]
+POSES = ["wave", "idle", "blow", "thank", "pop"]
 
 
 def find_node():
@@ -96,8 +96,50 @@ class FlowAndPlan(unittest.TestCase):
             self.assertEqual([s["clip"] for s in steps], ["appear", act, "idle", "disappear"])
             self.assertEqual([s["pose"] for s in steps][1], {"thank": "thank", "wave": "wave", "blow": "blow"}[act])
         clip = run_js("m.CLIP")
-        self.assertEqual(clip, {"appear": 0.6, "idle": 1.5, "wave": 1.0, "blow": 1.0, "thank": 1.2, "disappear": 0.4})
+        self.assertEqual(clip, {"appear": 0.6, "idle": 1.5, "wave": 1.0, "blow": 1.0, "thank": 1.2, "pop": 1.0, "disappear": 0.4})
         self.assertAlmostEqual(run_js('m.total({ scene: "B", act: "wave" })'), 5.0)
+
+    def test_reflected_mine_uses_one_pose_for_every_step(self):
+        # 반영된 내 제보: 새 그림 한 장으로 등장 → 콩콩 → 대기 → 퇴장
+        steps = run_js('m.plan({ act: "pop", pose: "pop", hold: 2.6, repeat: 2 })')
+        self.assertEqual([s["clip"] for s in steps], ["appear"] + ["pop", "idle"] * 2 + ["disappear"])
+        self.assertEqual({s["pose"] for s in steps}, {"pop"})
+
+    def test_mine_spot_is_the_middle_of_reflected_spots(self):
+        # 반영된 지 2시간 안인 내 제보의 동에서, 반영된 자리들의 가운데
+        H = 3600e3
+        rows = [{"status": "applied", "zone": "A", "handledAt": 10 * H}, {"status": "applied", "zone": "B", "handledAt": 11 * H},
+                {"status": "pending", "zone": "C", "handledAt": 11.5 * H}]
+        spots = {"A": [[35.0, 128.0]], "B": [[35.1, 128.5], [35.3, 128.7]], "C": [[36.0, 129.0]]}
+        got = run_js(f"m.mineSpot({json.dumps(rows)}, {json.dumps(spots)}, {11.5 * H}, {2 * H})")
+        self.assertEqual(got["zone"], "B")  # 가장 최근에 반영된 제보의 동. 반영 전(pending) 제보는 넣지 않는다
+        self.assertAlmostEqual(got["lat"], 35.2); self.assertAlmostEqual(got["lon"], 128.6)
+
+    def test_mine_spot_is_none_when_nothing_is_reflected(self):
+        H = 3600e3
+        row = {"status": "applied", "zone": "A", "handledAt": 10 * H}
+        spots = {"A": [[35.0, 128.0]]}
+        call = lambda rows, sp, now: run_js(f"m.mineSpot({json.dumps(rows)}, {json.dumps(sp)}, {now}, {2 * H})")
+        self.assertIsNone(call([row], spots, 12 * H))        # 반영된 지 2시간이 지남
+        self.assertIsNone(call([row], {}, 10.5 * H))         # 서버가 그 동의 반영된 자리를 주지 않음
+        self.assertIsNone(call([row], {"B": [[1, 2]]}, 10.5 * H))
+        self.assertIsNone(call([], spots, 10.5 * H))         # 내 제보가 없음
+        self.assertIsNone(call(None, spots, 10.5 * H))       # 내 제보 목록을 아직 못 받음
+        self.assertIsNotNone(call([row], spots, 11.9 * H))
+
+    def test_reflected_mine_only_for_logged_in_account(self):
+        html = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+        i = html.index("async function sayMine()")
+        body = html[i:html.index("\nfunction ", i)]
+        self.assertIn("!EMBED && ACC.real && !mineShown", body)  # 끼워 넣은 지도와 로그인 전에는 나오지 않는다
+        self.assertIn("ACC.mine = null; clearTimeout(mineTimer);", html)  # 로그아웃하면 내 제보 목록을 지운다
+
+    def test_reflected_mine_follows_server_window(self):
+        # 캐릭터가 나오는 시간은 서버가 반영된 자리를 내려 주는 시간(AHEAD)과 같아야 한다
+        html = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+        back = (ROOT / "backend" / "odor_reports.py").read_text(encoding="utf-8")
+        hours = int(re.search(r"AHEAD, NEED = timedelta\(minutes=30\), timedelta\(hours=(\d+)\)", back).group(1))
+        self.assertIn(f"const MINE_MS = {hours} * 3600e3;", html)
 
     def test_zone_act_follows_level(self):
         self.assertEqual(run_js("[0, 1, 2, 3, 4, 5].map(m.zoneAct)"), ["thank", "thank", "wave", "wave", "blow", "blow"])

@@ -1964,6 +1964,7 @@ function zoneCells(z) {
   return zoneCellCache[z.id];
 }
 const SPOT_R = 100;  // m. 제보 자리도 약 100m 단위로 줄인 값이다
+var SPOT_LL = {};  // 동마다: 반영된 제보 자리(위경도, 약 100m 단위) 그대로. 반영된 내 제보 캐릭터를 세울 자리를 고를 때 쓴다(sayMine)
 var SPOTS = {};  // 동마다: 반영된 제보 자리에서 SPOT_R 안인 칸 번호 (loadAgent 가 채운다)
 function spotCells(z, pts) {
   const P = pts.map(([la, lo]) => toLocal(la, lo));
@@ -2713,8 +2714,9 @@ async function loadAgent() {
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
       raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
+    SPOT_LL = d.report_spots || {};
     SPOTS = Object.fromEntries(D.zones.filter(z => (d.report_spots || {})[z.id]).map(z => [z.id, spotCells(z, d.report_spots[z.id])]));
-    update();
+    update(); sayMine();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
 }
 // 생활 코치의 답이 없을 때(받는 중, 실패, 예보 지역 밖의 집) 예보로 만드는 시간표. 행동 기준은 backend/coach.py action_of 와 같다
@@ -2839,12 +2841,12 @@ async function loadAccount(keepZone) {
     if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
     else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
     await loadCoach();
-    if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
+    if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.mine = rows; sayMine(); ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
   if ((ACC.real || ACC.noConsent) && sb) await sb.auth.signOut().catch(() => {});
-  ACC.noConsent = null; ACC.session = false; SUMGIL_CONSENT.forget();
+  ACC.noConsent = null; ACC.session = false; ACC.mine = null; clearTimeout(mineTimer); SUMGIL_CONSENT.forget();  // 내 제보 목록도 지운다(반영된 내 제보 캐릭터가 로그아웃 뒤에 나오지 않게)
   setLogin(null); renderHome();
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
@@ -2980,6 +2982,23 @@ async function sayZone() {
   if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
   const z = D.zones.find(o => o.id === state.zone), [x, y] = z.labelAt || [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2];
   buddy.play(x, y, { act: m.zoneAct(zoneLv), text: zoneTalk, hold: 1.6, repeat: 3, wide: true });
+}
+// 반영된 내 제보: 내 제보가 예보에 반영돼 있는 동안(처리한 때부터 MINE_MS) 첫 화면 지도를 열면, 그 동에서 반영된 자리들의 가운데에
+// 캐릭터가 한 번 나타났다 사라진다. 서버는 내 제보의 자리를 따로 주지 않아(누구 자리인지 모르는 약 100m 단위 자리만 준다) 가운데에 세운다.
+// 그 자리가 화면 안에 들어오고 카메라가 멈춰 있을 때 나타나고, 지도를 한 번 열 때 한 번만 보여 준다. 예보와 지도 색은 건드리지 않는다.
+const MINE_MS = 2 * 3600e3;  // backend/odor_reports.py AHEAD 와 같다(반영된 자리를 지도에 내려 주는 시간, 팀 확정 전 가정)
+var mineShown = false, mineTimer = 0;
+async function sayMine() {
+  clearTimeout(mineTimer);
+  const m = !EMBED && ACC.real && !mineShown && await buddyMod, at = m && m.mineSpot(ACC.mine, SPOT_LL, Date.now(), MINE_MS);  // 자리 고르기는 mascot.js
+  const p = at && toLocal(at.lat, at.lon);
+  if (!p || !inDomain(p.x, p.y) || mineShown || !ACC.real) return;
+  const s = groundPx(p.x, p.y), seen = s.vis && s.x > 20 && s.x < stage.clientWidth - 20 && s.y > 40 && s.y < stage.clientHeight - 10;
+  // 기다린다: 첫 화면이 다 뜨고, 처음 날아 들어가기와 카메라 이동이 끝나고, 다른 설명이 끝나고, 그 자리가 화면에 들어올 때까지
+  if (!document.getElementById("boot").hidden || !introDone || camAnim || (buddy && buddy.active) || !seen) { mineTimer = setTimeout(sayMine, 1500); return; }
+  if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
+  mineShown = true;
+  buddy.play(p.x, p.y, { act: "pop", pose: "pop", text: m.TEXT.mine, hold: 2.6, repeat: 2, wide: true });  // wide: 동 설명처럼 찾기 칸에 가리지 않게 지도 안쪽에 세운다
 }
 function buddyBoxes() { return buddy ? buddy.boxes() : []; }
 function stopBuddy() { if (buddy) buddy.stop(); }
