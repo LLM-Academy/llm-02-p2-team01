@@ -1,6 +1,7 @@
 import os
 import sys
 import unittest
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -38,6 +39,7 @@ class ResidentsTest(unittest.TestCase):
     def test_set_home_saves_no_address(self):
         db = MagicMock()
         db.table.return_value.select.return_value.execute.return_value.data = ZONES
+        db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
         found = {"refined": {"text": "대구광역시 서구 국채보상로 257 (평리동)",
                              "structure": {"level2": "서구", "level3": "평리동", "level4L": "국채보상로", "level4LC": ""}},
                  "result": {"point": {"x": "128.5592788", "y": "35.8723400"}}}
@@ -95,10 +97,42 @@ class ResidentsTest(unittest.TestCase):
         self.assertEqual(r.status_code, 409)
         db.table.return_value.upsert.assert_not_called()
 
+    def test_home_changes_once_in_30_days(self):
+        new = {"home_zone_id": "27170103", "home_lat": 35.872, "home_lon": 128.559, "household_key": "new"}
+        ago = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
+
+        def put(old):
+            db = MagicMock()
+            db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = old
+            with patch.object(residents, "get_db", return_value=db), patch.object(residents, "current_user_id", return_value="u1"), \
+                    patch.object(residents, "all_zones", return_value=ZONES), patch.object(residents, "home_row", return_value=new):
+                r = TestClient(server.app).put("/api/me/home", json={"address": "대구 서구 국채보상로 257"})
+            return r, db.table.return_value.upsert
+
+        row = {"home_lat": 35.8, "household_key": "old", "home_changed_at": None}
+        for first in ([], [{**row, "home_lat": None, "household_key": None}], [{**row, "household_key": "new", "home_changed_at": ago(1)}]):
+            r, upsert = put(first)  # 처음 넣는 주소와 같은 집은 횟수에 세지 않는다
+            self.assertEqual(r.status_code, 200)
+            self.assertNotIn("home_changed_at", upsert.call_args.args[0])
+        for ok in (None, ago(31)):
+            r, upsert = put([{**row, "home_changed_at": ok}])
+            self.assertEqual(r.status_code, 200)
+            self.assertIn("home_changed_at", upsert.call_args.args[0])
+        r, upsert = put([{**row, "home_changed_at": ago(29)}])
+        self.assertEqual(r.status_code, 409)
+        self.assertIn("30일에 한 번", r.json()["detail"])
+        upsert.assert_not_called()
+
+    def test_home_locked_until(self):
+        now = datetime(2026, 12, 31, tzinfo=timezone.utc)
+        self.assertIsNone(residents.home_locked_until("2026-12-01T00:00:00+00:00", now))  # 딱 30일이면 바꿀 수 있다
+        self.assertEqual(residents.home_locked_until("2026-12-01T20:00:00+00:00", now).strftime("%m-%d %H:%M"), "01-01 05:00")  # 한국 시간
+
     @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
     def test_set_home_outside_service_area(self):
         db = MagicMock()
         db.table.return_value.select.return_value.execute.return_value.data = ZONES
+        db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
         found = {"refined": {"text": "서울특별시 중구 세종대로 110", "structure": {"level2": "중구", "level3": "태평로1가", "level4LC": ""}},
                  "result": {"point": {"x": "126.9779692", "y": "37.5662952"}}}
         with patch.object(residents, "get_db", return_value=db), patch.object(residents, "current_user_id", return_value="u1"),                 patch.object(residents, "geocode", return_value=found):

@@ -9,6 +9,92 @@ from fastapi.testclient import TestClient
 from backend import odor_reports as rep, server
 
 
+class FakeDb:
+    """조건(eq, in_, not_.in_ 등)을 실제로 거르는 작은 가짜 DB."""
+    def __init__(self, **tables): self.tables = tables
+    def table(self, name): return FakeQuery(self.tables[name])
+
+
+class FakeQuery:
+    OPS = {"eq": lambda a, b: a == b, "in_": lambda a, b: a in b, "gt": lambda a, b: a > b, "gte": lambda a, b: a >= b,
+           "lt": lambda a, b: a < b}
+
+    def __init__(self, rows): self.rows, self.patch, self.neg = rows, None, False
+
+    def __getattr__(self, name):
+        if name == "not_":
+            self.neg = True
+            return self
+        if name not in self.OPS:
+            return lambda *a, **k: self  # select, order, limit
+        neg, self.neg = self.neg, False
+
+        def where(col, val):
+            self.rows = [r for r in self.rows if self.OPS[name](r[col], val) != neg]
+            return self
+        return where
+
+    def update(self, patch):
+        self.patch = patch
+        return self
+
+    def execute(self):
+        for r in self.rows:
+            r.update(self.patch or {})
+        return type("Res", (), {"data": self.rows})
+
+
+class CancelTest(unittest.TestCase):
+    def setUp(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        now = datetime.now(rep.wind.KST)
+        base = {"zone_id": "27170102", "strength": 2, "smell": "burnt", "occurred_at": now.isoformat(), "created_at": now.isoformat()}
+        self.now, self.reports = now, [{**base, "id": i, "user_id": u, "status": s} for i, u, s in
+            [(1, "a", "pending"), (2, "b", "pending"), (3, "a", "applied"), (4, "a", "dismissed"), (5, "a", "held"), (6, "a", "filtered")]]
+        self.db = FakeDb(reports=self.reports, profiles=[{"id": "a", "household_key": "h1"}, {"id": "b", "household_key": "h2"}],
+                         latest_forecasts=[])
+        for k, v in {"get_db": self.db, "current_user_id": "a", "current_admin_id": "x"}.items():
+            p = patch.object(rep, k, return_value=v)
+            p.start()
+            self.addCleanup(p.stop)
+        self.client = TestClient(server.app)
+        self.cancel = lambda i: self.client.post(f"/api/me/reports/{i}/cancel")
+
+    def test_only_mine_and_before_reflection(self):
+        self.assertEqual(self.cancel(2).status_code, 404)   # 남의 제보
+        self.assertEqual(self.cancel(99).status_code, 404)
+        for i in (3, 4):  # 반영됨, 반영 안 함
+            self.assertEqual(self.cancel(i).status_code, 409)
+        self.assertEqual([r["status"] for r in self.reports[1:4]], ["pending", "applied", "dismissed"])
+        for i in (1, 5, 6):
+            r = self.cancel(i)
+            self.assertEqual((r.status_code, r.json()), (200, {"id": i, "status": "canceled"}))
+        self.assertEqual(self.cancel(1).status_code, 409)   # 두 번 취소
+        self.assertIn("handled_at", self.reports[0])
+        self.assertNotIn("handled_by", self.reports[0])
+
+    def test_canceled_is_not_counted(self):
+        self.reports[2]["status"] = "dismissed"  # a 의 제보는 1번만 센다
+        self.assertEqual(rep.recent(self.db, self.now)["27170102"]["people"], 2)
+        self.cancel(1)
+        self.assertEqual(rep.recent(self.db, self.now)["27170102"]["people"], 1)
+
+    def test_canceled_in_admin_all_but_not_open(self):
+        self.cancel(1)
+        ids = lambda s: [r["id"] for r in self.client.get(f"/api/admin/reports?status={s}").json()["reports"]]
+        self.assertNotIn(1, ids("open"))
+        self.assertIn(1, ids("all"))
+        self.assertEqual(self.client.post("/api/admin/reports/handle", json={"ids": [1], "action": "apply"}).status_code, 409)
+
+    def test_history_leaves_out_canceled(self):
+        from datetime import timedelta
+        for r in self.reports[:2]:
+            r["occurred_at"] = (self.now - timedelta(days=1)).isoformat()
+        self.cancel(1)
+        self.assertEqual(self.client.get("/api/history?zone=27170102&days=1").json()["days"][0]["total"], 1)
+
+
 class OdorReportsTest(unittest.TestCase):
     def test_same_household_is_one_person(self):
         reports = [{"user_id": "a", "zone_id": "z1", "strength": 1}, {"user_id": "b", "zone_id": "z1", "strength": 3},

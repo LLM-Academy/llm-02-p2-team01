@@ -176,6 +176,8 @@
   .pop .chip { border: 0; background: none; border-radius: 8px; text-align: left; padding: 9px 10px; font-size: 16px; font-weight: 600; }
   .pop .chip:hover { background: var(--paper); }
   .pop .chip[aria-pressed="true"] { background: var(--soft); color: var(--accent); font-weight: 800; }
+  .pop .addrlnk { display: block; text-align: right; margin: -6px 2px 10px; color: var(--accent); font-size: 14px; font-weight: 600; }
+  .pop .addrlnk[hidden] { display: none; }
   .pop .popnote { font-size: 13px; color: var(--sub); margin-top: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .top .sp { flex: 1; }
   /* 페이지 탭: 예보(이 화면) · 동네별 비교(screens/compare.html) · 동네 상세(screens/detail.html) */
@@ -217,6 +219,14 @@
   /* 시간별 예보: 단계만큼 높은 세로 막대가 남는 세로 공간을 채운다 */
   .tbtns { display: flex; gap: 6px; flex: none; }
   .tbtns .sub-btn { min-height: 36px; }
+  /* 일별·시간별 토글: 단추 하나라 어느 쪽을 눌러도 바뀐다 */
+  .tsw { display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 36px; padding: 3px; border: 0; border-radius: 999px; background: #e4eaec; font-size: 13px; font-weight: 700; }
+  .tsw span { padding: 0 11px; line-height: 30px; border-radius: 999px; color: var(--sub); white-space: nowrap; pointer-events: none; }
+  .tsw[aria-checked="true"] span:first-child, .tsw[aria-checked="false"] span:last-child { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(22,32,42,.2); }
+  .tsw:hover { background: #d9e1e4; }
+  .bar.days { gap: 8px; } .hours.days { gap: 8px; }
+  .bar.days button { font-size: 13px; font-weight: 800; }
+  .bar.days button.nodata { background: #e4eaec; color: var(--sub); font-weight: 600; font-size: 11px; white-space: nowrap; }
   .sub-btn { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 14px; font-size: 14px; font-weight: 600; min-height: 40px; white-space: nowrap; }
   .sub-btn:hover { border-color: var(--faint); }
   .sub-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
@@ -247,12 +257,26 @@
   .todo dt { color: var(--sub); font-size: 15px; }
   .todo dd { margin: 0; font-size: clamp(16px, 2vh, 19px); font-weight: 800; letter-spacing: -.01em; }
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
-  /* 생활 코치(우리 집 시간표): 지금 할 일 상자 + 시간대 카드 */
-  .cchip { float: right; margin-top: 2px; background: #eef1f3; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--sub); }
-  .cnow { display: block; background: #dceefb; border-radius: 12px; padding: clamp(6px, 1.1vh, 12px) 14px; margin-top: 4px; }
-  .cnow small { display: block; font-size: 13px; color: var(--sub); margin-bottom: 2px; }
-  .cnow b { font-size: 16px; font-weight: 700; line-height: 1.4; }
-  .ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: clamp(3px, .7vh, 10px) 10px; margin-top: clamp(4px, .7vh, 10px); background: #fff; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
+  /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
+  .guide { display: flex; align-items: flex-end; gap: 10px; margin: 2px 0 6px; }
+  .guide img { flex: none; width: 72px; height: auto; }
+  .guide p { position: relative; margin: 0 0 8px; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+  .guide p::before { content: ""; position: absolute; left: -7px; bottom: 14px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
+  .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+  .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
+  .guide img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-2.5deg); } }
+  .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
+  .tile { margin: 0; background: #f5f6f7; border-radius: 12px; padding: 10px 6px 11px; text-align: center; }
+  .tile small { display: block; font-size: 12px; color: var(--sub); margin-bottom: 3px; }
+  .tile b { display: block; font-size: 15px; font-weight: 800; line-height: 1.3; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .tile i { display: block; font-style: normal; font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .tile.w { background: #fbeeea; } .tile.w b { color: #b5483a; }
+  .tile.g { background: #e7f4ed; } .tile.g b { color: #2e8b62; }
+  .panel.booting .guide, .panel.booting .tiles { visibility: hidden; }
+  @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
+  /* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) + 시간대 카드. 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
+  .ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border-radius: 12px; padding: clamp(4px, .8vh, 10px) 12px; margin-top: clamp(4px, .7vh, 8px); background: #f5f6f7; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
   .ccard header { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
   .ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -264,7 +288,11 @@
   .ccard header b { white-space: nowrap; } .ccard .cbadge { display: none; }  /* 상태는 창문·마스크·외출 글로 충분하다(한 줄로 줄인다) */
   .ccard:nth-of-type(n+5) { display: none; }  /* 지금 할 일 + 앞으로 세 묶음 */
   @media (max-height: 860px) { .ccard:nth-of-type(n+4) { display: none; } }
-  .panel.booting .cnow b, .panel.booting .ccard { visibility: hidden; }
+  .ccard.w { background: #fbeeea; } .ccard.w header b { color: #b5483a; }
+  .ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
+  body.logged .guide { margin-bottom: 0; }
+  .panel.booting .ccard { visibility: hidden; }
+  @media (max-height: 860px) { .guide img { width: 56px; } .guide p { padding: 7px 12px; font-size: 15px; margin-bottom: 4px; } .tile { padding: 6px 6px 7px; } }
   /* 제보·알림 */
   .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .acts .cnt { font-size: 14px; color: var(--sub); white-space: nowrap; }
@@ -289,8 +317,8 @@
     .lvbig .n, body.logged .lvbig .n { font-size: 48px; }
     .status .act, body.logged .status .act { font-size: 17px; margin: 4px 0 2px; } .status .next { margin: 0; }
     .ph { font-size: 16px; } .todo { margin-top: 2px; } .todo div, body.logged .todo div { padding: 3px 0; } .todo dd { font-size: 15px; }
-    .band { margin-top: 2px; } .tbtns .sub-btn { min-height: 30px; }
-    .ccard li b, .cnow b, .ccard header b { font-size: 14px; }
+    .band { margin-top: 2px; } .tbtns .sub-btn, .tsw { min-height: 30px; } .tsw span { line-height: 24px; }
+    .ccard li b, .ccard header b { font-size: 14px; }
   }
   @media (max-height: 690px) { .ccard:nth-of-type(n+3) { display: none; } }
   @media (max-height: 820px) { .cta { min-height: 46px; } .cta { padding: 11px; } }
@@ -316,8 +344,8 @@
   .panel.booting .bar button { background: #dde3e8 !important; animation: wave 1.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.13s); }
   @keyframes wave { from { height: 15%; } to { height: 80%; } }
   .panel.reveal #sWhen, .panel.reveal #sAct, .panel.reveal #sNext, .panel.reveal #locMsg,
-  .panel.reveal .todo dd, .panel.reveal .hours span { animation: blurIn 1.8s ease-out both; }
-  .panel.reveal .todo dd, .panel.reveal .hours span { animation-delay: .5s; }
+  .panel.reveal .todo dd, .panel.reveal .guide p, .panel.reveal .tiles, .panel.reveal .hours span { animation: blurIn 1.8s ease-out both; }
+  .panel.reveal .todo dd, .panel.reveal .guide p, .panel.reveal .tiles, .panel.reveal .hours span { animation-delay: .5s; }
   /* 단계 숫자: 아래에서 올라오며 가려진 부분이 걷힌다(마스크 리빌) */
   .panel.reveal .lvbig .n { animation: maskUp 1.3s cubic-bezier(.2, .7, .2, 1) both; }
   .panel.reveal .lvbig .w, .panel.reveal .lvbig .of { animation: maskUp 1.3s cubic-bezier(.2, .7, .2, 1) .2s both; }
@@ -360,7 +388,7 @@
     body { height: auto; display: block; }
     /* 머리줄·아래 탭바·메뉴는 /mobile.css */
     /* 지도와 예보가 한 화면에 들어온다: 예보는 제 높이만큼, 지도는 남는 만큼(적어도 130px) */
-    body.logged .ccard:nth-of-type(n+3) { display: none; } body.logged .cnow { max-height: 3.2em; overflow: hidden; }
+    body.logged .ccard:nth-of-type(n+3) { display: none; } 
     body:not(.embed) .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 1fr) auto;
       height: calc(100vh - 120px); height: calc(100dvh - 120px - env(safe-area-inset-bottom)); min-height: 500px; }
     .stage { order: -1; }
@@ -371,11 +399,12 @@
     .status .when { font-size: 13px; }
     .lvbig { margin-top: 2px; flex-wrap: nowrap; white-space: nowrap; gap: 4px 8px; } .lvbig .n, body.logged .lvbig .n { font-size: 36px; } .lvbig .w, body.logged .lvbig .w { font-size: 20px; } .lvbig .of { font-size: 13px; }
     .status .act, body.logged .status .act { font-size: 15px; margin: 4px 0 0; } .status .next { font-size: 13px; margin: 0; }
-    .ph { font-size: 15px; } .tbtns .sub-btn { min-height: 32px; padding: 0 12px; }
+    .ph { font-size: 15px; } .tbtns .sub-btn { min-height: 32px; padding: 0 12px; } .tsw { min-height: 32px; } .tsw span { line-height: 26px; }
     .band { margin-top: 0; min-height: 0; flex: none; height: 88px; }
     .bar { min-height: 30px; } .bartip { height: 24px; } .hours { padding-top: 2px; font-size: 12px; }
-    #todoTitle:not(:has(*)) { display: none; } .todo { margin-top: 0; } .todo div, body.logged .todo div { padding: 2px 0; } .todo dt { font-size: 13px; } .todo dd { font-size: 14px; }
-    .cnow { padding: 5px 10px; margin-top: 2px; } .cnow small { display: none; } .cnow b { font-size: 14px; }
+    body:not(.logged) #todoTitle { display: none; } .todo { margin-top: 0; } .todo div, body.logged .todo div { padding: 2px 0; } .todo dt { font-size: 13px; } .todo dd { font-size: 14px; }
+    .guide { margin: 0 0 2px; gap: 8px; } .guide img { width: 40px; animation: none; } .guide p { padding: 5px 10px; font-size: 14px; margin-bottom: 2px; } .guide p small { display: none; }
+    .tiles { gap: 6px; margin-top: 2px; } .tile { padding: 4px 4px 5px; border-radius: 10px; } .tile b { font-size: 14px; } .tile small, .tile i { font-size: 11px; }
     .ccard { margin-top: 4px; padding: 3px 10px; } .ccard li b, .ccard header b { font-size: 13px; } .ccard li small { font-size: 11px; }
     .acts .cnt { font-size: 12px; margin: 0; } .plain { font-size: 12px; padding: 2px 0; }
     @media (max-height: 700px) { .band { height: 80px; } .psec, body.logged .psec { padding: 3px 0; } }
@@ -406,6 +435,7 @@
       <button id="pickBtn" aria-pressed="false">지도에서 위치 찍기</button>
       <button id="homeBtn" hidden>🏠 우리 집 보기</button>
     </div>
+    <a class="addrlnk" id="addrLink" href="/screens/account.html?edit" hidden>우리 집 주소 바꾸기</a>
     <div class="grid" id="zoneChips"></div>
     <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span></p>
   </div>
@@ -428,8 +458,8 @@
 
     <div class="psec grow" id="schedBox">
       <div class="rowb">
-        <p class="ph">시간별 예보</p>
-        <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="sub-btn" id="nowBtn">현재 시각</button></span>
+        <p class="ph" id="schedTitle">시간별 예보</p>
+        <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="tsw" id="daySw" role="switch" aria-checked="false" aria-label="일별 예보로 보기"><span>일별</span><span>시간별</span></button></span>
       </div>
       <div class="band"><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
       <span id="tlTitle" hidden>오늘 14시 ~ 내일 9시</span>
@@ -1793,9 +1823,9 @@ const LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 
 new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textContent === LOC_IDLE; }).observe(locMsg, { childList: true, characterData: true, subtree: true });
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
 // 우리 집은 로그인한 주민만: 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다. 로그인 전에는 기억하지 않는다.
-const ACC = { logged: false, real: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
+const ACC = { logged: false, real: false, session: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
 const readHome = () => ACC.logged ? ACC.home : null;
-function renderHome() { homeBtn.hidden = !readHome(); }
+function renderHome() { homeBtn.hidden = !readHome(); document.getElementById("addrLink").hidden = !ACC.session; }  // 주소 바꾸기는 로그인한 주민 누구나(집이 서비스 지역 밖이어도)
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;
@@ -1907,10 +1937,11 @@ function paintOdor(f, f2 = f, u = 0) {
   tex.needsUpdate = true;
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
-// 제보가 반영된 동: 서버 예보(/api/forecast)에서 지금 시각 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
-const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised)) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+// 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
+const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
 let holdZone = null;
+// 격자 칸에만 쓴다. 동 단계(aiLevel)는 서버가 제보까지 반영한 값이라 다시 올리지 않는다
 const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
 // 제보가 반영된 동 안의 칸을 한 단계 올린 그림을 만든다. 냄새 구름, 건물 색, 안개 입자가 모두 이 그림을 따른다.
 // 확산 계산을 다시 하는 것이 아니라 계산 결과에 동 단위 제보 반영(+1)을 얹는 것이다.
@@ -1952,10 +1983,10 @@ function update() {
   buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
 
   D.zones.forEach(z => {
-    const rf = RZ.has(z.id), l = bump(aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), rf), el = zoneLabel[z.id];
+    const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), el = zoneLabel[z.id];
     // 동이 21곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "") + (rf ? ` <em class="rf">제보 반영</em>` : "");
-    el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 한 단계 올렸어요" : "");
+    el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 올렸어요" : "");
     const lb = labels.find(q => q.zone === z.id); if (lb) lb.w = 0;  // 글자가 바뀌었으니 이름표 크기를 다시 잰다
     el.classList.toggle("sel", z.id === state.zone);
   });
@@ -1969,7 +2000,7 @@ function update() {
   const zrow = D.zones.find(z => z.id === state.zone);
   const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
   // 내 위치 칸(f)은 이미 제보 반영이 들어 있어 다시 올리지 않는다
-  const zl = zAi != null ? bump(zAi, RZ.has(state.zone)) : state.me ? f[cellOf(state.me.x, state.me.y)] : bump(zoneLevel(key, state.zone), RZ.has(state.zone));
+  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone));
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
@@ -2005,10 +2036,15 @@ function update() {
 }
 
 var zoneTalk = "";  // 고른 동의 설명(냄새가 오는 쪽·바람). 동을 고르면 마스코트가 말한다(sayZone)
-function ranges(idxs) {
+// 이어진 칸 번호를 [처음, 끝] 묶음으로
+function spans(idxs) {
   const out = []; let s = null, p = null;
   idxs.forEach(i => { if (s === null) { s = p = i; } else if (i === p + 1) p = i; else { out.push([s, p]); s = p = i; } });
   if (s !== null) out.push([s, p]);
+  return out;
+}
+function ranges(idxs) {
+  const out = spans(idxs);
   // 끝 시각이 시작보다 이르면 자정을 넘긴 것이라 '내일'을 붙인다
   return out.map(([a, b]) => { const e = (D.timeline[b].hour + 1) % 24; return `${hourLabel(a)}~${e <= D.timeline[a].hour && !/내일/.test(hourLabel(a)) ? (REPLAY ? "다음 날 " : "내일 ") : ""}${e}시`; });
 }
@@ -2024,9 +2060,52 @@ function barTip(i) {
   tip.style.left = `${left}px`;
   tip.style.setProperty("--ax", `${Math.min(Math.max(x - left, 8), w - 8)}px`);
 }
+// 일별 예보(서버 /api/forecast/daily): 지난 3일 · 오늘(가운데) · 앞으로 3일, 하루 중 가장 높은 예측 단계. 동 단위다
+var byDay = false, dayIdx = 3, DAYS = {};  // var: 초기화 중 update()가 먼저 불려도 읽히게
+function loadDays(zid) {
+  const c = DAYS[zid];
+  if (c && (c.loading || Date.now() - c.at < 600e3)) return;
+  DAYS[zid] = { ...c, loading: true };
+  fetch(`/api/forecast/daily?zone=${encodeURIComponent(zid)}`, { signal: AbortSignal.timeout(40000) }).then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { DAYS[zid] = { days: j.days, at: Date.now() }; })
+    .catch(() => { DAYS[zid] = { days: c && c.days, at: Date.now() - 540e3 }; })  // 못 받으면 1분 뒤에 다시 받는다
+    .finally(() => { if (byDay) update(); });
+}
+function drawDays(bar, hours, strip, stripIn) {
+  const off = state.me && !state.meZone;  // 동 밖에 찍은 위치는 일별 예보가 없다
+  if (!off) loadDays(state.zone);
+  const c = DAYS[state.zone], days = !off && c && c.days;
+  stripIn.style.width = ""; bar.innerHTML = "";
+  bar.classList.add("days"); hours.classList.add("days");
+  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = "repeat(7, 1fr)";
+  hours.innerHTML = "";
+  for (let i = 0; i < 7; i++) {
+    const k = new Date(Date.now() + 9 * 3600e3 + (i - 3) * 864e5), name = i === 3 ? "오늘" : `${k.getUTCDate()}(${"일월화수목금토"[k.getUTCDay()]})`;
+    const d = days && days.find(x => x.date === k.toISOString().slice(0, 10)), l = d && d.risk, b = document.createElement("button");
+    b.style.background = l ? lvColor(l) : ""; b.style.height = `${l ? l * 20 : 20}%`; b.style.color = l > 3 ? "#fff" : "#1f2328";
+    b.textContent = l || ""; b.dataset.tip = `${name} · ${l ? `최고 ${l}단계 ${LEVELS[l].w} (${d.hour}시쯤, 예측)` : c && c.loading && !days ? "불러오고 있어요" : "자료 없음"}`;
+    b.className = `${l ? "" : "nodata"}${i < 3 ? " old" : ""}${i === dayIdx ? " cur" : ""}`;
+    b.setAttribute("aria-label", b.dataset.tip);
+    b.onmouseenter = () => barTip(i);
+    b.onclick = () => { dayIdx = i; update(); };
+    bar.appendChild(b);
+    const h = document.createElement("span"); h.textContent = name; if (i === 3) h.className = "nowmark"; hours.appendChild(h);
+  }
+  strip.scrollLeft = 0;
+  bar.onmouseleave = strip.onscroll = () => barTip(dayIdx);
+  barTip(dayIdx);
+}
+document.getElementById("daySw").onclick = e => {
+  byDay = !byDay; stop(); dayIdx = 3; wantCenter = true;
+  e.currentTarget.setAttribute("aria-checked", byDay);
+  document.getElementById("schedTitle").textContent = byDay ? "일별 예보" : "시간별 예보";
+  document.getElementById("play").hidden = byDay;  // 재생은 시간별 지도에서만 한다
+  update();
+};
 function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
   bar.innerHTML = "";
+  bar.classList.remove("days"); hours.classList.remove("days");
   bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, 1fr)`;
   const strip = document.getElementById("strip"), stripIn = document.getElementById("stripIn");
   stripIn.style.width = D.timeline.length > VIS ? `${D.timeline.length / VIS * 100}%` : "";
@@ -2047,7 +2126,7 @@ function renderSchedule() {
     bar.appendChild(btn);
   });
   hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금 ${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
-  {  // 막대 줄 위치: 시간표가 바뀌거나 '현재 시각'을 누르면 지금을 가운데로, 칸을 옮기면 그 칸이 보이게만
+  {  // 막대 줄 위치: 시간표가 바뀌거나 시간별로 돌아오면 지금을 가운데로, 칸을 옮기면 그 칸이 보이게만
     const col = stripIn.scrollWidth / D.timeline.length, c = bar.children[state.idx];
     if (wantCenter && col) { strip.scrollLeft = Math.max(0, (NOW + .5) * col - strip.clientWidth / 2); wantCenter = false; }
     else if (c && shownIdx !== state.idx) {
@@ -2058,30 +2137,49 @@ function renderSchedule() {
   }
   bar.onmouseleave = strip.onscroll = () => barTip(state.idx);
   barTip(state.idx);
+  if (byDay) drawDays(bar, hours, strip, stripIn);
   // 할 일(창문·환기·가장 짙은 때)은 지금부터 앞으로만 본다. 지난 시간은 막대로만 보여 준다
   const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW ? i : -1).filter(i => i >= 0));
   const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
   const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW)), NOW);
-  const atHome = ACC.logged && state.meHow === "home";
-  const todoTitle = document.getElementById("todoTitle");
-  if (COACH && atHome && view !== "past") {  // 생활 코치 에이전트(로그인 + 우리 집): 우리 동 예보로 만든 시간표
+  const todoTitle = document.getElementById("todoTitle"); todoTitle.hidden = false;
+  if (ACC.logged) {  // 우리 집 시간표: 로그인하면 어느 동을 보고 있어도 늘 보여 준다. 생활 코치 에이전트의 답이 없으면 예보로 만든다(homePlan)
+    const plan = COACH || homePlan();
     // 지금 할 일 한 줄 + 할 일이 같은 시간끼리 묶은 카드(창문·마스크·외출). 행동은 서버가 단계로 정한 값 그대로다
-    const sc = COACH.schedule.slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
+    const sc = plan.schedule.filter(x => Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
     const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
     const WIN = { "창문 닫기": "닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "열기" };
-    const card = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음", best = COACH.best_vent && open && g.find(x => x.at === COACH.best_vent.at);
-      return `<section class="ccard"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
+    const card = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음", best = plan.best_vent && open && g.find(x => x.at === plan.best_vent.at);
+      return `<section class="ccard${shut ? " w" : open ? " g" : ""}"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
         + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
         + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
-    todoTitle.innerHTML = COACH_TITLE;
-    document.getElementById("todo").innerHTML = `<section class="cnow"><small>지금 할 일</small><b>${esc(COACH.message.now)}</b></section>` + groups.slice(0, 4).map(card).join("");
-    renderActs();
-  } else if (coachWait && atHome && view !== "past") {  // 코치 답을 기다리는 동안: '이렇게 하세요'가 떴다가 바뀌지 않게 자리만 잡아 둔다
-    todoTitle.innerHTML = COACH_TITLE;
-    document.getElementById("todo").innerHTML = `<section class="cnow"><small>지금 할 일</small><b>우리 집 시간표를 만들고 있어요…</b></section>`;
+    todoTitle.textContent = plan.title || "우리 집 생활 안내";
+    // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
+    const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기";
+    document.getElementById("todo").innerHTML = `<section class="guide${shut0 ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="72"><p>${esc(plan.message.now)}</p></section>`
+      + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
+  // 지금과 앞으로를 볼 때: 캐릭터가 결론 한마디를 말하고, 그 밑 작은 카드 세 칸(창문 닫기 · 환기 좋은 때 · 가장 짙은 때)으로 안내한다.
+  // 문장과 값은 예측 단계로 코드가 고른다. 지난 기록을 볼 때는 제목과 표로 보여 준다
+  if (view === "live" || view === "now") {
+    const at = i => i === NOW ? "지금" : `${/내일/.test(hourLabel(i)) ? "내일 " : ""}${D.timeline[i].hour}시`;
+    const span = ([a, b]) => { const e = (D.timeline[b].hour + 1) % 24, next = e <= D.timeline[a].hour && !/내일/.test(hourLabel(a));  // 자정을 넘기면 끝 시각을 아랫줄로
+      return next ? [`${at(a)}~`, `내일 ${e}시까지`] : [`${at(a)}~${e}시`, ""]; };
+    const idx = f => lvls.map((l, i) => f(l) && i >= NOW ? i : -1).filter(i => i >= 0), bs = spans(idx(l => l >= 4)), gs = spans(idx(l => l <= 1));
+    const n = lv1[NOW], from = r => r[0] === NOW ? "지금" : at(r[0]);
+    const [pose, say, more] = n >= 4 ? ["blow", "지금은 창문을 닫아 주세요", gs.length ? `${from(gs[0])}부터는 환기하기 좋아요` : "환기는 짧게만 해 주세요"]
+      : n === 3 ? ["idle", "지금은 환기를 짧게 해 주세요", gs.length ? `${from(gs[0])}부터는 환기하기 좋아요` : ""]
+      : ["wave", "지금은 창문 열어도 괜찮아요", bs.length ? `${from(bs[0])}부터는 창문을 닫아 주세요` : "앞으로도 짙은 때는 없을 것으로 예측돼요"];
+    const tile = (c, k, [v, sub]) => `<p class="tile ${c}"><small>${k}</small><b>${v}</b>${sub ? `<i>${sub}</i>` : ""}</p>`;
+    todoTitle.hidden = true;  // 캐릭터가 말하면 제목은 뺀다
+    document.getElementById("todo").innerHTML =
+      `<section class="guide${n >= 4 ? " bad" : ""}"><img src="/brand/mascot/${pose}.webp" alt="" width="72"><p>${say}${more ? `<small>${more}</small>` : ""}</p></section>`
+      + `<section class="tiles">${tile(bs.length ? "w" : "", "창문 닫기", bs.length ? span(bs[0]) : ["안 닫아도", "돼요"])}`
+      + tile(gs.length ? "g" : "", "환기 좋은 때", gs.length ? span(gs[0]) : ["짧게만", "환기해 주세요"])
+      + tile("", "가장 짙은 때", [at(worst), `${lv1[worst]}단계 ${lv1[worst] === 1 ? "거의 없음" : LEVELS[lv1[worst]].w}`]) + `</section>`;
+  } else
   document.getElementById("todo").innerHTML =
     `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : bad.join(", ")}</dd></div>`
     + `<div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).join(", ") : "짧게만 해 주세요"}</dd></div>`
@@ -2299,8 +2397,6 @@ function tweenTo(t) {
   const sp = a.speed + (b.speed - a.speed) * t, to = THREE.MathUtils.degToRad(a.dir + tw.d * t + 180);
   wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
 }
-// 현재 시각: 기상청 바람이면 지금 칸(막대 줄 가운데), 지난 기록이면 기준 칸(6)
-document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); flyHere(); };
 playBtn.onclick = () => {
   if (timer) return stop();
   playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", "멈춤");
@@ -2369,7 +2465,7 @@ function flyZone(id) {
   autoFit = false;
   flyTo({ ...camState(), r: ZONE_R, target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
 }
-// 시간 막대나 '현재 시각'을 눌렀을 때: 막대가 보여 주는 곳(내 위치를 잡았으면 그 자리, 아니면 고른 동)으로 간다
+// 시간 막대를 눌렀을 때: 막대가 보여 주는 곳(내 위치를 잡았으면 그 자리, 아니면 고른 동)으로 간다
 function flyHere() {
   if (!state.me) return flyZone(state.zone);
   const { x, y } = state.me, c = camState();
@@ -2407,7 +2503,7 @@ const ARW = '<svg class="ar" viewBox="0 0 54 54" aria-hidden="true"><path d="M27
 let wxHoursKey = "";
 function renderWx(cur, dir, sp, ws, pe, wx) {
   const night = pe === "night", kind = cur.kind === "fcst" ? "예보" : "실측", v = ws ?? sp;
-  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b><small>${night ? "밤 · 공기가 가라앉음" : "낮 · 공기가 잘 섞임"}</small>`;
+  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>`;
   document.getElementById("wxIco").innerHTML = document.getElementById("wxIcoBig").innerHTML = wxIcon(cur, night);
   document.getElementById("wxTitle").textContent = `서구 바람·날씨 · ${hourLabel(state.idx)}`;
   document.getElementById("wxNowText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>${SPEEDNAME[sp.toFixed(1)]}(${kind})${wx ? ` · ${wx}` : ""}<br>${night ? "밤이라 공기가 가라앉아요" : "낮이라 공기가 잘 섞여요"} · 냄새는 ${DIRNAME[(dir + 180) % 360]}쪽으로`;
@@ -2558,8 +2654,7 @@ function setView(v, idx) {
 // 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도의 격자 색은 확산 결과(공간 분포) 그대로다.
 const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-var AI = null, COACH = null, coachWait = false;
-var COACH_TITLE = `우리 집 시간표 <span class="cchip">AI 코치 · 예측</span>`;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+var AI = null, COACH = null, coachTimer = 0;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
 function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
@@ -2569,24 +2664,34 @@ async function loadAgent() {
     const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
     if (!r.ok) return;
     const d = await r.json();
-    AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { ex: z.explanation, agent: z.by_agent,
+    AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
-      raised: z.hours.some(h => h.adjusted_at && h.risk > h.base_risk && Math.abs(new Date(h.target_at) - Date.now()) < 3600e3) }]));
+      raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
     update();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+}
+// 생활 코치의 답이 없을 때(받는 중, 실패, 예보 지역 밖의 집) 예보로 만드는 시간표. 행동 기준은 backend/coach.py action_of 와 같다
+function homePlan() {
+  const hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y), id = hz ? hz.id : state.zone, hs = (AI && AI[id] && AI[id].hours) || [];
+  return { title: hz ? "" : `${D.zones.find(z => z.id === id).name} 생활 안내`,
+    schedule: hs.map(h => ({ at: h.target_at, window: h.risk >= 4 ? "창문 닫기" : h.risk === 3 ? "짧게 환기" : "환기하기 좋음",
+      outing: h.risk >= 4 ? "가능하면 더 낮은 시간에" : "평소대로", mask: h.risk >= 4 })),
+    message: { now: hs.length ? LEVELS[hs[0].risk].a : "예보를 불러오고 있어요." } };
 }
 // 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
 async function loadCoach() {
   if (!ACC.real || !sb) return;
-  if (!COACH) { coachWait = true; update(); }  // 처음 받을 때만 기다리는 표시(서버가 AI 문장을 쓰느라 몇 초 걸린다)
+  clearTimeout(coachTimer);
   try {
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
     const r = await fetch("/api/coach", { method: "POST", body: "{}", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${data.session.access_token}` } });
     if (r.ok) COACH = await r.json();
-  } catch { /* 코치 없이 예보 시간표 그대로 */ }
-  finally { coachWait = false; update(); }
+    else if (r.status === 400) return;  // 예보하는 동 밖의 집이라 다시 물어도 같다
+  } catch { /* 아래에서 다시 받는다 */ }
+  finally { update(); }
+  if (!COACH) coachTimer = setTimeout(loadCoach, 60e3);
 }
 async function loadLive() {
   try {
@@ -2680,17 +2785,20 @@ async function loadAccount(keepZone) {
     const me = await r.json(), { home } = me;
     if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
+    ACC.session = true; renderHome();
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
     const h = toLocal(home.lat, home.lon);
-    if (inDomain(h.x, h.y)) { setLogin(h, true, keepZone); await loadCoach(); }
+    if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
+    else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
+    await loadCoach();
     if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
   if ((ACC.real || ACC.noConsent) && sb) await sb.auth.signOut().catch(() => {});
-  ACC.noConsent = null; SUMGIL_CONSENT.forget();
-  setLogin(null);
+  ACC.noConsent = null; ACC.session = false; SUMGIL_CONSENT.forget();
+  setLogin(null); renderHome();
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
 // 두 화면이 같은 계산값을 보게 하려는 것이라 이 지도는 값을 새로 만들지 않는다.

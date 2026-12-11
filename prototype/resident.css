@@ -33,7 +33,9 @@ button { cursor: pointer; }
 .pop .grid button, .pop .homego { border: 0; background: none; border-radius: 8px; text-align: left; padding: 9px 10px; font-size: 16px; font-weight: 600; display: flex; justify-content: space-between; align-items: baseline; gap: 6px; }
 .pop .grid button:hover, .pop .homego:hover { background: var(--paper); }
 .pop .grid button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 800; }
-.pop .homego { width: 100%; margin-bottom: 10px; border: 1px solid var(--rule); justify-content: flex-start; }
+.pop .homerow { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
+.pop .homerow a { color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
+.pop .homego { flex: 1; margin-bottom: 0; border: 1px solid var(--rule); justify-content: flex-start; }
 .sp { flex: 1; }
 .nav { border: 0; background: none; font-size: 16px; color: var(--sub); padding: 8px 4px; }
 .nav:hover { color: var(--ink); }
@@ -596,6 +598,13 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myreflect span { color: var(--sub); }
 .myreflect.met { background: var(--accent-soft); border-color: #c9dbe3; }
 .myreflect.met b { color: var(--accent); }
+.mycancel { margin-right: auto; color: #b3261e; }
+.myrow.canceled .mymain { opacity: .55; }
+.myask { width: 360px; max-width: calc(100vw - 32px); padding: 24px; border: 0; border-radius: 8px; color: inherit; }
+.myask::backdrop { background: rgba(22,32,42,.4); }
+.myask h3 { margin: 0 0 6px; font-size: 19px; }
+.myask .btnrow { display: flex; justify-content: flex-end; gap: 10px; margin-top: 20px; }
+.myask .btnrow button { width: auto; }
 .mymemo { margin-top: 10px; border: 1px dashed var(--rule); border-radius: 8px; padding: 10px 14px; }
 .mymemo small { font-size: 12px; font-weight: 700; color: var(--sub); }
 .mymemo p { margin: 2px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; }
