@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="숨길">
 <title>숨길 · 로그인</title>
 <link rel="icon" href="/brand/character.png">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
@@ -494,5 +499,6 @@ if (S.mode !== "reset") {
   else { setMode("login"); if (STAFF[q.get("staff")]) say(STAFF[q.get("staff")]); }  // 주민 화면에서 관리자·구청 계정이 로그아웃돼 온 경우
 }
 </script>
+<script src="/mobile.js"></script>
 </body>
 </html>

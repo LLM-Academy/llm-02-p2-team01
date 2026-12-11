@@ -11,3 +11,7 @@
   document.addEventListener("click", e => { if (!menu.contains(e.target) || e.target.closest("button, a")) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape") set(false); });
 })();
+
+// 휴대폰 홈 화면에 앱으로 설치(PWA)할 수 있게 서비스 워커(/sw.js)를 등록한다.
+// sw.js 는 화면 파일을 저장해 두지 않으므로, 웹을 고쳐 배포하면 설치한 앱에도 바로 반영된다
+if ("serviceWorker" in navigator) navigator.serviceWorker.register("/sw.js").catch(() => {});
