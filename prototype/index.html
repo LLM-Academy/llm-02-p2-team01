@@ -47,6 +47,7 @@
   /* 단계 안내: 지도 왼쪽 위 작은 단추(색 띠). 누르면 단계별 뜻과 할 일, 예보를 만드는 방법이 펼쳐진다. 구청·주민 첫 화면 안의 지도에도 똑같이 보인다 */
   .lgWrap { position: relative; z-index: 2; order: 1; flex-basis: 100%; display: flex; }  /* 안내 줄 아래 한 줄을 따로 쓴다(찾기 칸 자리는 그대로). 펼친 카드는 찾기 칸 위로 */
   .lgWrap > * { pointer-events: auto; }
+  .find:has(ul:not([hidden])) { z-index: 3; }  /* 찾기 목록이 열려 있는 동안은 목록이 색 단계 줄 위로 온다(좁은 화면에서 겹치지 않게) */
   .banner:has(.lgCard:not([hidden])) { z-index: 8; }  /* 펼쳤을 때는 왼쪽 아래 바람 카드보다 위에 */
   .lgBtn { display: flex; align-items: center; gap: 8px; font: inherit; font-size: 13px; color: var(--ink); cursor: pointer;
     background: rgba(255,255,255,.94); border: 1px solid var(--line); border-radius: 999px; padding: 5px 12px 5px 8px; }
@@ -467,7 +468,7 @@
         <p class="ph" id="schedTitle">시간별 예보</p>
         <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="tsw" id="daySw" role="switch" aria-checked="false" aria-label="일별 예보로 보기"><span>일별</span><span>시간별</span></button></span>
       </div>
-      <div class="band"><button class="stepBtn" id="stepPrev" aria-label="이전 시간">‹</button><button class="stepBtn" id="stepNext" aria-label="이후 시간">›</button><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
+      <div class="band"><button class="stepBtn" id="stepPrev" aria-label="이전 시간으로">‹</button><button class="stepBtn" id="stepNext" aria-label="이후 시간으로">›</button><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
       <span id="tlTitle" hidden>오늘 14시 ~ 내일 9시</span>
     </div>
 
@@ -2109,12 +2110,15 @@ function drawDays(bar, hours, strip, stripIn) {
   bar.onmouseleave = strip.onscroll = () => barTip(dayIdx);
   barTip(dayIdx);
 }
-// 시간 막대 양옆 ‹ › : 한 칸 앞뒤 시간(일별이면 앞뒤 날)으로 옮긴다
+// 시간 막대 양옆 ‹ › : 6시간씩(일별이면 하루씩) 옮기고, 고른 막대가 가운데로 오게 막대 줄을 민다
+const STEP = 6;
 [["stepPrev", -1], ["stepNext", 1]].forEach(([id, d]) => {
   document.getElementById(id).onclick = () => {
     stop();
     if (byDay) { dayIdx = Math.min(6, Math.max(0, dayIdx + d)); return update(); }
-    state.idx = Math.min(D.timeline.length - 1, Math.max(0, state.idx + d)); update(); flyHere();
+    state.idx = Math.min(D.timeline.length - 1, Math.max(0, state.idx + d * STEP)); shownIdx = state.idx; update(); flyHere();
+    const strip = document.getElementById("strip"), c = document.getElementById("bar").children[state.idx];
+    strip.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - strip.clientWidth / 2, behavior: "smooth" });
   };
 });
 // 창 크기가 바뀌어도 지금을 보고 있으면 지금이 가운데에 남는다
@@ -2389,16 +2393,18 @@ function paintFind(q, waiting) {
   });
   findList.hidden = false; findIn.setAttribute("aria-expanded", true);
 }
+// 찾기 목록을 닫는다. 아직 오지 않은 주소 찾기 결과가 뒤늦게 와서 목록을 다시 열지 않게 그 요청도 버린다.
+function closeFind() { clearTimeout(findTimer); findSeq++; findList.hidden = true; findIn.setAttribute("aria-expanded", false); }
 function goFind(o) {
   if (o.out) return;  // 지도 밖(서구·북구 하단 밖)은 보여 주기만 한다
-  findIn.value = o.n; findList.hidden = true; findIn.setAttribute("aria-expanded", false); findIn.blur();
+  findIn.value = o.n; closeFind(); findIn.blur();
   if (o.k === "zone" && !PICK) {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다(제보 화면에서는 동 가운데에 핀을 꽂는다)
     state.focus = false; selectZone(o.id);
   } else { setMe(o.x, o.y, "find"); if (PICK) reportPicked(o.x, o.y); }
 }
 findIn.addEventListener("input", renderFind);
 findIn.addEventListener("focus", () => { loadAddr(); if (findIn.value.trim()) renderFind(); });
-findIn.addEventListener("blur", () => { findList.hidden = true; findIn.setAttribute("aria-expanded", false); });
+findIn.addEventListener("blur", closeFind);
 findIn.addEventListener("keydown", e => {
   if (e.key === "Enter" && findHits[findSel]) { e.preventDefault(); goFind(findHits[findSel]); }
   else if ((e.key === "ArrowDown" || e.key === "ArrowUp") && findHits.length) {
