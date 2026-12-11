@@ -1,0 +1,15 @@
+{
+  "name": "숨길 · 대구 서구 악취 예보",
+  "short_name": "숨길",
+  "description": "우리 동네 악취를 미리 알려 주는 예보",
+  "lang": "ko",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#ffffff",
+  "theme_color": "#ffffff",
+  "icons": [
+    { "src": "/brand/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any maskable" },
+    { "src": "/brand/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any maskable" }
+  ]
+}

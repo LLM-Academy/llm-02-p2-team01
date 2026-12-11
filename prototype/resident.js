@@ -71,7 +71,7 @@ function syncMap(focus = false) {
   if (!map) return;
   const t = S.timeline[S.idx]; let view = "past", idx = S.idx;
   if (S.live) { const hasNow = S.timeline[0].kind === "obs"; view = t.kind === "obs" ? "now" : "next"; idx = t.kind === "obs" ? 0 : S.idx - (hasNow ? 1 : 0); }
-  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, focus }, location.origin);
+  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, focus, compact: S.view === "detail" }, location.origin);
 }
 // 동을 고르면 왼쪽 예보를 그 동으로 바꾸고 지도 카메라도 그 동으로 옮긴다
 // 3D 지도를 동네 상세의 오른쪽 칸 위에 겹친다. 다른 페이지에서는 원래 자리로
@@ -642,6 +642,8 @@ async function submitReport() {
   R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
     now: !!j.reflected && !held, held, addr, sent: clock(0), rec };
   S.mode = "done"; render();
+  // 왼쪽 3D 지도의 제보 자리에 숨길 캐릭터가 나타난다(상황은 위에서 센 값 그대로). 좌표는 이 화면과 지도 사이에서만 오간다
+  if (map) map.contentWindow.postMessage({ type: "sumgil-reported", x: R.x, y: R.y, zone: R.zone, count: R.result.count, reflected: R.result.now, held, old: R.result.old }, location.origin);
 }
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;

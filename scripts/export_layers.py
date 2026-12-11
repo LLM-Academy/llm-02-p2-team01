@@ -6,16 +6,21 @@
 확산 계산(odor_model_v1.py, 약 2분)과 따로 둔 까닭: 바닥 그림만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
 좌표는 모델과 같은 지도 좌표(geo_local.py, m, x = 동, y = 북)이고 1m 로 반올림한다.
 
-roads  [[등급, x0, y0, x1, y1, ...], ...]   등급은 ROAD_CLASS 의 번호. 어느 등급까지 그릴지는 화면(index.html)이 정한다.
+roads  [[폭, 차로, x0, y0, x1, y1, ...], ...]   폭(m)과 차로 수는 도로중심선 자료에 적힌 값이다(road_shape). 일방통행이면 차로 수가 음수다.
+                                             골목길까지 다 들어 있다. 멀리서 어느 폭까지 그릴지는 화면(index.html)이 정한다.
                                              아래 bridges 에 든 구간은 여기서 뺀다(같은 길을 바닥과 다리에 두 번 그리지 않게).
-bridges  [[등급, 덧너비, x0, y0, ...], ...]  강·하천을 건너는 다리. 화면이 바닥에서 띄워 3D로 세운다. 고르는 기준은 split_bridges 참고.
-                                             덧너비(m)는 상행·하행 두 선을 한 다리로 합쳤을 때 두 선 사이 거리다(한 선이면 0). 화면은 등급 너비에 이것을 더한다.
-roadNames  [[이름, 등급, x0, y0, x1, y1, ...], ...]   가까이 볼 때 길 위에 쓸 도로 이름. 이름 없는 길과 NAME_MIN_M 보다 짧은 토막은 뺀다.
+bridges  [[폭, 덧너비, x0, y0, ...], ...]    강·하천을 건너는 다리. 화면이 바닥에서 띄워 3D로 세운다. 고르는 기준은 split_bridges 참고.
+                                             폭(m)은 자료의 도로 폭, 덧너비(m)는 상행·하행 두 선을 한 다리로 합쳤을 때 두 선 사이 거리다(한 선이면 0). 화면은 둘을 더한다.
+roadNames  [[이름, 등급, x0, y0, x1, y1, ...], ...]   가까이 볼 때 길 위에 쓸 도로 이름(표준노드링크). 등급은 ROAD_CLASS 의 번호이고 이름표 크기를 고를 때만 쓴다.
+                                             이름 없는 길과 NAME_MIN_M 보다 짧은 토막은 뺀다.
 parks  [[[x0, y0, ...], [구멍...]], ...]     도시계획 공원·녹지 가운데 다 만들었거나 일부 만든 곳(exc_nam 이 PARK_DONE 에 든 것).
                                              계획만 있는 곳('미집행')은 뺀다. 일부 만든 곳은 계획 구역 전체가 칠해진다.
 green  [[[x0, y0, ...], [구멍...]], ...]     녹지지역(용도지역). 산·강변을 넓게 덮는 '구역'이라 실제 숲·풀밭과는 다를 수 있다.
 
-데이터 라벨: 공개 데이터(브이월드). 다리는 도로의 '교량' 표시와 하천 면을 겹쳐 고른 것(계산)이고 다리 이름·높이·폭 자료는 없다.
+데이터 라벨: 공개 데이터(브이월드). 도로 선·폭·차로 수는 국토지리정보원 연속수치지형도 도로중심선(1:5,000)이다.
+그 자료 설명서(전국 연속수치지형도 데이터베이스설계서 5.1.1, 수치지형도 지형·지물 속성목록)에 따르면 도로 폭은 '도로경계석의 외측 끝,
+경계석이 없을 경우는 노견의 끝'까지이고 차로 수는 '양방향 차선수의 합'이다. 소로(오솔길)는 폭을 재지 않고 1.5m 로 통일해 적은 값이다.
+다리는 표준노드링크의 '교량' 표시와 하천 면을 겹쳐 고른 것(계산)이고 폭은 도로중심선 값이다. 다리 이름·높이 자료는 없다.
 화면에 세우는 다리 높이와 모양은 index.html 이 정한 가정값이다.
 """
 import json
@@ -38,12 +43,15 @@ import geo_local as G  # noqa: E402
 
 DOMAIN = box(-G.L / 2, -G.L / 2, G.L / 2, G.L / 2)
 
-# 도로 등급(화면에서 굵기·색을 나누는 기준). 표준노드링크에는 도로 너비가 없어 도로 종류와 제한속도로 나눈다.
+# 도로 이름표의 등급(이름표 크기를 고르는 기준). 표준노드링크의 도로 종류와 제한속도로 나눈다. 도로 굵기에는 쓰지 않는다(굵기는 road_shape 의 폭).
 ROAD_CLASS = ["고속도로·도시고속도로", "국도·큰길(제한속도 시속 60km 이상)", "시내 길(시속 50km)", "동네 길(시속 40km 이하)"]
 PARK_DONE = ("집행완료", "부분집행")
 GREEN_KINDS = ("공원", "녹지")  # green_facility 의 lcl_nam. 광장·공공공지는 풀밭이 아니라서 뺀다.
 
-# 다리 고르기. 표준노드링크에는 다리 이름·높이·폭이 없어 '교량' 표시(rd_type_h)와 하천 면만으로 고른다.
+ONE_WAY = "ITH001"  # 도로중심선의 일방통행 코드(onsd). ITH002 는 양방통행
+
+# 다리 고르기. 다리 표시('교량', rd_type_h)는 표준노드링크에만 있어 다리는 그 자료와 하천 면으로 고르고(split_bridges),
+# 폭은 그 다리를 따라가는 도로중심선의 값으로 바꾼다(fit_bridges). 다리 이름·높이 자료는 없다.
 BRIDGE_TYPE = "교량"
 BRIDGE_WET_MIN_M = 1.0   # '교량' 표시가 있는 링크라도 물에 이만큼은 닿아야 강 다리로 본다(땅 위 고가는 바닥 도로로 둔다)
 CROSS_MIN_M = 15.0       # 표시가 없는 길은 물 위를 이만큼 넘게 지나고,
@@ -53,6 +61,10 @@ BRIDGE_PAD_M = 15.0      # 건너는 토막은 물가 밖으로 이만큼 더 �
 BRIDGE_MIN_M = 30.0      # 이보다 짧은 선은 다리로 세우지 않고 바닥 도로로 둔다
 BRIDGE_PAIR_M = 25.0     # 상행·하행처럼 이 거리 안에서 나란히 가는 두 선은 가운데 선 하나로 합친다(한 다리를 두 번 세우지 않게)
 BRIDGE_PAIR_SHARE = 0.85  # 두 선이 서로 이 비율 이상 겹쳐 갈 때만 나란한 선으로 본다
+BRIDGE_MATCH_M = 6.0     # 다리 선에서 (덧너비 절반 + 이 거리) 안을 같이 가는 도로중심선을 그 다리의 찻길로 본다(두 자료의 선이 몇 m 어긋나 있다).
+                         # 더 넓히면 다리 옆 둔치 길까지 섞여 폭이 작아진다
+BRIDGE_ALONG = 0.7       # 도로중심선 토막의 양 끝이 다리 선을 따라 토막 길이의 이 비율 이상 나아가면 '같이 가는' 토막이다(가로지르는 길은 아니다)
+BRIDGE_TWO_M = 6.0       # 같이 가는 도로중심선들이 다리 선 좌우로 이만큼 넘게 벌어져 있으면 상행·하행 두 선으로 보고 그 벌어진 거리를 덧너비로 쓴다
 BRIDGE_FOLD_DEG = 60.0   # 이어 붙인 선이 한 점에서 이보다 크게 꺾이면 거기서 끊는다(갈라지는 램프가 본선과 한 선으로 접혀 붙는 것을 막는다)
 
 
@@ -64,6 +76,20 @@ def road_class(p: dict) -> int:
     if rank == "일반국도" or spd >= 60:
         return 1
     return 2 if spd >= 50 else 3
+
+
+def road_shape(p: dict) -> tuple[int, int] | None:
+    """도로중심선 속성 → (도로 폭 m, 차로 수). 자료에 적힌 값을 1m 로 반올림만 한다. 일방통행이면 차로 수를 음수로 돌려준다.
+
+    폭이 적혀 있지 않은 구간은 None 이다(지어내지 않고 뺀다).
+    """
+    try:
+        w, n = float(p.get("rvwd") or 0), int(float(p.get("rdln") or 0))
+    except ValueError:
+        return None
+    if w <= 0:
+        return None
+    return max(1, int(w + 0.5)), -n if p.get("onsd") == ONE_WAY else n
 
 
 def flat(coords) -> list[int]:
@@ -221,8 +247,50 @@ def split_bridges(items: list[tuple[dict, object]], water) -> tuple[list[tuple[i
     return sorted(bridges, key=lambda t: (t[0], t[1].coords[0])), flat_roads
 
 
+def fit_bridges(bridges: list[tuple[int, object, float]], center: list[tuple[tuple[int, int], object]]):
+    """표준노드링크로 고른 다리에 도로중심선의 폭을 입히고, 도로중심선에서 다리 구간을 뺀다.
+
+    bridges [(등급, 선, 덧너비)], center [((폭, 차로 수), 지도 좌표 도형)]
+    → ([((폭, 차로 수), 선, 덧너비)], 바닥 도로 [((폭, 차로 수), 도형)], 폭을 찾지 못해 뺀 다리 수)
+    폭은 그 다리를 따라가는 도로중심선 토막들의 폭을 길이로 가중 평균한 값이다. 덧너비는 그 토막들이 좌우로 벌어진 거리(한 선이면 0)다.
+    따라가는 도로중심선이 없는 다리는 폭을 알 수 없어 뺀다(지어내지 않는다).
+    """
+    geoms = [g for _, g in center]
+    tree = shapely.STRtree(geoms)
+    cuts, out, lost = defaultdict(list), [], 0
+    for _, line, extra in bridges:
+        zone = line.buffer(extra / 2 + BRIDGE_MATCH_M, cap_style="flat")  # 다리 양 끝 밖으로는 넓히지 않는다(이어지는 길까지 재지 않게)
+        found = []  # (폭, 차로 수, 길이, 다리 선 왼쪽 +, 오른쪽 - 거리)
+        for i in tree.query(zone):
+            for piece in lines_of(geoms[i].intersection(zone)):
+                a, b = line.project(shapely.Point(piece.coords[0])), line.project(shapely.Point(piece.coords[-1]))
+                if piece.length < 1.0 or abs(b - a) < BRIDGE_ALONG * piece.length:
+                    continue
+                mid = piece.interpolate(0.5, normalized=True)
+                at = line.project(mid)
+                p0, p1 = line.interpolate(max(0.0, at - 1)), line.interpolate(min(line.length, at + 1))
+                side = (p1.x - p0.x) * (mid.y - p0.y) - (p1.y - p0.y) * (mid.x - p0.x)
+                found.append((*center[i][0], piece.length, math.copysign(mid.distance(line), side)))
+                cuts[i].append(piece)
+        total = sum(f[2] for f in found)
+        if not total:
+            lost += 1
+            continue
+        width = int(sum(f[0] * f[2] for f in found) / total + 0.5)
+        long_ones = [f for f in found if f[2] >= BRIDGE_MIN_M] or found
+        spread = max(f[3] for f in long_ones) - min(f[3] for f in long_ones)
+        lanes = max(abs(f[1]) for f in found) if spread < BRIDGE_TWO_M else max((abs(f[1]) for f in found if f[3] >= 0), default=0) + max((abs(f[1]) for f in found if f[3] < 0), default=0)
+        out.append(((width, lanes), line, spread if spread >= BRIDGE_TWO_M else 0.0))
+    flat_roads = []
+    for i, (k, g) in enumerate(center):
+        rest = g.difference(unary_union(cuts[i]).buffer(0.5)) if i in cuts else g
+        if not rest.is_empty:
+            flat_roads.append((k, rest))
+    return sorted(out, key=lambda t: (t[0], t[1].coords[0])), flat_roads, lost
+
+
 def roads_out(items: list[tuple[int, object]]) -> list[list[int]]:
-    """[(등급, 지도 좌표 도형), ...] → [[등급, x0, y0, ...], ...]."""
+    """[(등급, 지도 좌표 도형), ...] → [[등급, x0, y0, ...], ...]. 등급이 (폭, 차로 수)면 [[폭, 차로, x0, y0, ...], ...]."""
     by_class = defaultdict(list)
     for k, g in items:
         if not g.is_empty:
@@ -233,13 +301,13 @@ def roads_out(items: list[tuple[int, object]]) -> list[list[int]]:
         for line in merge_lines(by_class[k], 2.0):
             pts = flat(line.coords)
             if len(pts) >= 4:
-                out.append([k, *pts])
+                out.append([*k, *pts] if isinstance(k, tuple) else [k, *pts])
     return out
 
 
 def bridges_out(bridges: list[tuple[int, object, float]]) -> list[list[int]]:
-    """[(등급, 선, 덧너비), ...] → [[등급, 덧너비, x0, y0, ...], ...]."""
-    return [[k, round(extra), *pts] for k, ln, extra in bridges if len(pts := flat(ln.coords)) >= 4]
+    """[(등급, 선, 덧너비), ...] → [[등급, 덧너비, x0, y0, ...], ...]. 등급이 (폭, 차로 수)면 폭을 쓴다."""
+    return [[k[0] if isinstance(k, tuple) else k, round(extra), *pts] for k, ln, extra in bridges if len(pts := flat(ln.coords)) >= 4]
 
 
 NAME_MIN_M = 60.0  # 이보다 짧은 토막에는 이름을 쓸 자리가 없다
@@ -281,18 +349,23 @@ def polys_out(geoms: list, tol: float, min_area: float) -> list[list[list[int]]]
 
 def build() -> dict:
     road_feats, fac, zone = load("roads_moctlink.json"), load("green_facility.json"), load("green_zone.json")
-    bridges, flat_roads = split_bridges([(f["properties"], local(f)) for f in road_feats], load_water())
+    center = load("roads_centerline.json")
+    shaped = [(k, g) for k, g in ((road_shape(f["properties"]), local(f)) for f in center) if k is not None and not g.is_empty]
+    no_width = sum(1 for f in center if road_shape(f["properties"]) is None)
+    picked, _ = split_bridges([(f["properties"], local(f)) for f in road_feats], load_water())
+    bridges, flat_roads, lost = fit_bridges(picked, shaped)
     roads = roads_out(flat_roads)
     done = [f for f in fac if f["properties"].get("exc_nam") in PARK_DONE and f["properties"].get("lcl_nam") in GREEN_KINDS]
     parks = polys_out([local(f) for f in done], tol=1.5, min_area=100.0)
     green = polys_out([local(f) for f in zone], tol=4.0, min_area=400.0)
     return {
         "meta": {
-            "label": "도로: 공개 데이터(브이월드 국가교통정보 표준노드링크) · "
-                     "다리: 도로의 교량 표시와 하천 면(브이월드)을 겹쳐 고름, 높이·모양은 가정 · "
+            "label": "도로 선·폭·차로 수: 공개 데이터(브이월드, 국토지리정보원 연속수치지형도 도로중심선 1:5,000) · "
+                     "도로 이름: 공개 데이터(브이월드 국가교통정보 표준노드링크) · "
+                     "다리: 표준노드링크의 교량 표시와 하천 면(브이월드)을 겹쳐 고름, 폭은 도로중심선 값, 높이·모양은 가정 · "
                      "공원·녹지: 공개 데이터(브이월드 도시계획 공간시설, 다 만들었거나 일부 만든 곳) · "
                      "녹지지역: 공개 데이터(브이월드 용도지역)",
-            "roadClass": ROAD_CLASS,
+            "roadClass": ROAD_CLASS, "roadCols": ["폭(m)", "차로 수(일방통행이면 음수)"], "roadsNoWidth": no_width, "bridgesNoWidth": lost,
             "parksUsed": len(done), "parksRaw": len(fac), "bridges": len(bridges),
             "generated": time.strftime("%Y-%m-%d %H:%M"),
         },
@@ -304,12 +377,13 @@ def main() -> None:
     data = build()
     OUT.write_text("window.SUMGIL_LAYERS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
     km = defaultdict(float)
-    for k, *pts in data["roads"]:
-        km[k] += sum(((pts[i] - pts[i - 2]) ** 2 + (pts[i + 1] - pts[i - 1]) ** 2) ** 0.5 for i in range(2, len(pts), 2)) / 1000
-    for k, name in enumerate(ROAD_CLASS):
-        print(f"  도로 {k} {name}: {km[k]:.0f}km")
+    for w, _, *pts in data["roads"]:
+        km[min(w // 10, 4)] += sum(((pts[i] - pts[i - 2]) ** 2 + (pts[i + 1] - pts[i - 1]) ** 2) ** 0.5 for i in range(2, len(pts), 2)) / 1000
+    for b, name in enumerate(["폭 10m 미만", "10m대", "20m대", "30m대", "40m 이상"]):
+        print(f"  도로 {name}: {km[b]:.0f}km")
+    print(f"  도로 선 {len(data['roads']):,}개 · 폭이 적혀 있지 않아 뺀 구간 {data['meta']['roadsNoWidth']}개")
     br_km = sum(((b[i] - b[i - 2]) ** 2 + (b[i + 1] - b[i - 1]) ** 2) ** 0.5 for b in data["bridges"] for i in range(4, len(b), 2)) / 1000
-    print(f"  다리(강·하천을 건너는 길): {len(data['bridges'])}개 · {br_km:.1f}km")
+    print(f"  다리(강·하천을 건너는 길): {len(data['bridges'])}개 · {br_km:.1f}km · 폭을 찾지 못해 뺀 다리 {data['meta']['bridgesNoWidth']}개")
     print(f"  도로 이름: {len({r[0] for r in data['roadNames']}):,}개 · 토막 {len(data['roadNames']):,}개")
     print(f"  공원·녹지(다 만들었거나 일부 만든 곳): 원자료 {data['meta']['parksRaw']}곳 중 {data['meta']['parksUsed']}곳 → 면 {len(data['parks'])}개")
     print(f"  녹지지역: 면 {len(data['green'])}개")

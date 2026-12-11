@@ -1,4 +1,4 @@
-"""주민 악취 알림: 설정 저장, 브라우저 웹 푸시, 카카오톡 "나에게 보내기", 1시간마다 보낼 알림 고르기.
+"""주민 악취 알림: 설정 저장, 브라우저 웹 푸시, 안드로이드 앱 알림(Firebase), 카카오톡 "나에게 보내기", 1시간마다 보낼 알림 고르기.
 
 - 알림은 AI 없이 코드가 예보(latest_forecasts)와 설정만 보고 정한다. 문구에 수치를 만들지 않고 예보 단계만 옮긴다.
 - 장소는 동 코드만 받는다. 주소, 좌표, 건강 정보는 받지 않는다.
@@ -10,6 +10,7 @@ import hashlib
 import hmac
 import json
 import os
+import time
 from datetime import datetime, timedelta
 from typing import Literal
 
@@ -103,8 +104,70 @@ def push_subscribe(body: PushSub, authorization: str | None = Header(None)):
     return {"ok": True}
 
 
+# ── 안드로이드 앱 알림 (Firebase 클라우드 메시징, FCM) ──
+# 앱 기기도 push_subscriptions 에 "fcm:기기 토큰"으로 함께 담는다. 웹 푸시 주소는 늘 https:// 라 겹치지 않는다.
+FCM = "fcm:"
+
+
+class AppPush(BaseModel):
+    token: str = Field(min_length=20, max_length=900, pattern=r"^[\w:-]+$")
+
+
+@router.post("/me/push/app")
+def push_app(body: AppPush, authorization: str | None = Header(None)):
+    """안드로이드 앱(mobile/)이 깔린 이 기기를 알림 받을 곳으로 등록한다."""
+    uid = current_user_id(authorization)
+    get_db().table("push_subscriptions").upsert({"user_id": uid, "endpoint": FCM + body.token, "p256dh": "", "auth": ""},
+                                                on_conflict="endpoint").execute()
+    return {"ok": True}
+
+
+def _fcm_account() -> dict:
+    """Firebase 서비스 계정 키. JSON 그대로 또는 base64 로 바꾼 글."""
+    raw = os.environ["FCM_SERVICE_ACCOUNT"].strip()
+    return json.loads(raw if raw.startswith("{") else base64.b64decode(raw))
+
+
+_fcm_access = {"value": None, "until": 0.0}
+
+
+def fcm_access(acc: dict) -> str:
+    """서비스 계정 키로 서명해 구글에서 1시간짜리 접근 토큰을 받는다."""
+    now = int(time.time())
+    if _fcm_access["value"] and now < _fcm_access["until"]:
+        return _fcm_access["value"]
+    from cryptography.hazmat.primitives import hashes, serialization
+    from cryptography.hazmat.primitives.asymmetric import padding
+    b64 = lambda b: base64.urlsafe_b64encode(b).rstrip(b"=").decode()
+    url = "https://oauth2.googleapis.com/token"
+    msg = b64(b'{"alg":"RS256","typ":"JWT"}') + "." + b64(json.dumps(
+        {"iss": acc["client_email"], "scope": "https://www.googleapis.com/auth/firebase.messaging", "aud": url, "iat": now, "exp": now + 3600}).encode())
+    sig = serialization.load_pem_private_key(acc["private_key"].encode(), None).sign(msg.encode(), padding.PKCS1v15(), hashes.SHA256())
+    r = requests.post(url, timeout=10, data={"grant_type": "urn:ietf:params:oauth:grant-type:jwt-bearer", "assertion": f"{msg}.{b64(sig)}"})
+    r.raise_for_status()
+    _fcm_access.update(value=r.json()["access_token"], until=now + 3300)
+    return _fcm_access["value"]
+
+
+def fcm_send(db, endpoint: str, title: str, body: str) -> bool:
+    """앱 한 대에 보낸다. 앱을 지웠으면(404) 그 줄을 지운다."""
+    try:
+        acc = _fcm_account()
+        r = requests.post(f"https://fcm.googleapis.com/v1/projects/{acc['project_id']}/messages:send", timeout=10,
+                          headers={"Authorization": f"Bearer {fcm_access(acc)}"},
+                          json={"message": {"token": endpoint.removeprefix(FCM), "notification": {"title": title, "body": body},
+                                            "android": {"priority": "high", "ttl": "10800s", "notification": {"channel_id": "soomgil_alerts"}}}})
+        if r.status_code == 404:
+            db.table("push_subscriptions").delete().eq("endpoint", endpoint).execute()
+        return r.ok
+    except Exception:
+        return False
+
+
 def push_send(db, sub: dict, title: str, body: str) -> bool:
     """한 기기에 보낸다. 브라우저가 구독을 끊었으면(404·410) 그 줄을 지운다."""
+    if sub["endpoint"].startswith(FCM):
+        return fcm_send(db, sub["endpoint"], title, body)
     from pywebpush import WebPushException, webpush
     try:
         webpush({"endpoint": sub["endpoint"], "keys": {"p256dh": sub["p256dh"], "auth": sub["auth"]}},

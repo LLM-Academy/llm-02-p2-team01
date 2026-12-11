@@ -102,5 +102,15 @@ class ReportTest(unittest.TestCase):
             self.assertIsNone(report.write("current", {"has_virtual": True}))
 
 
+class ByAgentTest(unittest.TestCase):
+    def test_fixed_sentence_is_not_agent(self):
+        """마스코트는 에이전트가 쓴 설명을 먼저 말한다: 정해진 문장은 에이전트 글로 치지 않는다."""
+        from backend import forecast
+        fixed = forecast.fallback({"hours": [{"risk": 1, "dir": 315, "ws": 0.7}]})
+        self.assertFalse(forecast.by_agent(fixed))
+        self.assertFalse(forecast.by_agent(None))
+        self.assertTrue(forecast.by_agent({"reason": "염색산단 쪽에서 바람이 불어올 것으로 보여요.", "action": ""}))
+
+
 if __name__ == "__main__":
     unittest.main()

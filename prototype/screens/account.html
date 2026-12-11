@@ -3,6 +3,11 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="manifest" href="/manifest.json">
+<meta name="theme-color" content="#ffffff">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="숨길">
 <title>숨길 · 우리 집 주소</title>
 <!--
   우리 집 주소 넣기·바꾸기. 로그인한 주민만 쓴다(디자인은 login.html 과 같다).
@@ -105,5 +110,6 @@ $("form").onsubmit = async (e) => {
   } catch { $("msg").textContent = "잠시 뒤 다시 열어 주세요."; }
 })();
 </script>
+<script src="/mobile.js"></script>
 </body>
 </html>

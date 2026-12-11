@@ -3,6 +3,8 @@
 .mbtn { display: none; }
 @media screen and (max-width: 720px) {
   body { padding-bottom: calc(64px + env(safe-area-inset-bottom)); }
+  body.embed { padding-bottom: 0; }
+  body { word-break: keep-all; overflow-wrap: anywhere; }  /* 한국어 낱말이 줄 끝에서 쪼개지지 않게 */  /* 제보 화면 안에 넣은 지도(embed)에는 탭바가 없다 */
   .top { position: sticky; top: 0; z-index: 40; flex-wrap: nowrap; height: 56px; min-height: 0; gap: 8px; padding: 0 8px 0 14px; }
   .top > * { min-height: 0; }
   .top .logo, .top .logo a { font-size: 21px; white-space: nowrap; margin: 0; }

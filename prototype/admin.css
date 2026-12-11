@@ -82,6 +82,7 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: #f7f9fa; } tr.sel td
 .alert { display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 16px; border-radius: 10px; background: #fdf3d3; border: 1px solid #f0dc9a; color: #6b5200; font-size: 14px; }
 .alert b { font-weight: 800; } .alert a { margin-left: auto; color: inherit; font-weight: 700; white-space: nowrap; }
 .alert.late { background: #fde7d6; border-color: #f3c3a2; color: #9a3412; }
+.alert[hidden] { display: none; }
 .tag.rep { background: #fff; border: 1px solid var(--accent); color: var(--accent); }
 .repline { margin: 10px 0 0; padding: 8px 12px; border-radius: 8px; background: var(--chip); color: var(--sub); font-size: 13px; }
 .repline.in { background: var(--accent-soft); color: var(--ink); }
