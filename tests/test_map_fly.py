@@ -32,7 +32,7 @@ class FlyToZone(unittest.TestCase):
 
     def test_time_bar_flies_to_the_shown_place(self):
         self.assertIn("update(); flyHere(); };", HTML)
-        self.assertEqual(len(re.findall(r"flyHere\(\)", HTML)), 2)  # 선언 + 막대
+        self.assertEqual(len(re.findall(r"flyHere\(\)", HTML)), 3)  # 선언 + 막대 + 앞뒤 단추
 
     def test_outer_screens_use_the_same_flight(self):
         self.assertIn("if (focus) flyZone(zone);", HTML)
