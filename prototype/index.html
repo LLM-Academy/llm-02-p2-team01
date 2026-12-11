@@ -320,6 +320,7 @@
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
   body.embed .panel, body.embed .top { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
+  body.embed.compact .banner, body.embed.compact .wx { display: none; }  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
   body.embed .ctrl { transform: scale(0.85); transform-origin: bottom right; }
   body.embed .wx { transform: scale(0.85); transform-origin: bottom left; }
   /* 주민 동네 상세에서 시설 종류를 고르면 그 종류 기호만 남색으로 깜빡이고 종류 글자가 뜬다 */
@@ -446,7 +447,7 @@
         </div>
       </div>
       <div class="find" role="search">
-        <input id="findIn" type="search" placeholder="주소 찾아서 제보하기 →" aria-label="제보할 주소 찾기" autocomplete="off"
+        <input id="findIn" type="search" placeholder="제보할 주소 찾기" aria-label="제보할 주소 찾기" autocomplete="off"
           role="combobox" aria-controls="findList" aria-expanded="false">
         <ul id="findList" role="listbox" hidden></ul>
       </div>
@@ -2518,6 +2519,7 @@ if (EMBED) {
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
     const { view: v, idx, zone, focus } = e.data;
+    document.body.classList.toggle("compact", !!e.data.compact);  // 바깥 화면이 작은 칸에 끼웠다고 알려 주면 지도 안 카드를 숨긴다
     if (zone && D.zones.some(z => z.id === zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
     // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
     if (focus) flyZone(zone);
@@ -2580,6 +2582,7 @@ if (EMBED) {
 // 주민 냄새 제보(screens/report.html, ?embed&pick): 지도를 누를 때마다 그 자리에 "제보 위치" 핀을 꽂고
 // 좌표(지도 m)를 바깥 화면에 {type:"sumgil-picked", x, y}로 알린다. 바깥 화면이 {type:"sumgil-pin", x, y, how}를 보내면 그 자리에 핀을 옮긴다.
 const PICK = EMBED && new URLSearchParams(location.search).has("pick");
+if (PICK) findIn.placeholder = "주소 찾아서 제보하기 →";  // 냄새 제보 화면의 지도: 찾은 자리에 바로 제보 위치를 찍는다
 function armPick() { state.picking = true; stage.classList.add("picking"); }
 function reportPicked(x, y) { stopBuddy(); armPick(); parent.postMessage({ type: "sumgil-picked", x, y }, location.origin); }
 if (PICK) {
