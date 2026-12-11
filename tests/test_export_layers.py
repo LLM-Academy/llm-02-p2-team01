@@ -34,6 +34,54 @@ class RoadClass(unittest.TestCase):
         self.assertEqual(E.road_class({}), 3)
 
 
+class RoadShape(unittest.TestCase):
+    """도로중심선 속성 → (폭 m, 차로 수). 자료 값을 그대로 쓰고 지어내지 않는다."""
+
+    def test_width_and_lanes_come_from_the_data(self):
+        self.assertEqual(E.road_shape({"rvwd": "20.5", "rdln": "4.000", "onsd": "ITH002"}), (21, 4))
+        self.assertEqual(E.road_shape({"rvwd": "1.5", "rdln": "1", "onsd": "ITH002"}), (2, 1))
+
+    def test_one_way_lanes_are_negative(self):
+        self.assertEqual(E.road_shape({"rvwd": "8", "rdln": "2", "onsd": E.ONE_WAY}), (8, -2))
+
+    def test_missing_or_bad_width_is_left_out(self):
+        self.assertIsNone(E.road_shape({"rvwd": "", "rdln": "2"}))
+        self.assertIsNone(E.road_shape({"rvwd": "0", "rdln": "2"}))
+        self.assertIsNone(E.road_shape({"rvwd": "넓음", "rdln": "2"}))
+
+
+class FitBridges(unittest.TestCase):
+    """표준노드링크로 고른 다리에 도로중심선 폭을 입힌다. 다리는 x = 0 을 따라 y -60~160 을 건넌다."""
+    LINE = LineString([(0, -60), (0, 160)])
+
+    def test_width_comes_from_the_centerline_on_the_bridge_and_that_part_leaves_the_ground_roads(self):
+        center = [((30, 6), LineString([(2, -300), (2, 400)]))]
+        bridges, flat_roads, lost = E.fit_bridges([(1, self.LINE, 0.0)], center)
+        self.assertEqual(lost, 0)
+        self.assertEqual([(k, round(extra)) for k, _, extra in bridges], [((30, 6), 0)])
+        self.assertAlmostEqual(sum(g.length for _, g in flat_roads), 700 - 220, delta=3)
+
+    def test_riverside_path_under_the_bridge_does_not_shrink_the_width(self):
+        center = [((30, 6), LineString([(1, -300), (1, 400)])), ((4, 1), LineString([(-500, 50), (500, 50)]))]
+        bridges, _, _ = E.fit_bridges([(1, self.LINE, 0.0)], center)
+        self.assertEqual(bridges[0][0], (30, 6))
+
+    def test_two_directions_add_up_lanes_and_keep_the_gap(self):
+        center = [((12, 3), LineString([(-9, -300), (-9, 400)])), ((12, 3), LineString([(9, -300), (9, 400)]))]
+        bridges, _, _ = E.fit_bridges([(0, self.LINE, 18.0)], center)
+        (w, lanes), _, extra = bridges[0]
+        self.assertEqual((w, lanes), (12, 6))
+        self.assertAlmostEqual(extra, 18, delta=1)
+
+    def test_bridge_without_a_matching_centerline_is_dropped_not_guessed(self):
+        bridges, _, lost = E.fit_bridges([(1, self.LINE, 0.0)], [((30, 6), LineString([(200, -300), (200, 400)]))])
+        self.assertEqual((bridges, lost), ([], 1))
+
+    def test_rows_carry_width_then_lanes(self):
+        self.assertEqual(E.roads_out([((21, -2), LineString([(0, 0), (100, 0)]))]), [[21, -2, 0, 0, 100, 0]])
+        self.assertEqual(E.bridges_out([((21, 4), LineString([(0, 0), (0, 100)]), 6.4)]), [[21, 6, 0, 0, 0, 100]])
+
+
 class RoadNames(unittest.TestCase):
     def link(self, name, lon0, lon1, spd="40"):
         return {"geometry": {"type": "LineString", "coordinates": [[lon0, E.G.CENTER[0]], [lon1, E.G.CENTER[0]]]},
@@ -174,7 +222,7 @@ class BridgeData(unittest.TestCase):
         self.assertEqual(self.data["meta"]["bridges"], len(bridges))
         half = E.G.L / 2
         for b in bridges:
-            self.assertIn(b[0], range(len(E.ROAD_CLASS)))
+            self.assertTrue(1 <= b[0] <= 100)  # 도로중심선의 폭(m)
             self.assertTrue(0 <= b[1] <= E.BRIDGE_PAIR_M)
             pts = list(zip(b[2::2], b[3::2]))
             self.assertGreaterEqual(len(pts), 2)
@@ -184,6 +232,22 @@ class BridgeData(unittest.TestCase):
     def test_label_says_bridge_shape_is_an_assumption(self):
         self.assertIn("다리", self.data["meta"]["label"])
         self.assertIn("가정", self.data["meta"]["label"])
+
+    def test_roads_carry_real_width_and_lanes_from_the_centerline_data(self):
+        roads = self.data["roads"]
+        self.assertGreater(len(roads), 5000)
+        for w, n, *pts in roads:
+            self.assertTrue(1 <= w <= 100 and 1 <= abs(n) <= 16, (w, n))
+            self.assertTrue(len(pts) >= 4 and len(pts) % 2 == 0)
+        self.assertIn("도로중심선", self.data["meta"]["label"])
+        self.assertEqual(self.data["meta"]["bridgesNoWidth"], 0)
+
+    def test_screen_draws_roads_from_the_data_width_not_fixed_class_widths(self):
+        html = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+        self.assertNotIn("ROAD_STYLE", html)
+        self.assertIn("w * k", html)
+        note = next(line for line in html.splitlines() if "차로 수만큼" in line and "<br>" in line)
+        self.assertIn("다를 수 있", note)
 
 
 if __name__ == "__main__":
