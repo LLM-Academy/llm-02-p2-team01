@@ -1,0 +1,74 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 720" width="1000" height="720" font-family="'Malgun Gothic','Apple SD Gothic Neo',sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">숨길 포지셔닝 맵</title>
+  <desc id="d">가로축은 정보를 받는 사람(왼쪽 공무원·사업장, 오른쪽 주민), 세로축은 시점(위 오기 전 예측, 아래 난 뒤 측정·신고)이다. 숨길은 오른쪽 위에 있고, 그 칸에 있는 다른 악취 서비스는 국내에서 찾지 못했다.</desc>
+  <rect width="1000" height="720" fill="#ffffff"/>
+  <text x="40" y="42" font-size="22" font-weight="700" fill="#12303a">숨길 포지셔닝 맵: 누구에게, 언제 알려 주나</text>
+
+  <!-- 숨길이 있는 칸 -->
+  <rect x="530" y="90" width="410" height="260" fill="#e6f4f5"/>
+  <text x="925" y="112" font-size="13" fill="#1f7a86" text-anchor="end">주민에게 미리 알리는 악취 예보: 국내에서는 찾지 못함</text>
+
+  <!-- 축 -->
+  <rect x="120" y="90" width="820" height="520" fill="none" stroke="#c5d0d2" stroke-width="1"/>
+  <g stroke="#7a8c90" stroke-width="1.5">
+    <path d="M120 350 H940"/>
+    <path d="M530 90 V610"/>
+  </g>
+  <g font-size="15" font-weight="700" fill="#12303a">
+    <text x="530" y="78" text-anchor="middle">▲ 오기 전에 (예측)</text>
+    <text x="530" y="632" text-anchor="middle">▼ 난 뒤에 (측정 · 신고)</text>
+    <text x="108" y="346" text-anchor="end">◀ 공무원 ·</text>
+    <text x="108" y="366" text-anchor="end">사업장이 본다</text>
+    <text x="950" y="356" font-size="14">▶</text>
+  </g>
+  <text x="952" y="330" font-size="15" font-weight="700" fill="#12303a" text-anchor="end">주민이 본다</text>
+
+  <!-- 악취 서비스 -->
+  <g fill="#5b6f74">
+    <circle cx="190" cy="130" r="7"/>
+    <circle cx="250" cy="180" r="7"/>
+    <circle cx="160" cy="230" r="7"/>
+    <circle cx="300" cy="275" r="7"/>
+    <circle cx="210" cy="322" r="7"/>
+    <circle cx="200" cy="540" r="7"/>
+    <circle cx="560" cy="470" r="7"/>
+    <circle cx="640" cy="525" r="7"/>
+    <circle cx="760" cy="575" r="7"/>
+    <circle cx="830" cy="430" r="7"/>
+    <circle cx="840" cy="350" r="7"/>
+  </g>
+  <g font-size="14" fill="#12303a">
+    <text x="203" y="135">전북 · 기상청 48시간 악취 예측</text>
+    <text x="263" y="185">E2M3 악취 예보 · 모델링 (서구 시스템)</text>
+    <text x="173" y="235">Envirosuite (사업장 구독)</text>
+    <text x="313" y="280">부산 사상구 관제센터</text>
+    <text x="223" y="327">영진기술 (시흥 · 양산 관제)</text>
+    <text x="213" y="545">에이스엔 · 어드밴트 (악취 센서)</text>
+    <text x="573" y="475">서구 대기정보시스템 (센서값 공개)</text>
+    <text x="653" y="530">제주 우리동네 악취 모니터링 (신고 앱)</text>
+    <text x="773" y="580">익산악취24 (신고 앱)</text>
+    <text x="817" y="435" text-anchor="end">OdourCollect (제보 앱)</text>
+    <text x="827" y="372" text-anchor="end">Smell Pittsburgh (제보가 모이면 알림)</text>
+  </g>
+
+  <!-- 악취가 아닌 대체재 -->
+  <circle cx="620" cy="250" r="7" fill="#ffffff" stroke="#5b6f74" stroke-width="2" stroke-dasharray="3 2"/>
+  <text x="633" y="250" font-size="14" fill="#12303a">에어코리아 · 미세미세</text>
+  <text x="633" y="268" font-size="12" fill="#44595e">미세먼지 예보와 행동 요령. 악취는 없음</text>
+
+  <!-- 숨길 -->
+  <circle cx="790" cy="165" r="16" fill="#1f7a86" stroke="#12525b" stroke-width="2"/>
+  <text x="790" y="205" font-size="18" font-weight="700" fill="#12525b" text-anchor="middle">숨길</text>
+  <text x="790" y="225" font-size="13" fill="#12303a" text-anchor="middle">동네별 악취 예측 + 창문 · 환기 · 외출 안내</text>
+
+  <!-- 범례 -->
+  <g font-size="13" fill="#44595e">
+    <circle cx="128" cy="664" r="6" fill="#5b6f74"/>
+    <text x="142" y="669">악취 서비스</text>
+    <circle cx="258" cy="664" r="6" fill="#ffffff" stroke="#5b6f74" stroke-width="2" stroke-dasharray="3 2"/>
+    <text x="272" y="669">악취는 아니지만 주민이 대신 쓰는 것</text>
+    <circle cx="538" cy="664" r="8" fill="#1f7a86"/>
+    <text x="554" y="669">숨길</text>
+  </g>
+  <text x="120" y="698" font-size="13" fill="#6b7c80">위치는 공개 자료를 보고 우리가 판단한 것이다(가정). 정밀도와 가격은 이 그림에 없다.</text>
+</svg>
