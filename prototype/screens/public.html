@@ -181,6 +181,9 @@
   .sumrow figure { margin: 0; } .sumrow img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 8px; }
   .sumrow figcaption { font-size: 12px; color: var(--sub); margin-top: 6px; }
   .doc h4 { font-size: 13px; margin: 16px 0 8px; break-after: avoid; }
+  .nums { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 0 24px; margin: 0; font-size: 13px; }
+  .nums div { display: flex; justify-content: space-between; gap: 12px; padding: 7px 0; border-bottom: 1px solid var(--line); break-inside: avoid; }
+  .nums dd { margin: 0; font-weight: 700; font-variant-numeric: tabular-nums; }
   /* 세로 막대 그래프: 막대 높이는 100px 이 가장 큰 값이다 */
   .cols { display: flex; align-items: flex-end; gap: 4px; padding-bottom: 20px; border: 0; position: relative; }
   .cols .col { flex: 1 1 0; max-width: 56px; min-width: 0; height: 122px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); position: relative; }
@@ -192,7 +195,6 @@
   .doc .kpis { margin-bottom: 18px; }
   .doc h3 { color: var(--ink); font-size: 15px; margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); break-after: avoid; }
   .doc ul.pts { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
-  .barrow.wide { grid-template-columns: 110px 1fr 150px; }
   .docfoot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12px; line-height: 1.8; }
   .making { max-width: 540px; width: 100%; margin: 8vh auto 0; padding: 24px 26px; }
   .making h2 { font-size: 17px; margin: 12px 0 6px; }
@@ -527,7 +529,7 @@ const repNotes = (rep, view) => [
 // 세로 막대: xs = [{ v 값, label 축 글자, text 막대 위 글자, tip 설명, color }]. v 가 null 이면 자료 없음
 const colChart = (xs, max, aria) => `<div class="cols" role="img" aria-label="${escH(aria)}">${xs.map(x =>
   `<div class="col" data-tip="${escH(x.tip)}"><em>${x.v == null ? "–" : x.text}</em><i style="height:${x.v ? Math.max(3, x.v / max * 100) : 0}px;background:${x.color || "var(--accent)"}"></i><small>${x.label}</small></div>`).join("")}</div>`;
-const barList = xs => { const max = Math.max(1, ...xs.map(x => x.v)); return `<div class="bars">${xs.map(x => `<div class="barrow wide"><span>${escH(x.n)}</span><div class="track"><div class="fill" style="width:${x.v / max * 100}%"></div></div><span>${x.text}</span></div>`).join("")}</div>`; };
+const numList = xs => `<dl class="nums">${xs.map(x => `<div><dt>${escH(x.n)}</dt><dd>${x.text}</dd></div>`).join("")}</dl>`;
 
 // 보고서 본문을 절 단위로 만든다. 화면과 글 복사가 같은 내용을 쓴다: [{ h 제목, pts 개조식 문장, html 그래프·그림 }]
 // view: 방금 만든 현황 리포트일 때만 있는 화면 집계(curData)
@@ -552,13 +554,13 @@ function repParts(rep, view) {
     html: (x.days && !x.none ? `<h4>일자별 최고 예측 단계</h4>` + colChart(x.days.map((d, i) => ({ v: d.max_risk, text: d.max_risk, label: i % every ? "" : `${+d.date.slice(5, 7)}/${+d.date.slice(8)}`,
         color: `var(--l${d.max_risk || 0})`, tip: d.max_risk ? `${md(d.date)} · 최고 ${d.max_risk}단계 ${WORD[d.max_risk]} · 4단계 이상 ${d.high_hours}시간` : `${md(d.date)} · 자료 없음` })), 5, "일자별 최고 예측 단계") +
         `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>– 자료 없음</span></div>` : "") +
-      (x.rows.length ? `<h4>동별 4단계(짙음) 이상 예측 시간 (시간)</h4>` + barList(x.rows.map(r => ({ n: r.n, v: r.h, text: `${r.h}시간${r.prev != null ? ` (지난주 ${r.prev}시간)` : ""}` }))) : "") +
+      (x.rows.length ? `<h4>동별 4단계(짙음) 이상 예측 시간 (시간)</h4>` + numList(x.rows.map(r => ({ n: r.n, text: `${r.h}시간${r.prev != null ? ` (지난주 ${r.prev}시간)` : ""}` }))) : "") +
       (clockMax ? `<h4>시간대별 4단계 이상 예측 시간 (0~23시, 동별 합계)</h4>` + colChart(x.clock.map((v, h) => ({ v, text: v === clockMax ? v : "", label: h % 3 ? "" : `${h}시`, tip: `${h}시 · ${v}시간` })), clockMax, "시간대별 4단계 이상 예측 시간") : "") });
 
   if (x.reps) out.push({ h: "주민 제보 현황", pts: x.reps.total ? [
     `${x.reps.rows.map(r => `${r.n}에서 ${r.count}건`).join(", ")}의 제보가 있었습니다.`,
     `냄새 종류: ${Object.entries(x.reps.smells).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v}건`).join(", ")}입니다.`] : ["대상 기간에 숨길에 접수된 제보가 없습니다."],
-    html: x.reps.total ? `<h4>동별 제보 건수 (건)</h4>` + barList(x.reps.rows.map(r => ({ n: r.n, v: r.count, text: `${r.count}건 (예보 반영 ${r.applied}건)` }))) : "" });
+    html: x.reps.total ? `<h4>동별 제보 건수 (건)</h4>` + numList(x.reps.rows.map(r => ({ n: r.n, text: `${r.count}건 (예보 반영 ${r.applied}건)` }))) : "" });
 
   if (x.next) out.push({ h: "현재 상황 및 전망", pts: [...(view ? [`기준: ${view.basis}, ${view.wind}입니다.`] : []), ...(nowPt ? [nowPt] : []),
     x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."] });
