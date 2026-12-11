@@ -230,7 +230,7 @@
   .sub-btn { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 14px; font-size: 14px; font-weight: 600; min-height: 40px; white-space: nowrap; }
   .sub-btn:hover { border-color: var(--faint); }
   .sub-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
-  .band { margin-top: clamp(8px, 1.6vh, 24px); flex: 1; display: flex; flex-direction: column; min-height: 72px; }
+  .band { position: relative; margin: 0 -12px; padding: 0 34px; margin-top: clamp(8px, 1.6vh, 24px); flex: 1; display: flex; flex-direction: column; min-height: 72px; }
   .bar { display: grid; grid-auto-rows: 100%; gap: 4px; flex: 1; min-height: 44px; max-height: 240px; align-items: end; }
   .bar button { border: 0; border-radius: 3px 3px 0 0; padding: 0; min-height: 8px; }
   .bar button:hover { filter: brightness(.92); }
@@ -244,12 +244,17 @@
   .bartip b[hidden] { display: none; }
   .panel.booting .bartip b { visibility: hidden; }
   /* 지난 시간 + 지금 + 앞으로: 지금이 가운데 오게 19칸만 보이고 나머지는 옆으로 민다 */
-  .strip { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 3px 3px 2px; margin: 0 -3px; scrollbar-width: none; }
+  .strip { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; overflow-x: auto; overflow-y: hidden; padding: 3px 8px 2px; margin: 0 -8px; scrollbar-width: none; }
   .strip::-webkit-scrollbar { display: none; }
-  .stripIn { flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
-  .hours span.nowmark { color: var(--ink); font-weight: 700; display: flex; justify-content: center; }  /* 칸보다 긴 글씨도 막대 가운데에 맞춘다 */
+  .stepBtn { position: absolute; top: calc(50% - 14px); width: 28px; height: 44px; padding: 0; border: 1px solid var(--line); border-radius: 8px; background: #fff; font-size: 18px; line-height: 1; z-index: 1; }
+  .stepBtn:hover { border-color: var(--faint); } .stepBtn:disabled { opacity: .3; cursor: default; }
+  #stepPrev { left: 0; } #stepNext { right: 0; }
+  /* 지금 구분선: 왼쪽은 지난 시간, 오른쪽은 지금부터 앞으로. 지금 막대 바로 앞 틈에 세운다 */
+  .nowline { position: absolute; top: 0; bottom: 0; width: 2px; margin-left: -3px; background: var(--ink); pointer-events: none; }
+  .stripIn { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
+  .hours span.nowmark { color: var(--ink); font-weight: 700; }
   .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
-  .hours span { text-align: center; white-space: nowrap; }
+  .hours span { display: flex; justify-content: center; white-space: nowrap; }  /* 칸보다 긴 글씨도 막대 가운데에 맞춘다 */
   /* 이렇게 하세요 */
   .todo { margin: 8px 0 0; }
   .todo div { display: grid; grid-template-columns: 7em 1fr; gap: 10px; padding: clamp(5px, 1vh, 16px) 0; border-top: 1px solid var(--line); align-items: baseline; }
@@ -461,7 +466,7 @@
         <p class="ph" id="schedTitle">시간별 예보</p>
         <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="tsw" id="daySw" role="switch" aria-checked="false" aria-label="일별 예보로 보기"><span>일별</span><span>시간별</span></button></span>
       </div>
-      <div class="band"><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
+      <div class="band"><button class="stepBtn" id="stepPrev" aria-label="이전 시간">‹</button><button class="stepBtn" id="stepNext" aria-label="이후 시간">›</button><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
       <span id="tlTitle" hidden>오늘 14시 ~ 내일 9시</span>
     </div>
 
@@ -2077,7 +2082,7 @@ function drawDays(bar, hours, strip, stripIn) {
   const c = DAYS[state.zone], days = !off && c && c.days;
   stripIn.style.width = ""; bar.innerHTML = "";
   bar.classList.add("days"); hours.classList.add("days");
-  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = "repeat(7, 1fr)";
+  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = "repeat(7, minmax(0, 1fr))";
   hours.innerHTML = "";
   for (let i = 0; i < 7; i++) {
     const k = new Date(Date.now() + 9 * 3600e3 + (i - 3) * 864e5), name = i === 3 ? "오늘" : `${k.getUTCDate()}(${"일월화수목금토"[k.getUTCDay()]})`;
@@ -2095,6 +2100,16 @@ function drawDays(bar, hours, strip, stripIn) {
   bar.onmouseleave = strip.onscroll = () => barTip(dayIdx);
   barTip(dayIdx);
 }
+// 시간 막대 양옆 ‹ › : 한 칸 앞뒤 시간(일별이면 앞뒤 날)으로 옮긴다
+[["stepPrev", -1], ["stepNext", 1]].forEach(([id, d]) => {
+  document.getElementById(id).onclick = () => {
+    stop();
+    if (byDay) { dayIdx = Math.min(6, Math.max(0, dayIdx + d)); return update(); }
+    state.idx = Math.min(D.timeline.length - 1, Math.max(0, state.idx + d)); update(); flyHere();
+  };
+});
+// 창 크기가 바뀌어도 지금을 보고 있으면 지금이 가운데에 남는다
+addEventListener("resize", () => { wantCenter = state.idx === NOW; renderSchedule(); });
 document.getElementById("daySw").onclick = e => {
   byDay = !byDay; stop(); dayIdx = 3; wantCenter = true;
   e.currentTarget.setAttribute("aria-checked", byDay);
@@ -2104,9 +2119,9 @@ document.getElementById("daySw").onclick = e => {
 };
 function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
-  bar.innerHTML = "";
+  bar.innerHTML = ""; document.querySelector(".nowline")?.remove();
   bar.classList.remove("days"); hours.classList.remove("days");
-  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, 1fr)`;
+  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, minmax(0, 1fr))`;  // 긴 글씨(지금 11시)가 제 칸을 넓혀 막대와 어긋나지 않게
   const strip = document.getElementById("strip"), stripIn = document.getElementById("stripIn");
   stripIn.style.width = D.timeline.length > VIS ? `${D.timeline.length / VIS * 100}%` : "";
   D.timeline.forEach((t, i) => {
@@ -2126,9 +2141,15 @@ function renderSchedule() {
     bar.appendChild(btn);
   });
   hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금 ${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
+  if (NOW && !byDay) {
+    const line = document.createElement("i"), n = D.timeline.length;
+    line.className = "nowline"; line.style.left = `calc((100% + 4px) * ${NOW / n})`;  // 4px: 칸 사이 틈
+    line.style.bottom = `${hours.offsetHeight}px`;
+    hours.after(line);
+  }
   {  // 막대 줄 위치: 시간표가 바뀌거나 시간별로 돌아오면 지금을 가운데로, 칸을 옮기면 그 칸이 보이게만
     const col = stripIn.scrollWidth / D.timeline.length, c = bar.children[state.idx];
-    if (wantCenter && col) { strip.scrollLeft = Math.max(0, (NOW + .5) * col - strip.clientWidth / 2); wantCenter = false; }
+    if (wantCenter && col) { strip.scrollLeft = Math.max(0, stripIn.offsetLeft + (NOW + .5) * col - strip.clientWidth / 2); wantCenter = false; }
     else if (c && shownIdx !== state.idx) {
       if (c.offsetLeft < strip.scrollLeft) strip.scrollLeft = c.offsetLeft - 4;
       else if (c.offsetLeft + c.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = c.offsetLeft + c.offsetWidth - strip.clientWidth + 4;
@@ -2138,6 +2159,9 @@ function renderSchedule() {
   bar.onmouseleave = strip.onscroll = () => barTip(state.idx);
   barTip(state.idx);
   if (byDay) drawDays(bar, hours, strip, stripIn);
+  const at = byDay ? dayIdx : state.idx;
+  document.getElementById("stepPrev").disabled = at <= 0;
+  document.getElementById("stepNext").disabled = at >= (byDay ? 7 : D.timeline.length) - 1;
   // 할 일(창문·환기·가장 짙은 때)은 지금부터 앞으로만 본다. 지난 시간은 막대로만 보여 준다
   const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW ? i : -1).filter(i => i >= 0));
   const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
