@@ -249,6 +249,14 @@
   .todo dt { color: var(--sub); font-size: 15px; }
   .todo dd { margin: 0; font-size: clamp(16px, 2vh, 19px); font-weight: 800; letter-spacing: -.01em; }
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
+  /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
+  .guide { display: flex; align-items: flex-end; gap: 10px; margin: 2px 0 6px; }
+  .guide img { flex: none; width: 72px; height: auto; }
+  .guide p { position: relative; margin: 0 0 8px; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+  .guide p::before { content: ""; position: absolute; left: -7px; bottom: 14px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
+  .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+  .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
+  .panel.booting .guide { visibility: hidden; }
   /* 생활 코치(우리 집 시간표): 지금 할 일 상자 + 시간대 카드 */
   .cchip { float: right; margin-top: 2px; background: #eef1f3; border-radius: 999px; padding: 4px 10px; font-size: 12px; font-weight: 600; color: var(--sub); }
   .cnow { display: block; background: #dceefb; border-radius: 12px; padding: clamp(6px, 1.1vh, 12px) 14px; margin-top: 4px; }
@@ -318,8 +326,8 @@
   .panel.booting .bar button { background: #dde3e8 !important; animation: wave 1.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.13s); }
   @keyframes wave { from { height: 15%; } to { height: 80%; } }
   .panel.reveal #sWhen, .panel.reveal #sAct, .panel.reveal #sNext, .panel.reveal #locMsg,
-  .panel.reveal .todo dd, .panel.reveal .hours span { animation: blurIn 1.8s ease-out both; }
-  .panel.reveal .todo dd, .panel.reveal .hours span { animation-delay: .5s; }
+  .panel.reveal .todo dd, .panel.reveal .guide, .panel.reveal .hours span { animation: blurIn 1.8s ease-out both; }
+  .panel.reveal .todo dd, .panel.reveal .guide, .panel.reveal .hours span { animation-delay: .5s; }
   /* 단계 숫자: 아래에서 올라오며 가려진 부분이 걷힌다(마스크 리빌) */
   .panel.reveal .lvbig .n { animation: maskUp 1.3s cubic-bezier(.2, .7, .2, 1) both; }
   .panel.reveal .lvbig .w, .panel.reveal .lvbig .of { animation: maskUp 1.3s cubic-bezier(.2, .7, .2, 1) .2s both; }
@@ -1985,7 +1993,15 @@ function renderSchedule() {
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
-  document.getElementById("todo").innerHTML =
+  // 캐릭터가 결론 한마디를 먼저 말한다(지금과 앞으로를 볼 때만). 문장은 아래 표와 같은 예측 단계로 코드가 고른다
+  let guide = "";
+  if (view === "live" || view === "now") {
+    const n = lv1[NOW], [pose, say, more] = n >= 4 ? ["blow", "지금은 창문을 닫아 주세요", good.length ? `환기하기 좋은 때는 ${good[0]}예요` : "환기는 짧게만 해 주세요"]
+      : n === 3 ? ["idle", "지금은 환기를 짧게 해 주세요", good.length ? `환기하기 좋은 때는 ${good[0]}예요` : ""]
+      : ["wave", "지금은 창문 열어도 괜찮아요", bad.length ? `${bad[0]}에는 창문을 닫아 주세요` : "앞으로도 짙은 때는 없을 것으로 예측돼요"];
+    guide = `<section class="guide${n >= 4 ? " bad" : ""}"><img src="/brand/mascot/${pose}.webp" alt="" width="72"><p>${say}${more ? `<small>${more}</small>` : ""}</p></section>`;
+  }
+  document.getElementById("todo").innerHTML = guide +
     `<div><dt>창문 닫기</dt><dd>${!bad.length ? (REPLAY ? "짙은 때가 없었어요" : "닫지 않아도 돼요") : bad.join(", ")}</dd></div>`
     + `<div><dt>환기하기 좋은 때</dt><dd>${good.length ? good.slice(0, 2).join(", ") : "짧게만 해 주세요"}</dd></div>`
     + `<div><dt>가장 짙은 때</dt><dd>${hourLabel(worst)}, ${lv1[worst]}단계 ${LEVELS[lv1[worst]].w}</dd></div>`;
