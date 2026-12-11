@@ -84,7 +84,7 @@ async function adminStart() {
 }
 
 /* ── 제보 목록(admin.html)과 제보 상세(admin-report.html)가 같이 쓰는 글자·단계 도구 ── */
-const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "반영 안 함" };
+const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "반영 안 함", canceled: "취소된 제보" };
 const STCLS = { held: "hold", filtered: "filt", applied: "on" };
 const VERDICT = { ok: ["믿을 만함", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
 const STRENGTH = ["", "약함", "보통", "강함"];
@@ -125,6 +125,7 @@ function stepsHtml(r) {
     ["판정", judged, "", `<p>${stTag(r)}${r.ai_verdict ? ` <small class="sub">AI 판단</small> ${vTag(r)}` : ""}</p>`],
     ["관리자 처리", byAdmin, byAdmin ? when(r.handled_at) : "", byAdmin ? `<p>관리자가 처리했어요.${r.handle_note ? ` 메모: ${esc(r.handle_note)}` : ""}</p>`
       : r.handled_by === "auto" ? `<p>기준을 채워 자동으로 처리됐어요(${when(r.handled_at)}). 관리자가 할 일은 없어요.</p>`
+      : r.status === "canceled" ? `<p>주민이 제보를 취소했어요(${when(r.handled_at)}). 관리자가 할 일은 없어요.</p>`
       : `<p>${OPEN.includes(r.status) ? "아직 처리하지 않았어요." : "-"}${r.handle_note ? ` ${esc(r.handle_note)}` : ""}</p>`],
     ["예보 반영", applied, "", applied ? `<p>접수 때 ${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <small class="sub">· 예측 · 반영하면 2시간 동안 올려요</small></p>`
       : `<p>예보에 반영되지 않았어요. 접수 때 예보는 ${lv(r.forecast_risk)}(예측)였어요.</p>`],
