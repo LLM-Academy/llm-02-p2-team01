@@ -1,5 +1,5 @@
 // 제보 진행 단계: 접수 → 숨길 확인 → 지도에 반영. 서버(backend/odor_reports.py)가 정한 상태를 화면 말로 바꾼다.
-// 서버 상태: pending 기다림 · held 보류 · filtered 제보 확인 에이전트가 거짓 의심으로 걸러 냄 · applied 지도에 반영 · dismissed 반영 안 함
+// 서버 상태: pending 기다림 · held 보류 · filtered 제보 확인 에이전트가 거짓 의심으로 걸러 냄 · applied 지도에 반영 · dismissed 반영 안 함 · canceled 주민이 취소
 // - 같은 동 · 30분 안 · 서로 다른 3명 이상이면 서버 코드가 바로 지도(예보)에 반영한다. 반영된 예보는 /api/forecast 가 준다.
 // - 판단이 어렵거나 걸러 낸 제보는 숨길 관리자(admin.html)가 반영하거나, 반영하지 않거나, 되살린다.
 // - 주민에게는 걸러 낸 제보도 "확인 중"으로 보이고, 에이전트 판단 이유는 관리자 화면에만 나온다.
@@ -11,11 +11,11 @@
   const SEEN = "sumgil-pg-seen-v3";     // 주민이 마지막으로 본 상태 { 제보키: 상태 }. 그 뒤로 바뀌면 "새 소식"
   // 반영하지 않을 때 관리자가 고르는 이유(주민에게 보인다). 직접 쓰지 않고 고르기만 해서 사업장 이름이 들어갈 일이 없다
   const NOTES = ["내용을 확인하기 어려웠어요", "예측·바람과 많이 달라 더 지켜볼게요", "냄새 종류를 알 수 없었어요", "같은 제보가 여러 번 들어왔어요"];
-  const LABEL = { wait: "모이는 중", few: "표시만", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "지도에 반영", off: "반영 안 함" };
+  const LABEL = { wait: "모이는 중", few: "표시만", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "지도에 반영", off: "반영 안 함", canceled: "취소한 제보" };
   const USES = { make: "리포트 작성", copy: "글 복사", weekly: "주간 리포트 열람" };
   const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
   const POWER = ["", "약함", "보통", "심함"];
-  const RANK = { held: 0, filtered: 1, pending: 2, dismissed: 3, applied: 4 };  // 묶음 상태: 관리자가 먼저 볼 것이 앞
+  const RANK = { held: 0, filtered: 1, pending: 2, dismissed: 3, applied: 4, canceled: 5 };  // 묶음 상태: 관리자가 먼저 볼 것이 앞
   const ms = t => (t ? new Date(t).getTime() : null);
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
   const write = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch { /* 저장을 못 하면 이번 화면에서만 */ } };
@@ -36,6 +36,7 @@
     switch (r.status) {
       case "applied": return { state: "on", step: 2, times: [t0, th, th], memo: "", auto: r.handledBy === "auto" };
       case "dismissed": return { state: "off", step: 1, times: [t0, th], memo: r.note };
+      case "canceled": return { state: "canceled", step: 0, times: [t0], memo: "" };
       case "held": return { state: "hold", step: 0, times: [t0], memo: "", why: r.reason };
       case "filtered": return { state: "filtered", step: 0, times: [t0], memo: "", why: r.reason };
       default: return { state: Date.now() - r.at < 1800e3 ? "wait" : "few", step: 0, times: [t0], memo: "" };
@@ -47,7 +48,7 @@
     return { wait: `같은 동에서 30분 안에 ${MIN}명이 모이면 지도에 반영돼요.`, few: `${MIN}명이 모이지 않아 지도에는 반영하지 않았어요. 기록은 남아 있어요.`,
       hold: "숨길이 내용을 확인하고 있어요. 확인이 끝나면 여기에 알려 드려요.", on: "지도와 예보에 반영됐어요.",
       filtered: "제보 확인 에이전트가 거짓 제보로 의심해 걸렀어요. 되살리면 다시 사람 수에 넣어요.",
-      off: "지도에는 반영하지 않았어요." }[st.state];
+      off: "지도에는 반영하지 않았어요.", canceled: "취소한 제보예요. 사람 수에 넣지 않아요." }[st.state];
   }
 
   // 관리자 화면의 묶음: 같은 동 · 같은 냄새 · 30분 칸. 버튼 한 번이 묶음의 제보 모두에 적용된다
@@ -77,12 +78,13 @@
     .map(u => ({ at: ms(u.at), type: u.kind, dept: u.department || "부서 미입력" }));
   // 주민
   const mine = async token => (await api("/api/me/reports", token)).reports.map(row);
-  // 새 소식: 전에 본 제보 가운데 상태가 바뀐 것
-  function news(rows) { const seen = read(SEEN) || {}; return rows.filter(r => r.key in seen && seen[r.key] !== mineState(r).state).map(r => r.key); }
+  const cancel = (token, id) => api(`/api/me/reports/${id}/cancel`, token, {});
+  // 새 소식: 전에 본 제보 가운데 상태가 바뀐 것(내가 취소한 것은 빼고)
+  function news(rows) { const seen = read(SEEN) || {}; return rows.filter(r => r.status !== "canceled" && r.key in seen && seen[r.key] !== mineState(r).state).map(r => r.key); }
   function markSeen(rows) { const seen = read(SEEN) || {}; rows.forEach(r => { seen[r.key] = mineState(r).state; }); write(SEEN, seen); }
 
   const stamp = t => { const k = new Date(t + 9 * 3600e3), p = n => String(n).padStart(2, "0"); return `${p(k.getUTCMonth() + 1)}/${p(k.getUTCDate())} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`; };
 
   window.SUMGIL_PROGRESS = { STEPS, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
-    adminReports, handle, usage, mine, news, markSeen, stamp };
+    adminReports, handle, usage, mine, cancel, news, markSeen, stamp };
 })();

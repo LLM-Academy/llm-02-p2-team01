@@ -9,13 +9,15 @@ const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일
 const MY = { days: 30, sel: null, news: null };
 
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
-const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를 쓴다
+const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key, rid: r.id })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를, 서버에는 번호(rid)를 쓴다
+const myLive = rows => rows.filter(r => r.status !== "canceled");   // 취소한 제보는 목록에만 보이고 요약·지도·신고 자료에는 넣지 않는다
+const MY_CANCEL = ["pending", "held", "filtered"];   // 취소할 수 있는 상태(서버 규칙과 같다)
 
 /* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
    3명이 모이면 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
 // 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
 const MY_STEPS = PG.STEPS, myLabel = PG.label, myGet = r => PG.mineState(r);
-const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off"].includes(st.state) ? "now" : "later";
+const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
 const myWait = st => st.state === "wait" ? `${PG.MIN}명을 기다려요` : "확인하고 있어요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
@@ -27,7 +29,7 @@ function mySteps(r) {
 // 목록 줄: 점 4개와 지금 상태
 function myChip(r) {
   const st = myGet(r), s = st.step;
-  return `<span class="pgdots" aria-hidden="true">${MY_STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${st.state === "on" ? "end" : ["wait", "few", "off"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${myLabel(st)}</span>`;
+  return `<span class="pgdots" aria-hidden="true">${MY_STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${st.state === "on" ? "end" : ["wait", "few", "off", "canceled"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${myLabel(st)}</span>`;
 }
 // 상세 창: 세로 기록. 단계마다 시각과 한 줄 설명, 반영하지 않았으면 숨길이 고른 이유
 function myTimeline(r) {
@@ -81,19 +83,19 @@ function renderMine() {
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   el.classList.remove("need");
   const since = Date.now() - MY.days * 864e5;
-  const list = myList().filter(r => r.at >= since);
-  if (!MY.sel) MY.sel = new Set(list.map(r => r.id));
+  const list = myList().filter(r => r.at >= since), live = myLive(list);
+  if (!MY.sel) MY.sel = new Set(live.map(r => r.id));
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
   PG.news(list).forEach(k => MY.news.add(k)); PG.markSeen(list); S.news = 0;
-  const picked = list.filter(r => MY.sel.has(r.id));
+  const picked = live.filter(r => MY.sel.has(r.id));
   // 요약: 가장 많이 제보한 3시간 구간과 냄새
-  const byH = Array(24).fill(0); list.forEach(r => byH[myParts(r.at).h]++);
+  const byH = Array(24).fill(0); live.forEach(r => byH[myParts(r.at).h]++);
   let best = 0, bh = 0;
   for (let h = 0; h < 24; h++) { const s = byH[h] + byH[(h + 1) % 24] + byH[(h + 2) % 24]; if (s > best) { best = s; bh = h; } }
-  const kinds = {}; list.forEach(r => kinds[r.kind] = (kinds[r.kind] || 0) + 1);
+  const kinds = {}; live.forEach(r => kinds[r.kind] = (kinds[r.kind] || 0) + 1);
   const topKind = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
-  const allOn = list.length && picked.length === list.length;
+  const allOn = live.length && picked.length === live.length;
 
   el.innerHTML = `
     <div class="mycol">
@@ -102,13 +104,13 @@ function renderMine() {
           <div><h1>제보 내역</h1><p class="muted">내가 제보한 냄새가 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
           <div class="mytools">
             <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
-            <button class="sub-btn" id="myAll" ${list.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "전체 선택"}</button>
+            <button class="sub-btn" id="myAll" ${live.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "전체 선택"}</button>
           </div>
         </div>
-        <p class="mysum">${list.length ? `<b>총 ${list.length}건 제보</b><span>주요 시간대 ${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</span>` : `<b>이 기간에는 제보가 없어요</b>`}</p>
+        <p class="mysum">${live.length ? `<b>총 ${live.length}건 제보</b><span>주요 시간대 ${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</span>` : `<b>이 기간에는 제보가 없어요</b>`}</p>
       </section>
-      <ol class="mylist">${list.map(r => `<li class="myrow ${MY.sel.has(r.id) ? "on" : ""}">
-        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
+      <ol class="mylist">${list.map(r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
+        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myWhen(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
           <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
         <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`).join("")}</ol>
@@ -117,7 +119,7 @@ function renderMine() {
     <aside class="myaside">
       <section class="card mycard">
         <h3>고른 기록 위치 <span class="muted">동 단위</span></h3>
-        ${myMap(list.map(r => r.zone), picked.map(r => r.zone))}
+        ${myMap(live.map(r => r.zone), picked.map(r => r.zone))}
         <p class="muted mycap">동을 누르면 그 동 기록을 한꺼번에 고르거나 풀어요. 기록 하나씩은 목록의 네모 칸으로 골라요. 위치는 동까지만 보여 줘요.</p>
       </section>
       <section class="card mycard">
@@ -128,14 +130,14 @@ function renderMine() {
       </section>
     </aside>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; MY.sel = null; renderMine(); };
-  $("myAll").onclick = () => { MY.sel = new Set(allOn ? [] : list.map(r => r.id)); renderMine(); };
+  $("myAll").onclick = () => { MY.sel = new Set(allOn ? [] : live.map(r => r.id)); renderMine(); };
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(list.find(r => r.id === b.dataset.open), b));
   // 지도의 동: 그 동 기록이 다 골라져 있으면 풀고, 아니면 다 고른다
-  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = list.filter(r => r.zone === pz.dataset.mz).map(r => r.id), all = ids.every(id => MY.sel.has(id));
+  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = live.filter(r => r.zone === pz.dataset.mz).map(r => r.id), all = ids.every(id => MY.sel.has(id));
     ids.forEach(id => all ? MY.sel.delete(id) : MY.sel.add(id)); renderMine(); };
     pz.onclick = flip; pz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }; });
-  $("myGo").onclick = () => myDoc(picked.map(r => r.id), list.length);
+  $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
 }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
@@ -148,7 +150,7 @@ function myOpen(r, from) {
   if (!r) return;
   let dlg = $("myDlg");
   if (!dlg) { dlg = document.createElement("div"); dlg.id = "myDlg"; dlg.className = "mydlg"; document.body.appendChild(dlg); }
-  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, pst = myGet(r), met = pst.state === "on";
+  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, pst = myGet(r), met = pst.state === "on", off = r.status === "canceled";
   dlg.innerHTML = `<div class="mybox" role="dialog" aria-modal="true" aria-labelledby="myDlgT">
     <header class="mydh">
       <div><p class="muted">${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : "내 제보"}</p>
@@ -164,8 +166,8 @@ function myOpen(r, from) {
       <div class="tile"><small>그때 ${esc(zn)} 예보</small><b>${myBadge(r.lv)}</b><span class="muted">예측</span></div>
     </div>
     <div class="myreflect ${met ? "met" : ""}">
-      <div><b>${met ? "지도에 반영했어요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
-      <span>${PG.say(pst)}${met ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
+      <div><b>${met ? "지도에 반영했어요" : off ? "취소한 제보예요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
+      <span>${off ? "사람 수에 넣지 않아요." : PG.say(pst)}${met || off ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
       ${met ? `<a href="/?dong=${encodeURIComponent(r.zone)}">지도에서 보기</a>` : "" /* 첫 화면 3D 지도의 그 동으로 간다 */}
     </div>
     ${r.memo ? `<div class="mymemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
@@ -173,20 +175,40 @@ function myOpen(r, from) {
     ${myTimeline(r)}
     <p class="muted mycap">위치는 동까지만 남겨요. 제보는 숨길이 받아서 확인해요.</p>
     <footer class="mydf">
-      <button class="sub-btn" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>
+      ${MY_CANCEL.includes(r.status) ? `<button class="sub-btn mycancel" data-d="cancel">제보 취소</button>` : ""}
+      ${off ? "" : `<button class="sub-btn" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
       <button class="sub-btn" data-d="fc">${esc(zn)} 예보 보기</button>
-      <button class="cta" data-d="doc">이 기록으로 신고 자료 만들기</button>
+      ${off ? "" : `<button class="cta" data-d="doc">이 기록으로 신고 자료 만들기</button>`}
     </footer></div>`;
   dlg.classList.add("on");
   const close = () => { dlg.classList.remove("on"); removeEventListener("keydown", esc_); from && from.focus(); };
-  const esc_ = e => { if (e.key === "Escape") close(); };
+  const esc_ = e => { if (e.key === "Escape" && !document.querySelector("dialog[open]")) close(); };
   addEventListener("keydown", esc_);
   dlg.onclick = e => { if (e.target === dlg) close(); };
   dlg.querySelector("[data-d=close]").onclick = close;
-  dlg.querySelector("[data-d=pick]").onclick = () => { on ? MY.sel.delete(r.id) : MY.sel.add(r.id); close(); renderMine(); };
+  const set = (d, f) => { const b = dlg.querySelector(`[data-d=${d}]`); if (b) b.onclick = f; };
+  set("cancel", async e => { if (await myAsk()) { e.target.disabled = true; await myCancel(r); close(); renderMine(); } });
+  set("pick", () => { on ? MY.sel.delete(r.id) : MY.sel.add(r.id); close(); renderMine(); });
   dlg.querySelector("[data-d=fc]").onclick = () => { location.href = `/?dong=${r.zone}`; };
-  dlg.querySelector("[data-d=doc]").onclick = () => myDoc([r.id], myList().filter(x => x.at >= Date.now() - MY.days * 864e5).length);
+  set("doc", () => myDoc([r.id], myLive(myList()).filter(x => x.at >= Date.now() - MY.days * 864e5).length));
   dlg.querySelector("[data-d=close]").focus();
+}
+
+// "취소할까요?" 확인 창. 취소하면 true. Esc 로 닫으면 취소하지 않는다
+function myAsk() {
+  const d = document.createElement("dialog");
+  d.className = "myask"; d.setAttribute("aria-labelledby", "myAskT");
+  d.innerHTML = `<form method="dialog"><h3 id="myAskT">제보를 취소할까요?</h3><p class="muted">취소하면 사람 수에서 빠지고, 되돌릴 수 없어요.</p>
+    <div class="btnrow"><button class="sub-btn" value="no" autofocus>아니요</button><button class="cta" value="yes">네, 취소할게요</button></div></form>`;
+  document.body.appendChild(d); d.showModal();
+  return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
+}
+async function myCancel(r) {
+  try {
+    await PG.cancel(S.token, r.rid);
+    const m = S.mine.find(x => x.id === r.rid); if (m) m.status = "canceled";
+    toast("제보를 취소했어요");
+  } catch (e) { toast(e.name === "TimeoutError" ? "서버 응답이 늦어요. 잠시 뒤 다시 해 주세요." : e.message); refreshMine(); }  // 그새 처리됐을 수 있어 다시 받는다
 }
 
 function renderDoc() {
@@ -196,7 +218,7 @@ function renderDoc() {
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   let pick = null;
   try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
-  const all = myList(), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
+  const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   const back = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a>`;
   if (!rows.length) {
     el.innerHTML = `${back}<div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 신고 자료를 만들어 주세요.</p></div>`;
