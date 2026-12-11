@@ -2403,7 +2403,7 @@ const ARW = '<svg class="ar" viewBox="0 0 54 54" aria-hidden="true"><path d="M27
 let wxHoursKey = "";
 function renderWx(cur, dir, sp, ws, pe, wx) {
   const night = pe === "night", kind = cur.kind === "fcst" ? "예보" : "실측", v = ws ?? sp;
-  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b><small>${night ? "밤 · 공기가 가라앉음" : "낮 · 공기가 잘 섞임"}</small>`;
+  document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>`;
   document.getElementById("wxIco").innerHTML = document.getElementById("wxIcoBig").innerHTML = wxIcon(cur, night);
   document.getElementById("wxTitle").textContent = `서구 바람·날씨 · ${hourLabel(state.idx)}`;
   document.getElementById("wxNowText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>${SPEEDNAME[sp.toFixed(1)]}(${kind})${wx ? ` · ${wx}` : ""}<br>${night ? "밤이라 공기가 가라앉아요" : "낮이라 공기가 잘 섞여요"} · 냄새는 ${DIRNAME[(dir + 180) % 360]}쪽으로`;
