@@ -241,3 +241,8 @@ data/raw/context/
 
 # 개인 편집기 설정
 .vscode/
+
+# 악취 센서 시간별 값(약 35MB). scripts/fetch_odor_sensor.py 로 다시 받는다
+data/raw/odor_sensor/hourly/
+# 굴뚝 자동측정(TMS) 받은 자료. scripts/fetch_tms.py 로 다시 받는다
+data/raw/tms/

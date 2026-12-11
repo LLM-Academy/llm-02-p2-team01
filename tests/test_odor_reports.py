@@ -1,0 +1,125 @@
+import sys
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fastapi.testclient import TestClient
+
+from backend import odor_reports as rep, server
+
+
+class OdorReportsTest(unittest.TestCase):
+    def test_same_household_is_one_person(self):
+        reports = [{"user_id": "a", "zone_id": "z1", "strength": 1}, {"user_id": "b", "zone_id": "z1", "strength": 3},
+                   {"user_id": "a", "zone_id": "z1", "strength": 2}, {"user_id": "c", "zone_id": "z2", "strength": 1}]
+        out = rep.people_by_zone(reports, {"a": "home1", "b": "home1", "c": None})
+        self.assertEqual(out["z1"]["people"], 1)  # a, b는 같은 집
+        self.assertEqual(out["z2"]["people"], 1)  # 집 정보가 없으면 계정으로 센다
+
+    def test_target_is_median_of_strongest_per_person(self):
+        reports = [{"user_id": u, "zone_id": "z", "strength": s} for u, s in [("a", 1), ("a", 3), ("b", 2), ("c", 1)]]
+        out = rep.people_by_zone(reports, {})
+        self.assertEqual(out["z"], {"people": 3, "target": 3})  # 사람별 3, 2, 1 → 보통 → 3단계
+
+    def test_raise_only(self):
+        rows = [{"target_at": "t1", "risk": 1}, {"target_at": "t2", "risk": 3}, {"target_at": "t3", "risk": 5}]
+        self.assertEqual(rep.raised(rows, 3), [{"target_at": "t1", "risk": 3}])
+
+    def test_login_and_input_checked(self):
+        client = TestClient(server.app)
+        self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 2}).status_code, 401)
+        self.assertEqual(client.get("/api/me/reports").status_code, 401)
+        self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "x", "strength": 2}).status_code, 422)
+        self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 9}).status_code, 422)
+        self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 2,
+                                                           "memo": "가" * 201}).status_code, 422)
+
+    def test_admin_only(self):
+        client = TestClient(server.app)
+        self.assertEqual(client.get("/api/admin/reports").status_code, 401)
+        self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "apply"}).status_code, 401)
+        self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [], "action": "apply"}).status_code, 422)
+        self.assertEqual(client.get("/api/officer/odor-reports").status_code, 404)  # 구청 담당자에게는 제보 API가 없다
+
+    def test_check_agent(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        from backend import report_check as rc
+        now = datetime(2026, 12, 10, 12, tzinfo=rep.wind.KST)
+        body = rep.Report(zone_id="z", smell="burnt", strength=2, memo="창문 열자 탄 냄새")
+        mine = [{"zone_id": z, "created_at": "2026-12-10T11:30:00+09:00"} for z in ("a", "b", "c")]
+        data = rc.facts(body, {"risk": 1, "wind_dir": 270, "wind_speed": 2.0}, mine, now, {"suspect": False, "items_over": []}, [["염색산단", 10]])
+        self.assertEqual((data["recent_zones_1h"], data["recent_reports_24h"], data["forecast_level_now"]), (3, 3, 1))
+        self.assertEqual((data["wind"], data["data_support"]), ("서풍 2.0m/s", "안 맞음"))  # 센서·바람·예보가 모두 안 맞음
+        self.assertNotIn("user_id", data)  # 계정은 보내지 않는다
+        with patch.object(rc, "ask_json", return_value=None):
+            self.assertEqual(rc.check(data)["status"], "held")  # 답이 없으면 보류
+        with patch.object(rc, "ask_json", return_value={"verdict": "suspect", "reason": "한 시간에 여러 동에서 제보했어요."}):
+            self.assertEqual(rc.check(data)["status"], "filtered")
+
+    def test_check_support(self):
+        from backend import report_check as rc
+        self.assertEqual(rc.support({"suspect": True}, [], 1), "맞음")                 # 센서가 냄새 의심
+        self.assertEqual(rc.support(None, [["염색산단", 62]], 1), "맞음")             # 바람 위쪽에 배출원
+        self.assertEqual(rc.support(None, [["염색산단", 5]], 1), "판단 어려움")       # 센서 없는 동은 거르지 않는다
+        self.assertEqual(rc.support({"suspect": None}, [], 2), "판단 어려움")         # 그 시각 센서 값이 아직 없음
+
+    def test_auto_handle_waits_below_three_people(self):
+        from unittest.mock import MagicMock, patch
+        db = MagicMock()
+        with patch.object(rep, "recent", return_value={"z": {"people": 2, "target": 3}}):
+            self.assertEqual(rep.auto_handle(db, "z", None, [])["status"], "pending")
+        db.table.assert_not_called()  # 기준 미달이면 예보도 상태도 건드리지 않는다
+
+    def test_auto_handle_holds_without_forecast(self):
+        from unittest.mock import MagicMock, patch
+        from datetime import datetime
+        db = MagicMock()
+        with patch.object(rep, "recent", return_value={"z": {"people": 3, "target": 3}}):
+            self.assertEqual(rep.auto_handle(db, "z", datetime(2026, 12, 10, tzinfo=rep.wind.KST), [])["status"], "held")
+            self.assertEqual(rep.auto_handle(db, "z", datetime(2026, 12, 10, tzinfo=rep.wind.KST),
+                                             [{"target_at": "t", "issued_at": "i", "risk": 1}])["status"], "applied")
+
+
+    def test_admin_and_officer_new_apis_need_login(self):
+        client = TestClient(server.app)
+        self.assertEqual(client.get("/api/admin/usage").status_code, 401)
+        self.assertEqual(client.get("/api/admin/officers").status_code, 401)
+        self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "a" * 12}).status_code, 401)
+        self.assertEqual(client.post("/api/admin/officers/active", json={"login_id": "seogu_env_09", "active": False}).status_code, 401)
+        self.assertEqual(client.post("/api/officer/usage", json={"kind": "make"}).status_code, 401)
+        self.assertEqual(client.post("/api/officer/usage", json={"kind": "x"}).status_code, 422)
+        self.assertEqual(client.post("/api/admin/officers", json={"login_id": "A!", "password": "a" * 12}).status_code, 422)
+        self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "short"}).status_code, 422)
+
+    def test_dismissed_can_be_applied_again_but_not_dismissed_twice(self):
+        from unittest.mock import MagicMock, patch
+        db = MagicMock()
+        db.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
+            {"id": 1, "zone_id": "z", "strength": 2, "status": "dismissed"}]
+        client = TestClient(server.app)
+        with patch.object(rep, "current_admin_id", return_value="a"), patch.object(rep, "get_db", return_value=db),                 patch.object(rep, "window_rows", return_value=[]):
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "dismiss"}).status_code, 409)
+            r = client.post("/api/admin/reports/handle", json={"ids": [1], "action": "apply"})
+            self.assertEqual(r.status_code, 409)  # 상태는 통과했고, 예보가 없어 반영만 막혔다
+            self.assertIn("예보", r.json()["detail"])
+
+
+    def test_history_days_blocks_and_people(self):
+        from datetime import datetime
+        start = datetime(2026, 12, 9, tzinfo=rep.wind.KST)
+        fc = [{"target_at": "2026-12-09T19:00:00+09:00", "risk": 3}, {"target_at": "2026-12-09T20:00:00+09:00", "risk": 4},
+              {"target_at": "2026-12-09T10:00:00+00:00", "risk": 2}]  # UTC 10시 = 한국 19시
+        reps = [{"user_id": "a", "occurred_at": "2026-12-09T19:10:00+09:00", "smell": "sewage"},
+                {"user_id": "b", "occurred_at": "2026-12-09T19:20:00+09:00", "smell": "sewage"},  # a 와 같은 집
+                {"user_id": "c", "occurred_at": "2026-12-10T01:00:00+09:00", "smell": "food"}]
+        d0, d1 = rep.history_days(fc, reps, {"a": "h1", "b": "h1"}, start, 2)
+        self.assertEqual(d0["blocks"][6], {"h": 18, "lv": 4, "people": 1})  # 18~21시 칸: 가장 높은 단계, 같은 집은 1명
+        self.assertEqual((d0["top"], d0["total"], d0["kind"]), (4, 1, "하수·분뇨 냄새"))
+        self.assertIsNone(d0["blocks"][0]["lv"])  # 예보가 없는 칸
+        self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 1, 1))
+
+
+if __name__ == "__main__":
+    unittest.main()

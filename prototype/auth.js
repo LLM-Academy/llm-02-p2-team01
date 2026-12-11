@@ -6,3 +6,52 @@ window.sumgilAuth = async function () {
   const keep = localStorage.getItem("sumgil-keep") !== "0";
   return supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storage: keep ? localStorage : sessionStorage } });
 };
+
+// 위치정보 수집·이용 동의(시연용). 집 위치(동과 약 100m 좌표)와 제보 위치(동)를 하나로 묶어 받는다.
+// 회원가입 때 받고, 로그인했는데 동의 기록이 없는 사람에게는 화면을 열 때 한 번 묻는다. 동의하지 않으면 로그인 전처럼 지도와 예보만 본다.
+// 동의 기록은 서버(profiles.location_consent_*)가 원본이고, 이 브라우저(localStorage)에는 { 계정: { at, ver } } 로 빠르게 다시 보려고 남긴다.
+window.SUMGIL_CONSENT = (() => {
+  const KEY = "sumgil-loc-consent", ASKED = "sumgil-loc-asked", VER = "2026-12-10";  // 약관이 바뀌면 VER 을 올려 모두에게 다시 묻는다
+  const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
+  const has = uid => (read()[uid] || {}).ver === VER;
+  const give = uid => { const all = read(); all[uid] = { at: Date.now(), ver: VER }; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { } };
+  const forget = () => sessionStorage.removeItem(ASKED);
+  // 동의 창을 띄우고 고른 값을 돌려준다(true 동의)
+  function ask() {
+    return new Promise(done => {
+      const box = document.createElement("div");
+      box.setAttribute("role", "dialog"); box.setAttribute("aria-modal", "true"); box.setAttribute("aria-labelledby", "lcTitle");
+      box.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;background:rgba(22,32,42,.45);font-family:inherit";
+      box.innerHTML = `<div style="width:min(460px,100%);background:#fff;color:#1b2430;border-radius:14px;padding:24px 24px 20px;box-shadow:0 18px 44px rgba(22,32,42,.25);word-break:keep-all">
+        <h2 id="lcTitle" style="margin:0 0 6px;font-size:20px">위치정보 수집·이용에 동의해 주세요</h2>
+        <p style="margin:0 0 12px;font-size:14px;color:#5b6573">우리 집 근처 예보, 냄새 제보, 알림에 위치를 써요.</p>
+        <ul style="margin:0 0 14px;padding:12px 14px 12px 30px;border-radius:10px;background:#f3f5f7;font-size:14px;line-height:1.7">
+          <li>집 위치는 <b>동과 대략적인 위치(약 100m)</b>만 저장해요. 주소 글자는 저장하지 않아요.</li>
+          <li>제보 위치는 <b>동까지만</b> 남겨요.</li>
+          <li>동의하지 않으면 <b>지도와 예보만</b> 볼 수 있어요. 나중에 다시 동의할 수 있어요.</li>
+        </ul>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">
+          <button type="button" data-v="0" style="font:inherit;font-size:15px;cursor:pointer;border:1px solid #d5dbe0;background:#fff;color:#1b2430;border-radius:10px;padding:11px 16px">동의하지 않고 지도만 보기</button>
+          <button type="button" data-v="1" style="font:inherit;font-size:15px;font-weight:700;cursor:pointer;border:0;background:#1d5a78;color:#fff;border-radius:10px;padding:11px 18px">동의하고 계속</button>
+        </div>
+        </div>`;
+      box.addEventListener("click", e => { const b = e.target.closest("[data-v]"); if (!b) return; box.remove(); done(b.dataset.v === "1"); });
+      document.body.appendChild(box); box.querySelector('[data-v="1"]').focus();
+    });
+  }
+  // 로그인한 사람(uid) 확인: 동의했으면 true. 아직이면 이 탭에서 한 번만 묻고, again 이면 다시 묻는다
+  async function gate(uid, again) {
+    if (has(uid)) return true;
+    let token = null;
+    try { const { data } = await (await sumgilAuth()).auth.getSession(); token = data.session && data.session.access_token; } catch {}
+    const auth = token ? { Authorization: `Bearer ${token}` } : null;
+    // 다른 기기에서 이미 동의했으면 서버 기록을 따른다
+    if (auth) { try { const r = await fetch("/api/me", { headers: auth }); if (r.ok && (await r.json()).consent_ok) { give(uid); return true; } } catch {} }
+    if (!again && sessionStorage.getItem(ASKED) === uid) return false;
+    const ok = await ask();
+    sessionStorage.setItem(ASKED, uid);
+    if (ok) { give(uid); if (auth) fetch("/api/me/consent", { method: "POST", headers: auth }).catch(() => {}); }
+    return ok;
+  }
+  return { VER, has, give, gate, forget };
+})();

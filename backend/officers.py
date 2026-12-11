@@ -5,7 +5,10 @@
 - 담당자 명단은 officers 표다. 사용 중지(active=false)하면 다음 요청부터 막힌다(scripts/manage_officers.py).
 - 의심 구역, 사업장 이력처럼 담당자만 볼 자료를 주는 API는 current_officer_id 로 막는다.
 """
+from typing import Literal
+
 from fastapi import APIRouter, Header, HTTPException
+from pydantic import BaseModel
 
 from backend.db import get_db
 from backend.residents import current_user_id
@@ -29,3 +32,15 @@ def current_officer_id(authorization: str | None) -> str:
 def me(authorization: str | None = Header(None)):
     current_officer_id(authorization)
     return {"role": "officer"}
+
+
+class Usage(BaseModel):
+    kind: Literal["make", "copy", "weekly"]
+
+
+@router.post("/usage")
+def usage(body: Usage, authorization: str | None = Header(None)):
+    """리포트를 쓴 기록 하나(리포트 작성, 글 복사, 주간 리포트 열람). 숨길 관리자 화면이 센다."""
+    oid = current_officer_id(authorization)
+    get_db().table("report_usage").insert({"officer_id": oid, "kind": body.kind}).execute()
+    return {"ok": True}

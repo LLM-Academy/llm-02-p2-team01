@@ -1,0 +1,106 @@
+import os
+import sys
+import unittest
+from datetime import datetime
+from pathlib import Path
+from unittest.mock import patch
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+
+from fastapi.testclient import TestClient
+
+from backend import coach, forecast, llm, report, server
+
+
+class ForecastModelTest(unittest.TestCase):
+    def test_tree_walk_matches_lightgbm(self):
+        """서버는 lightgbm 없이 나무를 따라간다. lightgbm 이 낸 확률과 같아야 한다."""
+        try:
+            import lightgbm as lgb
+            import numpy as np
+        except ImportError:
+            self.skipTest("lightgbm 없음(학습용 컴퓨터에서만 시험)")
+        rng = np.random.default_rng(0)
+        X = rng.normal(size=(400, len(forecast.FEATURES)))
+        y = (X[:, 0] + X[:, 2] > 0).astype(int)
+        m = lgb.LGBMClassifier(n_estimators=20, num_leaves=7, verbose=-1).fit(X, y)
+        model = {"trees": m.booster_.dump_model()["tree_info"]}
+        for x in X[:20]:
+            self.assertAlmostEqual(forecast.predict_prob(model, list(x)), m.predict_proba([x])[0, 1], places=6)
+
+    def test_level_without_model_uses_diffusion(self):
+        self.assertEqual(forecast.level_of(None, 0, []), 1)
+        self.assertEqual(forecast.level_of(None, 4, []), 4)
+
+    def test_level_edges(self):
+        model = {"edges": [0.1, 0.2, 0.3, 0.4], "trees": []}  # 나무가 없으면 확률 0.5 → 5단계
+        self.assertEqual(forecast.level_of(model, 0, [0] * 9), 5)
+
+    def test_snap_keeps_direction_when_calm(self):
+        rows = forecast.snap([{"tm": datetime(2026, 12, 10, 2), "wd": 90, "ws": 2.0},
+                              {"tm": datetime(2026, 12, 10, 3), "wd": 300, "ws": 0.2}])
+        self.assertEqual([r["dir"] for r in rows], [90, 90])  # 바람이 거의 없으면 직전 풍향
+        self.assertEqual(rows[1]["speed"], 1.0)
+        self.assertEqual(rows[0]["period"], "night")
+
+
+class LlmCheckTest(unittest.TestCase):
+    def test_text_ok(self):
+        self.assertTrue(llm.text_ok("3시쯤 환기하기 좋아요.", {"3"}))
+        self.assertFalse(llm.text_ok("창문", set()))                      # 한 단어만
+        self.assertFalse(llm.text_ok("7시에 환기하세요.", {"3"}))          # 입력에 없는 숫자
+        self.assertFalse(llm.text_ok("무조건 안전해요.", set()))            # 금지어
+        self.assertFalse(llm.text_ok("", set()))
+        self.assertFalse(llm.text_ok("외출할 때 마스크를 착용하세요", set()))  # '~해요'체가 아님
+        self.assertTrue(llm.text_ok("외출할 때 마스크를 써 주세요.", set()))
+
+    def test_action_matches_level(self):
+        self.assertFalse(forecast.action_ok("창문을 닫고 환기해 주세요.", 5, set()))   # 높은 단계에 환기 권유는 어긋남
+        self.assertFalse(forecast.action_ok("창문을 닫고 환기하고 외출을 줄여 주세요.", 5, set()))  # 실제로 나온 글
+        self.assertTrue(forecast.action_ok("환기는 미루고 창문을 닫아 두는 게 좋아요.", 4, set()))
+        self.assertTrue(forecast.action_ok("창문을 닫고 환기는 하지 않는 게 좋아요.", 5, set()))
+        self.assertTrue(forecast.action_ok("창문을 닫고 환기 대신 마스크를 써 주세요.", 4, set()))
+        self.assertTrue(forecast.action_ok("지금 환기해 주세요.", 2, set()))
+
+    def test_no_key_returns_none(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            self.assertIsNone(llm.ask_json("x", {}, lambda a: True))
+
+
+class CoachTest(unittest.TestCase):
+    def test_action_table(self):
+        self.assertEqual(coach.action_of(5), {"window": "창문 닫기", "outing": "가능하면 더 낮은 시간에", "mask": True})
+        self.assertFalse(coach.action_of(3)["mask"])
+        self.assertEqual(coach.action_of(1)["window"], "환기하기 좋음")
+
+    def test_message_fallback_without_llm(self):
+        hours = [{"at": "2026-12-10T21:00:00+09:00", "risk": 4}, {"at": "2026-12-10T22:00:00+09:00", "risk": 2}]
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            m = coach.message(hours, coach.best_vent(hours), [])
+        self.assertIn("창문을 닫아", m["now"])
+        self.assertIn("마스크", m["now"])
+        self.assertIn("22시", m["tip"])
+
+    def test_login_required(self):
+        self.assertEqual(TestClient(server.app).post("/api/coach", json={}).status_code, 401)
+
+
+class ReportTest(unittest.TestCase):
+    def test_officer_only(self):
+        c = TestClient(server.app)
+        self.assertEqual(c.post("/api/officer/reports").status_code, 401)
+        self.assertEqual(c.get("/api/officer/reports").status_code, 401)
+
+    def test_cron_needs_secret(self):
+        with patch.dict(os.environ, {"CRON_SECRET": "s"}):
+            c = TestClient(server.app)
+            self.assertEqual(c.get("/api/cron/weekly-report").status_code, 401)
+            self.assertEqual(c.get("/api/cron/weekly-report", headers={"Authorization": "Bearer x"}).status_code, 401)
+
+    def test_no_llm_means_table_only(self):
+        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
+            self.assertIsNone(report.write("current", {"has_virtual": True}))
+
+
+if __name__ == "__main__":
+    unittest.main()
