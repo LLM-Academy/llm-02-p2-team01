@@ -1689,14 +1689,18 @@ function blurPass(src, dst, dx, dy) {
     const i = (r * NG + c) * 4; dst[i] = v0; dst[i + 1] = v1; dst[i + 2] = v2; dst[i + 3] = v3;
   }
 }
-function paintOdor(f) {
+const odorMix = new Float32Array(NG * NG * 4);
+// f2·u: 재생 중 두 그림 사이(u = 0이면 f, 1이면 f2)를 섞어 그린다
+function paintOdor(f, f2 = f, u = 0) {
   for (let i = 0; i < f.length; i++) {  // 투명도를 곱한 색(premultiplied)으로 섞어야 투명한 칸의 색이 번지지 않는다
-    const [r, g, b, a] = LV_RGBA[f[i]], k = a / 255;
-    pm[i * 4] = r * k; pm[i * 4 + 1] = g * k; pm[i * 4 + 2] = b * k; pm[i * 4 + 3] = a;
+    const A = LV_RGBA[f[i]], B = LV_RGBA[f2[i]], j = i * 4;
+    for (let c = 0; c < 4; c++) odorMix[j + c] = A[c] + (B[c] - A[c]) * u;
+    const k = odorMix[j + 3] / 255;
+    pm[j] = odorMix[j] * k; pm[j + 1] = odorMix[j + 1] * k; pm[j + 2] = odorMix[j + 2] * k; pm[j + 3] = odorMix[j + 3];
   }
   blurPass(pm, pm2, 1, 0); blurPass(pm2, pm, 0, 1);  // 가로로 한 번, 세로로 한 번
   for (let i = 0; i < f.length; i++) {
-    const [r, g, b, a] = LV_RGBA[f[i]], k = a / 255, j = i * 4, q = SMOOTH_KEEP, p = 1 - q;
+    const j = i * 4, r = odorMix[j], g = odorMix[j + 1], b = odorMix[j + 2], a = odorMix[j + 3], k = a / 255, q = SMOOTH_KEEP, p = 1 - q;
     const A = a * q + pm[j + 3] * p, R = r * k * q + pm[j] * p, G = g * k * q + pm[j + 1] * p, B = b * k * q + pm[j + 2] * p, u = A > 0 ? 255 / A : 0;
     texData[j] = R * u; texData[j + 1] = G * u; texData[j + 2] = B * u; texData[j + 3] = A;
   }
@@ -2043,13 +2047,50 @@ for (const t of ["pointerdown", "wheel", "keydown"]) findIn.parentElement.addEve
 
 let timer = null;
 const playBtn = document.getElementById("play");
-function stop() { clearInterval(timer); timer = null; playBtn.textContent = "▶"; playBtn.setAttribute("aria-label", "재생"); }
+function stop() {
+  const mid = timer && tw;
+  cancelAnimationFrame(timer); timer = null; tw = null; playBtn.textContent = "▶"; playBtn.setAttribute("aria-label", "재생");
+  if (mid) update();  // 두 시각 사이에서 멈추면 보던 칸의 그림으로 되돌린다
+}
+// 재생은 타임랩스처럼: 한 칸(1시간)을 PLAY_MS 동안 다음 칸으로 서서히 바꾼다.
+// 바람 방향이 바뀌면 45도씩 돌며 그 방향의 확산 결과(이미 계산해 둔 8방향 그림)를 차례로 섞는다.
+// 새로 계산하는 것이 아니라 두 시각 사이를 이어 보여 주는 것이다. 동 단계·건물 색·글은 칸이 바뀔 때 바뀐다.
+const PLAY_MS = 2000;
+let tw = null;
+function tweenPath(a, b) {
+  const d = ((b.dir - a.dir + 540) % 360) - 180, n = Math.round(Math.abs(d) / 45), keys = [tlKey(a)];
+  for (let k = 1; k < n; k++) {
+    const key = tlKey({ ...(k < n / 2 ? a : b), dir: (a.dir + Math.sign(d) * 45 * k + 360) % 360 });
+    if (D.frames[key]) keys.push(key);
+  }
+  keys.push(tlKey(b));
+  return { keys, d };
+}
+function tweenTo(t) {
+  const a = D.timeline[state.idx], b = D.timeline[state.idx + 1];
+  if (!tw || tw.idx !== state.idx) tw = { idx: state.idx, ...tweenPath(a, b), RZ: reflectedZones(), seg: -1 };
+  const m = tw.keys.length - 1, s = Math.min(t * m, m - 1e-6), k = Math.floor(s), u = s - k;
+  if (tw.seg !== k) { tw.seg = k; tw.fa = withReports(frame(tw.keys[k]), tw.RZ); tw.fb = withReports(frame(tw.keys[k + 1]), tw.RZ); }
+  paintOdor(tw.fa, tw.fb, u);
+  const near = u < .5 ? tw.fa : tw.fb;
+  if (curFrame !== near) { curFrame = near; buildCdf(near); }  // 안개 입자는 가까운 그림을 따라 새로 생긴다
+  const sp = a.speed + (b.speed - a.speed) * t, to = THREE.MathUtils.degToRad(a.dir + tw.d * t + 180);
+  wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
+}
 // 현재 시각: 기상청 바람이면 지금 칸(막대 줄 가운데), 지난 기록이면 기준 칸(6)
 document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); };
 playBtn.onclick = () => {
   if (timer) return stop();
   playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", "멈춤");
-  timer = setInterval(() => { state.idx = (state.idx + 1) % D.timeline.length; update(); }, 1300);
+  let t0 = performance.now(), last = 0;
+  const tick = now => {
+    if (!timer) return;
+    const t = (now - t0) / PLAY_MS;
+    if (t >= 1) { state.idx = (state.idx + 1) % D.timeline.length; tw = null; update(); t0 = now; }
+    else if (now - last > 50 && state.idx + 1 < D.timeline.length) { last = now; tweenTo(t); }  // 초당 약 20장
+    timer = requestAnimationFrame(tick);
+  };
+  timer = requestAnimationFrame(tick);
 };
 document.getElementById("gen").textContent = `계산 ${D.meta.generated}`;
 
