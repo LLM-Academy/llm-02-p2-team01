@@ -206,6 +206,7 @@
     body.sideoff:not(.embed) .app { grid-template-columns: 1fr; }
     body.sideoff .panel { display: none; }
     body.sideoff:not(.embed) #sideOpen { display: grid; }
+    body.sideoff .lgWrap { order: 0; flex-basis: auto; }  /* 지도가 넓어져 색 단계도 같은 줄에 든다 */
   }
   .psec { flex: none; padding: clamp(8px, 1.5vh, 26px) 0; border-top: 1px solid var(--line); }
   .psec:first-child { padding-top: 0; border-top: 0; }
