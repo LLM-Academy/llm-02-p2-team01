@@ -11,6 +11,7 @@ const MY = { days: 30, sel: null, news: null };
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
 const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key, rid: r.id })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를, 서버에는 번호(rid)를 쓴다
 const myLive = rows => rows.filter(r => r.status !== "canceled");   // 취소한 제보는 목록에만 보이고 요약·지도·신고 자료에는 넣지 않는다
+const MY_REFLECT_MS = 2 * 3600e3;   // 반영한 예보가 지도에 남아 있는 시간(서버 backend/odor_reports.py 의 AHEAD 와 같다)
 const MY_CANCEL = ["pending", "held", "filtered"];   // 취소할 수 있는 상태(서버 규칙과 같다)
 
 /* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
@@ -151,6 +152,8 @@ function myOpen(r, from) {
   let dlg = $("myDlg");
   if (!dlg) { dlg = document.createElement("div"); dlg.id = "myDlg"; dlg.className = "mydlg"; document.body.appendChild(dlg); }
   const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, pst = myGet(r), met = pst.state === "on", off = r.status === "canceled";
+  // 반영하면 그 동 예보를 2시간 뒤까지만 올린다(서버 AHEAD). 그 뒤에는 지금 지도에 흔적이 없어 '반영했었어요'로 바꾼다
+  const metAt = r.handledAt || r.created, live = met && Date.now() - metAt < MY_REFLECT_MS;
   dlg.innerHTML = `<div class="mybox" role="dialog" aria-modal="true" aria-labelledby="myDlgT">
     <header class="mydh">
       <div><p class="muted">${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : "내 제보"}</p>
@@ -165,10 +168,10 @@ function myOpen(r, from) {
       <div class="tile"><small>그때 바람</small><b>${myWind(r)}</b><span class="muted">기상청 예보 바람</span></div>
       <div class="tile"><small>그때 ${esc(zn)} 예보</small><b>${myBadge(r.lv)}</b><span class="muted">예측</span></div>
     </div>
-    <div class="myreflect ${met ? "met" : ""}">
-      <div><b>${met ? "지도에 반영했어요" : off ? "취소한 제보예요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
-      <span>${off ? "사람 수에 넣지 않아요." : PG.say(pst)}${met || off ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
-      ${met ? `<a href="/?dong=${encodeURIComponent(r.zone)}">지도에서 보기</a>` : "" /* 첫 화면 3D 지도의 그 동으로 간다 */}
+    <div class="myreflect ${live ? "met" : ""}">
+      <div><b>${live ? "지도에 반영했어요" : met ? "지도에 반영했었어요" : off ? "취소한 제보예요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
+      <span>${off ? "사람 수에 넣지 않아요." : met && !live ? `${myWhen(metAt)}에 반영했어요. 반영은 2시간쯤 이어져서 지금 지도에는 보이지 않아요.` : PG.say(pst)}${met || off ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
+      ${met ? `<a ${live ? "" : 'class="ghost" '}href="/?dong=${encodeURIComponent(r.zone)}">${live ? "지도에서 보기" : "지금 지도 보기"}</a>` : "" /* 첫 화면 3D 지도의 그 동으로 간다 */}
     </div>
     ${r.memo ? `<div class="mymemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
     <h3 class="pgh">진행 기록</h3>
