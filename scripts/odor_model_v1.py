@@ -384,12 +384,17 @@ def build_city_real():
     from rasterio.transform import from_origin
 
     dom = sg.box(-L / 2, -L / 2, L / 2, L / 2)
-    shapes, bldgs, n_floor = [], [], 0
+    from bldg_filter import is_underground  # export_buildings.footprints 와 같은 건물을 고르려고 함께 쓴다
+    shapes, bldgs, n_floor, n_under = [], [], 0, 0
     for ft in json.loads(fp.read_text())["features"]:
         g = G.geom_to_local(sg.shape(ft["geometry"]))
         if not g.is_valid:
             g = g.buffer(0)
         if g.is_empty or not g.intersects(dom) or g.area < 8:
+            continue
+        c0 = g.centroid
+        if is_underground(ft["properties"], g.area, c0.x, c0.y):  # 지하철역·지하상가 같은 지하 구조물은 건물로 세우지 않는다
+            n_under += 1
             continue
         g = g.intersection(dom)
         fl = int(float(ft["properties"].get("grnd_flr") or 0))
@@ -414,7 +419,8 @@ def build_city_real():
         if GROUPS[gi]["id"] != "industry":  # 면 배출원(다른 산단)은 건물 위에서 내뿜는다고 보고 비우지 않는다
             H[(X - sx) ** 2 + (Y - sy) ** 2 < 12 ** 2] = 0  # 배출원 칸만 비운다(공장이 155곳이라 넓게 비우면 산단 건물이 사라짐)
     BLDG_LABEL = (f"공개 데이터(국토교통부 GIS건물통합정보 {len(bldgs):,}동, 브이월드) · "
-                  f"높이는 층수×층고 추정(층수 있는 건물 {n_floor / max(len(shapes), 1) * 100:.0f}%)")
+                  f"높이는 층수×층고 추정(층수 있는 건물 {n_floor / max(len(shapes), 1) * 100:.0f}%) · "
+                  f"지하철역·지하상가 같은 지하 구조물 {n_under}곳은 뺌")
     return H, bldgs
 
 
