@@ -50,7 +50,7 @@ window.render = function () {
     ["메모", d.memo]].filter(([, v]) => v);
   const ai = cur.ai_verdict || cur.ai_reason || cur.ai_facts;
   el.innerHTML = `
-    <div class="dhead"><h1>${esc(zoneOf(cur))} · ${esc(smell(cur))}</h1>${stTag(cur)}<span class="sub">위치는 동까지만 있어요</span></div>
+    <div class="dhead"><h1>${esc(zoneOf(cur))} · ${esc(smell(cur))}</h1>${stTag(cur)}<span class="sub">위치는 동까지만 보여요</span></div>
     <div class="two">
       <div class="dcol">
         <section class="card"><div class="cardhead"><h2>제보 내용</h2></div>

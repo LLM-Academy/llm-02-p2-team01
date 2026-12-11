@@ -141,7 +141,7 @@ function render() {
 /* ---------- 동네 고르기 ---------- */
 function openPop() {
   const pop = $("pop"), cell = id => `<button data-z="${id}" aria-current="${id === S.zone}">${zoneName(id)}</button>`;
-  pop.innerHTML = (S.logged ? `<button class="homego" data-home>우리 집으로 · ${HOME.addr}</button>` : "")
+  pop.innerHTML = (S.logged ? `<div class="homerow"><button class="homego" data-home>우리 집으로 · ${HOME.addr}</button><a href="/screens/account.html?edit">우리 집 주소 바꾸기</a></div>` : "")
     + GRPS.map(([p, g]) => `<h3>${g}</h3><div class="grid">${D.zones.filter(z => z.id.startsWith(p)).map(z => cell(z.id)).join("")}</div>`).join("");
   pop.style.left = ($("pick").getBoundingClientRect().left) + "px";
   pop.hidden = false; $("pick").setAttribute("aria-expanded", "true");
@@ -478,7 +478,7 @@ function renderReport() {
       <div class="rowb"><p class="q" style="margin:0">제보 위치</p>
         <div class="chips">${[["home", "우리 집"], ["gps", "현재 위치"]].map(([v, t]) => `<button type="button" data-w="${v}" aria-pressed="${R.where === v}">${t}</button>`).join("")}</div></div>
       <p class="where">${PIN}<span>${whereText}</span></p>
-      <p class="muted rp-hint" style="font-size:13px">지도를 눌러 다른 곳으로 바꿀 수 있어요. 위치는 동까지만 저장해요.</p>
+      <p class="muted rp-hint" style="font-size:13px">지도를 눌러 다른 곳으로 바꿀 수 있어요. 위치는 동과 약 100m 단위로만 저장하고, 예보에 반영되면 지도에 그 부근을 표시해요.</p>
     </div>
     <div class="sec">
       <p class="q">언제 냄새가 났나요? ${R.when != null ? `<small>${clock(R.when)}${R.when ? ` · ${agoText(R.when)}` : ""}</small>` : ""}</p>
@@ -537,7 +537,7 @@ function renderReport() {
 /* ---------- 제보 위치: 왼쪽 3D 지도(index.html?embed&pick)에서 찍는다 ----------
    지도를 누르면 3D 지도가 {type:"sumgil-picked", x, y}(지도 m)를 보내고, 이 화면이 동을 정한다.
    "우리 집"·"현재 위치"를 고르면 {type:"sumgil-pin"}으로 3D 지도의 핀을 옮긴다.
-   찍은 곳의 주소는 카카오 주소 찾기로 화면에만 보여 주고, 저장·전송은 동까지만 한다. */
+   찍은 곳의 주소는 카카오 주소 찾기로 화면에만 보여 주고, 서버에는 동과 약 100m로 줄인 좌표만 보낸다. */
 const G = D.meta.geo;
 const toLocal = (lat, lon) => { const dl = lon - G.lon0, dp = lat - G.lat0; return [G.ax * dl + G.bx * dp, G.ay * dl + G.by * dp]; };
 const toLatLon = (x, y) => { const det = G.ax * G.by - G.bx * G.ay; return [G.lat0 + (G.ax * y - G.ay * x) / det, G.lon0 + (G.by * x - G.bx * y) / det]; };
@@ -617,12 +617,13 @@ async function submitReport() {
   if (btn) { btn.disabled = true; btn.textContent = "보내는 중…"; }
   const memo = ($("rpMemo").value || "").trim().slice(0, MEMO_MAX);
   const other = R.kind === "기타" ? ($("rpOther").value || "").trim().slice(0, OTHER_MAX) : "";
+  const [lat, lon] = toLatLon(R.x, R.y).map(v => Math.round(v * 1e3) / 1e3);  // 약 100m로 줄여 보낸다
   let j;
   try {
     const r = await fetch("/api/reports", { method: "POST", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${S.token}` },
       body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: STRENGTH[R.power], minutes_ago: R.when,
-        score: R.score, place: R.place, other_smell: other || null, memo: memo || null }) });
+        score: R.score, place: R.place, other_smell: other || null, memo: memo || null, lat, lon }) });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "제보를 보내지 못했어요. 잠시 뒤 다시 해 주세요.");
   } catch (e) {
@@ -642,7 +643,7 @@ async function submitReport() {
   R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
     now: !!j.reflected && !held, held, addr, sent: clock(0), rec };
   S.mode = "done"; render();
-  // 왼쪽 3D 지도의 제보 자리에 숨길 캐릭터가 나타난다(상황은 위에서 센 값 그대로). 좌표는 이 화면과 지도 사이에서만 오간다
+  // 왼쪽 3D 지도의 제보 자리에 숨길 캐릭터가 나타난다(상황은 위에서 센 값 그대로). 여기서 쓰는 정확한 자리는 이 화면과 지도 사이에서만 오간다
   if (map) map.contentWindow.postMessage({ type: "sumgil-reported", x: R.x, y: R.y, zone: R.zone, count: R.result.count, reflected: R.result.now, held, old: R.result.old }, location.origin);
 }
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
@@ -673,7 +674,7 @@ function renderDone() {
         <div class="tile"><small>저장 상태</small><b>숨길에 접수됨 · 제보 내역에 저장됨</b></div>
         ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나와 숨길 관리자만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
       </div>
-      <p class="muted dn-note">위치는 동까지만 저장해요. 숨길이 대신 신고하지 않아요.</p>
+      <p class="muted dn-note">위치는 동과 약 100m 단위로만 저장해요. 숨길이 대신 신고하지 않아요.</p>
     </div>
     <div class="dcard">
       <div class="dn-sub"><h3>${head}</h3></div>

@@ -1,7 +1,7 @@
 """주민 악취 제보 API, 예보 반영 계산, 숨길 관리자(admin)의 제보 처리. 구청 담당자는 제보를 보지 않는다.
 
 흐름: 주민 제보 → 제보 확인 에이전트(report_check.py)가 거짓 제보를 거른다 → 코드 규칙으로 자동 반영 → 남은 것은 관리자가 처리.
-- 제보 위치는 동까지만 받는다. 주소나 좌표는 받지 않는다. 메모 등 내용(report_details)은 관리자만 본다.
+- 제보 위치는 동과 약 100m로 줄인 좌표만 저장한다. 주소와 정확한 좌표는 저장하지 않는다. 지도에는 반영된 제보의 자리만 준다. 메모 등 내용(report_details)은 관리자만 본다.
 - 에이전트: ok → pending(사람 수에 넣음), suspect → filtered(걸러 냄), unsure 또는 답 없음 → held(보류).
 - 자동 반영(코드 규칙): 같은 동에서 냄새가 난 시각이 30분 안인 서로 다른 사람(같은 계정·같은 집은 1명)이 3명 이상이면
   그 동 예보를 올리고 그 제보들을 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다.
@@ -40,6 +40,8 @@ class Report(BaseModel):
     place: Literal["out", "in"] | None = None
     other_smell: str | None = Field(None, max_length=30)
     memo: str | None = Field(None, max_length=200)
+    lat: float | None = Field(None, ge=35.7, le=36.1)  # 냄새가 난 자리. 약 100m로 줄여 저장한다
+    lon: float | None = Field(None, ge=128.3, le=128.8)
 
 
 class Handle(BaseModel):
@@ -91,6 +93,16 @@ def apply(db, zone_id: str, target: int, now: datetime, rows: list[dict] | None 
     return bool(rows)
 
 
+def spots(db, now: datetime) -> dict[str, list]:
+    """지금 예보에 반영 중인 제보의 자리(동별, 약 100m 단위). 누가, 몇 명이 제보했는지는 주지 않는다."""
+    out: dict[str, set] = {}
+    for r in (db.table("reports").select("zone_id,spot_lat,spot_lon").eq("status", "applied")
+              .gt("handled_at", (now - AHEAD).isoformat()).execute().data):
+        if r["spot_lat"] is not None:
+            out.setdefault(r["zone_id"], set()).add((float(r["spot_lat"]), float(r["spot_lon"])))
+    return {z: sorted(p) for z, p in out.items()}
+
+
 def reapply(db, now: datetime) -> None:
     """예보를 새로 만든 뒤, 아직 30분 안에 있는 제보를 새 예보에도 반영한다."""
     for zid, z in recent(db, now).items():
@@ -131,6 +143,8 @@ def submit(body: Report, authorization: str | None = Header(None)):
     detail = {"score": body.score, "place": body.place, "other_smell": (body.other_smell or "").strip() or None,
               "memo": (body.memo or "").strip() or None}
     db.table("report_details").upsert({"report_id": saved["id"], **detail}).execute()
+    if body.lat is not None and body.lon is not None:
+        db.table("reports").update({"spot_lat": round(body.lat, 3), "spot_lon": round(body.lon, 3)}).eq("id", saved["id"]).execute()
     if saved["created_at"] == saved["updated_at"]:  # 새 제보만 확인한다(같은 냄새를 다시 누르면 세기만 바뀐다)
         mine = (db.table("reports").select("zone_id,created_at").eq("user_id", uid)
                 .gt("created_at", (now - timedelta(hours=24)).isoformat()).execute().data)

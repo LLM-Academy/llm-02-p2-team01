@@ -99,6 +99,13 @@ class FlowAndPlan(unittest.TestCase):
         self.assertEqual(clip, {"appear": 0.6, "idle": 1.5, "wave": 1.0, "blow": 1.0, "thank": 1.2, "disappear": 0.4})
         self.assertAlmostEqual(run_js('m.total({ scene: "B", act: "wave" })'), 5.0)
 
+    def test_zone_act_follows_level(self):
+        self.assertEqual(run_js("[0, 1, 2, 3, 4, 5].map(m.zoneAct)"), ["thank", "thank", "wave", "wave", "blow", "blow"])
+
+    def test_repeat_plays_the_act_again(self):
+        clips = [s["clip"] for s in run_js('m.plan({ act: "blow", hold: 1.6, repeat: 3 })')]
+        self.assertEqual(clips, ["appear"] + ["blow", "idle"] * 3 + ["disappear"])
+
     def test_need_matches_progress_rule(self):
         progress = (ROOT / "prototype" / "progress.js").read_text(encoding="utf-8")
         self.assertEqual(run_js("m.NEED"), int(re.search(r"const MIN = (\d+);", progress).group(1)))
