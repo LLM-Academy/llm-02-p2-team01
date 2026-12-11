@@ -206,6 +206,7 @@
     body.sideoff:not(.embed) .app { grid-template-columns: 1fr; }
     body.sideoff .panel { display: none; }
     body.sideoff:not(.embed) #sideOpen { display: grid; }
+    body.sideoff .lgWrap { order: 0; flex-basis: auto; }  /* 지도가 넓어져 색 단계도 같은 줄에 든다 */
   }
   .psec { flex: none; padding: clamp(8px, 1.5vh, 26px) 0; border-top: 1px solid var(--line); }
   .psec:first-child { padding-top: 0; border-top: 0; }
@@ -508,7 +509,7 @@
         </button>
         <div class="lgCard" id="lgCard" role="dialog" aria-label="냄새 예측 단계 안내" hidden>
           <h3>냄새 예측 단계 <button id="lgClose" aria-label="닫기">×</button></h3>
-          <p>색은 냄새의 실제 세기(농도)가 아니라, 서구 안에서 동네와 시간끼리 비교한 <b>예측 단계</b>예요. 숫자가 클수록 냄새가 날 수 있는 때와 곳이에요.</p>
+          <p>색은 바람으로 계산한 냄새 농도(OU)를 1·3·10·15 OU 기준으로 나눈 <b>예측 단계</b>예요. 직접 잰 값은 아니에요. 숫자가 클수록 냄새가 짙을 수 있어요.</p>
           <ol class="lv" id="lgList"></ol>
           <details>
             <summary>예보는 어떻게 만들어요?</summary>
@@ -516,7 +517,7 @@
               <li><b>바람을 받아요.</b> 서구 관측소의 지금 바람과 기상청 예보 바람을 10분마다 받아요.</li>
               <li><b>냄새가 나올 수 있는 곳을 놓아요.</b> 산업단지, 하수·폐수 처리 시설, 음식물 처리 시설, 매립장이에요. 위치는 공개 자료로 확인했어요.</li>
               <li><b>바람에 실려 퍼지는 길을 계산해요.</b> 건물과 언덕이 바람을 막는 것까지 넣어요.</li>
-              <li><b>동네끼리 비교해 1~5단계로 나눠요.</b> "냄새가 몇 배"가 아니라, 서구 안에서 어디가 더 냄새가 날 수 있는지예요.</li>
+              <li><b>계산한 농도로 1~5단계를 나눠요.</b> 1 OU보다 낮으면 1단계, 15 OU부터 5단계예요. 기준은 늘 같아요.</li>
             </ol>
           </details>
           <details>
@@ -2640,7 +2641,11 @@ document.getElementById("homeView").onclick = () => {
 // 첫 접속 날아 들어가기: 동 전체가 보이는 처음 화면을 잠깐 보여 준 뒤, 냄새가 가장 짙은 곳으로 낮게 날아 들어간다.
 // 카메라는 냄새가 흘러가는 쪽(바람 아래쪽)에 서서 냄새가 화면 앞으로 흘러오게 본다. 북쪽이 너무 아래로 가지 않게
 // 처음 방향에서 INTRO_TURN 안쪽으로만 돈다. 사람이 먼저 지도를 움직였거나 우리 집을 저장해 둔 사람, '움직임 줄이기'를 켠 기기는 하지 않는다.
-const INTRO_MS = 2600, INTRO_ELEV = 26, INTRO_TURN = 60;  // 날아가는 시간(ms), 내려다보는 각도(°), 처음 방향에서 돌 수 있는 각도(°)
+// 도착한 화면: 위에서부터 하늘이 INTRO_SKY(화면 높이의 비율)만큼 보이고 나머지는 땅이다. 거리는 전보다 확대 단추 한 번(INTRO_ZOOM)만큼 더 가깝다.
+// 지평선은 화면 가운데에서 '내려다보는 각도'만큼 위에 보이므로, tan(내려다보는 각도) = (1 - 2 × 하늘 비율) × tan(세로 시야각 / 2) 이다.
+// 시야각 45°, 하늘 15%면 약 16.2°. 손으로 기울일 수 있는 한계(controls.maxPolarAngle)보다 더 눕히지는 않는다.
+const INTRO_MS = 2600, INTRO_SKY = 0.15, INTRO_ZOOM = 0.6, INTRO_TURN = 60;  // 날아가는 시간(ms), 하늘 비율, 거리 배율(확대 단추와 같다), 처음 방향에서 돌 수 있는 각도(°)
+const introPhi = () => Math.min(controls.maxPolarAngle, Math.PI / 2 - Math.atan((1 - 2 * INTRO_SKY) * Math.tan(THREE.MathUtils.degToRad(camera.fov / 2))));  // 위에서 잰 카메라 각도(라디안)
 let introDone = false;
 function introFly() {
   if (introDone) return;
@@ -2657,7 +2662,7 @@ function introFly() {
   let d = Math.atan2(Math.sin(b), -Math.cos(b)) - init; d = Math.atan2(Math.sin(d), Math.cos(d));
   const turn = INTRO_TURN * Math.PI / 180, theta = init + THREE.MathUtils.clamp(d, -turn, turn);
   autoFit = false;
-  flyTo({ r: THREE.MathUtils.clamp(fitR * 0.45, 2500, 4500), phi: (90 - INTRO_ELEV) * Math.PI / 180, theta, target: new THREE.Vector3(x, zAt(x, y), -y) }, INTRO_MS);
+  flyTo({ r: THREE.MathUtils.clamp(fitR * 0.45, 2500, 4500) * INTRO_ZOOM, phi: introPhi(), theta, target: new THREE.Vector3(x, zAt(x, y), -y) }, INTRO_MS);
   renderCompass();
 }
 const zoomBy = k => { autoFit = false; const c = camState(); flyTo({ ...c, r: THREE.MathUtils.clamp(c.r * k, controls.minDistance, controls.maxDistance) }, 300); };
