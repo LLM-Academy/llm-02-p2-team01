@@ -1815,10 +1815,11 @@ function paintOdor(f, f2 = f, u = 0) {
   tex.needsUpdate = true;
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
-// 제보가 반영된 동: 서버 예보(/api/forecast)에서 지금 시각 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
-const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised)) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+// 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
+const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
 let holdZone = null;
+// 격자 칸에만 쓴다. 동 단계(aiLevel)는 서버가 제보까지 반영한 값이라 다시 올리지 않는다
 const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
 // 제보가 반영된 동 안의 칸을 한 단계 올린 그림을 만든다. 냄새 구름, 건물 색, 안개 입자가 모두 이 그림을 따른다.
 // 확산 계산을 다시 하는 것이 아니라 계산 결과에 동 단위 제보 반영(+1)을 얹는 것이다.
@@ -1860,10 +1861,10 @@ function update() {
   buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
 
   D.zones.forEach(z => {
-    const rf = RZ.has(z.id), l = bump(aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), rf), el = zoneLabel[z.id];
+    const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), el = zoneLabel[z.id];
     // 동이 21곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "") + (rf ? ` <em class="rf">제보 반영</em>` : "");
-    el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 한 단계 올렸어요" : "");
+    el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 올렸어요" : "");
     const lb = labels.find(q => q.zone === z.id); if (lb) lb.w = 0;  // 글자가 바뀌었으니 이름표 크기를 다시 잰다
     el.classList.toggle("sel", z.id === state.zone);
   });
@@ -1877,7 +1878,7 @@ function update() {
   const zrow = D.zones.find(z => z.id === state.zone);
   const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
   // 내 위치 칸(f)은 이미 제보 반영이 들어 있어 다시 올리지 않는다
-  const zl = zAi != null ? bump(zAi, RZ.has(state.zone)) : state.me ? f[cellOf(state.me.x, state.me.y)] : bump(zoneLevel(key, state.zone), RZ.has(state.zone));
+  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone));
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
@@ -2521,7 +2522,7 @@ async function loadAgent() {
     const d = await r.json();
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
-      raised: z.hours.some(h => h.adjusted_at && h.risk > h.base_risk && Math.abs(new Date(h.target_at) - Date.now()) < 3600e3) }]));
+      raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
     update();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
 }
