@@ -527,6 +527,7 @@
 <script type="module">
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
+import { createWater } from "/waterflow.js";
 
 const D = window.SUMGIL_DATA;
 const L = D.meta.L, NG = D.meta.n, RES = D.meta.res, EXAG = 1.3;
@@ -733,11 +734,16 @@ gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = renderer.capabilities.
 let PL = null;  // 지하철역·지상철·공원·호수(places.json, scripts/export_places.py). 늦게 도착하며 없어도 지도는 그대로 뜬다
 const RAIL_COL = "#7f8791", RAIL_DASH = "#f4f5f7";  // 땅 위 철길: 회색 줄에 흰 토막(철도 기호)
 const BASE_COL = { land: "#f7f6f2", water: "#a6d3ef", green: "#b7dca2" };  // 녹지지역·공원·산은 한 가지 초록, 강·하천은 한 가지 물색
-// 도로 등급별 [색, 너비(m)] — 0 고속도로, 1 국도·큰길, 2 시내 길, 3 동네 길. ROAD_MAX 등급까지 그린다(지금은 전부).
+// 도로 재질(가정, 가까이 볼 때만): 실제 사진이 아니라 코드로 만든 결무늬다. 냄새 단계 색(노랑~자주)과 헷갈리지 않게 회색·흰색만 쓴다.
+const MAT = {
+  asphalt: [22, [["rgba(60,66,76,.16)", 70, 0.3, 0.9], ["rgba(236,238,242,.16)", 50, 0.3, 0.8]]],  // 아스팔트 알갱이 [타일 한 변(m), [[색, 개수, 작은 반지름(m), 큰 반지름(m)], …]]
+  lane: "rgba(255,255,255,.78)",  // 차선. 실제 가운데선은 노란색이지만 냄새 색(노랑~자주)과 헷갈리지 않게 흰색으로 그린다
+};
+// 도로: layers.js 의 roads 한 줄 = [폭(m), 차로 수(일방통행이면 음수), x0, y0, ...]. 폭과 차로 수는 도로중심선 자료 값 그대로다.
 const HILL_M = 75;  // 이 높이(m, 해발) 이상이면 산으로 보고 녹지 색을 칠한다(어림)
-const ROAD_COL = "#99a0aa";  // 도로는 등급과 상관없이 한 가지 색(굵기만 다르다)
-const ROAD_STYLE = [[ROAD_COL, 26], [ROAD_COL, 18], [ROAD_COL, 8], [ROAD_COL, 5]];
-const ROAD_MAX = 3;
+const ROAD_COL = "#99a0aa";  // 도로는 한 가지 색이고 굵기는 실제 폭이다
+const ROAD_MIN_PX = 0.8;     // 멀리서 볼 때 이보다 가늘면 이 굵기로 그린다(골목이 사라지지 않게)
+const LANE_MIN_PX = 3;       // 차로 하나가 화면에서 이보다 좁으면 차선을 그리지 않는다
 const BRIDGE_END_M = 60;  // 다리 양 끝 이 길이(m)만큼은 밑의 땅에도 도로를 칠한다(다리 윗면이 땅에 닿는 곳에서 풀밭이 비치지 않게)
 // 예보하는 곳: 계산 범위(8km 네모)는 그대로 다 보여 주고, 예보하는 동네(서구 + 북구 아래쪽 동)와 냄새가 나올 수 있는 곳(산업단지·시설)
 // 둘레에 굵은 경계선을 긋는다. 경계 밖은 땅을 조금 뿌옇게 해서 안쪽이 도드라지게 한다(밖도 계산은 하지만 동네 예보는 하지 않는 곳).
@@ -765,11 +771,20 @@ function tinted(src, color, cut, n = GS) {  // src 모양을 color 로 칠하고
 }
 const VEIL_COL = "rgba(250,249,246,0.45)";
 const veilCv = HAS_AREA ? tinted(null, VEIL_COL, areaCv) : null;                        // 경계 밖을 덮는 옅은 막
-function dots(fill, dot, tile, r, V) {  // 점무늬(나무 기호처럼 보이게 엇갈린 점 두 개)
-  const gx = V.x, k = V.size / V.span, n = Math.max(6, Math.round(tile * k)), c = document.createElement("canvas"); c.width = c.height = n;
-  const x = c.getContext("2d"); x.fillStyle = fill; x.fillRect(0, 0, n, n); x.fillStyle = dot;
-  [[0.25, 0.25], [0.75, 0.75]].forEach(([u, v]) => { x.beginPath(); x.arc(u * n, v * n, Math.max(1, r * k), 0, 7); x.fill(); });
-  return gx.createPattern(c, "repeat");
+function fleck(V, [tileM, spots], seed) {  // 결무늬 타일: 투명 바탕에 얼룩을 뿌린다. 같은 seed 는 늘 같은 무늬
+  const k = V.size / V.span, n = Math.max(8, Math.round(tileM * k)), c = document.createElement("canvas"); c.width = c.height = n;
+  const x = c.getContext("2d"); let sd = seed;
+  const rnd = () => (sd = (sd * 1664525 + 1013904223) >>> 0) / 4294967296;
+  spots.forEach(([col, cnt, r0, r1]) => {
+    x.fillStyle = col;
+    for (let i = 0; i < cnt; i++) {
+      const u = rnd() * n, v = rnd() * n, r = Math.max(0.55, (r0 + rnd() * (r1 - r0)) * k);
+      for (const du of [-n, 0, n]) for (const dv of [-n, 0, n]) { x.beginPath(); x.arc(u + du, v + dv, r, 0, 7); x.fill(); }  // 타일 이음매가 보이지 않게 둘레에도 찍는다
+    }
+  });
+  const pat = V.x.createPattern(c, "repeat");
+  pat.setTransform(new DOMMatrix().translate(-V.west * k, V.north * k));  // 무늬를 지도 좌표에 붙인다(가까이 보는 조각이 움직여도 무늬가 따라 미끄러지지 않게)
+  return pat;
 }
 function paintGround(V = FULL) {
   const gx = V.x, GS = V.size, k = GS / V.span, X = x => (x - V.west) * k, Y = y => (V.north - y) * k;  // 지도 좌표(m) → 그림 좌표(위가 북쪽)
@@ -791,7 +806,7 @@ function paintGround(V = FULL) {
   if (LY && LY.bridges && show.road) {  // 다리 끝자락 밑의 땅. 물보다 먼저 칠해서 물 위로 나간 부분은 바로 아래 물색에 덮인다
     gx.strokeStyle = ROAD_COL; gx.lineCap = "butt"; gx.lineJoin = "round";
     LY.bridges.forEach(b => {
-      const w = ROAD_STYLE[Math.min(b[0], ROAD_STYLE.length - 1)][1] + (b[1] || 0), n = (b.length - 2) / 2, pt = i => [b[2 + i * 2], b[3 + i * 2]];
+      const w = b[0] + (b[1] || 0), n = (b.length - 2) / 2, pt = i => [b[2 + i * 2], b[3 + i * 2]];  // 자료의 폭 + 덧너비(상행·하행을 합친 다리)
       gx.lineWidth = Math.max(1.5, w * k);
       [[0, 1], [n - 1, -1]].forEach(([from, step]) => {  // 앞 끝에서, 뒤 끝에서 BRIDGE_END_M 만큼
         let left = BRIDGE_END_M, [ax, ay] = pt(from);
@@ -813,18 +828,43 @@ function paintGround(V = FULL) {
   if (PL) { gx.fillStyle = BASE_COL.water; PL.lakes.forEach(r => { path([r]); gx.fill(); }); }  // 못·저수지(강과 같은 물색)
   if (LY && show.road) {
     gx.lineCap = gx.lineJoin = "round";
-    // 길은 가까이서나 멀리서나 같은 색 한 가지로 칠한다. 길 너비는 등급별로 정한 값이다(실제 폭 자료가 아니다).
+    // 길은 한 가지 색으로 칠하고, 굵기는 도로중심선 자료의 실제 폭이다. 좁은 길부터 그려 넓은 길이 위에 오게 한다.
     const near = k >= 0.8, m = V.span * 0.02, inView = rd => {  // 그릴 범위 밖의 길은 건너뛴다
-      for (let i = 1; i < rd.length; i += 2) if (rd[i] > V.west - m - 400 && rd[i] < V.west + V.span + m + 400 && rd[i + 1] < V.north + m + 400 && rd[i + 1] > V.north - V.span - m - 400) return true;
+      for (let i = 2; i < rd.length; i += 2) if (rd[i] > V.west - m - 400 && rd[i] < V.west + V.span + m + 400 && rd[i + 1] < V.north + m + 400 && rd[i + 1] > V.north - V.span - m - 400) return true;
       return false;
     };
     const rds = V === FULL ? LY.roads : LY.roads.filter(inView);
-    const stroke = (cls, col, w) => {
-      gx.strokeStyle = col; gx.lineWidth = Math.max(1.5, w * k); gx.beginPath();
-      rds.forEach(rd => { if (rd[0] !== cls) return; for (let i = 1; i < rd.length; i += 2) i > 1 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
-      gx.stroke();
+    const groups = new Map();  // "폭,차로" → 길 목록 (같은 굵기는 한 번에 그린다)
+    rds.forEach(rd => { const key = rd[0] + "," + rd[1]; (groups.get(key) || groups.set(key, []).get(key)).push(rd); });
+    const order = [...groups.keys()].map(key => key.split(",").map(Number)).sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const trace = list => {
+      gx.beginPath();
+      list.forEach(rd => { for (let i = 2; i < rd.length; i += 2) i > 2 ? gx.lineTo(X(rd[i]), Y(rd[i + 1])) : gx.moveTo(X(rd[i]), Y(rd[i + 1])); });
     };
-    for (let cls = ROAD_MAX; cls >= 0; cls--) stroke(cls, ROAD_STYLE[cls][0], ROAD_STYLE[cls][1]);  // 작은 길부터 그려 큰길이 위에 오게
+    const paint = (col, px) => { gx.strokeStyle = col; gx.lineWidth = px; gx.stroke(); };
+    const lw = Math.max(0.6, 0.15 * k);  // 차선 굵기(실제 차선 너비 15cm)
+    order.forEach(([w, n]) => {
+      trace(groups.get(w + "," + n));
+      paint(ROAD_COL, Math.max(ROAD_MIN_PX, w * k));
+      const lanes = Math.abs(n);
+      if (!near || lanes < 2 || (w / lanes) * k < LANE_MIN_PX) return;
+      // 차선: 자료의 차로 수만큼 폭을 같은 간격으로 나눈 자리에 긋는다. 양쪽으로 대칭인 두 선은 '흰 줄 위에 도로색 줄'을 겹쳐 한 번에 만든다.
+      const step = w / lanes, center = n > 0;  // 차로 수가 짝수면 한가운데에도 선이 온다. 홀수면 선들이 한가운데를 비껴 반 칸씩 놓인다
+      gx.lineCap = "butt";
+      for (let j = Math.floor((lanes - 1) / 2); j >= 1; j--) {  // 바깥 차선부터
+        const d = (lanes % 2 === 0 ? j : j - 0.5) * step;
+        gx.setLineDash([5 * k, 7 * k]); paint(MAT.lane, 2 * d * k + lw); paint(ROAD_COL, 2 * d * k - lw);
+      }
+      if (lanes % 2 === 0) {  // 한가운데 선: 양방통행이면 가운데선(실선), 일방통행이면 차선(점선)
+        gx.setLineDash(center ? [] : [5 * k, 7 * k]); paint(MAT.lane, center ? lw * 1.6 : lw);
+      }
+      gx.setLineDash([]);
+      gx.lineCap = "round";
+    });
+    if (near) {  // 가까이 볼 때만: 아스팔트 결
+      const grain = fleck(V, MAT.asphalt, 31);
+      order.forEach(([w, n]) => { trace(groups.get(w + "," + n)); paint(grain, Math.max(ROAD_MIN_PX, w * k)); });
+    }
   }
   if (PL) {  // 땅 위로 다니는 기찻길(경부선 등). 3호선 고가는 3D로 따로 세운다
     const line = (col, w, dash) => {
@@ -840,7 +880,9 @@ function paintGround(V = FULL) {
 paintGround();
 if (LY) {
   document.getElementById("baseSrc").innerHTML = "도로·공원·녹지는 공개 데이터(브이월드)예요. 공원은 다 만들었거나 일부 만든 곳을 넣었고, 녹지지역은 도시계획으로 정한 구역이라 실제 숲·풀밭과 다를 수 있어요.<br>"
-    + (LY.bridges && LY.bridges.length ? "강을 건너는 다리는 도로 자료의 다리 표시와 하천 구역을 겹쳐 골랐고, 다리 높이와 모양은 가정이에요.<br>" : "");
+    + (LY.bridges && LY.bridges.length ? "강을 건너는 다리는 도로 자료의 다리 표시와 하천 구역을 겹쳐 골랐고, 다리 높이와 모양은 가정이에요.<br>" : "")
+    + "도로 선·폭·차로 수는 국토지리정보원 연속수치지형도 도로중심선(1:5,000, 브이월드)이에요. 폭은 도로경계석 바깥 끝까지예요.<br>"
+    + "가까이 볼 때 차선은 자료의 차로 수만큼 폭을 같은 간격으로 나눠 그렸어요. 실제 차선 위치와 다를 수 있고, 가운데선은 냄새 색과 헷갈리지 않게 흰색으로 그렸어요. 도로의 결무늬는 보기 좋게 넣은 그림이에요.<br>";
 }
 const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColors: true, map: gtex, transparent: true }));  // 꼭짓점 색의 네 번째 값 = 가장자리 투명도
 terrainMesh.receiveShadow = true; terrainMesh.castShadow = true;  // 산 그림자도 진다
@@ -867,6 +909,12 @@ const farMat = new THREE.MeshLambertMaterial({ color: new THREE.Color("rgb(185, 
 const farGround = new THREE.Mesh(new THREE.PlaneGeometry(FAR_L, FAR_L).rotateX(-Math.PI / 2), farMat);
 farGround.position.y = ctxPlane.position.y - 2; farGround.renderOrder = -1.2; scene.add(farGround);  // 둘레 지도(-1)보다 먼저, 그 아래에 그린다
 scene.add(terrainMesh);
+// 물결: 강·하천은 물길을 따라 흐르고 호수는 제자리에서 일렁인다(waterflow.js). 방향과 빠르기는 가정이다
+const waterFx = createWater(THREE, { geometry: g, L, water: D.water, river: D.river });
+if (waterFx) {
+  scene.add(waterFx.mesh);
+  document.getElementById("baseSrc").insertAdjacentHTML("beforeend", "강물이 흐르는 방향과 빠르기는 가정이에요(금호강은 서쪽으로, 금호강과 만나는 하천은 만나는 쪽으로). 실제 유속이 아니에요.<br>");
+}
 
 // 다리: 강·하천을 건너는 길(layers.js 의 bridges, scripts/export_layers.py)을 바닥에서 띄워 3D로 세운다.
 // 위치는 공개 데이터(도로의 '교량' 표시와 하천 면)에서 골랐고, 높이·두께·난간·기둥은 보기 좋게 정한 가정값이다(다리 높이·폭 자료가 없다).
@@ -906,7 +954,7 @@ const bridgeGeo = (function buildBridges() {  // 다리 모양(상판·난간·�
     return top;
   };
   [...rows].sort((a, b) => rowLen(b) - rowLen(a)).forEach(row => {  // 긴 다리부터 세운다(갈라지는 짧은 길이 긴 다리 높이에 맞추도록)
-    const hw = (ROAD_STYLE[Math.min(row[0], ROAD_STYLE.length - 1)][1] + (row[1] || 0)) / 2;  // 등급 너비 + 덧너비(상행·하행을 합친 다리)
+    const hw = (row[0] + (row[1] || 0)) / 2;  // 자료의 폭 + 덧너비(상행·하행을 합친 다리)
     const pts = []; let carry = 0;  // 선을 BR.step 간격 점으로 다시 나눈다
     for (let i = 2; i + 3 < row.length; i += 2) {
       const ax = row[i], ay = row[i + 1], bx = row[i + 2], by = row[i + 3], len = Math.hypot(bx - ax, by - ay);
@@ -1335,6 +1383,7 @@ async function loadPlaces() {
     .concat(PL.places.map(([n, k, x, y]) => [x, y, 8, n, KIND_ORDER[k] ?? 0.4, k, ""]));
   findIdx = null;                       // 장소 찾기 목록을 다시 만든다
   paintGround(); refreshDetail(true);   // 호수와 땅 위 철길을 바닥에 그린다
+  if (waterFx) waterFx.setLakes(PL.lakes);
   document.getElementById("placeSrc").hidden = false;
 }
 
@@ -1686,7 +1735,7 @@ canvas.addEventListener("pointerup", e => {
     const hit = camState().r < fitR * 0.7 ? ray.intersectObjects([terrainMesh, fMesh && fMesh.visible ? fMesh : bMesh])[0] : null;
     const z = hit ? zoneAt(hit.point.x, -hit.point.z) : null;
     if (z) {
-      if (!(state.focus && state.zone === z.id && !state.me)) { state.focus = false; selectZone(z.id); }
+      if (!(state.focus && state.zone === z.id && !state.me)) { state.focus = false; selectZone(z.id, false); }
       showGuide();
     } else if (state.focus) { state.focus = false; update(); }
     return;
@@ -1865,7 +1914,7 @@ function renderSchedule() {
     btn.setAttribute("aria-label", `${hourLabel(i)} · ${LEVELS[l].w}`);
     btn.onmouseenter = () => barTip(i);
     btn.className = (i < NOW ? "old" : "") + (i === state.idx ? " cur" : "");
-    btn.onclick = () => { state.idx = i; stop(); update(); };
+    btn.onclick = () => { state.idx = i; stop(); update(); flyHere(); };
     bar.appendChild(btn);
   });
   hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금 ${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
@@ -1931,11 +1980,12 @@ D.zones.forEach(z => {
   const b = document.createElement("button"); b.className = "chip"; b.textContent = z.name; b.dataset.id = z.id;
   b.onclick = () => selectZone(z.id); zc.appendChild(b);
 });
-function selectZone(id) {
+function selectZone(id, fly = true) {  // fly: 고른 동으로 지도를 옮길지(처음 열 때와 지도에서 그 자리를 직접 눌렀을 때는 옮기지 않는다)
   state.focus = !(state.focus && state.zone === id && !state.me);  // 고른 동을 한 번 더 누르면 어둡게 덮은 것을 걷는다
   state.zone = id; clearMe();
   zc.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id));
   update();
+  if (fly && state.focus) flyZone(id);
 }
 // 동네 고르기: 머리줄의 상자를 누르면 동 목록과 위치 단추가 펼쳐진다. 하나를 고르면 닫힌다
 {
@@ -2071,9 +2121,7 @@ function goFind(o) {
   if (o.out) return;  // 지도 밖(서구·북구 하단 밖)은 보여 주기만 한다
   findIn.value = o.n; findList.hidden = true; findIn.setAttribute("aria-expanded", false); findIn.blur();
   if (o.k === "zone" && !PICK) {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다(제보 화면에서는 동 가운데에 핀을 꽂는다)
-    state.focus = false; selectZone(o.id); state.focus = true; autoFit = false; update();
-    const cur = camState();
-    flyTo({ ...cur, r: Math.min(cur.r, ME_R * 3), target: new THREE.Vector3(o.x, zAt(o.x, o.y), -o.y) }, FLY_MS);
+    state.focus = false; selectZone(o.id);
   } else { setMe(o.x, o.y, "find"); if (PICK) reportPicked(o.x, o.y); }
 }
 findIn.addEventListener("input", renderFind);
@@ -2122,7 +2170,7 @@ function tweenTo(t) {
   wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
 }
 // 현재 시각: 기상청 바람이면 지금 칸(막대 줄 가운데), 지난 기록이면 기준 칸(6)
-document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); };
+document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); flyHere(); };
 playBtn.onclick = () => {
   if (timer) return stop();
   playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", "멈춤");
@@ -2182,6 +2230,22 @@ function camState() {
 const northUp = () => Math.abs(controls.getAzimuthalAngle()) < 0.02;  // 약 1도 안쪽이면 북쪽이 위
 // ME_R: 내 위치를 볼 때 카메라 거리(m). 화면 세로로 약 750m 가 보인다. FLY_MS: 날아가는 시간. '움직임 줄이기'를 켠 기기는 바로 옮긴다.
 const ME_R = 900, FLY_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 900;
+// 동으로 날아가기: 동을 고르는 모든 길(머리줄 동 목록, 찾기, 지도의 동 이름, 시간 막대, 바깥 화면)이 같은 거리·같은 빠르기로 그 동을 화면 가운데에 둔다
+const ZONE_R = L * 0.3;  // 동 하나가 화면을 채울 만큼의 거리(m)
+function flyZone(id) {
+  const z = D.zones.find(q => q.id === id);
+  if (!z) return;
+  const [x, y] = z.labelAt || [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2];
+  autoFit = false;
+  flyTo({ ...camState(), r: ZONE_R, target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
+}
+// 시간 막대나 '현재 시각'을 눌렀을 때: 막대가 보여 주는 곳(내 위치를 잡았으면 그 자리, 아니면 고른 동)으로 간다
+function flyHere() {
+  if (!state.me) return flyZone(state.zone);
+  const { x, y } = state.me, c = camState();
+  autoFit = false;
+  flyTo({ ...c, r: Math.min(c.r, ME_R), target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
+}
 function flyTo(to, ms = 450) {
   camAnim = { from: camState(), to, t0: performance.now(), ms };
   refreshDetail(false, to.target.x, to.target.z, to.r);  // 도착할 곳의 선명한 바닥을 미리 그려 둔다
@@ -2329,7 +2393,7 @@ let last = performance.now();
 function loop(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); paintSky(); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
+  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); placeSun(); paintSky(); if (waterFx) waterFx.tick(dt, hemi.intensity / 1.6); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
   if (moving && !camAnim) { renderCompass(); refreshDetail(); }
   if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
     const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
@@ -2483,7 +2547,7 @@ function setLogin(home, real = false, keepZone = false) {
   renderAcct();
   const hz = home && zoneAt(home.x, home.y);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
-  else if (!home && wasHome) { clearMe(); selectZone(state.zone); }
+  else if (!home && wasHome) { clearMe(); selectZone(state.zone, false); }
   else { renderHome(); update(); }
 }
 // 로그인은 했지만 위치정보 동의(auth.js)가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
@@ -2525,12 +2589,7 @@ if (EMBED) {
     const { view: v, idx, zone, focus } = e.data;
     if (zone && D.zones.some(z => z.id === zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
     // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
-    const fz = focus && D.zones.find(z => z.id === zone);
-    if (fz) {
-      const [lx, ly] = fz.labelAt || [(fz.rect[0] + fz.rect[2]) / 2, (fz.rect[1] + fz.rect[3]) / 2], c = camState();
-      autoFit = false;
-      flyTo({ ...c, r: L * 0.3, target: new THREE.Vector3(lx, c.target.y, -ly) });  // 동 하나가 화면을 채울 만큼 가까이
-    }
+    if (focus) flyZone(zone);
     if (TL[v] && TL[v]().length) setView(v, idx || 0); else update();
   });
 }
@@ -2664,8 +2723,8 @@ if (PICK) addEventListener("message", async e => {
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
 // 다른 화면에서 ?dong= 으로 넘어오면 그 동을 골라 둔다. 그냥 열면 처음에는 어느 동도 어둡게 덮지 않는다
 const START_DONG = new URLSearchParams(location.search).get("dong"), startOk = D.zones.some(z => z.id === START_DONG);
-if (startOk) selectZone(START_DONG);
-else { selectZone(state.zone); state.focus = false; update(); }
+if (startOk) selectZone(START_DONG, false);
+else { selectZone(state.zone, false); state.focus = false; update(); }
 // 동네별 비교·동네 상세 탭은 지금 보고 있는 동을 들고 간다
 ["tabReport", "tabCompare", "tabHistory"].forEach(id => { const a = document.getElementById(id); if (a) a.addEventListener("click", () => { a.href = `${a.getAttribute("href").split("?")[0]}?dong=${state.zone}`; }); });
 setView("past", state.idx);
