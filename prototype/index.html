@@ -275,11 +275,8 @@
   .tile.g { background: #e7f4ed; } .tile.g b { color: #2e8b62; }
   .panel.booting .guide, .panel.booting .tiles { visibility: hidden; }
   @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
-  /* 생활 코치(우리 집 시간표): 지금 할 일 상자 + 시간대 카드 */
-  .cnow { display: block; background: #dceefb; border-radius: 12px; padding: clamp(6px, 1.1vh, 12px) 14px; margin-top: 4px; }
-  .cnow small { display: block; font-size: 13px; color: var(--sub); margin-bottom: 2px; }
-  .cnow b { font-size: 16px; font-weight: 700; line-height: 1.4; }
-  .ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border: 1px solid var(--line); border-radius: 10px; padding: clamp(3px, .7vh, 10px) 10px; margin-top: clamp(4px, .7vh, 10px); background: #fff; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
+  /* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) + 시간대 카드. 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
+  .ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border-radius: 12px; padding: clamp(4px, .8vh, 10px) 12px; margin-top: clamp(4px, .7vh, 8px); background: #f5f6f7; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
   .ccard header { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
   .ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -291,7 +288,11 @@
   .ccard header b { white-space: nowrap; } .ccard .cbadge { display: none; }  /* 상태는 창문·마스크·외출 글로 충분하다(한 줄로 줄인다) */
   .ccard:nth-of-type(n+5) { display: none; }  /* 지금 할 일 + 앞으로 세 묶음 */
   @media (max-height: 860px) { .ccard:nth-of-type(n+4) { display: none; } }
-  .panel.booting .cnow b, .panel.booting .ccard { visibility: hidden; }
+  .ccard.w { background: #fbeeea; } .ccard.w header b { color: #b5483a; }
+  .ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
+  body.logged .guide { margin-bottom: 0; }
+  .panel.booting .ccard { visibility: hidden; }
+  @media (max-height: 860px) { .guide img { width: 56px; } .guide p { padding: 7px 12px; font-size: 15px; margin-bottom: 4px; } .tile { padding: 6px 6px 7px; } }
   /* 제보·알림 */
   .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .acts .cnt { font-size: 14px; color: var(--sub); white-space: nowrap; }
@@ -317,7 +318,7 @@
     .status .act, body.logged .status .act { font-size: 17px; margin: 4px 0 2px; } .status .next { margin: 0; }
     .ph { font-size: 16px; } .todo { margin-top: 2px; } .todo div, body.logged .todo div { padding: 3px 0; } .todo dd { font-size: 15px; }
     .band { margin-top: 2px; } .tbtns .sub-btn, .tsw { min-height: 30px; } .tsw span { line-height: 24px; }
-    .ccard li b, .cnow b, .ccard header b { font-size: 14px; }
+    .ccard li b, .ccard header b { font-size: 14px; }
   }
   @media (max-height: 690px) { .ccard:nth-of-type(n+3) { display: none; } }
   @media (max-height: 820px) { .cta { min-height: 46px; } .cta { padding: 11px; } }
@@ -387,7 +388,7 @@
     body { height: auto; display: block; }
     /* 머리줄·아래 탭바·메뉴는 /mobile.css */
     /* 지도와 예보가 한 화면에 들어온다: 예보는 제 높이만큼, 지도는 남는 만큼(적어도 130px) */
-    body.logged .ccard:nth-of-type(n+3) { display: none; } body.logged .cnow { max-height: 3.2em; overflow: hidden; }
+    body.logged .ccard:nth-of-type(n+3) { display: none; } 
     body:not(.embed) .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 1fr) auto;
       height: calc(100vh - 120px); height: calc(100dvh - 120px - env(safe-area-inset-bottom)); min-height: 500px; }
     .stage { order: -1; }
@@ -402,7 +403,8 @@
     .band { margin-top: 0; min-height: 0; flex: none; height: 88px; }
     .bar { min-height: 30px; } .bartip { height: 24px; } .hours { padding-top: 2px; font-size: 12px; }
     body:not(.logged) #todoTitle { display: none; } .todo { margin-top: 0; } .todo div, body.logged .todo div { padding: 2px 0; } .todo dt { font-size: 13px; } .todo dd { font-size: 14px; }
-    .cnow { padding: 5px 10px; margin-top: 2px; } .cnow small { display: none; } .cnow b { font-size: 14px; }
+    .guide { margin: 0 0 2px; gap: 8px; } .guide img { width: 40px; animation: none; } .guide p { padding: 5px 10px; font-size: 14px; margin-bottom: 2px; } .guide p small { display: none; }
+    .tiles { gap: 6px; margin-top: 2px; } .tile { padding: 4px 4px 5px; border-radius: 10px; } .tile b { font-size: 14px; } .tile small, .tile i { font-size: 11px; }
     .ccard { margin-top: 4px; padding: 3px 10px; } .ccard li b, .ccard header b { font-size: 13px; } .ccard li small { font-size: 11px; }
     .acts .cnt { font-size: 12px; margin: 0; } .plain { font-size: 12px; padding: 2px 0; }
     @media (max-height: 700px) { .band { height: 80px; } .psec, body.logged .psec { padding: 3px 0; } }
@@ -2048,11 +2050,14 @@ function renderSchedule() {
     const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
     const WIN = { "창문 닫기": "닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "열기" };
     const card = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음", best = plan.best_vent && open && g.find(x => x.at === plan.best_vent.at);
-      return `<section class="ccard"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
+      return `<section class="ccard${shut ? " w" : open ? " g" : ""}"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
         + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
         + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
-    todoTitle.textContent = plan.title || "우리 집 시간표";
-    document.getElementById("todo").innerHTML = `<section class="cnow"><small>지금 할 일</small><b>${esc(plan.message.now)}</b></section>` + groups.slice(0, 4).map(card).join("");
+    todoTitle.textContent = plan.title || "우리 집 생활 안내";
+    // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
+    const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기";
+    document.getElementById("todo").innerHTML = `<section class="guide${shut0 ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="72"><p>${esc(plan.message.now)}</p></section>`
+      + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
@@ -2568,7 +2573,7 @@ async function loadAgent() {
 // 생활 코치의 답이 없을 때(받는 중, 실패, 예보 지역 밖의 집) 예보로 만드는 시간표. 행동 기준은 backend/coach.py action_of 와 같다
 function homePlan() {
   const hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y), id = hz ? hz.id : state.zone, hs = (AI && AI[id] && AI[id].hours) || [];
-  return { title: hz ? "" : `${D.zones.find(z => z.id === id).name} 시간표`,
+  return { title: hz ? "" : `${D.zones.find(z => z.id === id).name} 생활 안내`,
     schedule: hs.map(h => ({ at: h.target_at, window: h.risk >= 4 ? "창문 닫기" : h.risk === 3 ? "짧게 환기" : "환기하기 좋음",
       outing: h.risk >= 4 ? "가능하면 더 낮은 시간에" : "평소대로", mask: h.risk >= 4 })),
     message: { now: hs.length ? LEVELS[hs[0].risk].a : "예보를 불러오고 있어요." } };
