@@ -21,7 +21,7 @@ from backend.db import get_db
 from scripts.live_server import KST
 
 router = APIRouter(prefix="/api")
-CONSENT_VERSION = "2026-12-10"  # 위치정보 동의 약관 판. 화면(prototype/auth.js 의 VER)과 같아야 하고, 약관이 바뀌면 둘 다 올린다
+CONSENT_VERSION = "2026-12-11"  # 위치정보 동의 약관 판. 화면(prototype/auth.js 의 VER)과 같아야 하고, 약관이 바뀌면 둘 다 올린다
 HOME_LOCK = timedelta(days=30)  # 집 주소는 30일에 한 번만 바꾼다. 처음 넣은 주소는 세지 않는다
 VWORLD_URL = "https://api.vworld.kr/req/address"
 

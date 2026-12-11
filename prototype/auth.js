@@ -7,11 +7,11 @@ window.sumgilAuth = async function () {
   return supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storage: keep ? localStorage : sessionStorage } });
 };
 
-// 위치정보 수집·이용 동의(시연용). 집 위치(동과 약 100m 좌표)와 제보 위치(동)를 하나로 묶어 받는다.
+// 위치정보 수집·이용 동의(시연용). 집 위치(동과 약 100m 좌표)와 제보 위치(동과 약 100m)를 하나로 묶어 받는다.
 // 회원가입 때 받고, 로그인했는데 동의 기록이 없는 사람에게는 화면을 열 때 한 번 묻는다. 동의하지 않으면 로그인 전처럼 지도와 예보만 본다.
 // 동의 기록은 서버(profiles.location_consent_*)가 원본이고, 이 브라우저(localStorage)에는 { 계정: { at, ver } } 로 빠르게 다시 보려고 남긴다.
 window.SUMGIL_CONSENT = (() => {
-  const KEY = "sumgil-loc-consent", ASKED = "sumgil-loc-asked", VER = "2026-12-10";  // 약관이 바뀌면 VER 을 올려 모두에게 다시 묻는다
+  const KEY = "sumgil-loc-consent", ASKED = "sumgil-loc-asked", VER = "2026-12-11";  // 약관이 바뀌면 VER 을 올려 모두에게 다시 묻는다
   const read = () => { try { return JSON.parse(localStorage.getItem(KEY) || "{}"); } catch { return {}; } };
   const has = uid => (read()[uid] || {}).ver === VER;
   const give = uid => { const all = read(); all[uid] = { at: Date.now(), ver: VER }; try { localStorage.setItem(KEY, JSON.stringify(all)); } catch { } };
@@ -27,7 +27,7 @@ window.SUMGIL_CONSENT = (() => {
         <p style="margin:0 0 12px;font-size:14px;color:#5b6573">우리 집 근처 예보, 냄새 제보, 알림에 위치를 써요.</p>
         <ul style="margin:0 0 14px;padding:12px 14px 12px 30px;border-radius:10px;background:#f3f5f7;font-size:14px;line-height:1.7">
           <li>집 위치는 <b>동과 대략적인 위치(약 100m)</b>만 저장해요. 주소 글자는 저장하지 않아요.</li>
-          <li>제보 위치는 <b>동까지만</b> 남겨요.</li>
+          <li>제보 위치도 <b>동과 약 100m 단위</b>로만 저장해요. 제보가 예보에 반영되면 <b>그 부근을 지도에 색으로</b> 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요.</li>
           <li>동의하지 않으면 <b>지도와 예보만</b> 볼 수 있어요. 나중에 다시 동의할 수 있어요.</li>
         </ul>
         <div style="display:flex;gap:8px;flex-wrap:wrap;justify-content:flex-end">

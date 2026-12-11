@@ -51,7 +51,7 @@ window.render = function () {
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
   const n = k => all.filter(grp[k]).length, late = holds().filter(x => x.days >= 1), ap = all.filter(grp.applied);
   $("need").textContent = REPS.need; $("days").value = REPS.days;
-  $("listNote").textContent = REPS.err || "제보를 누르면 내용과 AI 판단을 보고 처리해요. 위치는 동까지만 있어요.";
+  $("listNote").textContent = REPS.err || "제보를 누르면 내용과 AI 판단을 보고 처리해요. 위치는 동까지만 보여요.";
   $("kpis").innerHTML = kpi("처리할 제보", n("open") + "건", n("open") ? "대기 · 보류 · AI가 걸러 낸 제보" : "모두 처리했어요") +
     kpi("보류", n("held") + "건", late.length ? `${late.length}건이 하루를 넘겼어요` : "하루를 넘긴 것은 없어요") +
     kpi("AI가 걸러 낸 제보", n("filtered") + "건", "사람 수에 넣지 않았어요. 되살릴 수 있어요") +
