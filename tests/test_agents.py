@@ -99,7 +99,42 @@ class ReportTest(unittest.TestCase):
 
     def test_no_llm_means_table_only(self):
         with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
-            self.assertIsNone(report.write("current", {"has_virtual": True}))
+            self.assertIsNone(report.write("current", {"next_24_hours": {}}))
+
+
+    def test_period_stats(self):
+        from scripts.live_server import KST
+        fc = [{"zone_id": "a", "target_at": "2026-12-10T19:00:00+09:00", "risk": 4}, {"zone_id": "a", "target_at": "2026-12-10T10:00:00+00:00", "risk": 4},  # 같은 시각
+              {"zone_id": "b", "target_at": "2026-12-11T01:00:00+09:00", "risk": 2}]
+        reps = [{"zone_id": "a", "smell": "food", "status": "applied"}, {"zone_id": "a", "smell": "food", "status": "pending"}, {"zone_id": "b", "smell": "burnt", "status": "held"}]
+        s = report.period_stats(fc, reps, {"a": "비산동", "b": "평리동"}, datetime(2026, 12, 9, tzinfo=KST), datetime(2026, 12, 12, tzinfo=KST))
+        self.assertEqual(s["zones"], {"비산동": {"high_hours": 1, "max_risk": 4}, "평리동": {"high_hours": 0, "max_risk": 2}})
+        self.assertEqual([(d["date"][-2:], d["max_risk"], d["high_hours"]) for d in s["days"]], [("09", None, 0), ("10", 4, 1), ("11", 2, 0)])
+        self.assertEqual(s["clock"][19], 1)
+        self.assertEqual(s["reports"]["zones"], {"비산동": {"count": 2, "applied": 1}, "평리동": {"count": 1, "applied": 0}})
+        self.assertEqual((s["reports"]["total"], s["reports"]["smells"]["음식물 썩는 냄새"]), (3, 2))
+
+    def test_pages_reads_past_1000_rows(self):
+        class Q:
+            def range(self, a, b): self.ab = a, b; return self
+            def execute(self): return type("R", (), {"data": list(range(2500))[self.ab[0]:self.ab[1] + 1]})
+        self.assertEqual(len(report.pages(Q())), 2500)
+
+    def test_range_is_checked(self):
+        from datetime import timedelta
+        from scripts.live_server import KST
+        today = datetime.now(KST).date()
+        c = TestClient(server.app)
+        day = lambda n: (today + timedelta(days=n)).isoformat()
+        for start, end in ((0, -1), (-31, 0), (0, 1)):  # 거꾸로, 32일, 내일
+            self.assertEqual(c.post("/api/officer/reports", json={"start": day(start), "end": day(end)}).status_code, 422)
+        self.assertEqual(c.post("/api/officer/reports", json={"start": day(0), "end": day(0), "image": "data:text/html,x"}).status_code, 422)
+        self.assertEqual(c.post("/api/officer/reports", json={"start": day(-30), "end": day(0)}).status_code, 401)  # 기간은 맞고 로그인만 없다
+
+    def test_report_tone(self):
+        self.assertTrue(report.formal("비산동에서 4단계 이상이 예측되었습니다."))
+        self.assertTrue(report.formal("창문 관리 안내 필요"))
+        self.assertFalse(report.formal("냄새가 짙을 것으로 보여요."))
 
 
 class DailyTest(unittest.TestCase):
