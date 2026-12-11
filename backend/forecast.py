@@ -18,7 +18,7 @@ from fastapi import APIRouter, HTTPException, Query, Response
 
 from backend.db import get_db
 from backend.llm import ask_json, text_ok
-from backend.odor_reports import reapply
+from backend.odor_reports import reapply, spots
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
@@ -289,4 +289,5 @@ def forecast():
     for r in rows:
         zones.setdefault(r["zone_id"], []).append(r)
     return {"issued_at": (latest_issued() or now).isoformat(), "kind": "예측", "label": model.get("label", "확산 계산 단계(학습 모델 없음)"),
+            "report_spots": spots(db, now),
             "zones": [{"zone_id": zid, "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}
