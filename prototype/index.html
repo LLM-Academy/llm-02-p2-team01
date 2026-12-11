@@ -282,13 +282,14 @@
   @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
   /* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) + 시간대 카드. 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
   .ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border-radius: 12px; padding: clamp(4px, .8vh, 10px) 12px; margin-top: clamp(4px, .7vh, 8px); background: #f5f6f7; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
+  .todo .chead { display: grid; grid-template-columns: 6.5em repeat(3, 1fr); margin: clamp(10px, 2vh, 20px) 0 0; padding: 0 12px; text-align: center; } .chead span { font-size: 12px; font-weight: 500; color: var(--sub); }  /* 항목 이름은 맨 위에 한 번만. 칸 너비는 .ccard 와 같다 */
   .ccard header { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
   .ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
   .cbadge i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
   .cbadge.warn i { background: #e8762c; } .cbadge.good i { background: #2e9e6b; }
   .ccard ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
-  .ccard li { white-space: nowrap; } .ccard li small { line-height: 1.3; display: block; font-size: 12px; color: var(--sub); }
+  .ccard li { white-space: nowrap; } .ccard li small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* 항목 이름은 위 .chead 에 보이고, 여기는 화면 낭독기용 */
   .ccard li b { display: block; font-size: 14px; line-height: 1.35; font-weight: 700; }
   .ccard header b { white-space: nowrap; } .ccard .cbadge { display: none; }  /* 상태는 창문·마스크·외출 글로 충분하다(한 줄로 줄인다) */
   .ccard:nth-of-type(n+5) { display: none; }  /* 지금 할 일 + 앞으로 세 묶음 */
@@ -296,7 +297,7 @@
   .ccard.w { background: #fbeeea; } .ccard.w header b { color: #b5483a; }
   .ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
   body.logged .guide { margin-bottom: 0; }
-  .panel.booting .ccard { visibility: hidden; }
+  .panel.booting .ccard, .panel.booting .chead { visibility: hidden; }
   @media (max-height: 860px) { .guide img { width: 56px; } .guide p { padding: 7px 12px; font-size: 15px; margin-bottom: 4px; } .tile { padding: 6px 6px 7px; } }
   /* 제보·알림 */
   .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -2199,7 +2200,7 @@ function renderSchedule() {
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기";
     document.getElementById("todo").innerHTML = `<section class="guide${shut0 ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="72"><p>${esc(plan.message.now)}</p></section>`
-      + groups.slice(0, 4).map(card).join("");
+      + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span>창문</span><span>마스크</span><span>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
