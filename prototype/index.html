@@ -329,6 +329,7 @@
     /* 머리줄·아래 탭바·메뉴는 /mobile.css */
     .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: 52vh auto; height: auto; }
     .stage { height: 52vh; order: -1; }
+    body.embed .stage { height: 100vh; }  /* 제보 화면 안에 넣은 지도는 칸을 꽉 채운다 */
     .panel { border-right: 0; border-top: 1px solid var(--line); padding: 16px; overflow: visible; }
     .band { min-height: 150px; }
     #liveNote { white-space: normal; }

@@ -732,7 +732,9 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 
   /* 가로 여러 칸 → 한 칸 */
   .r4, .r3, .r2, .row3, .two, .two-col, .dgrid, .hsgrid, #my, #al, .dn-act, .mmrow { grid-template-columns: minmax(0, 1fr); }
-  .stats, .hssum, .tiles { grid-template-columns: 1fr 1fr; }
+  .stats, .tiles { grid-template-columns: 1fr 1fr; }
+  .hssum { grid-template-columns: minmax(0, 1fr); }
+  .hsgrid .card h3 { flex-wrap: wrap; row-gap: 2px; }
   .alopts { grid-template-columns: 1fr 1fr; }
   .dfoot { grid-template-columns: 1fr; }
   .dhead { flex-wrap: wrap; }
@@ -758,6 +760,19 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .seg.c5 { grid-template-columns: repeat(3, 1fr); }
   .seg.c4 { grid-template-columns: repeat(2, 1fr); }
   .otherrow:has(input) { grid-template-columns: minmax(0, 1fr); }
+  /* 점검에서 잡힌 줄바꿈·넘침(360px) */
+  .tstep { gap: 4px; } .tstep .lbl { display: none; } .tstep .cur { min-width: 4em; font-size: 16px; }
+  .tstep .sub-btn { padding: 0 10px; font-size: 13px; white-space: nowrap; }
+  .fbar { padding: 10px 12px; gap: 10px; }
+  .fbar .fg { width: 100%; } .fbar .fg > span { flex: none; width: 2.6em; }
+  .segc { flex: 1; min-width: 0; } .segc button { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
+  .axis { font-size: 12px; } .axis span:nth-child(4n+3):not(:has(b)) { visibility: hidden; }  /* 눈금 글자를 4시간마다 */
+  .src-list li, .r3 .src-list li, .r2 .src-list li { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 3em; }
+  .mapcol .fac-list { grid-template-columns: minmax(0, 1fr); }
+  .hsweek { padding: 6px 8px 6px 10px; gap: 6px; } .hsweek > *, .hszone { white-space: nowrap; } .hsweek b { font-size: 14px; }
+  .rpmap .mh { flex-wrap: wrap; } .rpmap h2 { font-size: 17px; white-space: nowrap; } .lvchips { white-space: nowrap; }
+  .btnrow { grid-template-columns: minmax(0, 1fr); }
+  .memo { height: 120px; font-size: 16px; resize: vertical; }  /* 16px 아래면 아이폰이 입력할 때 화면을 확대한다 */
   .modal .box { width: calc(100vw - 32px); }
   .toast.fixed { top: 64px; }
 
