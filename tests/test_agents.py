@@ -102,6 +102,22 @@ class ReportTest(unittest.TestCase):
             self.assertIsNone(report.write("current", {"has_virtual": True}))
 
 
+class DailyTest(unittest.TestCase):
+    def test_top_of_each_day(self):
+        """일별 예보: 하루 중 가장 높은 단계. 이미 낸 예보가 있는 시각은 그 값을 쓰고, 자료가 없는 날은 비운다."""
+        from scripts.live_server import KST
+        at = lambda d, h: datetime(2026, 12, d, h, tzinfo=KST)
+        preds = [{"target_at": at(11, 9), "base_risk": 5}, {"target_at": at(11, 22), "base_risk": 2},
+                 {"target_at": at(12, 3), "base_risk": 3}, {"target_at": at(12, 6), "base_risk": 3}]
+        stored = [{"target_at": "2026-12-11T00:00:00+00:00", "risk": 1},   # 한국 시간 11일 9시
+                  {"target_at": "2026-12-10T15:30:00+00:00", "risk": 1}]   # 한국 시간으로는 11일 0시 30분
+        days = forecast.daily_tops(preds, stored, at(11, 10))
+        self.assertEqual([d["offset"] for d in days], [-3, -2, -1, 0, 1, 2, 3])
+        self.assertEqual((days[3]["date"], days[3]["risk"], days[3]["hour"]), ("2026-12-11", 2, 22))
+        self.assertEqual((days[4]["risk"], days[4]["hour"]), (3, 3))
+        self.assertIsNone(days[2]["risk"])
+
+
 class ByAgentTest(unittest.TestCase):
     def test_fixed_sentence_is_not_agent(self):
         """마스코트는 에이전트가 쓴 설명을 먼저 말한다: 정해진 문장은 에이전트 글로 치지 않는다."""
