@@ -51,16 +51,17 @@ class ResidentsTest(unittest.TestCase):
         self.assertNotIn("국채보상로", str(saved))
 
     def test_address_search_nationwide_with_service_flag(self):
-        found = (("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9", ""),
-                 ("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9", ""),   # 같은 주소 건물이 여럿이면 하나만
-                 ("대구광역시 중구 국채보상로 100 (동인동)", "동인동 1-1", ""),      # 서비스 지역 밖도 보여 준다
-                 ("", "", "주소 없는 장소"))                                         # 주소가 없으면 뺀다
+        found = (("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9", "", 35.87, 128.56),
+                 ("대구광역시 서구 국채보상로 257 (평리동)", "평리동 1230-9", "", 35.87, 128.56),   # 같은 주소 건물이 여럿이면 하나만
+                 ("대구광역시 중구 국채보상로 100 (동인동)", "동인동 1-1", "", 35.87, 128.6),       # 서비스 지역 밖도 보여 준다
+                 ("", "", "주소 없는 장소", None, None))                                         # 주소가 없으면 뺀다
         with patch.object(residents, "all_zones", return_value=ZONES), patch.object(residents, "search_vworld", return_value=found):
             r = TestClient(server.app).post("/api/address/search", json={"q": "국채보상로"})
         items = r.json()["items"]
         self.assertEqual([(x["road"], x["in_service"]) for x in items],
                          [("대구 서구 국채보상로 257", True), ("대구 중구 국채보상로 100", False)])
         self.assertEqual(items[0]["address"], "대구광역시 서구 국채보상로 257 (평리동)")  # 가입할 때 그대로 보내 위치를 찾는다
+        self.assertEqual((items[0]["lat"], items[0]["lon"]), (35.87, 128.56))  # 첫 화면 지도에서 그 자리로 간다
 
     def test_address_search_order(self):
         self.assertEqual(residents.search_order("비산동 1708")[0], ("address", "parcel"))

@@ -36,6 +36,7 @@
   .find li { padding: 8px 10px; border-radius: 8px; cursor: pointer; font-size: 14px; display: flex; justify-content: space-between; gap: 8px; }
   .find li span { color: var(--sub); font-size: 12px; flex: none; }
   .find li[aria-selected="true"], .find li:hover { background: var(--chip); }
+  .find li.out { cursor: default; color: var(--sub); } .find li.out:hover { background: none; }
   .find li.none { cursor: default; color: var(--sub); font-size: 13px; } .find li.none:hover { background: none; }
   .tag.warn { background: #fff7e6; border-color: #f3d9a4; color: #7a5a12; }
   /* 단계 안내: 지도 왼쪽 위 작은 단추(색 띠). 누르면 단계별 뜻과 할 일, 예보를 만드는 방법이 펼쳐진다. 구청·주민 첫 화면 안의 지도에도 똑같이 보인다 */
@@ -425,7 +426,7 @@
         </div>
       </div>
       <div class="find" role="search">
-        <input id="findIn" type="search" placeholder="주소 찾아서 제보하기 →" aria-label="제보할 주소 찾기" autocomplete="off"
+        <input id="findIn" type="search" placeholder="장소 또는 동네 검색하기" aria-label="장소 또는 동네 검색" autocomplete="off"
           role="combobox" aria-controls="findList" aria-expanded="false">
         <ul id="findList" role="listbox" hidden></ul>
       </div>
@@ -1896,9 +1897,10 @@ function selectZone(id) {
   addEventListener("keydown", e => { if (e.key === "Escape" && !pop.hidden) close(true); });
 }
 // ---------- 장소 찾기: 도로명·지번 주소(address.json), 동, 공동주택 단지·학교·병원(bldnames.json), 길 이름(layers.js).
-// 목록을 화면이 통째로 받아 이 기기 안에서 찾는다. 사람이 친 검색어(집 주소일 수 있다)는 서버로 보내지 않는다.
+// 목록을 화면이 통째로 받아 이 기기 안에서 먼저 찾고, 잠깐 멈추면 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾아 뒤에 붙인다.
+// 검색어는 POST 본문으로만 보내고 서버는 저장하지 않는다. 지도 밖 결과는 "지도 밖"으로 보여 주기만 한다.
 const findIn = document.getElementById("findIn"), findList = document.getElementById("findList");
-const KIND_WORD = { addr: "주소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로", station: "역", park: "공원", water: "호수", theme: "유원지" };
+const KIND_WORD = { addr: "주소", place: "장소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로", station: "역", park: "공원", water: "호수", theme: "유원지" };
 const KIND_RANK = { addr: -1, zone: 0, station: 1, theme: 1, water: 1, school: 1, hospital: 1, park: 2, apt: 2, road: 3 };
 const LINE_WORD = { 0: "기차", 1: "1호선", 2: "2호선", 3: "3호선" };
 // 종류를 가리키는 말로도 찾는다: "유원지" → 유원지 전부, "지상철" → 3호선 역
@@ -1974,25 +1976,45 @@ function findSearch(q) {
     .sort((a, b) => (b.key.startsWith(k) - a.key.startsWith(k)) || (KIND_RANK[a.k] - KIND_RANK[b.k]) || (a.n.length - b.n.length))
     .slice(0, 8 - byAddr.length));
 }
+let findLocal = [], findMore = [], findSeq = 0, findTimer = 0;
+// 같은 곳을 두 번 보여 주지 않게: 괄호, 앞의 "대구 서구", 띄어쓰기를 뺀 글자로 견준다
+const findKey = n => norm(n.split(" · ").pop().replace(/\(.*?\)/g, "").replace(/^대구(광역시)?\s*(서구|북구)?/, ""));
 function renderFind() {
   const q = findIn.value.trim();
-  findHits = findSearch(q); findSel = 0;
+  findLocal = findSearch(q);
+  clearTimeout(findTimer); const my = ++findSeq; findMore = [];
+  if (norm(q).length >= 2) findTimer = setTimeout(async () => {
+    let items = [];
+    try { const r = await fetch("/api/address/search", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ q }) }); if (r.ok) items = (await r.json()).items; } catch { /* 이 기기 안 결과만 보여 준다 */ }
+    if (my !== findSeq) return;  // 더 늦게 친 글자의 결과만
+    findMore = items.filter(o => o.lat != null).map(o => { const p = toLocal(o.lat, o.lon), a = o.road || o.parcel;
+      return { n: o.name ? `${o.name} · ${a}` : a, k: o.name ? "place" : "addr", x: p.x, y: p.y, out: !inDomain(p.x, p.y) }; });
+    paintFind(q, false);
+  }, 300);
+  paintFind(q, norm(q).length >= 2);
+}
+function paintFind(q, waiting) {
+  const seen = new Set(findLocal.map(o => findKey(o.n)));
+  findHits = findLocal.concat(findMore.filter(o => !seen.has(findKey(o.n)) && seen.add(findKey(o.n))))
+    .sort((a, b) => !!a.out - !!b.out).slice(0, 12);
+  findSel = 0;
   findList.innerHTML = "";
   if (!q) { findList.hidden = true; findIn.setAttribute("aria-expanded", false); return; }
   if (!findHits.length) {
-    findList.innerHTML = `<li class="none">${addr ? "찾는 곳이 없어요. '평리로 157'이나 '평리동 1351'처럼 써 보세요. 서구와 북구 아래쪽만 찾을 수 있어요."
-      : "찾는 곳이 없어요. 주소 목록을 받는 중이면 잠시 뒤 다시 써 보세요."}</li>`;
+    findList.innerHTML = `<li class="none">${waiting ? "찾는 중이에요…" : "찾는 곳이 없어요. '평리로 157', '평리동 1351', 아파트·학교 이름처럼 써 보세요."}</li>`;
   }
   findHits.forEach((o, i) => {
     const li = document.createElement("li"); li.setAttribute("role", "option"); li.id = "find" + i;
     li.setAttribute("aria-selected", i === findSel);
-    li.textContent = o.n; const sp = document.createElement("span"); sp.textContent = KIND_WORD[o.k] || ""; li.appendChild(sp);
+    if (o.out) { li.className = "out"; li.setAttribute("aria-disabled", "true"); }
+    li.textContent = o.n; const sp = document.createElement("span"); sp.textContent = o.out ? "지도 밖" : KIND_WORD[o.k] || ""; li.appendChild(sp);
     li.onpointerdown = e => { e.preventDefault(); goFind(o); };
     findList.appendChild(li);
   });
   findList.hidden = false; findIn.setAttribute("aria-expanded", true);
 }
 function goFind(o) {
+  if (o.out) return;  // 지도 밖(서구·북구 하단 밖)은 보여 주기만 한다
   findIn.value = o.n; findList.hidden = true; findIn.setAttribute("aria-expanded", false); findIn.blur();
   if (o.k === "zone" && !PICK) {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다(제보 화면에서는 동 가운데에 핀을 꽂는다)
     state.focus = false; selectZone(o.id); state.focus = true; autoFit = false; update();
