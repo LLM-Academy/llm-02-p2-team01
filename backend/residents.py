@@ -10,7 +10,7 @@ import hashlib
 import hmac
 import os
 import re
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 import requests
@@ -18,9 +18,11 @@ from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.db import get_db
+from scripts.live_server import KST
 
 router = APIRouter(prefix="/api")
 CONSENT_VERSION = "2026-12-10"  # 위치정보 동의 약관 판. 화면(prototype/auth.js 의 VER)과 같아야 하고, 약관이 바뀌면 둘 다 올린다
+HOME_LOCK = timedelta(days=30)  # 집 주소는 30일에 한 번만 바꾼다. 처음 넣은 주소는 세지 않는다
 VWORLD_URL = "https://api.vworld.kr/req/address"
 
 
@@ -121,11 +123,23 @@ def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
             "household_key": household_key(res["refined"]["text"], body.detail)}
 
 
+def home_locked_until(changed_at: str | None, now: datetime) -> datetime | None:
+    """주소를 다시 바꿀 수 있는 때(한국 시간). 지금 바꿀 수 있으면 None."""
+    at = changed_at and datetime.fromisoformat(changed_at) + HOME_LOCK
+    return at.astimezone(KST) if at and at > now else None
+
+
 @router.put("/me/home")
 def set_home(body: Home, authorization: str | None = Header(None)):
     uid = current_user_id(authorization)
     zones = all_zones()
     row = {"id": uid, **home_row(body, zones, outside_ok=True)}  # 서비스 지역 밖이어도 저장한다. 그때는 동을 비운다
+    old = get_db().table("profiles").select("home_lat, household_key, home_changed_at").eq("id", uid).execute().data
+    if old and old[0]["home_lat"] is not None and old[0]["household_key"] != row["household_key"]:  # 처음 넣거나 같은 집이면 바꾼 것이 아니다
+        now = datetime.now(timezone.utc)
+        if at := home_locked_until(old[0]["home_changed_at"], now):
+            raise HTTPException(409, f"주소는 30일에 한 번만 바꿀 수 있어요. {at:%Y-%m-%d %H:%M}부터 다시 바꿀 수 있어요.")
+        row["home_changed_at"] = now.isoformat()
     get_db().table("profiles").upsert(row).execute()  # role은 넣지 않는다: 주민이 스스로 구청 담당자가 될 수 없게
     return {"home": home_out(row, zones)}
 
