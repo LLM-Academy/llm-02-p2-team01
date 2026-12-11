@@ -1897,6 +1897,7 @@ function update() {
   const cover = (!state.me || state.meZone) && zrow.cover && zrow.cover < 95
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
   const toName = DIRNAME[(dir + 180) % 360];
+  zoneLv = zl;
   zoneTalk = [why, said ? "" : `${DIRNAME[dir]}풍 ${SPEEDNAME[sp.toFixed(1)]}(${sp}m/s), 냄새가 ${toName}쪽으로 흘러요.`, cover].filter(Boolean).join(" ");
   const cur = D.timeline[state.idx], ws = cur.ws ?? cur.obs?.ws;
   {  // 배경 색: '지금'은 실제 시각, 그 밖에는 보고 있는 칸의 시각
@@ -1912,6 +1913,7 @@ function update() {
   renderSchedule();
 }
 
+var zoneLv = 1;  // 고른 동의 단계. 마스코트 동작을 고른다(mascot.js zoneAct)
 var zoneTalk = "";  // 고른 동의 설명(냄새가 오는 쪽·바람). 동을 고르면 마스코트가 말한다(sayZone)
 function ranges(idxs) {
   const out = []; let s = null, p = null;
@@ -2757,7 +2759,7 @@ async function sayZone() {
   if (!m || !zoneTalk) return;
   if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
   const z = D.zones.find(o => o.id === state.zone), [x, y] = z.labelAt || [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2];
-  buddy.play(x, y, { act: "wave", text: zoneTalk, hold: 7, wide: true });
+  buddy.play(x, y, { act: m.zoneAct(zoneLv), text: zoneTalk, hold: 1.6, repeat: 3, wide: true });
 }
 function buddyBoxes() { return buddy ? buddy.boxes() : []; }
 function stopBuddy() { if (buddy) buddy.stop(); }

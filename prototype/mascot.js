@@ -1,4 +1,4 @@
-// 숨길 캐릭터가 제보 자리에 나타나는 연출(제보 화면 왼쪽 3D 지도, index.html?embed&pick). 첫 화면에서는 고른 동을 설명한다(index.html sayZone).
+// 숨길 캐릭터가 제보 자리에 나타나는 연출(제보 화면 왼쪽 3D 지도, index.html?embed&pick). 첫 화면에서는 고른 동을 설명한다(index.html sayZone, 동작은 그 동의 단계에 따라 zoneAct 가 고른다).
 // 그림: /brand/mascot/{wave,idle,blow,thank}.webp — 애니메이션 가이드 그림(brand/귀여운 지도 제보 애니메이션 가이드.png)에서
 // 잘라 낸 포즈 4장이다. 네 장 모두 같은 크기이고 발 가운데가 같은 자리라 포즈를 바꿔도 발이 제자리에 있다.
 // 캐릭터와 말풍선은 한 상자(.mbuddy) 안에 있어서 지도를 돌리거나 확대해도 떨어지지 않고 함께 움직인다.
@@ -45,13 +45,16 @@ export function pickScene({ reflectedNow = false, flowHere = false, alreadyOn = 
   return { scene: "B", act: "wave", text: TEXT.left(left), left };
 }
 
-// 동작 순서: 등장 → 상황 동작 → 대기(반복) → 퇴장. pose: 그 동작에 쓰는 그림
+// 첫 화면에서 동을 골랐을 때: 짙은 동(4단계 이상)은 "후~" 불고, 냄새가 거의 없는 동은 꾸벅 인사, 그 사이는 손을 흔든다
+export const zoneAct = level => (level >= 4 ? "blow" : level <= 1 ? "thank" : "wave");
+
+// 동작 순서: 등장 → 상황 동작 → 대기(반복) → 퇴장. repeat: 상황 동작과 대기를 되풀이하는 횟수. pose: 그 동작에 쓰는 그림
 const POSE_OF = { appear: "wave", wave: "wave", idle: "idle", blow: "blow", thank: "thank", disappear: "idle" };
 export function plan(p) {
   return [
     { clip: "appear", dur: CLIP.appear },
-    { clip: p.act, dur: CLIP[p.act] },
-    { clip: "idle", dur: p.hold ?? HOLD[p.scene], loop: true },
+    ...Array.from({ length: p.repeat ?? 1 }, () => [{ clip: p.act, dur: CLIP[p.act] },
+      { clip: "idle", dur: p.hold ?? HOLD[p.scene], loop: true }]).flat(),
     { clip: "disappear", dur: CLIP.disappear },
   ].map(q => ({ ...q, pose: POSE_OF[q.clip] }));
 }
@@ -147,7 +150,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     inside = !!choice.wide; g.style.zIndex = inside ? 7 : 5;  // 첫 화면 설명: 작은 지도에서도 다 보이게 지도 안쪽에 세운다
     h = stage.clientWidth < 520 ? 86 : 104; w = Math.round(h * RATIO);
     let t = 0; ph = plan(choice).map(q => { const s = { ...q, t0: t }; t += q.dur; return s; }); ends = t;
-    const act = ph[1], dis = ph[3];
+    const acts = ph.filter(q => q.clip === choice.act), dis = ph.at(-1);
     Object.assign(body.style, { left: `${-w / 2}px`, top: `${-h}px`, width: `${w}px`, height: `${h}px`, opacity: 0 });
     Object.assign(shadow.style, { left: `${-w * 0.27}px`, top: `${-w * 0.08}px`, width: `${w * 0.54}px`, height: `${w * 0.16}px` });
     // 바람 쪽(화면): 후~ 부는 쪽으로 캐릭터를 돌리고 바람 결을 그쪽으로 날린다. 바람이 거의 없으면 오른쪽
@@ -172,9 +175,10 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     ticks(0.22, -0.5 * w, -0.86 * h, -40);   // 등장: 머리 왼쪽 위 반짝 표시
     ticks(0.3, 0.5 * w, -0.66 * h, 50);      //        손 쪽
     // 손 흔들기·하트 효과는 말풍선(오른쪽)에 가리지 않게 머리 위·왼쪽에 둔다
+    for (const act of acts) {
     if (act.clip === "wave") { ticks(act.t0 + 0.1, -0.48 * w, -0.84 * h, -40); ticks(act.t0 + 0.55, -0.48 * w, -0.84 * h, -40); }
     if (act.clip === "thank") {
-      events.push({ t: act.t0, fn: () => onFlow("shine") });
+      if (!inside) events.push({ t: act.t0, fn: () => onFlow("shine") });
       [0.05, 0.35, 0.65].forEach((d, k) => fx("mb-heart", HEART, act.t0 + d, 1.3, (e, el) => {
         const s = e < 0.3 ? back(e / 0.3) : 1 - 0.1 * e;
         const hx = side === "top" ? (-0.44 - 0.12 * k) * w : (0.08 - 0.16 * k) * w;  // 말풍선이 머리 위면 하트는 왼쪽으로
@@ -183,7 +187,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
       }));
     }
     if (act.clip === "blow") {
-      events.push({ t: act.t0 + 0.3, fn: () => onFlow("spread") });
+      if (!inside) events.push({ t: act.t0 + 0.3, fn: () => onFlow("spread") });  // 동 설명에서는 지도 색을 건드리지 않는다
       const mx = face * 0.2 * w, my = -0.44 * h, flipY = Math.abs(ang) > Math.PI / 2 ? -1 : 1;
       fx("mb-swirl", SWIRL, act.t0 + 0.28, 1.0, (e, el) => {
         const d = 8 + 34 * easeOut(e);
@@ -199,6 +203,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
           el.style.opacity = 0.9 * Math.sin(e * Math.PI);
         });
       }
+    }
     }
     for (let i = 0; i < 7; i++) {  // 퇴장: 반짝이며 사라진다
       const sx = ((i * 41) % 13 - 6) / 6 * 0.55 * w, sy = -(0.15 + ((i * 29) % 10) / 10 * 0.8) * h;
@@ -241,7 +246,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     body.style.opacity = op;
     shadow.style.transform = `scale(${Math.max(0, Math.min(sx, 1.1))})`; shadow.style.opacity = op;
     // 말풍선: 등장 끝에 톡 튀어나오고 퇴장 때 캐릭터와 함께 사라진다
-    const disT0 = ph[3].t0;
+    const disT0 = ph.at(-1).t0;
     let bo = clamp01((T - 0.45) / 0.28), bs = 0.6 + 0.4 * back(bo);
     if (T >= disT0) { const q = clamp01((T - disT0) / CLIP.disappear); bo = 1 - q; bs = 1 - 0.2 * q; }
     bubble.style.opacity = bo;
