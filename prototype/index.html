@@ -2664,6 +2664,30 @@ if (EMBED) {
     if (TL[v] && TL[v]().length) setView(v, idx || 0); else update();
   });
 }
+// 구청 리포트(screens/public.html): {type:"sumgil-snap"}을 받으면 서구·북구 하단 전체가 보이는 지금 냄새 흐름을 그림(JPEG)으로 돌려준다
+if (EMBED) addEventListener("message", e => {
+  if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-snap") return;
+  const focus = state.focus; state.focus = false; autoFit = true; camAnim = null;
+  camera.position.copy(controls.target).add(new THREE.Vector3(0, 900, 520));  // 북쪽이 위, 높은 곳에서 내려다본 모습
+  resize(); autoFit = false; update();
+  camera.position.sub(controls.target).multiplyScalar(.5).add(controls.target);  // 동 이름과 냄새가 잘 보이게 가까이
+  setTimeout(() => {  // 안개 입자가 바람을 따라 흐른 뒤에 찍는다
+    renderer.render(scene, camera);
+    const w = stage.clientWidth, h = stage.clientHeight, cv = document.createElement("canvas"), g = cv.getContext("2d"), sr = stage.getBoundingClientRect();
+    cv.width = 900; cv.height = Math.round(900 * h / w); g.scale(900 / w, 900 / w);
+    g.fillStyle = "#e6edf1"; g.fillRect(0, 0, w, h); g.drawImage(canvas, 0, 0, w, h);
+    g.font = '600 12px "Malgun Gothic", sans-serif'; g.textAlign = "center"; g.lineWidth = 3; g.strokeStyle = "#fff"; g.fillStyle = "#1b2430";
+    const v = new THREE.Vector3(), put = [];
+    D.zones.forEach(z => {  // 동 이름표는 그림 밖의 글자라 따로 쓴다. 겹치면 뺀다
+      const [zx, zy] = z.labelAt || z.poly[0]; v.set(zx, zAt(zx, zy) || 0, -zy).project(camera);
+      const x = (v.x + 1) / 2 * w, y = (1 - v.y) / 2 * h;
+      if (put.some(p => Math.abs(p[0] - x) < 56 && Math.abs(p[1] - y) < 16)) return;
+      put.push([x, y]); g.strokeText(z.name, x, y); g.fillText(z.name, x, y);
+    });
+    e.source.postMessage({ type: "sumgil-snap", image: cv.toDataURL("image/jpeg", .75) }, location.origin);
+    state.focus = focus; update();
+  }, 2500);
+});
 // 주민 동네 상세: {type:"sumgil-fac", group, zone} 이면 그 종류 시설을 깜빡이고, 동과 시설이 함께 보이게 카메라를 옮긴다
 if (EMBED) {
   let facMesh = [], facTimer = null, facFocus = null;

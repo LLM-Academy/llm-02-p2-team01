@@ -7,10 +7,10 @@
 <link rel="stylesheet" href="/levels.css">
 <!--
   숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성" 하나다.
-  - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 이 화면과 리포트에는 주민 제보를 싣지 않는다(건수도, 내용도).
+  - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위).
+  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간을 고른다).
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
@@ -168,23 +168,30 @@
   .rlist button[data-rep][aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .rlist button[data-rep] small { font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; }
   .doc { padding: 24px 28px; }
-  .doc.one { max-width: 980px; width: 100%; margin: 0 auto; }
   .dochead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
   .dochead h2 { font-size: 19px; }
   .dochead .r { margin-left: auto; display: flex; gap: 8px; }
-  .docmeta { color: var(--sub); font-size: 12px; margin: -6px 0 16px; line-height: 1.7; }
-  .lead { background: var(--chip); border-radius: 10px; padding: 14px 16px; line-height: 1.75; margin: 0 0 16px; }
-  .lead b { display: block; font-size: 12px; color: var(--sub); margin-bottom: 4px; }
-  .lead p { margin: 0; } .lead p + p { margin-top: 6px; }
+  .dmeta { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 16px; }
+  .dmeta th, .dmeta td { border: 1px solid var(--line); padding: 7px 12px; text-align: left; font-weight: 400; }
+  .dmeta th { background: var(--chip); color: var(--sub); width: 90px; white-space: nowrap; }
+  .range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
+  .range label { font-size: 12px; color: var(--sub); min-width: 0; }
+  .range input { font: inherit; font-size: 12px; width: 100%; margin-top: 4px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+  .sumrow { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
+  .sumrow figure { margin: 0; } .sumrow img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 8px; }
+  .sumrow figcaption { font-size: 12px; color: var(--sub); margin-top: 6px; }
+  .doc h4 { font-size: 13px; margin: 16px 0 8px; break-after: avoid; }
+  /* 세로 막대 그래프: 막대 높이는 100px 이 가장 큰 값이다 */
+  .cols { display: flex; align-items: flex-end; gap: 4px; padding-bottom: 20px; border: 0; position: relative; }
+  .cols .col { flex: 1 1 0; max-width: 56px; min-width: 0; height: 122px; display: flex; flex-direction: column; justify-content: flex-end; align-items: center; border-bottom: 1px solid var(--line); position: relative; }
+  .cols em { font-style: normal; font-size: 12px; font-weight: 600; margin-bottom: 3px; }
+  .cols i { width: 70%; max-width: 24px; border-radius: 4px 4px 0 0; }
+  .cols small { position: absolute; top: 100%; margin-top: 4px; font-size: 11px; color: var(--sub); white-space: nowrap; }
+  .grid.full.snap .side { display: block; position: absolute; left: -9999px; top: 0; width: 760px; }
+  .grid.full.snap iframe { height: 420px; }
   .doc .kpis { margin-bottom: 18px; }
-  .doc h3 { color: var(--ink); font-size: 14px; display: flex; align-items: center; gap: 8px; }
-  .rcards { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .rcard { background: #f8fafb; border: 1px solid var(--line); border-radius: 10px; padding: 14px 16px; min-width: 0; }
-  .rcard h3 { margin: 0 0 8px; justify-content: space-between; }
-  .rcard p { margin: 6px 0 0; line-height: 1.7; }
-  .rcard ul, .doc ul.pts { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
-  .rcard .note { display: block; margin-top: 8px; line-height: 1.6; }
-  .rcard .chips2 { display: flex; flex-wrap: wrap; gap: 6px; }
+  .doc h3 { color: var(--ink); font-size: 15px; margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  .doc ul.pts { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
   .barrow.wide { grid-template-columns: 110px 1fr 150px; }
   .docfoot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12px; line-height: 1.8; }
   .making { max-width: 540px; width: 100%; margin: 8vh auto 0; padding: 24px 26px; }
@@ -202,11 +209,11 @@
   .steps li::before { content: "○"; width: 16px; text-align: center; color: var(--faint); }
   .steps li.done::before { content: "✓"; color: var(--down); font-weight: 700; }
   .steps li.on::before { content: "…"; color: var(--accent); }
-  @media (max-width: 1100px) { .grid, .sgrid, .wgrid, .rcards { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
+  @media (max-width: 1100px) { .grid, .sgrid, .wgrid, .sumrow { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); } }
   @media print {
     .top, .bar, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
-    body, html { background: #fff; } main { padding: 0; } .wgrid { display: block; }
-    .card, .rcard, .kpi { border-color: #ccc; } .doc { border: 0; padding: 0; max-width: none; }
+    body, html { background: #fff; } .side { display: none !important; } main { padding: 0; } .wgrid { display: block; }
+    .card, .kpi { border-color: #ccc; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .cols, .barrow, figure, .kpi { break-inside: avoid; } .kpis { grid-template-columns: repeat(4, 1fr); } .doc { border: 0; padding: 0; max-width: none; }
   }
 </style>
 </head>
@@ -286,6 +293,7 @@ const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
 const S = { view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0 };
+S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
 // 시간 칸. live: 첫 칸이 실측(지금), 나머지가 예보. past: 지난 기록의 실측 바람.
@@ -484,84 +492,126 @@ const mdh = d => { const p = kp(d); return `${+p.month}월 ${+p.day}일 ${+p.hou
 const weekLabel = rep => { const p = kp(new Date(rep.period_start).getTime() + 3 * 864e5); return `${+p.month}월 ${Math.ceil(p.day / 7)}주`; };  // 그 주의 목요일이 든 달로 센다
 const sumH = zs => Object.values(zs || {}).reduce((a, v) => a + v.high_hours, 0);
 const signed = n => n > 0 ? `+${n}시간` : n < 0 ? `−${-n}시간` : "변화 없음";
-const AI_TAG = '<span class="tag pred">AI 작성</span>', SAMPLE_TAG = '<span class="tag virt">가상 예시</span>';
+const isoDay = (ms = Date.now()) => new Date(ms + 9 * 36e5).toISOString().slice(0, 10);  // 한국 날짜
+const AI_TAG = '<span class="tag pred">AI 작성</span>';
 const docBtns = () => `<span class="r noprint"><button class="btn ghost" data-act="copy">글 복사</button><button class="btn ghost" data-act="print">인쇄</button></span>`;
 
 // 리포트 에이전트에 연결되지 않아 서버에 저장되지 않은 현황 리포트는 이 탭(sessionStorage)에만 둔다. 탭을 닫으면 사라진다
 const LOCAL_KEY = "sumgil-public-reports-v2";
 const localReps = () => { try { return JSON.parse(sessionStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } };
 const repList = () => [...localReps(), ...(REPORTS || [])];
-const repTitle = rep => (rep.content && rep.content.title) || (rep.kind === "weekly" ? `${weekLabel(rep)} 악취 주간 리포트` : `현황 리포트 · ${mdhm(rep.created_at)}`);
+const repTitle = rep => (rep.content && rep.content.title) || (rep.kind === "weekly" ? `${weekLabel(rep)} 악취 주간 보고서` : "악취 현황 보고서");
 
-// 저장된 리포트 한 건(주간·현황)의 집계를 꺼낸다. 숫자는 서버 코드가 계산한 값이다
+// 저장된 리포트 한 건(주간·현황)의 집계를 꺼낸다. 숫자는 서버 코드가 계산한 값이다. 예전 리포트에 없는 집계(days·clock·reports)는 비어 있다
 function repStats(rep) {
-  const st = rep.stats || {}, wk = rep.kind === "weekly";
-  const az = ((wk ? st.this_week : st.last_7_days) || {}).zones || {}, bz = st.last_week ? st.last_week.zones || {} : null;
-  const rows = Object.entries(az).map(([n, v]) => ({ n, h: v.high_hours, prev: bz ? (bz[n] || {}).high_hours || 0 : null })).sort((a, b) => b.h - a.h);
+  const st = rep.stats || {}, wk = rep.kind === "weekly", p = (wk ? st.this_week : st.period || st.last_7_days) || {};
+  const bz = st.last_week ? st.last_week.zones || {} : null;
+  const rows = Object.entries(p.zones || {}).filter(([, v]) => v.high_hours).map(([n, v]) => ({ n, h: v.high_hours, prev: bz ? (bz[n] || {}).high_hours || 0 : null })).sort((a, b) => b.h - a.h);
   const next = st.next_24_hours ? Object.entries(st.next_24_hours).map(([n, v]) => ({ n, ...v })).sort((a, b) => b.max_risk - a.max_risk || b.high_hours - a.high_hours) : null;
-  return { wk, rows, tot: sumH(az), prev: bz ? sumH(bz) : null, next, span: wk ? "이번 주" : "최근 7일" };
+  const days = p.days || null, got = days && days.filter(d => d.max_risk != null);
+  const reps = p.reports ? { ...p.reports, rows: Object.entries(p.reports.zones).map(([n, v]) => ({ n, ...v })).sort((a, b) => b.count - a.count) } : null;
+  const image = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(st.image || "") ? st.image : null;
+  return { wk, rows, tot: sumH(p.zones), prev: bz ? sumH(bz) : null, next, days, got, none: got && !got.length, clock: p.clock || null, reps, image, span: wk ? "이번 주" : st.range ? "대상 기간" : "최근 7일" };
 }
-const repNotes = rep => [
+const many = v => Array.isArray(v) ? v : v ? [v] : [];  // 예전 리포트의 글은 문자열 하나다
+const md = iso => `${+iso.slice(5, 7)}월 ${+iso.slice(8)}일`;
+const repSpan = rep => { const r = (rep.stats || {}).range; return r ? (r.start === r.end ? md(r.start) : `${md(r.start)} ~ ${md(r.end)}`) : `${mdh(rep.period_start)} ~ ${mdh(rep.period_end)}`; };
+const repNotes = (rep, view) => [
   "단계는 계산한 악취 농도(OU)를 기준으로 한 예측 단계(1~5)이며, 실제와 다를 수 있습니다.",
   "집계 숫자는 코드가 계산했고, AI는 그 숫자를 설명하는 글만 작성했습니다.",
-  ...(rep && rep.sample ? ["이 리포트는 화면 확인용 가상 예시이며 실제 집계가 아닙니다."] : rep && rep.has_virtual ? ["가상 자료가 포함되어 있습니다."] : []),
+  ...(repStats(rep).reps ? ["제보 건수는 숨길에 접수된 것이며, 거짓으로 의심되어 걸러 낸 제보와 취소한 제보는 제외했습니다."] : []),
+  ...(view && view.focus ? ["의심 후보와 배출원 비율은 원인을 확정한 것이 아니며, 점검 판단을 위한 참고 자료입니다."] : []),
+  ...(view && !view.live ? [`기상청 바람이 연결되지 않아 현재 상황은 지난 기록(${D.meta.timelineTitle})의 고른 시각을 기준으로 작성했습니다.`] : []),
+  ...(rep.has_virtual ? ["가상 자료가 포함되어 있습니다."] : []),
 ];
-function repHtml(rep) {
-  const c = rep.content, x = repStats(rep), max = Math.max(1, ...x.rows.map(r => r.h)), top = x.rows[0];
-  return `<section class="card doc" id="doc">` +
-    `<div class="dochead"><h2>${escH(repTitle(rep))}</h2>${c && !rep.sample ? AI_TAG : ""}${rep.sample ? SAMPLE_TAG : rep.has_virtual ? TAG.virt : ""}${TAG.pred}${docBtns()}</div>` +
-    `<p class="docmeta">대상 기간 ${mdh(rep.period_start)} ~ ${mdh(rep.period_end)} · 작성 ${mdhm(rep.created_at)} · ${x.wk ? "매주 월요일 9시 자동 작성" : "「현황 리포트 작성」으로 작성"}</p>` +
-    (c && c.summary ? `<div class="lead"><b>요약</b><p>${escH(c.summary)}</p></div>` : rep.sample ? "" : `<div class="empty" style="margin-bottom:16px">AI 요약을 만들지 못해 집계만 표시합니다.</div>`) +
-    `<div class="kpis">` +
-      kpi(`${x.span} 4단계 이상 시간`, TAG.pred, `${x.tot}시간`, "동별 시간을 모두 더한 값") +
-      kpi("4단계 이상이 있었던 동", TAG.pred, `${x.rows.length}곳`, x.rows.length ? x.rows.slice(0, 4).map(r => r.n).join(" · ") : "해당 동 없음") +
-      kpi("가장 길었던 동", TAG.pred, top ? escH(top.n) : "없음", top ? `${top.h}시간` : "4단계 이상 시간이 없었습니다") +
-      (x.wk ? kpi("지난주 대비", TAG.pred, x.prev == null ? "자료 없음" : signed(x.tot - x.prev), x.prev == null ? "" : `지난주 ${x.prev}시간`)
-            : kpi("앞으로 24시간 3단계 이상 동", TAG.pred, x.next ? `${x.next.length}곳` : "자료 없음", "작성 시점 기준")) + `</div>` +
-    `<h3>동별 4단계(짙음) 이상 시간 <span class="note">${x.span}</span></h3>` +
-    (x.rows.length ? `<div class="bars">${x.rows.map(r => `<div class="barrow wide"><span>${escH(r.n)}</span><div class="track"><div class="fill" style="width:${r.h / max * 100}%"></div></div><span>${r.h}시간${r.prev != null ? ` (지난주 ${r.prev}시간)` : ""}</span></div>`).join("")}</div>`
-      : `<div class="empty">이 기간에는 4단계 이상으로 예측된 시간이 없었습니다.</div>`) +
-    (x.next && x.next.length ? `<h3>앞으로 24시간 3단계(보통) 이상 예측 동 <span class="note">작성 시점 기준</span></h3><ul class="pts">${x.next.map(r => `<li>${escH(r.n)}: 최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간</li>`).join("")}</ul>` : "") +
-    (c && (c.changes || []).length ? `<h3>눈여겨볼 점</h3><ul class="pts">${c.changes.map(t => `<li>${escH(t)}</li>`).join("")}</ul>` : "") +
-    (c && c.now ? `<h3>현재와 앞으로</h3><p style="margin:0;line-height:1.75">${escH(c.now)}</p>` : "") +
-    `<div class="docfoot">${repNotes(rep).map(t => `※ ${t}`).join("<br>")}</div></section>`;
+// 세로 막대: xs = [{ v 값, label 축 글자, text 막대 위 글자, tip 설명, color }]. v 가 null 이면 자료 없음
+const colChart = (xs, max, aria) => `<div class="cols" role="img" aria-label="${escH(aria)}">${xs.map(x =>
+  `<div class="col" data-tip="${escH(x.tip)}"><em>${x.v == null ? "–" : x.text}</em><i style="height:${x.v ? Math.max(3, x.v / max * 100) : 0}px;background:${x.color || "var(--accent)"}"></i><small>${x.label}</small></div>`).join("")}</div>`;
+const barList = xs => { const max = Math.max(1, ...xs.map(x => x.v)); return `<div class="bars">${xs.map(x => `<div class="barrow wide"><span>${escH(x.n)}</span><div class="track"><div class="fill" style="width:${x.v / max * 100}%"></div></div><span>${x.text}</span></div>`).join("")}</div>`; };
+
+// 보고서 본문을 절 단위로 만든다. 화면과 글 복사가 같은 내용을 쓴다: [{ h 제목, pts 개조식 문장, html 그래프·그림 }]
+// view: 방금 만든 현황 리포트일 때만 있는 화면 집계(curData)
+function repParts(rep, view) {
+  const x = repStats(rep), c = rep.content || {}, top = x.rows[0], out = [];
+  const nw = (rep.stats || {}).now, nowPt = nw && (Object.keys(nw).length ? `현재 3단계(보통) 이상 예측: ${Object.entries(nw).sort((a, b) => b[1] - a[1]).map(([n, l]) => `${n}(${l}단계)`).join(", ")}입니다.` : "현재 3단계(보통) 이상이 예측되는 동은 없습니다.");
+  const peak = x.got && x.got.length ? maxBy(x.got, d => d.max_risk * 1000 + d.high_hours) : null, miss = x.days ? x.days.length - x.got.length : 0;
+  const high = x.none ? "대상 기간의 예측 자료가 없습니다."
+    : !x.days && !rep.stats.this_week && !rep.stats.last_7_days ? "기간 집계를 서버에서 받지 못했습니다."
+    : `예측 4단계(짙음) 이상 시간: 동별 합계 ${x.tot}시간` + (top ? `, 최장 ${top.n} ${top.h}시간입니다.` : "으로, 해당 동이 없습니다.") + (x.prev != null ? ` 지난주(${x.prev}시간) 대비 ${signed(x.tot - x.prev)}입니다.` : "");
+  const rep1 = x.reps && (x.reps.total ? `주민 제보: 총 ${x.reps.total}건이며, ${x.reps.rows[0].n}이 ${x.reps.rows[0].count}건으로 가장 많습니다.` : "주민 제보: 대상 기간에 접수된 제보가 없습니다.");
+  out.push({ h: "요약", image: x.image, pts: [high,
+    peak ? `최고 예측일: ${md(peak.date)}, 최고 ${peak.max_risk}단계(${WORD[peak.max_risk]})입니다.` : "", rep1 || "",
+    nowPt || "",
+    x.next ? `향후 24시간 전망: 3단계(보통) 이상이 예측되는 동은 ${x.next.length}곳입니다.` : ""].filter(Boolean) });
+
+  const every = x.days ? Math.ceil(x.days.length / 10) : 1, clockMax = x.clock ? Math.max(...x.clock) : 0;
+  out.push({ h: "악취 예측 현황", pts: [
+    x.rows.length ? `4단계 이상이 예측된 동: ${x.rows.map(r => `${r.n} ${r.h}시간${r.prev != null ? `(지난주 ${r.prev}시간)` : ""}`).join(", ")}입니다.` : "",
+    clockMax ? `4단계 이상이 가장 많이 예측된 시간대: ${x.clock.indexOf(clockMax)}시로, 동별 합계 ${clockMax}시간입니다.` : "",
+    miss && !x.none ? `${x.days.length}일 중 ${miss}일은 예측 자료가 없어 집계에서 제외했습니다.` : ""].filter(Boolean),
+    html: (x.days && !x.none ? `<h4>일자별 최고 예측 단계</h4>` + colChart(x.days.map((d, i) => ({ v: d.max_risk, text: d.max_risk, label: i % every ? "" : `${+d.date.slice(5, 7)}/${+d.date.slice(8)}`,
+        color: `var(--l${d.max_risk || 0})`, tip: d.max_risk ? `${md(d.date)} · 최고 ${d.max_risk}단계 ${WORD[d.max_risk]} · 4단계 이상 ${d.high_hours}시간` : `${md(d.date)} · 자료 없음` })), 5, "일자별 최고 예측 단계") +
+        `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>– 자료 없음</span></div>` : "") +
+      (x.rows.length ? `<h4>동별 4단계(짙음) 이상 예측 시간 (시간)</h4>` + barList(x.rows.map(r => ({ n: r.n, v: r.h, text: `${r.h}시간${r.prev != null ? ` (지난주 ${r.prev}시간)` : ""}` }))) : "") +
+      (clockMax ? `<h4>시간대별 4단계 이상 예측 시간 (0~23시, 동별 합계)</h4>` + colChart(x.clock.map((v, h) => ({ v, text: v === clockMax ? v : "", label: h % 3 ? "" : `${h}시`, tip: `${h}시 · ${v}시간` })), clockMax, "시간대별 4단계 이상 예측 시간") : "") });
+
+  if (x.reps) out.push({ h: "주민 제보 현황", pts: x.reps.total ? [
+    `${x.reps.rows.map(r => `${r.n}에서 ${r.count}건`).join(", ")}의 제보가 있었습니다.`,
+    `냄새 종류: ${Object.entries(x.reps.smells).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v}건`).join(", ")}입니다.`] : ["대상 기간에 숨길에 접수된 제보가 없습니다."],
+    html: x.reps.total ? `<h4>동별 제보 건수 (건)</h4>` + barList(x.reps.rows.map(r => ({ n: r.n, v: r.count, text: `${r.count}건 (예보 반영 ${r.applied}건)` }))) : "" });
+
+  if (x.next) out.push({ h: "현재 상황 및 전망", pts: [...(view ? [`기준: ${view.basis}, ${view.wind}입니다.`] : []), ...(nowPt ? [nowPt] : []),
+    x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."] });
+  if (view && view.focus) out.push({ h: "의심 구역 참고", pts: susPts(view) });
+  const ai = [...many(c.summary), ...many(c.changes), ...many(c.now)];
+  out.push({ h: "분석 의견 (AI 작성)", pts: ai.length ? ai : ["AI 글을 만들지 못해 집계만 표시합니다."] });
+  return out;
 }
-function repText(rep) {
-  const c = rep.content, x = repStats(rep);
-  return [repTitle(rep) + (rep.sample ? " (가상 예시)" : ""),
-    `대상 기간: ${mdh(rep.period_start)} ~ ${mdh(rep.period_end)} / 작성: ${mdhm(rep.created_at)}`, "",
-    ...(c && c.summary ? ["[요약]", c.summary, ""] : []),
-    `[동별 4단계(짙음) 이상 시간 · ${x.span} · 예측]`,
-    `합계 ${x.tot}시간` + (x.prev != null ? ` (지난주 ${x.prev}시간, ${signed(x.tot - x.prev)})` : ""),
-    ...(x.rows.length ? x.rows.map(r => `- ${r.n}: ${r.h}시간` + (r.prev != null ? ` (지난주 ${r.prev}시간)` : "")) : ["- 해당 동 없음"]), "",
-    ...(x.next && x.next.length ? ["[앞으로 24시간 3단계(보통) 이상 예측 동]", ...x.next.map(r => `- ${r.n}: 최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간`), ""] : []),
-    ...(c && (c.changes || []).length ? ["[눈여겨볼 점]", ...c.changes.map(t => `- ${t}`), ""] : []),
-    ...(c && c.now ? ["[현재와 앞으로]", c.now, ""] : []),
-    ...repNotes(rep).map(t => `※ ${t}`)].join("\n");
+function repHtml(rep, view) {
+  const x = repStats(rep), num = n => `${n + 1}. `;
+  return `<section class="card doc" id="doc">` +
+    `<div class="dochead"><h2>${escH(repTitle(rep))}</h2>${TAG.pred}${docBtns()}</div>` +
+    `<table class="dmeta"><tbody><tr><th>대상 기간</th><td>${repSpan(rep)}</td><th>작성 일시</th><td>${mdhm(rep.created_at)}</td></tr>` +
+    `<tr><th>대상 지역</th><td>대구 서구 · 북구 하단</td><th>작성 방식</th><td>${x.wk ? "매주 월요일 9시 자동 작성" : "담당자 요청"}</td></tr></tbody></table>` +
+    `<div class="kpis">` +
+      kpi("4단계 이상 예측 시간", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.tot}시간` : "자료 없음", "동별 시간의 합계") +
+      kpi("4단계 이상 예측 동", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.rows.length}곳` : "자료 없음", x.rows.length ? escH(x.rows.slice(0, 3).map(r => r.n).join(" · ")) : "") +
+      kpi("주민 제보", "", x.reps ? `${x.reps.total}건` : "자료 없음", x.reps && x.reps.rows.length ? escH(`${x.reps.rows.length}개 동`) : "") +
+      (x.wk ? kpi("지난주 대비", TAG.pred, x.prev == null ? "자료 없음" : signed(x.tot - x.prev), x.prev == null ? "" : `지난주 ${x.prev}시간`)
+            : kpi("향후 24시간 3단계 이상", TAG.pred, x.next ? `${x.next.length}곳` : "해당 없음", x.next ? "작성 시점 기준" : "오늘을 포함한 기간만 표시")) + `</div>` +
+    repParts(rep, view).map((s, i) => { const ul = `<ul class="pts">${s.pts.map(t => `<li>${escH(t)}</li>`).join("")}</ul>`;
+      return `<h3>${num(i)}${s.h}</h3>` + (s.image ? `<div class="sumrow"><figure><img src="${s.image}" alt="작성 시점의 냄새 흐름 지도"><figcaption>작성 시점의 냄새 흐름 (${mdhm(rep.created_at)}, 예측)</figcaption></figure>${ul}</div>` : ul) + (s.html || ""); }).join("") +
+    `<div class="docfoot">${repNotes(rep, view).map(t => `※ ${escH(t)}`).join("<br>")}</div></section>`;
+}
+function repText(rep, view) {
+  return [repTitle(rep), `대상 기간: ${repSpan(rep)} / 작성: ${mdhm(rep.created_at)}`, "",
+    ...repParts(rep, view).flatMap((s, i) => [`${i + 1}. ${s.h}`, ...s.pts.map(t => `  - ${t}`), ""]),
+    ...repNotes(rep, view).map(t => `※ ${t}`)].join("\n");
 }
 
 /* ── 리포트 탭: 주간(매주 자동) / 현황(직접 작성)을 나눠 보고, 왼쪽에서 고르면 오른쪽에 본문이 나온다 ── */
+const rangeErr = () => !S.from || !S.to ? "날짜를 골라 주세요." : S.from > S.to ? "시작일이 종료일보다 늦어요." : S.to > isoDay() ? "오늘까지의 날짜만 고를 수 있어요." : (Date.parse(S.to) - Date.parse(S.from)) / 864e5 > 30 ? "기간은 31일까지 고를 수 있어요." : "";
 function renderWeekly() {
   const b = base(), wk = S.rkind === "weekly";
   $("title").textContent = "리포트";
-  $("sub").textContent = (wk ? "주간 리포트는 매주 월요일 9시에 지난 7일을 자동으로 정리해요" : "현황 리포트는 「현황 리포트 작성」을 누른 그 시점의 상황을 정리해요") + " · 구청 화면에만 보여요";
+  $("sub").textContent = (wk ? "주간 리포트는 매주 월요일 9시에 지난 7일을 자동으로 정리해요" : "현황 리포트는 고른 기간의 예측과 제보 건수를 정리해요") + " · 구청 화면에만 보여요";
   $("kpis").innerHTML = "";
   if (REPORTS === null) { REPORTS = []; LOADING = true; officerApi("/api/officer/reports").then(r => { REPORTS = r || []; LOADING = false; if (S.view === "weekly") render(); }); }
   const all = repList(), list = all.filter(r => (r.kind === "weekly") === wk);
   const busy = !wk && CUR && CUR.busy, making = busy && S.rep === "making";  // 작성 중인 리포트도 목록 맨 위에 보인다
   const sel = making ? null : list.find(r => String(r.id) === String(S.rep)) || list[0];
   if (!making) S.rep = sel ? sel.id : null;
-  const mine = sel && CUR && !CUR.busy && CUR.d && CUR.rep && String(CUR.rep.id) === String(sel.id);  // 방금 만든 리포트는 화면 집계까지 보여 준다
-  const item = (r, i) => `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}"><span>${wk ? weekLabel(r) : mdhm(r.created_at)}</span><small>${i === 0 && !busy ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`;
-  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 지금 상황으로 바로 만들어요.";
+  const mine = sel && CUR && !CUR.busy && CUR.d && CUR.rep && String(CUR.rep.id) === String(sel.id);  // 방금 만든 리포트는 지금 화면의 집계까지 보여 준다
+  const item = (r, i) => `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}"><span>${wk ? weekLabel(r) : mdhm(r.created_at)}${!wk && (r.stats || {}).range ? `<br><small>${repSpan(r)}</small>` : ""}</span><small>${i === 0 && !busy ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`;
+  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 고른 기간으로 바로 만들어요.";
   $("mainCard").innerHTML = `<div class="wgrid">` +
     `<aside class="card rlist"><div class="seg" style="display:flex">${[["current", "현황"], ["weekly", "주간"]].map(([k, w]) =>
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
-      (wk ? "" : `<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
+      (wk ? "" : `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${mdhm(CUR.at)}</span><small>작성 중</small></button>` : "") +
       (list.length ? list.map(item).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${none}</p>`) + `</aside>` +
-    (making ? makingHtml() : sel ? (mine ? curHtml() : sel.local ? sel.html : repHtml(sel)) : `<section class="card doc"><div class="empty">${none}</div></section>`) + `</div>`;
-  DOC = making || !sel ? null : mine ? curText : () => (sel.local ? sel.text : repText(sel));
+    (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : `<section class="card doc"><div class="empty">${none}</div></section>`) + `</div>`;
+  DOC = making || !sel ? null : () => (sel.local ? sel.text : repText(sel, mine ? CUR.d : null));
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
@@ -615,80 +665,45 @@ async function officerApi(path, method = "GET", body = null) {
     return r.ok ? await r.json() : null;
   } catch { return null; }
 }
-// 리포트에 쓸 값을 한 번에 모은다(작성 시점에 고정). 화면 표와 같은 계산값이다
+// 리포트에 쓸 지금 바람과 의심 구역을 모은다(작성 시점에 고정). 단계와 시간은 서버 집계를 쓴다
 function curData() {
-  const b = base(), s = situation(b), n = s.fut.length;
-  const high = s.rows.filter(r => r.l >= HIGH), mid = s.rows.filter(r => r.l === WATCH);
-  const per = zonesShown().map(z => ({ z, h: s.fut.filter(c => lvOf(c.t, z.id) >= HIGH).length })).filter(p => p.h).sort((a, b) => b.h - a.h);
-  const rising = s.rows.filter(r => r.peak && r.peak > r.l && r.peak >= WATCH);
-  const ease = high.length ? s.fut.find(c => zonesShown().every(z => lvOf(c.t, z.id) < HIGH)) : null;
-  const focus = s.rows[0] && s.rows[0].l >= WATCH ? s.rows[0] : null;
-  return { at: Date.now(), live: b.live, basis: b.live && s.cur.now ? s.cur.t.label : bare(s.cur.full), wind: windText(s.cur.t),
-    area: S.gu === "all" ? "서구·북구 하단" : S.gu === "북구" ? "북구 하단" : "서구", n, high, mid, per, rising, ease, focus,
+  const b = base(), s = situation(b), focus = s.rows[0] && s.rows[0].l >= WATCH ? s.rows[0] : null;
+  return { live: b.live, basis: b.live && s.cur.now ? s.cur.t.label : bare(s.cur.full), wind: windText(s.cur.t), focus,
     cands: focus ? upwind(s.cur.t, centerOf(focus.z)) : [], src: focus ? sourcesOf(s.cur.t, focus.z.id).slice(0, 3) : [] };
 }
-// 네 구역의 문장. 화면과 글 복사가 같은 문장을 쓴다
-function curParts(d) {
-  const zl = r => `${r.z.name}(${r.l}단계)`;
-  return {
-    now: [d.high.length ? `현재 예측 4단계(짙음) 이상인 동은 ${d.high.length}곳입니다: ${d.high.map(zl).join(", ")}.` : "현재 예측 4단계(짙음) 이상인 동은 없습니다.",
-      d.mid.length ? `3단계(보통)인 동은 ${d.mid.map(r => r.z.name).join(", ")}입니다.` : ""].filter(Boolean),
-    next: !d.n ? ["이후 시각의 예측 자료가 없습니다."] : [
-      d.per.length ? `앞으로 ${d.n}시간 중 4단계 이상이 예측되는 동: ${d.per.slice(0, 5).map(x => `${x.z.name} ${x.h}시간`).join(", ")}.` : `앞으로 ${d.n}시간 동안 4단계 이상이 예측되는 동은 없습니다.`,
-      d.rising.length ? `단계가 오를 것으로 예측되는 동: ${d.rising.slice(0, 5).map(r => `${r.z.name}(${r.peakAt.head} ${r.peak}단계)`).join(", ")}.` : "",
-      d.high.length ? (d.ease ? `${d.ease.head}부터는 4단계 이상인 동이 없을 것으로 예측됩니다.` : `앞으로 ${d.n}시간 안에는 4단계 이상이 이어질 것으로 예측됩니다.`) : ""].filter(Boolean),
-    sus: d.focus ? [`${d.focus.z.name}(${d.focus.l}단계) 기준으로, 바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안의 의심 후보입니다.`] : ["현재 3단계(보통) 이상인 동이 없어 의심 구역을 계산하지 않았습니다."],
-    susList: d.cands.map((c, i) => `의심 후보 ${LETTER[i]} · ${candName(c)} · 약 ${(c.dist / 1000).toFixed(1)}km`),
-    src: d.src.length ? `배출원 종류별 비율: ${d.src.map(([v, n]) => `${n} ${v}%`).join(", ")}` : "",
-  };
-}
-const CUR_NOTES = d => [
-  "단계는 계산한 악취 농도(OU)를 기준으로 한 예측 단계(1~5)이며, 실제와 다를 수 있습니다.",
-  "의심 후보와 배출원 비율은 원인을 확정한 것이 아니며, 점검 판단을 위한 참고 자료입니다.",
-  ...(d.live ? [] : [`기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각을 기준으로 작성했습니다.`]),
-];
-function curHtml() {
-  const d = CUR.d, c = CUR.rep && CUR.rep.content, p = curParts(d), ps = xs => xs.map(t => `<p>${escH(t)}</p>`).join(""), ul = xs => xs.length ? `<ul>${xs.map(t => `<li>${escH(t)}</li>`).join("")}</ul>` : "";
-  return `<section class="card doc one" id="doc">` +
-    `<div class="dochead"><h2>현황 리포트 · ${mdhm(d.at)} 기준</h2>${c ? AI_TAG : ""}${TAG.pred}${docBtns()}</div>` +
-    `<p class="docmeta">대상 ${d.area} · 기준 시각 ${escH(d.basis)} · 바람 ${escH(d.wind)}</p>` +
-    (c ? `<div class="lead"><b>요약 (AI 작성)</b><p>${escH(c.summary)}</p>${c.now ? `<p>${escH(c.now)}</p>` : ""}</div>`
-       : `<div class="empty" style="margin-bottom:16px">${OFFICER ? "AI 요약을 만들지 못해 화면 집계만 표시합니다." : "시험용 로그인이라 리포트 에이전트에 연결되지 않았습니다. 화면 집계만 표시합니다."}</div>`) +
-    `<div class="rcards">` +
-      `<div class="rcard"><h3>4단계 이상인 동 ${TAG.pred}</h3>${d.high.length ? `<div class="chips2">${d.high.map(r => `<i class="lv w l${r.l}">${r.z.name} · ${r.l}단계 ${WORD[r.l]}</i>`).join("")}</div>` : ""}${ps(p.now)}</div>` +
-      `<div class="rcard"><h3>앞으로 ${d.n}시간 전망 ${TAG.pred}</h3>${ps(p.next)}</div>` +
-      `<div class="rcard" style="grid-column:1/-1"><h3>의심 구역 참고 ${TAG.pred}</h3>${ps(p.sus)}${ul(p.susList)}${p.src ? `<p>${escH(p.src)}</p>` : ""}<span class="note">의심 후보는 원인을 확정한 것이 아닌 참고 자료입니다.</span></div>` +
-    `</div><div class="docfoot">${CUR_NOTES(d).map(t => `※ ${t}`).join("<br>")}</div></section>`;
-}
-function curText() {
-  const d = CUR.d, c = CUR.rep && CUR.rep.content, p = curParts(d), li = xs => xs.map(t => `- ${t}`);
-  return [`현황 리포트 · ${mdhm(d.at)} 기준`, `대상: ${d.area} / 기준 시각: ${d.basis} / 바람: ${d.wind}`, "",
-    ...(c ? ["[요약 (AI 작성)]", c.summary, ...(c.now ? [c.now] : []), ""] : []),
-    "[1. 4단계 이상인 동 · 예측]", ...p.now, "",
-    `[2. 앞으로 ${d.n}시간 전망 · 예측]`, ...p.next, "",
-    "[3. 의심 구역 참고 · 예측]", ...p.sus, ...li(p.susList), ...(p.src ? [p.src] : []), "",
-    ...CUR_NOTES(d).map(t => `※ ${t}`)].join("\n");
-}
-const MAKE_STEPS = ["동별 현재·앞으로 예측 단계 집계", "의심 구역 참고 자료 정리", "리포트 에이전트 요약 글 작성"];
+// 의심 구역 절의 문장. 화면과 글 복사가 같은 문장을 쓴다
+const susPts = d => [`${d.focus.z.name} 기준, 바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안의 의심 후보는 ${d.cands.length}곳입니다.`,
+  ...d.cands.map((c, i) => `의심 후보 ${LETTER[i]}: ${candName(c)}, 약 ${(c.dist / 1000).toFixed(1)}km`),
+  ...(d.src.length ? [`배출원 종류별 비율: ${d.src.map(([v, n]) => `${n} ${v}%`).join(", ")}`] : [])];
+// 작은 지도(오른쪽 칸)에서 지금 냄새 흐름 그림을 받는다. 리포트 탭에서는 접혀 있어 화면 밖에서 잠깐 편다. 9초 안에 못 받으면 그림 없이 만든다
+const snapMap = () => new Promise(res => {
+  const grid = $("grid"), on = e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-snap") done(e.data.image); };
+  const done = img => { removeEventListener("message", on); clearTimeout(tm); grid.classList.remove("snap"); res(img || null); };
+  const tm = setTimeout(done, 9000);
+  addEventListener("message", on); grid.classList.add("snap");
+  setTimeout(() => { syncMap(); $("map").contentWindow.postMessage({ type: "sumgil-snap" }, location.origin); }, 300);
+});
+const MAKE_STEPS = ["현재 냄새 흐름 지도 담기", "기간 예측과 동별 제보 건수 집계", "보고서 글 작성"];
 const makingHtml = () => `<section class="card making" role="status" aria-live="polite">` +
   `<div class="mhead">${AI_TAG}<span>${mdhm(CUR.at)} 기준</span><b>${CUR.step}/${MAKE_STEPS.length} 단계</b></div>` +
-  `<h2>현황 리포트를 작성하고 있어요</h2><p>동별 예측 단계와 의심 구역 참고 자료를 한 페이지로 정리합니다. 요약 글은 1분쯤 걸릴 수 있어요.</p>` +
+  `<h2>현황 리포트를 작성하고 있어요</h2><p>고른 기간의 예측과 동별 제보 건수를 보고서로 정리해요. 1분쯤 걸릴 수 있어요.</p>` +
   `<div class="prog"><i style="width:${CUR.step / MAKE_STEPS.length * 100}%"></i></div>` +
   `<ol class="steps">${MAKE_STEPS.map((t, i) => `<li class="${i < CUR.step ? "done" : i === CUR.step ? "on" : ""}">${t}<span>${i < CUR.step ? "완료" : i === CUR.step ? "진행 중" : "대기"}</span></li>`).join("")}</ol></section>`;
 async function makeReport() {
-  if (CUR && CUR.busy) return;
+  if (CUR && CUR.busy || rangeErr()) return;
   logUse("make");   // 관리자 화면이 구청의 리포트 이용 횟수를 센다
-  const wait = ms => new Promise(r => setTimeout(r, ms));
-  const api = officerApi("/api/officer/reports", "POST");
+  const from = S.from, to = S.to, today = to === isoDay();
   CUR = { busy: true, step: 0, at: Date.now(), d: null, rep: null }; S.rkind = "current"; S.rep = "making"; render();  // 목록은 그대로 두고 오른쪽에 작성 과정을 보여 준다
-  await wait(500); CUR.d = curData(); CUR.step = 1; render();
-  await wait(500); CUR.step = 2; render();
-  CUR.rep = await api; CUR.step = 3; render();
-  await wait(400); CUR.busy = false;
+  const image = today ? await snapMap() : null;
+  CUR.d = today ? curData() : null; CUR.step = 1; render();
+  const api = officerApi("/api/officer/reports", "POST", { start: from, end: to, ...(image ? { image } : {}) });
+  const two = setTimeout(() => { if (CUR.busy) { CUR.step = 2; render(); } }, 4000);
+  CUR.rep = await api; clearTimeout(two); CUR.busy = false;
   if (CUR.rep) REPORTS = [CUR.rep, ...(REPORTS || []).filter(r => String(r.id) !== String(CUR.rep.id))];  // 다시 불러오지 않고 목록에 바로 넣는다
   if (!CUR.rep) {  // 서버에 저장되지 않았으면 이 탭에 보관해 리포트 탭의 "현황"에서 다시 볼 수 있게 한다
     const id = "local" + CUR.at, at = new Date(CUR.at).toISOString();
-    try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ id, kind: "current", local: true, created_at: at, html: curHtml(), text: curText() }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
+    const rep = { id, kind: "current", created_at: at, stats: { range: { start: from, end: to }, image }, content: null };
+    try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ ...rep, stats: { range: rep.stats.range }, local: true, html: repHtml(rep, CUR.d), text: repText(rep, CUR.d) }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
     S.rep = id;
   } else S.rep = CUR.rep.id;
   S.rkind = "current";  // 방금 만든 것이 골라진 채로 보이게
@@ -723,7 +738,7 @@ document.addEventListener("click", e => {
 });
 
 // 지도가 준비됐다고 알리면 보던 시점을 다시 보낸다
-document.addEventListener("change", e => { if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); } });
+document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { S[e.target.id === "rFrom" ? "from" : "to"] = e.target.value; render(); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); } });
 
 // 그림의 시간대에 마우스를 올리면 설명
 const tip = $("tip");
