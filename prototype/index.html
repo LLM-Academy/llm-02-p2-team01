@@ -574,12 +574,22 @@
   </div></div>
 </div>
 
-<!-- 모델을 다시 돌리면 data.js가 바뀌므로 브라우저 캐시를 피해 항상 새로 읽는다 -->
-<script>document.write('<script src="data/data.js?v=' + Date.now() + '"><\/script>');</script>
+<!-- 지도 자료 주소 끝에 붙이는 말(SUMGIL_V).
+     내 컴퓨터(localhost · 집 안 주소 · 파일로 열기)에서는 모델을 다시 돌리면 바로 새 자료가 보이게 매번 다른 숫자를 붙여 항상 새로 읽는다.
+     배포 사이트에서는 붙이지 않는다. 서버가 '매번 확인(max-age=0, must-revalidate)'과 ETag 를 보내므로 브라우저가 열 때마다 바뀌었는지만 묻고,
+     바뀐 파일만 새로 받는다(안 바뀌면 304, 0바이트). 매번 숫자를 붙이면 열 때마다 약 3.2MB 를 처음부터 다시 받는다. -->
+<script>
+(function () {
+  var h = location.hostname;  // 파일로 열면 빈 글자
+  var local = h === "" || h === "localhost" || h === "[::1]" || /\.(localhost|local|test)$/.test(h) || /^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(h);
+  window.SUMGIL_V = local ? "?v=" + Date.now() : "";
+})();
+</script>
+<script>document.write('<script src="data/data.js' + SUMGIL_V + '"><\/script>');</script>
 <!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
-<script>document.write('<script src="data/layers.js?v=' + Date.now() + '"><\/script>');</script>
+<script>document.write('<script src="data/layers.js' + SUMGIL_V + '"><\/script>');</script>
 <!-- 예보 대상 밖 이웃 동 이름표(scripts/export_nearby.py). 없어도 화면은 그대로 뜬다 -->
-<script>document.write('<script src="data/nearby.js?v=' + Date.now() + '"><\/script>');</script>
+<script>document.write('<script src="data/nearby.js' + SUMGIL_V + '"><\/script>');</script>
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
 <script type="importmap">
@@ -1235,7 +1245,7 @@ async function loadFootprints() {
   const wide = Math.max(innerWidth, IS_EMBED ? screen.width : 0) >= 820;
   let dv;
   try {
-    const r = await fetch("data/buildings.bin?v=" + Date.now()); if (!r.ok) return;
+    const r = await fetch("data/buildings.bin" + SUMGIL_V); if (!r.ok) return;
     dv = new DataView(await r.arrayBuffer());
   } catch { return; }
   const NB = bl.length;
@@ -1246,7 +1256,7 @@ async function loadFootprints() {
   // 건축물대장 꼬리표: "INFO" + 건물마다 높이(0.1m)·용도·지붕
   const info = o + 4 + NB * 4 <= dv.byteLength && dv.getUint32(o, true) === 0x4f464e49 ? o + 4 : 0;
   try {  // 공동주택 단지 이름(없어도 지도는 그대로 보인다): [이름, x, y, 높이 m, 동 수], 동 많은 단지부터
-    const r = await fetch("data/bldnames.json?v=" + Date.now());
+    const r = await fetch("data/bldnames.json" + SUMGIL_V);
     if (r.ok) {
       const j = await r.json();
       aptPts = (j.complexes || []).map(([n, x, y, h, k]) => [x, y, h * 1.4, n, k, "apt"])
@@ -1538,7 +1548,7 @@ function buildRail() {
 }
 async function loadPlaces() {
   try {
-    const r = await fetch("data/places.json?v=" + Date.now()); if (!r.ok) return;
+    const r = await fetch("data/places.json" + SUMGIL_V); if (!r.ok) return;
     PL = await r.json();
   } catch { return; }
   buildRail(); buildRailway();
