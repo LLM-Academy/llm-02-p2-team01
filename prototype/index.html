@@ -3002,7 +3002,8 @@ async function sayMine() {
   if (!document.getElementById("boot").hidden || !introDone || camAnim || (buddy && buddy.active) || !seen) { mineTimer = setTimeout(sayMine, 1500); return; }
   if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
   mineShown = true;
-  buddy.play(p.x, p.y, { act: "pop", pose: "pop", text: m.TEXT.mine, hold: 2.6, repeat: 2, wide: true });  // wide: 동 설명처럼 찾기 칸에 가리지 않게 지도 안쪽에 세운다
+  const zn = D.zones.find(z => z.id === at.zone);  // 제보가 반영된 동(내 제보의 동). 캐릭터가 선 자리의 동과 다를 수 있어 제보의 동 이름을 쓴다
+  buddy.play(p.x, p.y, { act: "pop", pose: "pop", text: m.TEXT.mine(zn && zn.name), hold: 2.6, repeat: 2, wide: true });  // wide: 동 설명처럼 찾기 칸에 가리지 않게 지도 안쪽에 세운다
 }
 function buddyBoxes() { return buddy ? buddy.boxes() : []; }
 function stopBuddy() { if (buddy) buddy.stop(); }
