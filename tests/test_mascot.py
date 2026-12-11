@@ -105,6 +105,10 @@ class FlowAndPlan(unittest.TestCase):
         self.assertEqual([s["clip"] for s in steps], ["appear"] + ["pop", "idle"] * 2 + ["disappear"])
         self.assertEqual({s["pose"] for s in steps}, {"pop"})
 
+    def test_reflected_mine_text(self):
+        # 줄바꿈으로 "이"와 "근처"가 갈라지지 않게 붙임 빈칸을 쓴다. 보이는 글은 아래와 같다
+        self.assertEqual(run_js("m.TEXT.mine").replace("\u00a0", " "), "제보 덕분에 이 근처 예보에 반영했어요!")
+
     def test_mine_spot_is_the_middle_of_reflected_spots(self):
         # 반영된 지 2시간 안인 내 제보의 동에서, 반영된 자리들의 가운데
         H = 3600e3
