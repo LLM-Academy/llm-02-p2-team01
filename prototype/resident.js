@@ -71,7 +71,7 @@ function syncMap(focus = false) {
   if (!map) return;
   const t = S.timeline[S.idx]; let view = "past", idx = S.idx;
   if (S.live) { const hasNow = S.timeline[0].kind === "obs"; view = t.kind === "obs" ? "now" : "next"; idx = t.kind === "obs" ? 0 : S.idx - (hasNow ? 1 : 0); }
-  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, focus }, location.origin);
+  map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, focus, compact: S.view === "detail" }, location.origin);
 }
 // 동을 고르면 왼쪽 예보를 그 동으로 바꾸고 지도 카메라도 그 동으로 옮긴다
 // 3D 지도를 동네 상세의 오른쪽 칸 위에 겹친다. 다른 페이지에서는 원래 자리로
