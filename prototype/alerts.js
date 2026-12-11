@@ -33,7 +33,8 @@ const alApi = (method, body) => fetch("/api/me/alerts", { method, headers: { Aut
 function alLoad() {
   if (AL_LOADING) return; AL_LOADING = true;
   // 이 기기가 이미 웹 푸시에 등록돼 있는지(다른 기기 등록과는 따로 본다)
-  navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager.getSubscription()).then(x => { AL_LINK.here = !!x; }).catch(() => { });
+  if (AL_APP) alAppLoad().catch(() => { }).then(() => AL && renderAlerts());
+  else navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager.getSubscription()).then(x => { AL_LINK.here = !!x; }).catch(() => { });
   alKakaoBack().then(() => alApi("GET"))
     .then(j => { AL = { ...alDefault(), ...(j.settings || {}) }; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
     .catch(() => { AL = alDefault(); toast("저장한 알림 설정을 불러오지 못했어요"); })
@@ -53,8 +54,36 @@ async function alKakaoBack() {
 // "카카오톡 메시지" 동의를 받으러 카카오로 갔다가 이 화면으로 돌아온다(같은 카카오 계정이라 로그인은 그대로)
 const alKakaoGo = () => sb.auth.signInWithOAuth({ provider: "kakao",
   options: { scopes: "talk_message", redirectTo: `${location.origin}/screens/alerts.html?kakao=1` } });
-// 이 기기를 브라우저 알림 받을 곳으로 등록한다(웹 푸시). 허용을 안 하면 등록하지 않는다
+// 안드로이드 앱(mobile/)은 웹 푸시 대신 앱 알림(Firebase)을 쓴다. SoomgilApp 은 앱이 넣어 준다(MainActivity.java)
+const AL_APP = !!window.SoomgilApp && !!window.Capacitor?.isNativePlatform?.();
+const AL_NOTI = AL_APP ? "앱 알림" : "브라우저 알림";
+const alApp = m => Capacitor.nativePromise("PushNotifications", m, {});
+const alAppState = r => r.receive === "granted" || r.receive === "denied" ? r.receive : "default";
+async function alAppRegister() {
+  const token = await new Promise((res, rej) => {
+    const on = (name, fn) => Capacitor.nativeCallback("PushNotifications", "addListener", { eventName: name }, fn);
+    on("registration", d => res(d.value)); on("registrationError", rej); setTimeout(rej, 20000);
+    alApp("register").catch(rej);
+  });
+  await fetch("/api/me/push/app", { method: "POST", headers: { Authorization: `Bearer ${S.token}`, "Content-Type": "application/json" },
+    body: JSON.stringify({ token }) }).then(r => r.ok ? r : Promise.reject());
+  localStorage.setItem("sumgil-app-push", "1"); AL_LINK.here = true;
+}
+// 알림 설정을 열 때: 허용 상태를 확인하고, 전에 등록한 기기면 다시 등록한다(토큰이 바뀌었을 수 있다)
+async function alAppLoad() {
+  if (!SoomgilApp.hasPush()) { AL_LINK.app = "none"; return; }
+  AL_LINK.app = alAppState(await alApp("checkPermissions"));
+  if (AL_LINK.app === "granted" && localStorage.getItem("sumgil-app-push")) await alAppRegister();
+}
+// 이 기기를 알림 받을 곳으로 등록한다(앱 알림·웹 푸시). 허용을 안 하면 등록하지 않는다
 async function alPushOn() {
+  if (AL_APP) {
+    try {
+      if (AL_LINK.app === "default") AL_LINK.app = alAppState(await alApp("requestPermissions"));
+      if (AL_LINK.app === "granted") { await alAppRegister(); toast("이 기기에서 알림을 받아요"); }
+    } catch { toast("이 기기를 알림 받을 곳으로 등록하지 못했어요"); }
+    return renderAlerts();
+  }
   if (!("serviceWorker" in navigator) || !("PushManager" in window)) return toast("이 브라우저는 알림을 지원하지 않아요");
   if (alNotiState() === "default") { try { await Notification.requestPermission(); } catch { } }
   if (alNotiState() !== "granted") return renderAlerts();
@@ -75,7 +104,7 @@ const AL_UI = { adding: false, name: 0, zone: null, time: "day", more: false };
 const alPlaces = () => [{ id: "home", name: "우리 집", icon: "home", zone: HOME.zone, time: "always", on: true, fixed: true }, ...AL.places];
 const alOn = () => alPlaces().filter(p => p.on);
 
-function alNotiState() { return !("Notification" in window) ? "none" : Notification.permission; }
+function alNotiState() { return AL_APP ? AL_LINK.app || "none" : !("Notification" in window) ? "none" : Notification.permission; }
 
 // 미리보기 문장(예시). 실제 알림 문구도 이 틀을 따른다
 function alMsgs() {
@@ -114,9 +143,9 @@ function renderAlerts() {
   const notiLine = AL.how === "kakao" ? kakaoLine
     : noti === "granted" ? (AL_LINK.here ? `<span class="alok">이 기기에서 알림을 받아요.</span>`
       : `<span>이 기기를 아직 알림 받을 곳으로 등록하지 않았어요.</span><button class="plain" id="alHere">이 기기 등록</button>`)
-    : noti === "default" ? `<span>아직 이 브라우저의 알림을 허용하지 않았어요.</span><button class="plain" id="alAllow">허용하기</button>`
-    : noti === "denied" ? `<span class="alwarn">이 브라우저에서 알림이 막혀 있어요. 주소창 왼쪽 자물쇠에서 알림을 허용해 주세요.</span>`
-    : `<span class="alwarn">이 브라우저는 알림을 지원하지 않아요.</span>`;
+    : noti === "default" ? `<span>아직 ${AL_APP ? "앱" : "이 브라우저의"} 알림을 허용하지 않았어요.</span><button class="plain" id="alAllow">허용하기</button>`
+    : noti === "denied" ? `<span class="alwarn">알림이 막혀 있어요. ${AL_APP ? "휴대폰 설정 → 앱 → 숨길 → 알림" : "주소창 왼쪽 자물쇠"}에서 허용해 주세요.</span>`
+    : `<span class="alwarn">${AL_APP ? "이 앱은 아직 앱 알림을 쓸 수 없어요." : "이 브라우저는 알림을 지원하지 않아요."}</span>`;
 
   el.innerHTML = `
     <section class="card alcard ${AL.on ? "" : "off"}">
@@ -145,7 +174,7 @@ function renderAlerts() {
 
         ${q(4, "어떻게 받을까요?")}
         <div class="alopts two">
-          <button class="alopt ${AL.how === "browser" ? "on" : ""}" data-how="browser" aria-pressed="${AL.how === "browser"}"><b>브라우저 알림</b><small>무료 · 등록한 기기에서 받아요</small></button>
+          <button class="alopt ${AL.how === "browser" ? "on" : ""}" data-how="browser" aria-pressed="${AL.how === "browser"}"><b>${AL_NOTI}</b><small>무료 · 등록한 기기에서 받아요</small></button>
           <button class="alopt ${AL.how === "kakao" ? "on" : ""}" data-how="kakao" aria-pressed="${AL.how === "kakao"}"><b>카카오톡</b><small>무료 · 내 카카오톡(나와의 채팅)으로 받아요</small></button>
         </div>
         <p class="alnoti">${notiLine}</p>
@@ -166,7 +195,7 @@ function renderAlerts() {
         <h3>이렇게 와요 <span class="muted">예시</span></h3>
         ${AL.on && msgs.length ? msgs.map(([t, m]) => `<div class="alnote"><small><span>숨길 · 악취 알림</span><span>${t}</span></small>${esc(m)}</div>`).join("")
           : `<p class="muted">${AL.on ? "받을 알림을 켜면 예시가 보여요." : "알림이 꺼져 있어요."}</p>`}
-        ${AL.on ? `<p class="alsum"><b>${on.map(p => p.id === "home" ? `우리 집(${zoneName(p.zone)})` : `${p.name}(${zoneName(p.zone)})`).join(", ")}</b>이 <b>${WORD[AL.lv]}(${AL.lv}단계) 이상</b>으로 예상되면 <b>${AL_LEAD.find(x => x[0] === AL.lead)[1]}</b>에 ${AL.how === "kakao" ? "카카오톡" : "브라우저 알림"}으로 알려 드려요.</p>` : ""}
+        ${AL.on ? `<p class="alsum"><b>${on.map(p => p.id === "home" ? `우리 집(${zoneName(p.zone)})` : `${p.name}(${zoneName(p.zone)})`).join(", ")}</b>이 <b>${WORD[AL.lv]}(${AL.lv}단계) 이상</b>으로 예상되면 <b>${AL_LEAD.find(x => x[0] === AL.lead)[1]}</b>에 ${AL.how === "kakao" ? "카카오톡" : AL_NOTI}으로 알려 드려요.</p>` : ""}
       </section>
       <p class="muted alcap">숨길이 1시간마다 새 예보를 보고 보내요. 같은 동네의 같은 알림은 3시간 안에 다시 보내지 않아요.</p>
     </aside>`;
