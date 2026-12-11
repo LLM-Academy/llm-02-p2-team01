@@ -1,7 +1,9 @@
+import os
 import sys
 import unittest
 from datetime import datetime, timedelta
 from pathlib import Path
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -75,6 +77,47 @@ class PlanAlertsTest(unittest.TestCase):
             self.assertNotIn(w, out[0]["text"])
 
 
+class AppPushTest(unittest.TestCase):
+    """안드로이드 앱 알림(FCM)"""
+    sub = {"endpoint": "fcm:abc", "p256dh": "", "auth": ""}
+
+    def send(self, status):
+        db = MagicMock()
+        with patch.dict(os.environ, {"FCM_SERVICE_ACCOUNT": '{"project_id": "p"}'}), patch.object(al, "fcm_access", return_value="t"), \
+                patch.object(al.requests, "post", return_value=MagicMock(status_code=status, ok=status == 200)) as post:
+            return al.push_send(db, self.sub, "제목", "내용"), db, post
+
+    def test_sent_to_device(self):
+        ok, db, post = self.send(200)
+        self.assertTrue(ok)
+        self.assertEqual(post.call_args.kwargs["json"]["message"]["token"], "abc")
+        db.table.assert_not_called()
+
+    def test_gone_device_removed_but_error_kept(self):
+        ok, db, _ = self.send(404)
+        self.assertFalse(ok)
+        db.table.return_value.delete.return_value.eq.assert_called_with("endpoint", "fcm:abc")
+        ok, db, _ = self.send(500)
+        self.assertFalse(ok)
+        db.table.assert_not_called()
+
+    def test_no_key(self):
+        with patch.dict(os.environ):
+            os.environ.pop("FCM_SERVICE_ACCOUNT", None)
+            self.assertFalse(al.push_send(MagicMock(), self.sub, "제목", "내용"))
+
+    def test_access_token_signed(self):
+        from cryptography.hazmat.primitives import hashes, serialization
+        from cryptography.hazmat.primitives.asymmetric import padding, rsa
+        key = rsa.generate_private_key(65537, 2048)
+        pem = key.private_bytes(serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()).decode()
+        res = MagicMock(json=lambda: {"access_token": "t"})
+        with patch.dict(al._fcm_access, {"value": None}), patch.object(al.requests, "post", return_value=res) as post:
+            self.assertEqual(al.fcm_access({"client_email": "a@b", "private_key": pem}), "t")
+        msg, sig = post.call_args.kwargs["data"]["assertion"].rsplit(".", 1)
+        key.public_key().verify(al.base64.urlsafe_b64decode(sig + "=="), msg.encode(), padding.PKCS1v15(), hashes.SHA256())
+
+
 class AlertApiTest(unittest.TestCase):
     ok = {"on": True, "places": [{"id": "p1765400000000", "name": "회사", "icon": "work", "zone": Z, "time": "day", "on": True}],
           "lv": 4, "what": {"before": True, "clear": True, "daily": False, "neigh": False}, "lead": 60, "how": "kakao", "quiet": True, "max": 3}
@@ -85,6 +128,7 @@ class AlertApiTest(unittest.TestCase):
         self.assertEqual(c.put("/api/me/alerts", json=self.ok).status_code, 401)
         self.assertEqual(c.post("/api/me/alerts/test").status_code, 401)
         self.assertEqual(c.post("/api/me/push", json={"endpoint": "https://push.example/x", "keys": {"p256dh": "a" * 30, "auth": "b" * 10}}).status_code, 401)
+        self.assertEqual(c.post("/api/me/push/app", json={"token": "a" * 30}).status_code, 401)
         self.assertEqual(c.post("/api/me/kakao", json={"access_token": "a" * 20}).status_code, 401)
         self.assertEqual(c.delete("/api/me/kakao").status_code, 401)
 

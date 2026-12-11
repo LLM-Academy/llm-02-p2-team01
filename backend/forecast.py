@@ -147,11 +147,18 @@ def fetch_sensors(now: datetime) -> dict:
     return {z: (int(flag), t) for z, (t, flag) in latest.items() if now - t <= timedelta(hours=3)}
 
 
+FALLBACK_END = "바람 예보를 바탕으로 계산한 예측이에요."  # 정해진 문장의 끝. 저장된 설명을 에이전트가 썼는지 이것으로 가린다
+
+
+def by_agent(e: dict | None) -> bool:
+    return bool(e) and not e["reason"].endswith(FALLBACK_END)
+
+
 def fallback(z: dict) -> dict:
     top = max(z["hours"], key=lambda h: h["risk"])
     action = ("창문을 닫아 두고, 외출할 때는 마스크를 챙겨 주세요." if top["risk"] >= 4 else
               "환기는 짧게 해 주세요." if top["risk"] == 3 else "환기하기 좋은 때예요.")
-    return {"reason": f"{DIR_NAME[top['dir']]}풍 {top['ws']}m/s 바람 예보를 바탕으로 계산한 예측이에요.", "action": action}
+    return {"reason": f"{DIR_NAME[top['dir']]}풍 {top['ws']}m/s {FALLBACK_END}", "action": action}
 
 
 def summary(z: dict, groups: list) -> dict:
@@ -246,4 +253,4 @@ def forecast():
     for r in rows:
         zones.setdefault(r["zone_id"], []).append(r)
     return {"issued_at": (latest_issued() or now).isoformat(), "kind": "예측", "label": model.get("label", "확산 계산 단계(학습 모델 없음)"),
-            "zones": [{"zone_id": zid, "hours": hs, "explanation": texts.get(zid)} for zid, hs in zones.items()]}
+            "zones": [{"zone_id": zid, "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}

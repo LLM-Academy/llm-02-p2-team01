@@ -1,4 +1,4 @@
-// 숨길 캐릭터가 제보 자리에 나타나는 연출(제보 화면 왼쪽 3D 지도, index.html?embed&pick).
+// 숨길 캐릭터가 제보 자리에 나타나는 연출(제보 화면 왼쪽 3D 지도, index.html?embed&pick). 첫 화면에서는 고른 동을 설명한다(index.html sayZone).
 // 그림: /brand/mascot/{wave,idle,blow,thank}.webp — 애니메이션 가이드 그림(brand/귀여운 지도 제보 애니메이션 가이드.png)에서
 // 잘라 낸 포즈 4장이다. 네 장 모두 같은 크기이고 발 가운데가 같은 자리라 포즈를 바꿔도 발이 제자리에 있다.
 // 캐릭터와 말풍선은 한 상자(.mbuddy) 안에 있어서 지도를 돌리거나 확대해도 떨어지지 않고 함께 움직인다.
@@ -51,7 +51,7 @@ export function plan(p) {
   return [
     { clip: "appear", dur: CLIP.appear },
     { clip: p.act, dur: CLIP[p.act] },
-    { clip: "idle", dur: HOLD[p.scene], loop: true },
+    { clip: "idle", dur: p.hold ?? HOLD[p.scene], loop: true },
     { clip: "disappear", dur: CLIP.disappear },
   ].map(q => ({ ...q, pose: POSE_OF[q.clip] }));
 }
@@ -119,7 +119,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
   const M = still ? 0 : 1;
 
   // side: 말풍선 자리. right(기본) · left(오른쪽이 모자랄 때) · top(양옆 다 모자랄 때 머리 위, 꼬리가 아래로)
-  let on = false, at = null, T = 0, ph = [], ends = 0, items = [], events = [], pose = null, w = 0, h = 0, bw = 0, bh = 0, face = 1, last = null, side = "right";
+  let on = false, at = null, T = 0, ph = [], ends = 0, items = [], events = [], pose = null, w = 0, h = 0, bw = 0, bh = 0, face = 1, last = null, side = "right", inside = false;
 
   function fx(cls, html, t0, dur, f) {  // html 이 있으면 그 그림(svg)을, 없으면 빈 div 를 cls 로 만든다
     let el = document.createElement("div");
@@ -144,6 +144,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
   function play(x, y, choice) {
     if (on) finish();
     at = [x, y]; T = 0; on = true;
+    inside = !!choice.wide; g.style.zIndex = inside ? 7 : 5;  // 첫 화면 설명: 작은 지도에서도 다 보이게 지도 안쪽에 세운다
     h = stage.clientWidth < 520 ? 86 : 104; w = Math.round(h * RATIO);
     let t = 0; ph = plan(choice).map(q => { const s = { ...q, t0: t }; t += q.dur; return s; }); ends = t;
     const act = ph[1], dis = ph[3];
@@ -154,7 +155,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     face = wd && wd.dx < 0 ? -1 : 1;
     // 말풍선: 글을 넣고 크기를 잰다(캐릭터 오른쪽, 꼬리가 얼굴을 가리킨다)
     bubble.textContent = choice.text;
-    bubble.style.maxWidth = `${stage.clientWidth < 520 ? 150 : 176}px`;
+    bubble.style.maxWidth = `${stage.clientWidth < 520 ? (choice.wide ? 200 : 150) : choice.wide ? 260 : 176}px`;
     bubble.style.opacity = 0; g.hidden = false; g.style.transform = "translate(-9999px,-9999px)";
     bw = bubble.offsetWidth; bh = bubble.offsetHeight;
 
@@ -246,6 +247,13 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     bubble.style.opacity = bo;
     // 지도 위 자리: 매 화면 제보 자리를 화면 좌표로 옮긴다. 말풍선은 늘 캐릭터에 붙어 있고, 화면 밖으로 나가지 않게 자리만 바꾼다
     const s = project(at[0], at[1]), W = stage.clientWidth;
+    if (inside) {
+      const H = stage.clientHeight, r = W - 8 - 0.34 * w - bw, l = 8 + 0.34 * w + bw;  // x 가 r 이하면 말풍선이 오른쪽, l 이상이면 왼쪽에 들어간다
+      s.x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, s.x));
+      if (s.x > r && s.x < l && r > w / 2 && l < W - w / 2) s.x = s.x - r < l - s.x ? r : l;
+      s.y = Math.min(H - 8, Math.max(s.y, Math.max(h, BUBBLE_AT * h + bh) + 8));
+      s.vis = true;
+    }
     g.style.display = s.vis ? "" : "none";
     g.style.transform = `translate3d(${s.x}px,${s.y}px,0)`;
     const [bx, by] = bubbleAt(s.x, W);

@@ -130,7 +130,7 @@ def set_home(body: Home, authorization: str | None = Header(None)):
     return {"home": home_out(row, zones)}
 
 
-# ── 주소 찾기: 회원가입·우리 집 화면에서 집 주소 후보를 보여 준다 ──
+# ── 주소 찾기: 회원가입·우리 집 화면의 집 주소 후보, 첫 화면 "장소 또는 동네 검색"의 지도 위치 ──
 # 집 주소가 서버 접속 기록(URL)에 남지 않게 GET이 아닌 POST 본문으로 받는다. 받은 글자는 저장하지 않는다.
 # 전국 주소를 찾는다(서비스 지역 밖 집도 저장할 수 있다). 도로명·지번 주소와 건물 이름(아파트·학교 등)을 함께 찾는다.
 SEARCH_URL = "https://api.vworld.kr/req/search"
@@ -146,7 +146,7 @@ def short_addr(text: str) -> str:
 
 @lru_cache(maxsize=512)  # 같은 글자를 다시 찾으면 브이월드를 부르지 않는다
 def search_vworld(q: str, kind: str, category: str) -> tuple:
-    """(도로명, 지번, 건물 이름) 묶음. kind 가 place 면 건물·장소 이름으로 찾는다."""
+    """(도로명, 지번, 건물 이름, 위도, 경도) 묶음. kind 가 place 면 건물·장소 이름으로 찾는다."""
     params = {"service": "search", "request": "search", "version": "2.0", "crs": "EPSG:4326", "size": 10, "page": 1,
               "query": q, "type": kind, "format": "json", "key": os.environ["VWORLD_KEY"]}
     if category:
@@ -155,8 +155,14 @@ def search_vworld(q: str, kind: str, category: str) -> tuple:
         res = requests.get(SEARCH_URL, timeout=10, params=params).json()["response"]
     except Exception:
         raise HTTPException(502, "주소 찾기 서비스에 연결하지 못했어요. 잠시 뒤 다시 해 주세요.") from None
+    def pt(i, k):  # 지도에서 그 자리로 가는 데 쓰는 좌표. 약 1m 단위로 줄인다
+        try:
+            return round(float(i["point"][k]), 5)
+        except (KeyError, TypeError, ValueError):
+            return None
     return tuple(((i.get("address") or {}).get("road") or "", (i.get("address") or {}).get("parcel") or "",
-                  i.get("title") if kind == "place" else "") for i in (res.get("result") or {}).get("items", []))
+                  i.get("title") if kind == "place" else "", pt(i, "y"), pt(i, "x"))
+                 for i in (res.get("result") or {}).get("items", []))
 
 
 def in_service(road: str, parcel: str, zones: list[dict]) -> bool:
@@ -177,13 +183,13 @@ def address_search(body: AddressQuery):
     zones = all_zones()
     out, seen = [], set()
     for kind, category in search_order(q):
-        for road, parcel, title in search_vworld(q, kind, category):
+        for road, parcel, title, lat, lon in search_vworld(q, kind, category):
             full = road or parcel
             if not full or full in seen:
                 continue
             seen.add(full)
             out.append({"address": full, "road": short_addr(road) if road else "", "parcel": short_addr(parcel),
-                        "name": title or "", "in_service": in_service(road, parcel, zones)})
+                        "name": title or "", "in_service": in_service(road, parcel, zones), "lat": lat, "lon": lon})
         if len(out) >= 8:
             break
     return {"items": out[:8]}
