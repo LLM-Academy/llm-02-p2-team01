@@ -14,7 +14,7 @@ from datetime import datetime, timedelta
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException, Query, Response
 
 from backend.db import get_db
 from backend.llm import ask_json, text_ok
@@ -235,6 +235,42 @@ def refresh(now: datetime) -> None:
 def latest_issued() -> datetime | None:
     rows = get_db().table("forecasts").select("issued_at").order("issued_at", desc=True).limit(1).execute().data
     return datetime.fromisoformat(rows[0]["issued_at"]) if rows else None
+
+
+DAY_SPAN = 3  # 일별 예보: 오늘 앞뒤로 보여 줄 날 수. 단기예보가 사흘 뒤까지 나온다
+
+
+def daily_tops(preds: list[dict], stored: list[dict], now: datetime) -> list[dict]:
+    """날짜(한국 시간)마다 가장 높은 단계와 그 시각. preds: [{target_at, base_risk}]. stored: 이미 낸 예보 [{target_at(글), risk}].
+    같은 시각은 stored 가 이긴다(시간별 막대·관측 이력과 같은 값, 제보 반영 포함). 자료가 없는 날은 risk=None."""
+    hours = {p["target_at"].astimezone(wind.KST): p["base_risk"] for p in preds}
+    hours.update({datetime.fromisoformat(s["target_at"]).astimezone(wind.KST): s["risk"] for s in stored})
+    out = []
+    for i in range(-DAY_SPAN, DAY_SPAN + 1):
+        day = (now + timedelta(days=i)).date()
+        top = max(((r, -t.hour) for t, r in hours.items() if t.date() == day), default=None)  # 같은 단계면 이른 시각
+        out.append({"date": day.isoformat(), "offset": i, "risk": top[0] if top else None, "hour": -top[1] if top else None})
+    return out
+
+
+@router.get("/forecast/daily")
+def forecast_daily(response: Response, zone: str = Query(pattern=r"^\d{8}$")):
+    """한 동의 일별 단계(예측): 지난 3일(대구 관측소 실측 바람) · 오늘 · 앞으로 3일(단기예보). 로그인 없이 볼 수 있다."""
+    model = load_model()
+    here = [z for z in (model or {}).get("zones", []) if z["id"] == zone]
+    if not here:
+        raise HTTPException(404, "예보하는 동네가 아니에요.")
+    now = datetime.now(wind.KST).replace(second=0, microsecond=0)
+    start = now.replace(hour=0, minute=0) - timedelta(days=DAY_SPAN)
+    past = wind.cached("지난 3일 바람", lambda t: wind.fetch_past(t, DAY_SPAN * 24 + t.hour), now, 600) or []
+    obs, fcst = wind.cached("현재 바람", wind.fetch_now, now), wind.cached("예보", wind.fetch_fcst, now)
+    rows = [r for r in past if r["tm"] < now.replace(minute=0)] + ([{**obs, "tm": obs["tm"].replace(minute=0)}] if obs else [])
+    rows += [r for r in (fcst["rows"] if fcst else []) if r["tm"] > now]
+    preds = predict(snap([dict(r) for r in rows]), {**model, "zones": here})
+    stored = (get_db().table("latest_forecasts").select("target_at,risk").eq("zone_id", zone).gte("target_at", start.isoformat())
+              .lt("target_at", (start + timedelta(days=2 * DAY_SPAN + 1)).isoformat()).execute().data)
+    response.headers["Cache-Control"] = "public, max-age=0, s-maxage=600"
+    return {"zone_id": zone, "kind": "예측", "days": daily_tops(preds, stored, now)}
 
 
 @router.get("/forecast")

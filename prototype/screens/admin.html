@@ -48,7 +48,7 @@
 const R = { f: "open" };  // 고른 분류
 window.render = function () {
   const all = REPS.rows, grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
-    applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", all: () => true };
+    applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
   const n = k => all.filter(grp[k]).length, late = holds().filter(x => x.days >= 1), ap = all.filter(grp.applied);
   $("need").textContent = REPS.need; $("days").value = REPS.days;
   $("listNote").textContent = REPS.err || "제보를 누르면 내용과 AI 판단을 보고 처리해요. 위치는 동까지만 있어요.";
@@ -56,7 +56,7 @@ window.render = function () {
     kpi("보류", n("held") + "건", late.length ? `${late.length}건이 하루를 넘겼어요` : "하루를 넘긴 것은 없어요") +
     kpi("AI가 걸러 낸 제보", n("filtered") + "건", "사람 수에 넣지 않았어요. 되살릴 수 있어요") +
     kpi("예보에 반영된 제보", ap.length + "건", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`);
-  $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "반영 안 함"], ["all", "전체"]]
+  $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "반영 안 함"], ["canceled", "취소된 제보"], ["all", "전체"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${n(k)}</button>`).join("");
   const list = all.filter(grp[R.f]);
   $("rlist").innerHTML = list.length ? `<table><thead><tr><th>동 · 냄새</th><th>세기</th><th>접수</th><th>그때 예보 <small>예측</small></th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x =>

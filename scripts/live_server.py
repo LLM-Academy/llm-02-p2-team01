@@ -100,10 +100,10 @@ def fetch_fcst(now: datetime) -> dict:
     return {"base": b, "rows": parse_fcst(r.json()["response"]["body"]["items"]["item"])}
 
 
-def fetch_past(now: datetime) -> list[dict]:
+def fetch_past(now: datetime, hours: int = PAST_HOURS) -> list[dict]:
     h = now.replace(minute=0, second=0, microsecond=0)
     # 지난 바람은 없어도 화면이 돌아가니 오래 기다리지 않는다(이 API가 응답 없이 멈추면 /wind.json 전체가 늦어져 로딩 화면이 먼저 걷혔다)
-    r = requests.get(ASOS_URL, timeout=4, params={"tm1": f"{h - timedelta(hours=PAST_HOURS):%Y%m%d%H%M}", "tm2": f"{h:%Y%m%d%H%M}",
+    r = requests.get(ASOS_URL, timeout=4, params={"tm1": f"{h - timedelta(hours=hours):%Y%m%d%H%M}", "tm2": f"{h:%Y%m%d%H%M}",
                                                    "stn": 143, "help": 0, "authKey": os.environ["KMA_AWS_KEY"]})
     r.raise_for_status()
     return parse_asos(r.text)

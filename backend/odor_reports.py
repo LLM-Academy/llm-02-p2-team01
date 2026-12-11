@@ -6,6 +6,7 @@
 - 자동 반영(코드 규칙): 같은 동에서 냄새가 난 시각이 30분 안인 서로 다른 사람(같은 계정·같은 집은 1명)이 3명 이상이면
   그 동 예보를 올리고 그 제보들을 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다.
 - 기준을 못 채운 제보(pending), 보류(held), 걸러 낸 제보(filtered)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
+- 주민은 예보에 반영되기 전(OPEN)인 자기 제보를 취소할 수 있다(canceled). 지우지 않고 사람 수에서만 빠진다.
 - 반영 규칙은 팀 확정 전 가정이다: 사람마다 가장 센 세기의 중앙값이 약함이면 2, 보통이면 3, 강함이면 4단계까지,
   지금 시간대부터 2시간 뒤까지 올린다. 예보를 내리지는 않는다.
 """
@@ -13,7 +14,7 @@ from datetime import datetime, timedelta
 from statistics import median_low
 from typing import Literal
 
-from fastapi import APIRouter, Header, HTTPException, Query
+from fastapi import APIRouter, Header, HTTPException, Path, Query
 from pydantic import BaseModel, Field
 
 from backend import report_check
@@ -25,7 +26,7 @@ from scripts import live_server as wind
 router = APIRouter(prefix="/api")
 WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 3
 TARGET = {1: 2, 2: 3, 3: 4}  # 제보 세기 → 올릴 예보 단계 (가정)
-OPEN = ("pending", "held", "filtered")  # 관리자가 처리할 수 있는 상태
+OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."
 
@@ -141,7 +142,7 @@ def submit(body: Report, authorization: str | None = Header(None)):
         c = report_check.check(f)
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
         db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"],
-                                    "ai_facts": evidence}).eq("id", saved["id"]).execute()
+                                    "ai_facts": evidence}).eq("id", saved["id"]).neq("status", "canceled").execute()  # 확인하는 사이 취소했으면 그대로 둔다
     z = auto_handle(db, body.zone_id, now, rows)
     reflected = z["status"] == "applied"
     return {"report": {k: saved[k] for k in ("smell", "strength", "forecast_risk", "occurred_at", "created_at", "updated_at")},
@@ -165,6 +166,20 @@ def my_reports(authorization: str | None = Header(None)):
                     "wind:ai_facts->>wind,report_details(score,place,other_smell,memo)")
             .eq("user_id", uid).order("created_at", desc=True).limit(50).execute().data)
     return {"reports": rows}
+
+
+@router.post("/me/reports/{report_id}/cancel")
+def cancel_report(report_id: int = Path(ge=1, le=2**63 - 1), authorization: str | None = Header(None)):
+    """내 제보 취소. 아직 예보에 반영되기 전인 제보만 된다. 반영 전이라 예보는 다시 계산하지 않는다."""
+    uid = current_user_id(authorization)
+    db = get_db()
+    done = (db.table("reports").update({"status": "canceled", "handled_at": datetime.now(wind.KST).isoformat()})
+            .eq("id", report_id).eq("user_id", uid).in_("status", list(OPEN)).execute().data)
+    if not done:
+        if db.table("reports").select("id").eq("id", report_id).eq("user_id", uid).execute().data:
+            raise HTTPException(409, "이미 처리된 제보라 취소할 수 없어요.")
+        raise HTTPException(404, "제보를 찾지 못했어요.")
+    return {"id": report_id, "status": "canceled"}
 
 
 @router.get("/admin/reports")
@@ -241,7 +256,7 @@ def history_days(forecasts: list[dict], reports: list[dict], households: dict, s
 @router.get("/history")
 def history(zone: str = Query(..., min_length=8, max_length=8), days: int = Query(14, ge=1, le=28)):
     """관측 이력(주민 화면): 지난 날짜마다 그 동의 예측 단계(그 시각에 가장 가까운 예보)와 제보한 사람 수. 동 단위만 주고 개인 정보는 없다.
-    거짓 의심으로 걸러 낸 제보는 세지 않는다. 오늘은 넣지 않고 어제부터 거꾸로 센다."""
+    거짓 의심으로 걸러 낸 제보와 주민이 취소한 제보는 세지 않는다. 오늘은 넣지 않고 어제부터 거꾸로 센다."""
     db = get_db()
     today = datetime.now(wind.KST).replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=days)
@@ -249,7 +264,7 @@ def history(zone: str = Query(..., min_length=8, max_length=8), days: int = Quer
           .gte("target_at", start.isoformat()).lt("target_at", today.isoformat()).limit(2000).execute().data)
     reps = (db.table("reports").select("user_id,occurred_at,smell").eq("zone_id", zone)
             .gte("occurred_at", start.isoformat()).lt("occurred_at", today.isoformat())
-            .neq("status", "filtered").limit(5000).execute().data)
+            .not_.in_("status", ["filtered", "canceled"]).limit(5000).execute().data)
     ids = sorted({r["user_id"] for r in reps})
     homes = {p["id"]: p["household_key"] for p in
              db.table("profiles").select("id,household_key").in_("id", ids).execute().data} if ids else {}
