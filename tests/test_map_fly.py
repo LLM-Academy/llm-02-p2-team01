@@ -39,5 +39,12 @@ class FlyToZone(unittest.TestCase):
         self.assertIn("selectZone(z.id, false)", HTML)
 
 
+class HomeScheduleTest(unittest.TestCase):
+    def test_login_always_shows_home_schedule(self):
+        """로그인하면 어느 동을 보고 있어도 우리 집 시간표가 나온다."""
+        self.assertIn("if (ACC.logged) {", body("renderSchedule"))
+        self.assertNotIn("meHow", body("renderSchedule"))
+
+
 if __name__ == "__main__":
     unittest.main()
