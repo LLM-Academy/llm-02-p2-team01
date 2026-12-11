@@ -7,18 +7,22 @@
 //   A 제보 자리에 이미 예측 흐름이 지나감(1명부터) → 등장 → 꾸벅 인사·하트 → 대기 → 퇴장. 흐름이 한 번 반짝인다. 예측은 바꾸지 않는다.
 //   B 흐름이 없고 아직 3명 전 → 등장 → 손 흔들기 → 대기 → 퇴장. 남은 사람 수(같은 동 · 30분 안)를 알려 준다.
 //   C 이번 제보로 3명이 모여 지도에 반영됨 → 등장 → 바람 쪽으로 "후~" → 대기 → 퇴장. 부는 순간 바뀐 흐름이 퍼진다.
+// 반영된 내 제보(첫 화면, index.html sayMine): 내 제보가 예보에 반영돼 있는 동안 지도를 열면, 그 동에서 반영된 자리들의 가운데에
+//   새 그림(pop.webp, 두 팔을 든 모습) 한 장으로 뿅 나타나 → 콩콩 뛰고 → 대기 → 퇴장한다. 지도 색은 건드리지 않는다.
 // 연출은 보여 주기만 한다. 제보 집계(progress.js)와 확산 계산 결과를 읽기만 하고 바꾸지 않는다.
 // 제보 자리 좌표는 이 화면 안에서만 쓰고 저장하거나 보내지 않는다.
 
 export const NEED = 3;       // 지도에 반영하는 기준(progress.js MIN 과 같다): 같은 동 · 30분 안 · 서로 다른 사람 수
 export const FLOW_MIN = 2;   // 제보 자리와 둘레 한 칸(40m)의 예측이 2단계(약함) 이상이면 "흐름이 지나가는 곳"
-export const CLIP = { appear: 0.6, idle: 1.5, wave: 1.0, blow: 1.0, thank: 1.2, disappear: 0.4 };  // 동작 길이(초, 가이드와 같다)
+export const CLIP = { appear: 0.6, idle: 1.5, wave: 1.0, blow: 1.0, thank: 1.2, pop: 1.0, disappear: 0.4 };  // 동작 길이(초, 가이드와 같다)
 export const HOLD = { A: 2.4, B: 3.0, C: 2.4 };  // 말풍선을 읽을 수 있게 대기 동작을 이어 가는 시간(초)
 export const TEXT = {
   A: "예측한 흐름이 맞다고 알려 주셔서 고마워요!",
   C: "제보로 악취 흐름을 반영했어요!",
   held: "제보 받았어요. 숨길이 내용을 확인한 뒤 흐름에 반영해요!",
   old: "제보 받았어요. 30분보다 전 냄새는 사람 수에 넣지 않아요.",
+  // 반영된 내 제보(첫 화면). zone: 제보가 반영된 동 이름. 정확한 내 자리가 아니라 반영된 자리들의 가운데에 서므로 자리가 아닌 동을 말한다
+  mine: zone => `제보가 ${zone || "이 동네"} 악취\u00a0예보에 반영됐어요!`,
   // "이 동에서"·"30분 안에"가 줄바꿈으로 갈라지지 않게 붙임 빈칸(\u00a0)을 쓴다
   left: n => `제보 받았어요. 30분\u00a0안에 이\u00a0동에서 ${n}명이 더 알려 주면 흐름에 반영해요!`,
 };
@@ -45,25 +49,36 @@ export function pickScene({ reflectedNow = false, flowHere = false, alreadyOn = 
   return { scene: "B", act: "wave", text: TEXT.left(left), left };
 }
 
+// 반영된 내 제보 캐릭터를 세울 자리. rows: 내 제보(progress.js row 모양: status, zone, handledAt ms), spots: 동마다 반영된 제보 자리 [[위도, 경도], …].
+// 반영(applied)된 지 windowMs 안인 내 제보 가운데 가장 최근 것의 동에서, 반영된 자리들의 가운데를 돌려준다. 없으면 null.
+// 서버가 내 제보의 자리를 따로 주지 않아 가운데를 쓴다. 계산만 하고 저장하거나 보내지 않는다.
+export function mineSpot(rows, spots, now, windowMs) {
+  const ok = o => o && o.status === "applied" && o.handledAt && now - o.handledAt < windowMs && ((spots || {})[o.zone] || []).length;
+  const r = (rows || []).filter(ok).sort((a, b) => b.handledAt - a.handledAt)[0];
+  if (!r) return null;
+  const pts = spots[r.zone], mean = k => pts.reduce((t, q) => t + q[k], 0) / pts.length;
+  return { zone: r.zone, lat: mean(0), lon: mean(1) };
+}
+
 // 첫 화면에서 동을 골랐을 때: 짙은 동(4단계 이상)은 "후~" 불고, 냄새가 거의 없는 동은 꾸벅 인사, 그 사이는 손을 흔든다
 export const zoneAct = level => (level >= 4 ? "blow" : level <= 1 ? "thank" : "wave");
 
-// 동작 순서: 등장 → 상황 동작 → 대기(반복) → 퇴장. repeat: 상황 동작과 대기를 되풀이하는 횟수. pose: 그 동작에 쓰는 그림
-const POSE_OF = { appear: "wave", wave: "wave", idle: "idle", blow: "blow", thank: "thank", disappear: "idle" };
+// 동작 순서: 등장 → 상황 동작 → 대기(반복) → 퇴장. repeat: 상황 동작과 대기를 되풀이하는 횟수. pose: 그 동작에 쓰는 그림(p.pose 를 주면 모든 동작에 그 그림 한 장)
+const POSE_OF = { appear: "wave", wave: "wave", idle: "idle", blow: "blow", thank: "thank", pop: "pop", disappear: "idle" };
 export function plan(p) {
   return [
     { clip: "appear", dur: CLIP.appear },
     ...Array.from({ length: p.repeat ?? 1 }, () => [{ clip: p.act, dur: CLIP[p.act] },
       { clip: "idle", dur: p.hold ?? HOLD[p.scene], loop: true }]).flat(),
     { clip: "disappear", dur: CLIP.disappear },
-  ].map(q => ({ ...q, pose: POSE_OF[q.clip] }));
+  ].map(q => ({ ...q, pose: p.pose || POSE_OF[q.clip] }));
 }
 export const total = p => plan(p).reduce((s, q) => s + q.dur, 0);
 
 // ---------- 화면 연출. 지도의 그리기 루프가 매 화면 tick(dt)을 부른다(따로 그리기 루프나 WebGL 을 만들지 않는다).
 // project(x, y) → { x, y, vis }: 지도 좌표(m)의 땅 위 점을 화면(px)으로. windDir(x, y) → { dx, dy }: 화면에서 바람이 불어 가는 쪽(단위 벡터), 바람이 거의 없으면 null.
 // onFlow("shine" | "spread"): 흐름 반짝임·퍼짐을 지도에 부탁한다. onEnd(): 연출이 끝나거나 멈췄을 때.
-const POSES = ["wave", "idle", "blow", "thank"];
+const POSES = ["wave", "idle", "blow", "thank", "pop"];
 const RATIO = 250 / 257;   // 그림 가로/세로
 const TAIL = 0.35;         // 퇴장 뒤 반짝이가 사라질 때까지(초)
 const BUBBLE_AT = 0.42;    // 말풍선 아래 끝 높이(캐릭터 키 비율). 꼬리가 얼굴 옆을 가리킨다
@@ -177,6 +192,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     // 손 흔들기·하트 효과는 말풍선(오른쪽)에 가리지 않게 머리 위·왼쪽에 둔다
     for (const act of acts) {
     if (act.clip === "wave") { ticks(act.t0 + 0.1, -0.48 * w, -0.84 * h, -40); ticks(act.t0 + 0.55, -0.48 * w, -0.84 * h, -40); }
+    if (act.clip === "pop") { ticks(act.t0 + 0.05, -0.5 * w, -0.8 * h, -40); ticks(act.t0 + 0.5, 0.5 * w, -0.8 * h, 40); }
     if (act.clip === "thank") {
       if (!inside) events.push({ t: act.t0, fn: () => onFlow("shine") });
       [0.05, 0.35, 0.65].forEach((d, k) => fx("mb-heart", HEART, act.t0 + d, 1.3, (e, el) => {
@@ -231,6 +247,8 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
       sx = s * (1 + sq); sy = s * (1 - sq); ty = -18 * Math.sin(Math.min(1, p / 0.7) * Math.PI) * M; op = clamp01(p * 4);
     } else if (cur.clip === "wave") {
       const k = Math.sin(p * Math.PI * 5); rot = 7 * k * (1 - 0.3 * p) * M; ty = -2.5 * Math.abs(k) * M;
+    } else if (cur.clip === "pop") {  // 콩콩 두 번 뛴다
+      const k = Math.abs(Math.sin(p * Math.PI * 2)); ty = -9 * k * M; sy = 1 + 0.03 * k * M; sx = 1 - 0.015 * k * M;
     } else if (cur.clip === "thank") {
       const k = Math.abs(Math.sin(p * Math.PI * 2)); ty = 4 * k * M; sy = 1 - 0.035 * k * M; sx = 1 + 0.015 * k * M;
     } else if (cur.clip === "blow") {
