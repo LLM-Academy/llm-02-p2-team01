@@ -69,6 +69,7 @@ window.render = function () {
           <p class="note" style="margin:0">반영하면 그 동 예보를 지금부터 2시간 동안 올려요(내리지는 않아요). 되살리면 사람 수에 다시 넣고 자동 기준으로 다시 봐요.</p></div>`
           : cur.status === "dismissed" ? `<div class="acts2"><p class="note" style="margin:0">반영하지 않은 제보예요. 다시 보니 반영해야 하면 누르세요.</p>
             <div class="acts"><button class="btn" data-do="apply" ${R.busy ? "disabled" : ""}>예보에 반영</button></div></div>`
+          : cur.status === "canceled" ? `<p class="note">주민이 취소한 제보라 처리할 수 없어요.</p>`
           : `<p class="note">이미 예보에 반영된 제보예요.</p>`}
         <p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p>
       </section>
