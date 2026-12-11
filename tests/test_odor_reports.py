@@ -74,6 +74,26 @@ class CancelTest(unittest.TestCase):
         self.assertIn("handled_at", self.reports[0])
         self.assertNotIn("handled_by", self.reports[0])
 
+    def test_spots_only_current_applied_and_no_user(self):
+        from datetime import timedelta
+        at = lambda h: (self.now - timedelta(hours=h)).isoformat()
+        for r, lat, h in zip(self.reports, (35.881, 35.882, 35.883, 35.884, 35.885, 35.886), (0, 0, 1, 0, 0, 0)):
+            r.update(spot_lat=lat, spot_lon=128.55, handled_at=at(h))
+        self.assertEqual(rep.spots(self.db, self.now), {"27170102": [(35.883, 128.55)]})  # 반영된 3번만, 계정 없이 자리만
+        self.reports[2]["handled_at"] = at(3)  # 반영 시간(2시간)이 지났다
+        self.assertEqual(rep.spots(self.db, self.now), {})
+
+    def test_report_place_is_rounded(self):
+        from unittest.mock import MagicMock, patch
+        db = MagicMock()
+        db.rpc.return_value.execute.return_value.data = {"id": 1, "created_at": "a", "updated_at": "b", "smell": "food",
+                                                         "strength": 2, "forecast_risk": 1, "occurred_at": "a"}
+        body = {"zone_id": "z", "smell": "food", "strength": 2, "lat": 35.881234, "lon": 128.556789}
+        with patch.object(rep, "get_db", return_value=db), patch.object(rep, "window_rows", return_value=[]), \
+                patch.object(rep, "auto_handle", return_value={"people": 1, "target": 2, "status": "pending"}):
+            self.assertEqual(self.client.post("/api/reports", json=body).status_code, 200)
+        db.table.return_value.update.assert_called_once_with({"spot_lat": 35.881, "spot_lon": 128.557})
+
     def test_canceled_is_not_counted(self):
         self.reports[2]["status"] = "dismissed"  # a 의 제보는 1번만 센다
         self.assertEqual(rep.recent(self.db, self.now)["27170102"]["people"], 2)

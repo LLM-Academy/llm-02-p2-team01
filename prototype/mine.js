@@ -173,7 +173,7 @@ function myOpen(r, from) {
     ${r.memo ? `<div class="mymemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
     <h3 class="pgh">진행 기록</h3>
     ${myTimeline(r)}
-    <p class="muted mycap">위치는 동까지만 남겨요. 제보는 숨길이 받아서 확인해요.</p>
+    <p class="muted mycap">위치는 동과 약 100m 단위로만 남겨요. 제보는 숨길이 받아서 확인해요.</p>
     <footer class="mydf">
       ${MY_CANCEL.includes(r.status) ? `<button class="sub-btn mycancel" data-d="cancel">제보 취소</button>` : ""}
       ${off ? "" : `<button class="sub-btn" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
