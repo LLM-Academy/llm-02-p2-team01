@@ -2102,6 +2102,16 @@ document.getElementById("daySw").onclick = e => {
   document.getElementById("play").hidden = byDay;  // 재생은 시간별 지도에서만 한다
   update();
 };
+// 할 일 문장은 한 줄에 들어가게 글자를 줄인다. 12px 로도 안 들어가는 긴 문장(AI가 쓴 글)은 원래 크기로 줄을 바꾼다
+function oneLine() {
+  document.querySelectorAll("#sAct").forEach(el => {
+    el.style.fontSize = ""; el.style.whiteSpace = "nowrap";
+    let px = parseFloat(getComputedStyle(el).fontSize);
+    while (el.scrollWidth > el.clientWidth && px > 12) el.style.fontSize = `${px = Math.max(12, px - .5)}px`;
+    if (el.scrollWidth > el.clientWidth) el.style.fontSize = el.style.whiteSpace = "";
+  });
+}
+addEventListener("resize", oneLine); document.fonts.ready.then(oneLine);
 function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
   bar.innerHTML = "";
@@ -2194,6 +2204,7 @@ function renderSchedule() {
       : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY || (state.idx < NOW && j <= NOW) ? "졌어요" : "져요"}`;
   }
   document.getElementById("sNext").textContent = nx;
+  oneLine();
 }
 
 // ---------- 조작
