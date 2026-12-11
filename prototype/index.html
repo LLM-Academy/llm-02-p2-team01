@@ -1728,7 +1728,7 @@ canvas.addEventListener("pointerup", e => {
     const hit = camState().r < fitR * 0.7 ? ray.intersectObjects([terrainMesh, fMesh && fMesh.visible ? fMesh : bMesh])[0] : null;
     const z = hit ? zoneAt(hit.point.x, -hit.point.z) : null;
     if (z) {
-      if (!(state.focus && state.zone === z.id && !state.me)) { state.focus = false; selectZone(z.id); }
+      if (!(state.focus && state.zone === z.id && !state.me)) { state.focus = false; selectZone(z.id, false); }
       showGuide();
     } else if (state.focus) { state.focus = false; update(); }
     return;
@@ -1903,7 +1903,7 @@ function renderSchedule() {
     btn.setAttribute("aria-label", `${hourLabel(i)} · ${LEVELS[l].w}`);
     btn.onmouseenter = () => barTip(i);
     btn.className = (i < NOW ? "old" : "") + (i === state.idx ? " cur" : "");
-    btn.onclick = () => { state.idx = i; stop(); update(); };
+    btn.onclick = () => { state.idx = i; stop(); update(); flyHere(); };
     bar.appendChild(btn);
   });
   hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금 ${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
@@ -1969,11 +1969,12 @@ D.zones.forEach(z => {
   const b = document.createElement("button"); b.className = "chip"; b.textContent = z.name; b.dataset.id = z.id;
   b.onclick = () => selectZone(z.id); zc.appendChild(b);
 });
-function selectZone(id) {
+function selectZone(id, fly = true) {  // fly: 고른 동으로 지도를 옮길지(처음 열 때와 지도에서 그 자리를 직접 눌렀을 때는 옮기지 않는다)
   state.focus = !(state.focus && state.zone === id && !state.me);  // 고른 동을 한 번 더 누르면 어둡게 덮은 것을 걷는다
   state.zone = id; clearMe();
   zc.querySelectorAll(".chip").forEach(b => b.setAttribute("aria-pressed", b.dataset.id === id));
   update();
+  if (fly && state.focus) flyZone(id);
 }
 // 동네 고르기: 머리줄의 상자를 누르면 동 목록과 위치 단추가 펼쳐진다. 하나를 고르면 닫힌다
 {
@@ -2088,9 +2089,7 @@ function renderFind() {
 function goFind(o) {
   findIn.value = o.n; findList.hidden = true; findIn.setAttribute("aria-expanded", false); findIn.blur();
   if (o.k === "zone" && !PICK) {  // 동은 그 동만 밝게 하고 동 전체가 보이게 날아간다(제보 화면에서는 동 가운데에 핀을 꽂는다)
-    state.focus = false; selectZone(o.id); state.focus = true; autoFit = false; update();
-    const cur = camState();
-    flyTo({ ...cur, r: Math.min(cur.r, ME_R * 3), target: new THREE.Vector3(o.x, zAt(o.x, o.y), -o.y) }, FLY_MS);
+    state.focus = false; selectZone(o.id);
   } else { setMe(o.x, o.y, "find"); if (PICK) reportPicked(o.x, o.y); }
 }
 findIn.addEventListener("input", renderFind);
@@ -2110,7 +2109,7 @@ let timer = null;
 const playBtn = document.getElementById("play");
 function stop() { clearInterval(timer); timer = null; playBtn.textContent = "▶"; playBtn.setAttribute("aria-label", "재생"); }
 // 현재 시각: 기상청 바람이면 지금 칸(막대 줄 가운데), 지난 기록이면 기준 칸(6)
-document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); };
+document.getElementById("nowBtn").onclick = () => { stop(); state.idx = Math.min(view === "past" ? 6 : NOW, D.timeline.length - 1); wantCenter = true; update(); flyHere(); };
 playBtn.onclick = () => {
   if (timer) return stop();
   playBtn.textContent = "❚❚"; playBtn.setAttribute("aria-label", "멈춤");
@@ -2162,6 +2161,22 @@ function camState() {
 const northUp = () => Math.abs(controls.getAzimuthalAngle()) < 0.02;  // 약 1도 안쪽이면 북쪽이 위
 // ME_R: 내 위치를 볼 때 카메라 거리(m). 화면 세로로 약 750m 가 보인다. FLY_MS: 날아가는 시간. '움직임 줄이기'를 켠 기기는 바로 옮긴다.
 const ME_R = 900, FLY_MS = matchMedia("(prefers-reduced-motion: reduce)").matches ? 1 : 900;
+// 동으로 날아가기: 동을 고르는 모든 길(머리줄 동 목록, 찾기, 지도의 동 이름, 시간 막대, 바깥 화면)이 같은 거리·같은 빠르기로 그 동을 화면 가운데에 둔다
+const ZONE_R = L * 0.3;  // 동 하나가 화면을 채울 만큼의 거리(m)
+function flyZone(id) {
+  const z = D.zones.find(q => q.id === id);
+  if (!z) return;
+  const [x, y] = z.labelAt || [(z.rect[0] + z.rect[2]) / 2, (z.rect[1] + z.rect[3]) / 2];
+  autoFit = false;
+  flyTo({ ...camState(), r: ZONE_R, target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
+}
+// 시간 막대나 '현재 시각'을 눌렀을 때: 막대가 보여 주는 곳(내 위치를 잡았으면 그 자리, 아니면 고른 동)으로 간다
+function flyHere() {
+  if (!state.me) return flyZone(state.zone);
+  const { x, y } = state.me, c = camState();
+  autoFit = false;
+  flyTo({ ...c, r: Math.min(c.r, ME_R), target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);
+}
 function flyTo(to, ms = 450) {
   camAnim = { from: camState(), to, t0: performance.now(), ms };
   refreshDetail(false, to.target.x, to.target.z, to.r);  // 도착할 곳의 선명한 바닥을 미리 그려 둔다
@@ -2463,7 +2478,7 @@ function setLogin(home, real = false, keepZone = false) {
   renderAcct();
   const hz = home && zoneAt(home.x, home.y);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
-  else if (!home && wasHome) { clearMe(); selectZone(state.zone); }
+  else if (!home && wasHome) { clearMe(); selectZone(state.zone, false); }
   else { renderHome(); update(); }
 }
 // 로그인은 했지만 위치정보 동의(auth.js)가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
@@ -2505,12 +2520,7 @@ if (EMBED) {
     const { view: v, idx, zone, focus } = e.data;
     if (zone && D.zones.some(z => z.id === zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
     // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
-    const fz = focus && D.zones.find(z => z.id === zone);
-    if (fz) {
-      const [lx, ly] = fz.labelAt || [(fz.rect[0] + fz.rect[2]) / 2, (fz.rect[1] + fz.rect[3]) / 2], c = camState();
-      autoFit = false;
-      flyTo({ ...c, r: L * 0.3, target: new THREE.Vector3(lx, c.target.y, -ly) });  // 동 하나가 화면을 채울 만큼 가까이
-    }
+    if (focus) flyZone(zone);
     if (TL[v] && TL[v]().length) setView(v, idx || 0); else update();
   });
 }
@@ -2644,8 +2654,8 @@ if (PICK) addEventListener("message", async e => {
 const tellParent = () => { if (EMBED && parent !== window) parent.postMessage({ type: "sumgil-ready" }, location.origin); };
 // 다른 화면에서 ?dong= 으로 넘어오면 그 동을 골라 둔다. 그냥 열면 처음에는 어느 동도 어둡게 덮지 않는다
 const START_DONG = new URLSearchParams(location.search).get("dong"), startOk = D.zones.some(z => z.id === START_DONG);
-if (startOk) selectZone(START_DONG);
-else { selectZone(state.zone); state.focus = false; update(); }
+if (startOk) selectZone(START_DONG, false);
+else { selectZone(state.zone, false); state.focus = false; update(); }
 // 동네별 비교·동네 상세 탭은 지금 보고 있는 동을 들고 간다
 ["tabReport", "tabCompare", "tabHistory"].forEach(id => { const a = document.getElementById(id); if (a) a.addEventListener("click", () => { a.href = `${a.getAttribute("href").split("?")[0]}?dong=${state.zone}`; }); });
 setView("past", state.idx);
