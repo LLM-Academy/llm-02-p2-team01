@@ -39,5 +39,11 @@ class FlyToZone(unittest.TestCase):
         self.assertIn("selectZone(z.id, false)", HTML)
 
 
+class LevelTest(unittest.TestCase):
+    def test_report_raise_is_not_added_twice(self):
+        """서버 예보 단계에는 제보 반영이 이미 들어 있다. 화면이 또 올리면 큰 숫자와 막대가 달라진다."""
+        self.assertNotIn("bump(", body("update"))
+
+
 if __name__ == "__main__":
     unittest.main()
