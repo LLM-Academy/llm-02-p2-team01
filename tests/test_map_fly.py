@@ -26,6 +26,12 @@ class FlyToZone(unittest.TestCase):
     def test_choosing_a_zone_flies_to_it(self):
         self.assertIn("if (fly && state.focus) flyZone(id);", body("selectZone"))
 
+    def test_closing_search_drops_late_results(self):
+        # 고른 뒤나 칸을 벗어난 뒤에 늦게 온 주소 찾기 결과가 목록을 다시 열면 안 된다
+        self.assertIn("clearTimeout(findTimer); findSeq++;", body("closeFind"))
+        self.assertIn("closeFind();", body("goFind"))
+        self.assertIn('findIn.addEventListener("blur", closeFind);', HTML)
+
     def test_search_goes_through_select_zone(self):
         self.assertIn("selectZone(o.id)", body("goFind"))
         self.assertNotIn("flyTo(", body("goFind"))
