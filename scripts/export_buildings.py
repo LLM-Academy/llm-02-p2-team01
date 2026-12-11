@@ -47,6 +47,7 @@ OUT = ROOT / "prototype" / "data" / "buildings.bin"
 NAMES = ROOT / "prototype" / "data" / "bldnames.json"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+from bldg_filter import is_underground  # noqa: E402
 
 UNIT = 4          # 1m 를 4칸으로(0.25m). ±4,000m 가 int16 에 들어간다
 SIMPLIFY = 0.6    # m
@@ -200,6 +201,9 @@ def footprints(features: list[dict]) -> list:
         if not g.is_valid:
             g = g.buffer(0)
         if g.is_empty or not g.intersects(dom) or g.area < MIN_AREA:
+            continue
+        c = g.centroid
+        if is_underground(ft.get("properties") or {}, g.area, c.x, c.y):  # 지하 구조물은 뺀다(odor_model_v1 과 같은 규칙)
             continue
         g = g.intersection(dom)
         if g.minimum_rotated_rectangle.geom_type != "Polygon":
