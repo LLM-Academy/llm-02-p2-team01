@@ -195,6 +195,18 @@
   .officer:hover { color: var(--ink); border-color: var(--sub); }
   /* 왼쪽 예보 칸: 한 화면에 들도록 글자와 막대가 화면 높이에 맞춰 커진다. 아주 낮은 화면(높이 560px 아래)에서만 이 칸이 스크롤된다 */
   .panel { background: #fff; border-right: 1px solid var(--line); padding: clamp(16px, 2.8vh, 40px) clamp(20px, 1.8vw, 32px) clamp(12px, 1.8vh, 28px); word-break: keep-all; display: flex; flex-direction: column; min-height: 0; min-width: 0; overflow-y: auto; }
+  /* 예보 칸 접기·펴기: 접으면 지도가 화면을 꽉 채운다. 휴대전화(위아래로 쌓인 화면)와 끼워 넣은 지도에는 없다 */
+  .sideBtn { display: grid; place-items: center; width: 40px; height: 36px; padding: 0; border: 0; border-radius: 8px; background: none; color: var(--sub); }
+  .sideBtn:hover { background: #eef1f4; color: var(--ink); }
+  #sideClose { position: absolute; top: -8px; right: -8px; }
+  #sideOpen { display: none; background: #fff; border-radius: 999px; box-shadow: 0 1px 4px rgba(0, 0, 0, .18); pointer-events: auto; }
+  .status { position: relative; } .status .when { padding-right: 40px; }
+  @media (max-width: 720px) { #sideClose { display: none; } .status .when { padding-right: 0; } }
+  @media (min-width: 721px) {
+    body.sideoff:not(.embed) .app { grid-template-columns: 1fr; }
+    body.sideoff .panel { display: none; }
+    body.sideoff:not(.embed) #sideOpen { display: grid; }
+  }
   .psec { flex: none; padding: clamp(8px, 1.5vh, 26px) 0; border-top: 1px solid var(--line); }
   .psec:first-child { padding-top: 0; border-top: 0; }
   .psec.last { margin-top: auto; padding-bottom: 0; }
@@ -455,6 +467,7 @@
 <div class="app">
   <aside class="panel hm booting" aria-label="냄새 예보">
     <div class="psec status" id="status">
+      <button class="sideBtn" id="sideClose" aria-label="예보 칸 접기" title="예보 칸 접기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg></button>
       <!-- 안의 글은 자리만 잡아 두는 것(로딩 중에는 보이지 않는다): 값이 채워질 때 아래 칸이 밀려 내려가지 않게 -->
       <p class="when" id="sWhen">우리 동네 · 지금 예측</p>
       <div class="lvbig"><span class="wait">악취 측정중...</span><span class="n" id="sNum">1</span><span class="w" id="sLv">냄새 거의 없음</span><span class="of">5단계 중 · 예측</span></div>
@@ -486,6 +499,7 @@
     <canvas id="c" aria-label="서구 3D 냄새 예보 지도"></canvas>
     <div id="boot" role="status"><img src="/brand/character.png" alt="">지금 바람으로 예측을 불러오고 있어요.</div>  <!-- 내장된 지난 기록이 먼저 보이지 않게, 첫 바람을 받을 때까지 지도를 가린다 -->
     <div class="banner">
+      <button class="sideBtn" id="sideOpen" aria-label="예보 칸 펴기" title="예보 칸 펴기"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="3"/><path d="M9.5 4v16"/></svg></button>
       <div class="tag" id="modeTag"></div>
       <div class="lgWrap">
         <button class="lgBtn" id="lgBtn" aria-expanded="false" aria-controls="lgCard" title="누르면 색마다 무슨 뜻인지 보여요">
@@ -2507,6 +2521,11 @@ function fitZones() {
   scene.fog.near = Math.max(L * 1.8, hi * 1.3); scene.fog.far = Math.max(L * 3.4, hi * 2.5);
 }
 new ResizeObserver(resize).observe(stage);
+[["sideClose", "sideOpen", true], ["sideOpen", "sideClose", false]].forEach(([id, other, off]) => document.getElementById(id).addEventListener("click", () => {
+  document.body.classList.toggle("sideoff", off);
+  document.getElementById(other).focus();
+  dispatchEvent(new Event("resize"));  // 접혀 있는 동안 못 잰 막대와 글자 크기를 다시 맞춘다
+}));
 // ---------- 나침반: 누르면 북쪽이 위로, 한 번 더 누르면 내가 보던 화면으로
 const compassBtn = document.getElementById("compassBtn");
 let savedView = null, camAnim = null;
