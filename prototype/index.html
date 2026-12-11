@@ -1819,9 +1819,9 @@ const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW 
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
 let holdZone = null;
 // 격자 칸에만 쓴다. 동 단계(aiLevel)는 서버가 제보까지 반영한 값이라 다시 올리지 않는다
-const bump = (l, on) => on ? Math.min(5, Math.max(l, 1) + 1) : l;
-// 제보가 반영된 동 안의 칸을 한 단계 올린 그림을 만든다. 냄새 구름, 건물 색, 안개 입자가 모두 이 그림을 따른다.
-// 확산 계산을 다시 하는 것이 아니라 계산 결과에 동 단위 제보 반영(+1)을 얹는 것이다.
+const bump = l => Math.min(5, Math.max(l, 1) + 1);
+// 제보가 반영된 자리에서 약 100m 안의 칸만 한 단계 올린 그림을 만든다. 냄새 구름, 건물 색, 안개 입자가 모두 이 그림을 따른다.
+// 확산 계산을 다시 하는 것이 아니라 시각마다 다른 바람 계산 결과에 제보 반영(+1)을 얹는 것이다.
 const zoneCellCache = {};  // 동마다: 그 동 안에 있는 칸 번호
 function zoneCells(z) {
   if (!zoneCellCache[z.id]) {
@@ -1834,10 +1834,16 @@ function zoneCells(z) {
   }
   return zoneCellCache[z.id];
 }
+const SPOT_R = 100;  // m. 제보 자리도 약 100m 단위로 줄인 값이다
+var SPOTS = {};  // 동마다: 반영된 제보 자리에서 SPOT_R 안인 칸 번호 (loadAgent 가 채운다)
+function spotCells(z, pts) {
+  const P = pts.map(([la, lo]) => toLocal(la, lo));
+  return zoneCells(z).filter(i => { const x = (i % NG + 0.5) * RES - L / 2, y = (Math.floor(i / NG) + 0.5) * RES - L / 2; return P.some(p => Math.hypot(p.x - x, p.y - y) <= SPOT_R); });
+}
 function withReports(f, RZ) {
   if (!RZ.size) return f;
   const g = Uint8Array.from(f);
-  D.zones.forEach(z => { if (RZ.has(z.id)) zoneCells(z).forEach(i => { g[i] = bump(f[i], true); }); });
+  RZ.forEach(id => (SPOTS[id] || []).forEach(i => { g[i] = bump(f[i]); }));
   return g;
 }
 function update() {
@@ -2517,6 +2523,7 @@ async function loadAgent() {
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
       raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
+    SPOTS = Object.fromEntries(D.zones.filter(z => (d.report_spots || {})[z.id]).map(z => [z.id, spotCells(z, d.report_spots[z.id])]));
     update();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
 }
