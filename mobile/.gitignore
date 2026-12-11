@@ -1,0 +1,4 @@
+node_modules/
+*.apk
+# Firebase 설정 파일: 빌드하는 컴퓨터에만 둔다
+google-services.json

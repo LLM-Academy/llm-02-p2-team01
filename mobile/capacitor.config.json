@@ -1,0 +1,14 @@
+{
+  "appId": "app.soomgil",
+  "appName": "숨길",
+  "webDir": "www",
+  "backgroundColor": "#FFFFFF",
+  "server": {
+    "url": "https://soomgil-daegu.vercel.app",
+    "allowNavigation": ["soomgil-daegu.vercel.app", "*.kakao.com", "*.supabase.co"],
+    "errorPath": "index.html"
+  },
+  "plugins": {
+    "PushNotifications": { "presentationOptions": ["badge", "sound", "alert"] }
+  }
+}
