@@ -595,6 +595,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myreflect b { font-size: 15px; }
 .myreflect a { margin-left: auto; flex: none; border-radius: 8px; padding: 8px 14px; background: var(--accent); color: #fff; font-weight: 700; text-decoration: none; white-space: nowrap; }
 .myreflect a:hover { filter: brightness(1.08); }
+.myreflect a.ghost { background: none; color: var(--accent); border: 1px solid var(--rule); font-weight: 600; }  /* 반영이 지난 제보: 지금 지도로 가는 작은 버튼 */
 .myreflect span { color: var(--sub); }
 .myreflect.met { background: var(--accent-soft); border-color: #c9dbe3; }
 .myreflect.met b { color: var(--accent); }
