@@ -141,7 +141,7 @@ function render() {
 /* ---------- 동네 고르기 ---------- */
 function openPop() {
   const pop = $("pop"), cell = id => `<button data-z="${id}" aria-current="${id === S.zone}">${zoneName(id)}</button>`;
-  pop.innerHTML = (S.logged ? `<button class="homego" data-home>우리 집으로 · ${HOME.addr}</button>` : "")
+  pop.innerHTML = (S.logged ? `<div class="homerow"><button class="homego" data-home>우리 집으로 · ${HOME.addr}</button><a href="/screens/account.html?edit">우리 집 주소 바꾸기</a></div>` : "")
     + GRPS.map(([p, g]) => `<h3>${g}</h3><div class="grid">${D.zones.filter(z => z.id.startsWith(p)).map(z => cell(z.id)).join("")}</div>`).join("");
   pop.style.left = ($("pick").getBoundingClientRect().left) + "px";
   pop.hidden = false; $("pick").setAttribute("aria-expanded", "true");
