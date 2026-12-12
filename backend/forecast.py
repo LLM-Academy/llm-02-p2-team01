@@ -127,8 +127,9 @@ def carry(level: int, src: list[float], dst: list[float], wd: float, ws: float, 
     to = math.radians(wd + 180)  # 풍향은 불어오는 쪽, 냄새는 반대쪽으로 간다
     dx, dy = dst[0] - src[0], dst[1] - src[1]
     x, y = dx * math.sin(to) + dy * math.cos(to), -dx * math.cos(to) + dy * math.sin(to)
-    if x <= X0:
+    if x <= 0:
         return 0
+    x = max(x, X0)  # 센서 바로 아래쪽(X0 안)은 센서 자리와 같은 단계로 본다(흐름이 센서에서 끊기지 않게)
     sy = 0.04 * x / math.sqrt(1 + 0.0001 * x) if night else 0.08 * x / math.sqrt(1 + 0.0001 * x)
     ratio = _sigma(X0, night) / _sigma(x, night) * math.exp(-y * y / (2 * sy * sy))
     if ratio < 1e-9:  # 너무 묽으면(옆으로 크게 비켜남) 0. log 가 넘치지 않게 먼저 거른다
@@ -385,4 +386,4 @@ def forecast():
         zones.setdefault(r["zone_id"], []).append(r)
     return {"issued_at": (latest_issued() or now).isoformat(), "kind": "예측", "label": model.get("label", "확산 계산 단계(학습 모델 없음)"),
             "report_spots": spots(db, now),
-            "zones": [{"zone_id": zid, "sensor": zid in sensor_zones(), "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}
+            "zones": [{"zone_id": zid, "sensor": zid in sensor_zones(), "sensor_xy": sensor_points().get(zid, []), "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}
