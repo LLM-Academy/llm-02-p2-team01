@@ -143,6 +143,7 @@
 
     <div class="agree">
       <label class="check all"><input type="checkbox" id="agreeAll"> 모두 동의</label>
+      <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAge"> 만 14세 이상이에요 (필수)</label></div>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agTerms"> 서비스 이용약관 (필수)</label><button type="button" class="see" data-see="tTerms">보기</button></div>
       <p class="terms" id="tTerms" hidden>숨길은 냄새를 예측하고 생활에 필요한 행동을 안내하는 서비스예요. 예측은 실제와 다를 수 있어요. 건강 안내는 환기·창문·외출까지만 하고 진단이나 치료 안내는 하지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAddr"> 위치정보 수집·이용 (필수)</label><button type="button" class="see" data-see="tAddr">보기</button></div>
@@ -479,7 +480,7 @@ const CHECKS = {
   email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : EMAIL_RE.test(v) ? "" : "이메일 형식이 아니에요. 예: me@example.kr"; },
   pw: () => { const n = $("sPw").value.length; return !n ? "비밀번호를 넣어 주세요." : n < 8 ? `비밀번호는 8자 이상이어야 해요. (지금 ${n}자)` : ""; },
   addr: () => S.addr ? "" : $("addrQ").value.trim() ? "찾은 주소 목록에서 우리 집을 눌러 골라 주세요." : "집 주소를 찾아 골라 주세요.",
-  agree: () => $("agTerms").checked && $("agAddr").checked ? "" : "필수 약관 두 가지에 동의해 주세요.",
+  agree: () => ["agAge", "agTerms", "agAddr"].every((id) => $(id).checked) ? "" : "필수 항목에 모두 동의해 주세요.",
 };
 const SHOW = { email: ["eEmail", "sEmail"], pw: ["ePw", "sPw"], addr: ["eAddr", "addrQ"], agree: ["eAgree", null] };
 const touched = new Set();
@@ -499,7 +500,7 @@ $("signup").onsubmit = async (e) => {
   if ($("signupBtn").disabled) return;
   Object.keys(CHECKS).forEach((k) => touched.add(k));
   const bad = Object.keys(CHECKS).map((k) => showErr(k) && k).find(Boolean);  // 틀린 칸을 모두 빨갛게 보여 주고 첫 칸으로 간다
-  if (bad) { const f = SHOW[bad][1]; (f ? $(f) : $("agTerms")).focus(); return; }
+  if (bad) { const f = SHOW[bad][1]; (f ? $(f) : document.querySelector(".ag:not(:checked)")).focus(); return; }
   const email = $("sEmail").value.trim().toLowerCase(), password = $("sPw").value;
   $("signupBtn").disabled = true; say("가입하고 있어요…", true);
   try {
