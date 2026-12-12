@@ -46,6 +46,13 @@ class SectionsTest(unittest.TestCase):
         self.assertLess(body.index('"현재 상황·전망 및 의심 구역 참고"'), body.index("out.push(repsPart(x.reps))"))
 
 
+    def test_now_line_only_in_outlook(self):
+        """'현재 3단계 이상 예측' 줄은 3절에만 둔다(요약과 겹치지 않게)."""
+        body = chunk("function repParts(", "function repCounts(")
+        summary = body[body.index('out.push({ h: "요약"'):body.index('out.push({ h: "악취 예측 현황"')]
+        self.assertNotIn("nowPt", summary)
+        self.assertIn("nowPt", body[body.index("const outlook = "):body.index("const sus = ")])
+
 @unittest.skipUnless(NODE, "node 가 없어 문장 확인을 건너뛴다")
 class ReportsPartTest(unittest.TestCase):
     def test_current_server_counts(self):

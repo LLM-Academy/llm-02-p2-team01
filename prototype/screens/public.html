@@ -563,7 +563,6 @@ function repParts(rep, view) {
   const rep1 = x.reps && (x.reps.total ? `숨길에 접수된 제보: ${x.reps.total}건 중 예보 반영 ${rc.applied}건이며, ${x.reps.rows[0].n}이 ${x.reps.rows[0].count}건으로 가장 많습니다.` : "숨길에 접수된 제보: 대상 기간에 접수된 제보가 없습니다.");
   out.push({ h: "요약", image: x.image, pts: [high,
     peak ? `최고 예측일: ${md(peak.date)}, 최고 ${peak.max_risk}단계(${WORD[peak.max_risk]})입니다.` : "", rep1 || "",
-    nowPt || "",
     x.next ? `향후 24시간 전망: 3단계(보통) 이상이 예측되는 동은 ${x.next.length}곳입니다.` : ""].filter(Boolean) });
 
   const every = x.days ? Math.ceil(x.days.length / 10) : 1, clockMax = x.clock ? Math.max(...x.clock) : 0;
@@ -578,8 +577,8 @@ function repParts(rep, view) {
       (clockMax ? `<h4>시간대별 4단계 이상 예측 시간 (0~23시, 동별 합계)</h4>` + colChart(x.clock.map((v, h) => ({ v, text: v === clockMax ? v : "", label: h % 3 ? "" : `${h}시`, tip: `${h}시 · ${v}시간` })), clockMax, "시간대별 4단계 이상 예측 시간") : "") });
 
   // 현재 상황·전망과 의심 구역은 한 절로 쓴다(작성 시점 기준)
-  const outlook = x.next ? [...(view ? [`기준: ${view.basis}, ${view.wind}입니다.`] : []), ...(nowPt ? [nowPt] : []),
-    x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."] : [];
+  const outlook = [...(x.next && view ? [`기준: ${view.basis}, ${view.wind}입니다.`] : []), ...(nowPt ? [nowPt] : []), ...(!x.next ? [] : [
+    x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."])];
   const sus = view && view.focus ? susPts(view) : [];
   if (outlook.length || sus.length) out.push({ h: "현재 상황·전망 및 의심 구역 참고", pts: [...outlook, ...sus] });
   if (x.reps) out.push(repsPart(x.reps));  // 분석 의견(AI 글) 절은 두지 않는다. 숫자는 모두 코드가 계산한다
