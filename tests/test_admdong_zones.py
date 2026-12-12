@@ -151,7 +151,7 @@ class ScreenContractTest(unittest.TestCase):
     """화면은 동 하나를 여러 고리(poly · holes · more)로 읽는다. more 를 빼먹으면 관문동의 떨어진 덩어리가 지도에서 사라진다."""
 
     def test_screens_read_the_extra_pieces(self):
-        for rel in ("index.html", "resident.js", "mine.js", "screens/public.html"):
+        for rel in ("index.html", "resident.js", "mine.js", "screens/public.html", "screens/officer-sim.html"):
             self.assertIn("z.more" if rel != "screens/public.html" else "q.more", (ROOT / "prototype" / rel).read_text(encoding="utf-8"), rel)
 
     def test_map_hit_test_uses_every_ring(self):

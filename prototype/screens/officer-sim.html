@@ -422,7 +422,8 @@ function drawMap(R, t) {
   g.imageSmoothingEnabled = true; g.drawImage(off, 0, 0, Sz, Sz);
   g.fillStyle = "rgba(27,36,48,.45)"; D.sources.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 7); g.fill(); });
   g.lineWidth = 1; g.strokeStyle = "rgba(27,36,48,.35)";
-  D.zones.forEach(z => { g.beginPath(); z.poly.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.stroke(); });
+  // 동 경계: 강·산단에 잘려 떨어진 덩어리(more)도 함께 긋는다(관문동, 비산7동)
+  D.zones.forEach(z => [z.poly, ...(z.more || [])].forEach(ring => { g.beginPath(); ring.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.stroke(); }));
   g.font = "600 11px -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
   const label = (txt, x, y, color) => { g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(txt, x, y); g.fillStyle = color; g.fillText(txt, x, y); };
   ZONES.forEach((z, i) => label(`${z.name} ${disp(R.zl[i])}`, X(z.labelAt[0]), Y(z.labelAt[1]), "#1b2430"));
