@@ -1,0 +1,49 @@
+# 악취 예측 모델: 매일 아침 어제까지의 자료를 모아 다시 학습하고, 서버가 쓰는 forecast_models 표에 올린다.
+# - 모으는 자료: 서구청 악취 센서(학습 정답), 기상청 AWS 846 바람, ASOS 143 날씨. 저장소의 1년치에 2026-12-08 부터 어제까지를 더한다.
+# - 서버는 새 모델을 1시간 안에 읽는다(backend/forecast.py load_model). 배포 버튼을 누르지 않아도 된다.
+# - 저장소 Secrets 필요: SUPABASE_URL, SUPABASE_SECRET_KEY, KMA_AWS_KEY, DATA_GO_KR_KEY (.env 와 같은 값)
+# - 손으로 돌리려면 Actions → 악취 예측 모델 매일 학습 → Run workflow
+name: 악취 예측 모델 매일 학습
+
+on:
+  schedule:
+    - cron: "30 21 * * *"  # 한국 시간 매일 06:30 (UTC 21:30)
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: train
+  cancel-in-progress: false
+
+jobs:
+  train:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      SUPABASE_URL: ${{ secrets.SUPABASE_URL }}
+      SUPABASE_SECRET_KEY: ${{ secrets.SUPABASE_SECRET_KEY }}
+      KMA_AWS_KEY: ${{ secrets.KMA_AWS_KEY }}
+      DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
+      TZ: Asia/Seoul
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - name: 패키지 설치
+        run: pip install -r requirements.txt
+      - name: 어제까지 자료 모으기
+        run: |
+          set -euo pipefail
+          yday=$(date -d yesterday +%Y%m%d)
+          days=$(( ( $(date -d yesterday +%s) - $(date -d 20261207 +%s) ) / 86400 ))
+          python -X utf8 scripts/fetch_odor_sensor.py 20261208 "$yday"
+          python -X utf8 scripts/fetch_aws.py 846 "$days"
+          python -X utf8 scripts/fetch_asos.py 143 "$((days + 1))"
+      - name: 다시 학습
+        run: python -X utf8 scripts/train_forecast_model.py  # 센서 기준값(backend/sensor_ref.json)은 배포한 파일을 그대로 쓴다
+      - name: 서버가 쓰는 표에 올리기
+        run: python -X utf8 scripts/upload_model.py
