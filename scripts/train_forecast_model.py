@@ -6,13 +6,14 @@
 결과: backend/forecast_model.json — 서버가 lightgbm 없이 읽는 모델(나무 목록)과 동네 입력값
 
 무엇을 배우나
-- 정답: 악취 센서 20곳의 시간별 값. 센서·물질(NH3, H2S, TVOC)마다 1년 중 상위 10%를 넘으면 "냄새 의심 시간"(1).
+- 정답: 악취 센서 20곳의 시간별 값. 센서·물질(NH3, H2S, TVOC)마다 1년 중 상위 1%(99백분위)를 넘으면 "냄새 의심 시간"(1). 물질 하나만 넘어도 의심이다.
   센서는 공인 측정이 아닌 간이 측정이라 참고용 정답이다.
 - 입력: 그 시각 846 관측소 바람으로 고른 확산 단계(그 위치), 염색산단까지 거리, 풍속, 풍향, 시각, 달,
   기온·습도·비·하늘(ASOS 143 대구, 서버에서는 기상청 단기예보), 센서의 최근 냄새 의심과 그때부터 몇 시간 뒤인지(lead_h).
   확산은 다시 계산하지 않고 data.js 에 미리 계산된 8방위 × 3풍속 × 낮·밤 결과에서 고른다(서버와 같은 방법).
 - 센서 입력: 표본마다 앞 시간(LEADS 중 하나)의 같은 센서 정답을 넣는다. 서버는 예보 시각마다 "마지막 센서 값에서 몇 시간 뒤"를 넣는다.
   센서가 없는 동도 예측해야 해서 표본의 DROP 만큼은 센서 입력을 비워(NaN) 학습한다.
+- 자료: 저장소에 올린 1년치에 매일 모은 날을 더한다(.github/workflows/train.yml 이 매일 모으고 다시 학습한다).
 - 평가: 마지막 2달을 떼어 시험한다. 센서 없이, 센서 1·3·6·12시간 전 값으로 나눠 보고, 확산 단계만으로 맞힌 것과 비교한다.
 
 shortcut: 센서 위치는 주변 3×3칸(120m) 최댓값, 동네는 data.js 의 동 단계(동 안 95백분위)를 쓴다.
@@ -35,8 +36,10 @@ from scripts.live_server import DIRS, SPEEDS  # noqa: E402
 
 OUT = ROOT / "backend" / "forecast_model.json"
 ITEMS = ("NH₃", "H₂S", "TVOC")
-TOP = 90          # 센서·물질마다 이 백분위를 넘으면 냄새 의심 시간
-EDGES_PCT = [30, 58, 80, 93]  # 확산 모델의 단계 나누기와 같은 비율로 1~5단계를 나눈다
+TOP = 99          # 센서·물질마다 이 백분위를 넘으면 냄새 의심 시간. 90 이면 시간의 25%가 의심이라 간이 센서의 작은 흔들림에도 걸렸다(2026-12-12)
+# 1~5단계 경계: 앞으로 냄새 의심(상위 1%)일 확률의 절대 기준. 자료 분포로 다시 나누지 않는다(상대 단계 금지).
+# 1년 평균이 약 3%라 2단계 = 평소보다 높음, 3단계 = 평소의 약 3배, 4단계 = 약 5배, 5단계 = 약 10배
+EDGES = [0.03, 0.08, 0.15, 0.30]
 TEST_DAYS = 61
 LEADS = (1, 2, 3, 4, 6, 9, 12, 18)  # 센서 값에서 몇 시간 뒤를 예측하나(서버 예보는 20시간까지)
 DROP = 0.3  # 센서 입력을 비우는 표본 비율(센서 없는 동)
@@ -67,9 +70,15 @@ def unrle(s: str, n: int) -> np.ndarray:
     return np.array(out, np.uint8).reshape(n, n)
 
 
+def parse_tm(t: str) -> datetime:
+    return datetime.strptime(t, "%Y%m%d%H%M") if t[:8].isdigit() and len(t) == 12 else datetime.strptime(t[:16], "%Y-%m-%d %H:%M")
+
+
 def load_wind() -> list[dict]:
-    rows = []
-    for path in sorted((ROOT / "data" / "raw" / "wind_year").glob("aws_846_*.csv")):
+    """846 바람. 저장소의 1년치(wind_year/)에 매일 모은 것(data/raw/aws_846_*.csv, scripts/fetch_aws.py)을 더한다. 같은 시각은 하나만."""
+    rows = {}
+    raw = ROOT / "data" / "raw"
+    for path in sorted((raw / "wind_year").glob("aws_846_*.csv")) + sorted(raw.glob("aws_846_*.csv")):
         with open(path, encoding="utf-8-sig") as f:
             for r in csv.DictReader(f):
                 try:
@@ -77,22 +86,38 @@ def load_wind() -> list[dict]:
                 except ValueError:
                     continue
                 if 0 <= wd <= 360 and 0 <= ws < 90:
-                    rows.append({"tm": datetime.strptime(r["tm"], "%Y%m%d%H%M"), "wd": wd, "ws": ws})
-    return snap(sorted(rows, key=lambda r: r["tm"]))
+                    tm = parse_tm(r["tm"])
+                    rows[tm] = {"tm": tm, "wd": wd, "ws": ws}
+    return snap(sorted(rows.values(), key=lambda r: r["tm"]))
+
+
+def load_values() -> dict:
+    """{(node, item): [(tm 'YYYYMMDDHHMM', 값)]}. 저장소에 올린 1년치(.csv.gz)에 매일 모은 하루 파일(hourly/, scripts/fetch_odor_sensor.py)을 더한다.
+    같은 센서·물질·시각은 하루 파일 값을 쓴다. 출처: 대구광역시 서구청 대기정보시스템"""
+    import gzip
+    base = ROOT / "data" / "raw" / "odor_sensor"
+    got = {}
+    for gz in sorted(base.glob("odor_sensor_hourly_*.csv.gz")):
+        with gzip.open(gz, "rt", encoding="utf-8-sig") as f:
+            for r in csv.DictReader(f):
+                if r["item"] in ITEMS and r["value"]:
+                    got[(r["node_id"].split(",")[-1], r["item"], f"{parse_tm(r['tm']):%Y%m%d%H%M}")] = float(r["value"])
+    for path in sorted((base / "hourly").glob("*.csv")):
+        with open(path, encoding="utf-8") as f:
+            for r in csv.DictReader(f):
+                if r["item"] in ITEMS and r["value"]:
+                    got[(r["node"], r["item"], r["tm"])] = float(r["value"])
+    vals = {}
+    for (node, item, tm), v in sorted(got.items(), key=lambda kv: kv[0][2]):
+        if v >= 0:
+            vals.setdefault((node, item), []).append((tm, v))
+    return vals
 
 
 def load_labels() -> dict:
-    """{(node, tm): 0/1}. 센서·물질마다 상위 10%를 넘은 시간이 하나라도 있으면 1."""
-    vals = {}
-    for path in sorted((ROOT / "data" / "raw" / "odor_sensor" / "hourly").glob("*.csv")):
-        with open(path, encoding="utf-8") as f:
-            for r in csv.DictReader(f):
-                if r["item"] in ITEMS:
-                    v = float(r["value"])
-                    if v >= 0:
-                        vals.setdefault((r["node"], r["item"]), []).append((r["tm"], v))
+    """{(node, tm): 0/1}. 센서·물질마다 상위 1%를 넘은 물질이 하나라도 있으면 1."""
     label = {}
-    for (node, _), series in vals.items():
+    for (node, _), series in load_values().items():
         cut = np.percentile([v for _, v in series], TOP)
         for tm, v in series:
             k = (node, datetime.strptime(tm, "%Y%m%d%H%M"))
@@ -162,11 +187,15 @@ def main() -> None:
           " · ".join(f"센서 {h}시간 전 {auc[f'sensor_{h}h']:.3f}" for h in (1, 3, 6, 12)) + f" / 확산 단계만 {auc_diff:.3f} (0.5 = 찍기)")
 
     model = lgb.LGBMClassifier(**params).fit(X, y)  # 시험이 끝나면 전체 자료로 다시 학습해 저장한다
-    xn = X.copy()
-    xn[:, -2:] = math.nan  # 단계 나누기는 센서 없는 동 기준으로 정한다(동 대부분에 센서가 없다)
-    prob = model.predict_proba(xn)[:, 1]
-    zones = [{"id": z["id"], "park_km": round(Polygon(json.loads(z["poly"]) if isinstance(z["poly"], str) else z["poly"]).distance(park) / 1000, 3)}
-             for z in data["zones"]]
+    def zone_row(z):
+        poly = Polygon(json.loads(z["poly"]) if isinstance(z["poly"], str) else z["poly"])
+        c = poly.centroid  # 동 가운데와 둘레 점들(지도 좌표 m). 서버가 바람 따라 냄새가 그 동에 닿는지 볼 때 쓴다(backend/forecast.py carry)
+        ring = poly.exterior  # 둘레를 200m 마다 찍는다(연기가 꼭짓점 사이를 지나가도 닿게)
+        edge = [[round(p.x), round(p.y)] for p in (ring.interpolate(d) for d in np.arange(0, ring.length, 200))]
+        return {"id": z["id"], "park_km": round(poly.distance(park) / 1000, 3), "xy": [round(c.x), round(c.y)], "pts": [[round(c.x), round(c.y)], *edge]}
+    zones = [zone_row(z) for z in data["zones"]]
+    shares = np.bincount(np.digitize(model.predict_proba(X)[:, 1], EDGES), minlength=5) / len(X)
+    print("단계별 비율(학습 자료, 센서 입력 포함): " + " · ".join(f"{i + 1}단계 {v:.1%}" for i, v in enumerate(shares)))
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
     out = {
         "label": "학습 정답: 서구 악취 센서 20곳 간이 측정값(참고용, 출처: 대구광역시 서구청 대기정보시스템) · 바람: 기상청 846 · 확산: 숨길 확산 모델 v1(염색산단 배출 세기는 2024 악취 실태조사 값, 나머지 시설은 가정)",
@@ -174,7 +203,7 @@ def main() -> None:
         "period": [f"{when.min():%Y-%m-%d}", f"{when.max():%Y-%m-%d}"],
         "test_auc": {"model": round(auc_model, 3), **auc, "diffusion_only": round(auc_diff, 3)},
         "features": FEATURES,
-        "edges": [round(float(v), 6) for v in np.percentile(prob, EDGES_PCT)],
+        "edges": EDGES,
         "zones": zones,
         "zone_levels": {k: data["zoneLevels"][k] for k in keys},
         "zone_sources": {k: data["zoneSources"][k] for k in keys},  # 동네 냄새의 배출원 종류별 비율(%)

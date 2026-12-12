@@ -15,6 +15,7 @@ button { cursor: pointer; }
 
 /* 상단바 */
 .top { height: 64px; background: var(--white); border-bottom: 1px solid var(--rule); display: flex; align-items: center; gap: 22px; padding: 0 32px; }
+.logo img { display: block; height: 38px; width: auto; }
 .logo { text-decoration: none; display: flex; align-items: center; gap: 8px; font-weight: 800; font-size: 24px; letter-spacing: -.03em; color: var(--accent); }  .top { position: relative; }
 .place { display: flex; align-items: center; gap: 12px; }
 /* 동네 고르기: 진한 테두리 상자 + 위치 표시 */
@@ -365,8 +366,8 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 #rpMap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .rpform { overflow: auto; padding: clamp(14px, 2.2vh, 24px) clamp(18px, 2vw, 28px); }
 #rp .rp-head { align-items: center; padding-bottom: 10px; }
-.rp-x { width: 34px; height: 34px; border: 1px solid var(--rule); border-radius: 50%; background: var(--white); font-size: 20px; line-height: 1; color: var(--sub); }
-.rp-x:hover { color: var(--ink); border-color: var(--faint); }
+.rp-head h2 { display: flex; align-items: center; gap: 10px; }
+.rp-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
 .chips { display: flex; gap: 6px; }
 .chips button { border: 1px solid var(--rule); background: var(--white); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; color: var(--sub); }
 .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; }
@@ -383,15 +384,64 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 #rp .cta:disabled { background: #b9c6cd; cursor: default; }
 .seg.c5 { grid-template-columns: repeat(4, 1fr) 1.25fr; }
 /* 직접 고른 시각: 오늘·어제 + 시:분 */
-.whenpick { display: flex; align-items: center; gap: 8px; margin-top: 8px; }
-.whenpick select, .whenpick input { height: 38px; border: 1px solid var(--rule); border-radius: 6px; padding: 0 10px; font-size: 15px; background: var(--white); }
-.whenpick span { font-size: 13px; }
 /* 기타: 단추 옆에 직접 적는 칸 */
 .otherrow { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
 .otherrow:has(input) { grid-template-columns: 9em minmax(0, 1fr); }
 .otherrow input { min-width: 0; border: 1px solid var(--accent); border-radius: 6px; padding: 0 12px; font-size: 14px; }
 .otherrow input:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
 /* 세기 막대(1~10): 단추와 함께 움직인다. 아직 안 골랐으면 손잡이를 흐리게 */
+/* 악취 제보 폼: 왼쪽에 이름, 오른쪽에 줄 너비를 꽉 채운 단추. 줄 높이를 늘려 칸을 빈 곳 없이 채우고, 세기는 기준이 적힌 큰 타일로 보인다 */
+.rpform:not(.done) #rp { flex: 1 0 auto; display: flex; flex-direction: column; }
+.rfrow { flex: 1 0 auto; display: grid; grid-template-columns: 104px minmax(0, 1fr); gap: 0 14px; align-items: center; padding: clamp(6px, 1.1vh, 12px) 0; border-top: 1px solid var(--rule); }
+.rfrow.big { flex-grow: 2.4; align-items: stretch; } .rfrow.big .rflb { align-self: center; }
+.rflb { font-size: 13.5px; font-weight: 700; color: var(--sub); }
+.rfline { display: flex; align-items: center; gap: 8px 10px; }
+.rffill { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; gap: 6px; } .rffill.place { flex: none; width: 200px; }
+.rffill button { border: 1px solid var(--rule); background: var(--white); border-radius: 10px; height: clamp(36px, 5.2vh, 44px); padding: 0 4px; font-size: 14px; white-space: nowrap; }
+.rffill button:hover { border-color: var(--faint); }
+.rffill button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 700; }
+.rfwhen { display: flex; align-items: center; gap: 6px; margin: 12px 0 0; font-size: 14px; font-weight: 700; color: var(--accent); } .rfwhen svg { flex: none; }
+.rfwhere { display: flex; align-items: center; justify-content: space-between; gap: 10px; } .rfwhere .where { margin: 0; display: flex; align-items: center; gap: 6px; }
+.rfnote { margin: 5px 0 0; font-size: 12.5px; color: var(--faint); } .rfnote.warn { color: #b5483a; }
+.rfother { display: block; width: 100%; margin-top: 7px; height: 36px; border: 1px solid var(--accent); border-radius: 8px; padding: 0 12px; font-size: 14px; }
+.rfother:focus, .rfmemo:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.rfpw { display: flex; flex-direction: column; gap: 8px; }
+.rftiles { flex: 1; display: grid; grid-template-columns: repeat(5, 1fr); gap: 8px; min-height: 84px; }
+.rftiles button { display: flex; flex-direction: column; align-items: center; justify-content: flex-start; text-align: center; border: 1px solid var(--rule); background: var(--white); border-radius: 12px; overflow: hidden; padding: 0 6px 8px; }
+.rftiles button:hover { border-color: var(--faint); }
+.rftiles i { align-self: stretch; flex: none; height: 9px; margin: 0 -6px auto; } .rftiles b { margin-bottom: auto; }
+.rfface { flex: none; width: clamp(22px, 3.6vh, 32px); height: clamp(22px, 3.6vh, 32px); margin: 6px 0 3px; }
+.rftiles small { font-size: 12px; font-weight: 600; color: var(--faint); } .rftiles b { font-size: 16px; }
+.rfsay { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; white-space: nowrap; }
+.rfsay b { flex: none; border-radius: 999px; padding: 1px 11px; font-size: 13px; color: #fff; } .rfsay b.l1, .rfsay b.l2 { color: var(--ink); }
+.rfsay span { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.pwmore { flex: none; margin-left: auto; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
+.pwall { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.pwall li { display: grid; grid-template-columns: 10px 3.2em 5.2em 1fr; gap: 10px; align-items: center; padding: 4px 0; border-top: 1px solid var(--rule); white-space: nowrap; }
+.pwall li:first-child { border-top: 0; } .pwall li i { width: 10px; height: 10px; border-radius: 50%; } .pwall li span { color: var(--sub); }
+.rftiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.rfmemo { flex: 1; min-width: 0; height: clamp(36px, 5.2vh, 44px); border: 1px solid var(--rule); background: #f6f8f8; border-radius: 10px; padding: 0 12px; font-size: 14px; }
+.rffoot { border-top: 1px solid var(--rule); padding-top: clamp(8px, 1.4vh, 13px); }
+/* 제보 확인 창: 문장이 한 줄에 들어가게 창 너비를 글 길이에 맞춘다(화면보다 길면 줄을 바꾼다) */
+.myask.rpask { width: max-content; max-width: min(760px, calc(100vw - 32px)); padding: 22px 26px 24px; border-radius: 14px; }
+.rpask-top { display: flex; align-items: flex-end; gap: 8px; }
+.rpask-top img { flex: none; width: 96px; height: 90px; object-fit: contain; margin: 0 0 -2px -8px; }
+.rpask-say { position: relative; margin: 0 0 14px; padding: 13px 18px; border-radius: 14px; background: var(--accent-soft); font-size: 16px; line-height: 1.6; word-break: keep-all; }
+.rpask-say::before { content: ""; position: absolute; left: -6px; bottom: 16px; width: 14px; height: 14px; background: var(--accent-soft); transform: rotate(45deg); border-radius: 2px; }
+.rpask-say small { display: block; font-size: 13px; color: var(--sub); } .rpask-say em { font-style: normal; font-weight: 700; }
+.myask.rpask .btnrow { margin-top: 14px; gap: 8px; }
+.myask.rpask .btnrow button { min-height: 0; height: 40px; padding: 0 20px; font-size: 15px; border-radius: 10px; }
+.rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
+.rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
+.rfbar { display: flex; align-items: center; gap: 12px; } .rfbar .rpstat { flex: 1; margin: 0; }
+#rp .rfbar .cta { width: auto; min-height: 46px; padding: 0 36px; font-size: 16px; white-space: nowrap; }
+.dn-why { margin: 8px 0 0; padding: 9px 13px; border-radius: 10px; background: #f1f4f6; font-size: 14px; }
+#rpMapNote { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--ink); }
+@media screen and (max-width: 720px) {
+  .rfrow { grid-template-columns: minmax(0, 1fr); gap: 6px; } .rfline { flex-wrap: wrap; }
+  .rffill { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); } .rftiles { grid-template-columns: repeat(2, 1fr); }
+  .rfbar { flex-direction: column; align-items: stretch; } #rp .rfbar .cta { width: 100%; } .rfmemo { flex-basis: 100%; height: 44px; font-size: 16px; }
+}
 .score { display: block; width: 100%; margin: 6px 0 0; accent-color: var(--accent); cursor: pointer; }
 .score.unset { opacity: .45; }
 /* 낮은 화면(노트북 720px 등)에서도 스크롤 없이 */
