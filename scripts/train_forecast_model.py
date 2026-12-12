@@ -15,6 +15,7 @@
   센서가 없는 동도 예측해야 해서 표본의 DROP 만큼은 센서 입력을 비워(NaN) 학습한다.
 - 자료: 저장소에 올린 1년치에 매일 모은 날을 더한다(.github/workflows/train.yml 이 매일 모으고 다시 학습한다).
 - 평가: 마지막 2달을 떼어 시험한다. 센서 없이, 센서 1·3·6·12시간 전 값으로 나눠 보고, 확산 단계만으로 맞힌 것과 비교한다.
+  AUC 와 함께 운영 채점과 같은 기준(EVENT 단계 이상 = 냄새 예보)의 적중률·헛경보율을 내고, '그대로 예측'(그 시간 전 센서 정답)과 비교한다.
 
 shortcut: 센서 위치는 주변 3×3칸(120m) 최댓값, 동네는 data.js 의 동 단계(동 안 95백분위)를 쓴다.
   둘의 뜻이 조금 다르다. 동마다 센서가 생기거나 민원 원자료가 오면 동 단위 정답으로 다시 학습한다.
@@ -31,6 +32,7 @@ import numpy as np
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from backend.forecast import FEATURES, features, frame_key, snap  # noqa: E402  서버와 같은 입력 만들기
+from backend.verify import EVENT, table  # noqa: E402  운영 채점(예측 검증)과 같은 적중률·헛경보율
 from scripts import geo_local as G  # noqa: E402
 from scripts.live_server import DIRS, SPEEDS  # noqa: E402
 
@@ -183,17 +185,23 @@ def main() -> None:
         xh[:, -1] = h
         auc[f"sensor_{h}h"] = round(roc_auc_score(y[te][ok], model.predict_proba(xh)[:, 1]), 3)
     auc_model = auc["no_sensor"]
+    # 운영 채점과 같은 기준: 단계(확률 → EDGES)가 EVENT 이상이면 냄새 예보
+    level = lambda xs: np.digitize(model.predict_proba(xs)[:, 1], EDGES) + 1
+    scores = {"no_sensor": table(list(level(xt) >= EVENT), list(y[te].astype(bool)))}
+    for h in (1, 3, 6, 12):
+        ok = np.array([g[h] is not None for g in lags])
+        xh = X[te][ok].copy()
+        xh[:, -2] = [g[h] for g, k in zip(lags, ok) if k]
+        xh[:, -1] = h
+        scores[f"sensor_{h}h"] = table(list(level(xh) >= EVENT), list(y[te][ok].astype(bool)))
+        scores[f"persistence_{h}h"] = table([bool(g[h]) for g, k in zip(lags, ok) if k], list(y[te][ok].astype(bool)))  # 그 시간 전 센서 그대로
+    print(f"시험 {EVENT}단계 이상 = 냄새 예보: " + " · ".join(f"{k} 적중 {v['hit_rate']} 헛경보 {v['false_alarm']}" for k, v in scores.items()))
     print(f"시험(마지막 {TEST_DAYS}일) AUC: 센서 없이 {auc['no_sensor']:.3f} · " +
           " · ".join(f"센서 {h}시간 전 {auc[f'sensor_{h}h']:.3f}" for h in (1, 3, 6, 12)) + f" / 확산 단계만 {auc_diff:.3f} (0.5 = 찍기)")
 
     model = lgb.LGBMClassifier(**params).fit(X, y)  # 시험이 끝나면 전체 자료로 다시 학습해 저장한다
-    def zone_row(z):
-        poly = Polygon(json.loads(z["poly"]) if isinstance(z["poly"], str) else z["poly"])
-        c = poly.centroid  # 동 가운데와 둘레 점들(지도 좌표 m). 서버가 바람 따라 냄새가 그 동에 닿는지 볼 때 쓴다(backend/forecast.py carry)
-        ring = poly.exterior  # 둘레를 200m 마다 찍는다(연기가 꼭짓점 사이를 지나가도 닿게)
-        edge = [[round(p.x), round(p.y)] for p in (ring.interpolate(d) for d in np.arange(0, ring.length, 200))]
-        return {"id": z["id"], "park_km": round(poly.distance(park) / 1000, 3), "xy": [round(c.x), round(c.y)], "pts": [[round(c.x), round(c.y)], *edge]}
-    zones = [zone_row(z) for z in data["zones"]]
+    from scripts.rezone_backend_refs import zone_row  # 여러 덩어리 동(관문동·비산7동)까지 읽는다. 동 번호만 바꾸는 도구와 같은 식
+    zones = [zone_row(z, park) for z in data["zones"]]
     shares = np.bincount(np.digitize(model.predict_proba(X)[:, 1], EDGES), minlength=5) / len(X)
     print("단계별 비율(학습 자료, 센서 입력 포함): " + " · ".join(f"{i + 1}단계 {v:.1%}" for i, v in enumerate(shares)))
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
@@ -202,6 +210,7 @@ def main() -> None:
         "trained": datetime.now().strftime("%Y-%m-%d %H:%M"),
         "period": [f"{when.min():%Y-%m-%d}", f"{when.max():%Y-%m-%d}"],
         "test_auc": {"model": round(auc_model, 3), **auc, "diffusion_only": round(auc_diff, 3)},
+        "test_scores": scores,  # 적중률·헛경보율·정확도(운영 채점과 같은 식)
         "features": FEATURES,
         "edges": EDGES,
         "zones": zones,

@@ -37,12 +37,10 @@ def current_user_id(authorization: str | None) -> str:
 
 
 def zone_of(structure: dict, zones: list[dict]) -> dict | None:
-    """브이월드 주소 구조에서 동을 찾는다. 지번은 법정동 코드, 도로명은 구·동 이름으로 찾는다."""
-    code = (structure.get("level4LC") or "")[:8]
-    for z in zones:
-        if z["id"] == code or (z["gu"] == structure.get("level2") and z["name"] in (structure.get("level3"), structure.get("level4L"))):
-            return z
-    return None
+    """브이월드 주소 구조에서 동을 찾는다. 예보 동은 행정동이라 행정동 코드(level4AC, 10자리)의 앞 8자리로 찾는다.
+    도로명·지번 둘 다 이 값을 준다. 지도의 동 경계는 근사라서 집의 동은 좌표가 아니라 이 공식 코드로 정한다."""
+    code = (structure.get("level4AC") or "")[:8]
+    return next((z for z in zones if z["id"] == code), None)
 
 
 def household_key(refined: str, detail: str) -> str:
@@ -82,7 +80,8 @@ def home_out(row: dict | None, zones: list[dict]) -> dict | None:
 
 
 def all_zones() -> list[dict]:
-    return get_db().table("zones").select("id, name, gu").execute().data
+    """지금 예보 동(행정동)만. 옛 법정동 줄은 지난 기록 때문에 남아 있다(active = false)."""
+    return get_db().table("zones").select("id, name, gu").eq("active", True).execute().data
 
 
 @router.get("/config")
@@ -179,9 +178,15 @@ def search_vworld(q: str, kind: str, category: str) -> tuple:
                  for i in (res.get("result") or {}).get("items", []))
 
 
-def in_service(road: str, parcel: str, zones: list[dict]) -> bool:
+# 예보 동(행정동)에 든 법정동 이름. 주소 글자에는 법정동 이름이 나온다. 서구는 모든 법정동이 예보 동에 든다
+SERVICE_LEGAL = {"서구": None, "북구": ("고성동", "침산동", "노원동", "노곡동", "매천동", "팔달동", "금호동", "사수동")}
+
+
+def in_service(road: str, parcel: str) -> bool:
+    """검색 결과에 붙이는 안내용 표시. 집 동은 가입할 때 공식 행정동 코드(zone_of)로 다시 정한다.
+    shortcut: 침산동 가운데 예보 밖인 침산2동 주소도 '안'으로 보인다. 가입할 때 zone_of 가 걸러 낸다."""
     text = f"{road} {parcel}"
-    return any(f"대구광역시 {z['gu']}" in text and z["name"] in text for z in zones)
+    return any(f"대구광역시 {gu}" in text and (names is None or any(n in text for n in names)) for gu, names in SERVICE_LEGAL.items())
 
 
 def search_order(q: str) -> list[tuple[str, str]]:
@@ -194,7 +199,6 @@ def search_order(q: str) -> list[tuple[str, str]]:
 @router.post("/address/search")
 def address_search(body: AddressQuery):
     q = re.sub(r"\s+", " ", body.q).strip()
-    zones = all_zones()
     out, seen = [], set()
     for kind, category in search_order(q):
         for road, parcel, title, lat, lon in search_vworld(q, kind, category):
@@ -203,7 +207,7 @@ def address_search(body: AddressQuery):
                 continue
             seen.add(full)
             out.append({"address": full, "road": short_addr(road) if road else "", "parcel": short_addr(parcel),
-                        "name": title or "", "in_service": in_service(road, parcel, zones), "lat": lat, "lon": lon})
+                        "name": title or "", "in_service": in_service(road, parcel), "lat": lat, "lon": lon})
         if len(out) >= 8:
             break
     return {"items": out[:8]}

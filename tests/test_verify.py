@@ -58,3 +58,42 @@ class VerifyTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Rows:
+    """Supabase 처럼 range 로 1000줄씩만 주는 가짜 표."""
+    def __init__(self, data):
+        self.data, self.cut = data, (0, 1000)  # range 없이 부르면 1000줄에서 자른다
+
+    def __getattr__(self, name):
+        return lambda *a, **k: self
+
+    def range(self, a, b):
+        self.cut = (a, b + 1)
+        return self
+
+    def execute(self):
+        return type("R", (), {"data": self.data[self.cut[0]:self.cut[1]]})()
+
+
+class ScoreLiveTest(unittest.TestCase):
+    def test_reads_past_1000_rows(self):
+        """예보 줄이 1000줄을 넘어도 끝까지 받아 채점한다(전에는 잘려서 새 칸을 못 채웠다)."""
+        from datetime import timedelta
+        now = datetime(2026, 12, 12, 12, tzinfo=KST)
+        ref = {"nodes": {"9": {"zone_id": "z", "cuts": {"NH₃": 1.0}}}}
+        hours = [now - timedelta(hours=h) for h in range(2, 30)]
+        fc = [{"zone_id": "z", "target_at": t.isoformat(), "issued_at": (t - timedelta(minutes=m)).isoformat(), "risk": 1, "wind_dir": None}
+              for t in hours for m in range(50)]  # 1400줄
+        obs = [{"node": "9", "observed_at": t.isoformat(), "item": "NH₃", "value": 2.0} for t in hours]
+        tables = {"forecasts": fc, "forecast_checks": [], "sensor_obs": obs}
+        saved = []
+
+        class Db:
+            def table(self, name):
+                t = Rows(tables[name])
+                t.upsert = lambda rows: saved.extend(rows) or t
+                return t
+        new = verify.score_live(Db(), now, ref)
+        self.assertEqual(len(new), len(fc))
+        self.assertTrue(all(r["observed"] for r in new))

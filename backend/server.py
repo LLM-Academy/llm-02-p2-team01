@@ -44,7 +44,7 @@ def wind_json(response: Response):
 
 @app.get("/api/zones")
 def zones():
-    return get_db().table("zones").select("id, name, gu").order("id").execute().data
+    return get_db().table("zones").select("id, name, gu").eq("active", True).order("id").execute().data  # 옛 법정동 줄은 빼고
 
 
 app.mount("/brand", StaticFiles(directory=ROOT / "brand"))  # 로고·캐릭터는 brand/ 한 곳에만 둔다

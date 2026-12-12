@@ -11,17 +11,18 @@ from fastapi.testclient import TestClient
 
 from backend import residents, server
 
-ZONES = [{"id": "27170102", "name": "비산동", "gu": "서구"}, {"id": "27170103", "name": "평리동", "gu": "서구"},
-         {"id": "27230109", "name": "노원동3가", "gu": "북구"}]
+ZONES = [{"id": "27170610", "name": "비산7동", "gu": "서구"}, {"id": "27170640", "name": "평리3동", "gu": "서구"},
+         {"id": "27230790", "name": "노원동", "gu": "북구"}]  # 행정동(행정기관코드 앞 8자리)
 
 
 class ResidentsTest(unittest.TestCase):
     def test_zone_of(self):
-        road = {"level2": "서구", "level3": "평리동", "level4L": "국채보상로", "level4LC": ""}
-        parcel = {"level2": "서구", "level3": "", "level4L": "비산동", "level4LC": "2717010200117080003"}
-        self.assertEqual(residents.zone_of(road, ZONES)["id"], "27170103")
-        self.assertEqual(residents.zone_of(parcel, ZONES)["id"], "27170102")
-        self.assertIsNone(residents.zone_of({**road, "level2": "중구"}, ZONES))  # 같은 이름이어도 다른 구는 아님
+        road = {"level2": "서구", "level3": "평리동", "level4L": "국채보상로", "level4LC": "", "level4AC": "2717064000"}
+        parcel = {"level2": "서구", "level3": "", "level4L": "비산동", "level4LC": "2717010200117080003", "level4AC": "2717061000"}
+        self.assertEqual(residents.zone_of(road, ZONES)["id"], "27170640")   # 도로명도 행정동 코드로 찾는다(서구청 주소: 평리3동)
+        self.assertEqual(residents.zone_of(parcel, ZONES)["id"], "27170610")
+        self.assertIsNone(residents.zone_of({**road, "level4AC": "2717052500"}, ZONES))  # 목록에 없는 동
+        self.assertIsNone(residents.zone_of({**parcel, "level4AC": ""}, ZONES))  # 법정동 코드(옛 번호)로는 찾지 않는다
 
     @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
     def test_household_key(self):
@@ -38,15 +39,14 @@ class ResidentsTest(unittest.TestCase):
     @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
     def test_set_home_saves_no_address(self):
         db = MagicMock()
-        db.table.return_value.select.return_value.execute.return_value.data = ZONES
         db.table.return_value.select.return_value.eq.return_value.execute.return_value.data = []
         found = {"refined": {"text": "대구광역시 서구 국채보상로 257 (평리동)",
-                             "structure": {"level2": "서구", "level3": "평리동", "level4L": "국채보상로", "level4LC": ""}},
+                             "structure": {"level2": "서구", "level3": "평리동", "level4L": "국채보상로", "level4LC": "", "level4AC": "2717064000"}},
                  "result": {"point": {"x": "128.5592788", "y": "35.8723400"}}}
         with patch.object(residents, "get_db", return_value=db), patch.object(residents, "current_user_id", return_value="u1"), \
-                patch.object(residents, "geocode", return_value=found):
+                patch.object(residents, "geocode", return_value=found), patch.object(residents, "all_zones", return_value=ZONES):
             r = TestClient(server.app).put("/api/me/home", json={"address": "대구 서구 국채보상로 257", "detail": "101동"})
-        self.assertEqual(r.json()["home"], {"zone_id": "27170103", "zone_name": "평리동", "gu": "서구", "in_service": True,
+        self.assertEqual(r.json()["home"], {"zone_id": "27170640", "zone_name": "평리3동", "gu": "서구", "in_service": True,
                                             "lat": 35.872, "lon": 128.559})
         saved = db.table.return_value.upsert.call_args.args[0]
         self.assertEqual(set(saved), {"id", "home_zone_id", "home_lat", "home_lon", "household_key"})  # 주소와 role은 저장하지 않음
@@ -74,7 +74,7 @@ class ResidentsTest(unittest.TestCase):
     def test_signup(self):
         body = {"email": "Me@Example.kr", "password": "12345678", "address": "대구 서구 국채보상로 257", "detail": "",
                 "agree_terms": True, "agree_address": True}
-        row = {"home_zone_id": "27170103", "home_lat": 35.872, "home_lon": 128.559, "household_key": "k"}
+        row = {"home_zone_id": "27170640", "home_lat": 35.872, "home_lon": 128.559, "household_key": "k"}
         db = MagicMock()
         db.auth.admin.create_user.return_value.user.id = "u1"
         with patch.object(residents, "get_db", return_value=db), patch.object(residents, "all_zones", return_value=ZONES), \
@@ -98,7 +98,7 @@ class ResidentsTest(unittest.TestCase):
         db.table.return_value.upsert.assert_not_called()
 
     def test_home_changes_once_in_30_days(self):
-        new = {"home_zone_id": "27170103", "home_lat": 35.872, "home_lon": 128.559, "household_key": "new"}
+        new = {"home_zone_id": "27170640", "home_lat": 35.872, "home_lon": 128.559, "household_key": "new"}
         ago = lambda days: (datetime.now(timezone.utc) - timedelta(days=days)).isoformat()
 
         def put(old):

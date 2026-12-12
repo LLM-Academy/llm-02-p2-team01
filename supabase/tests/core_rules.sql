@@ -16,13 +16,14 @@ declare
   u2 uuid := '00000000-0000-4000-8000-000000000002';
   u3 uuid := '00000000-0000-4000-8000-000000000003';
   u4 uuid := '00000000-0000-4000-8000-000000000004';
-  z text := '27170103';
-  other_zone text := '27170102';
+  z text := '27170640';
+  other_zone text := '27170610';
   base bigint;
   a public.reports;
   b public.reports;
 begin
-  assert (select count(*) from public.zones) = 21, '동네는 21곳';
+  assert (select count(*) from public.zones where active) = 22, '예보 동은 행정동 22곳';
+  assert (select count(*) from public.zones where not active) = 21, '옛 법정동 21줄은 지난 기록 때문에 남김';
   select people into base from public.count_reporters(z);
 
   a := public.submit_report(u1, z, 'ironing', 1::smallint, true);

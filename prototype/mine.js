@@ -65,14 +65,14 @@ function myNeed(el, title) {
 function myMap(all, picked) {
   const grp = (all[0] || HOME.zone || "27170").startsWith("27230") ? "27230" : "27170";
   const zs = D.zones.filter(z => z.poly && z.id.startsWith(grp));
-  const pts = zs.flatMap(z => z.poly), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const pts = zs.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);  // more: 강·산단에 잘려 떨어진 나머지 덩어리
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
   const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";
   const cnt = (arr, id) => arr.filter(z => z === id).length;
   const has = zs.filter(z => cnt(all, z.id));
   return `<svg class="mymap" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="기록이 있는 동. 누르면 그 동 기록을 고르거나 풀어요">
     ${zs.map(z => { const n = cnt(all, z.id), p = cnt(picked, z.id);
-      return `<path class="${p ? "on" : n ? "has" : ""}" ${n ? `data-mz="${z.id}" tabindex="0" role="button" aria-pressed="${p === n}"` : ""} fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}"><title>${z.name}${n ? ` ${p}/${n}건 골랐어요` : ""}</title></path>`; }).join("")}
+      return `<path class="${p ? "on" : n ? "has" : ""}" ${n ? `data-mz="${z.id}" tabindex="0" role="button" aria-pressed="${p === n}"` : ""} fill-rule="evenodd" d="${[z.poly, ...(z.holes || []), ...(z.more || [])].map(ring).join("")}"><title>${z.name}${n ? ` ${p}/${n}건 골랐어요` : ""}</title></path>`; }).join("")}
     ${has.map(z => { const [lx, ly] = z.labelAt || z.poly[0], fs = (x1 - x0) / 24;
       return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${fs / 4}px">${z.name} ${cnt(picked, z.id)}/${cnt(all, z.id)}</text>`; }).join("")}</svg>`;
 }

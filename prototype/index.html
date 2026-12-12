@@ -572,7 +572,7 @@
   <div class="modal" id="srcInfo" role="dialog" aria-modal="true" aria-labelledby="siTitle" hidden><div class="box wide">
     <h3 id="siTitle">자료와 가정</h3>
     <p class="foot">
-      색은 계산한 악취 농도(희석배수, OU)를 정해진 기준으로 나눈 <b>단계</b>예요: 1 OU 미만 거의 없음, 1~3 약함, 3~10 보통, 10~15 짙음, 15 이상 매우 짙음. 악취 센서가 있는 산업단지 둘레 동네(평리동·이현동·중리동·상리동)는 학습 모델의 동네 단계를 쓰고, 그 냄새가 바람을 타고 바람 아래쪽 동네로 약하게 퍼지는 것까지 넣어요(가우스 연기 모형, 농도가 약 3배 묽어질 때마다 한 단계). 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 센서에서 잡힌 냄새는 센서 둘레에 고이고, 가까운(500m 안) 시설에서 피어올라요. 염색산단 배출량은 대구시 2024년 악취실태조사 실측값(25,180 OU·10³·m³/min)을 썼고, 다른 시설은 부지경계선 측정 비율로 어림했어요. 예측이라 실제와 다를 수 있어요.<br>
+      색은 계산한 악취 농도(희석배수, OU)를 정해진 기준으로 나눈 <b>단계</b>예요: 1 OU 미만 거의 없음, 1~3 약함, 3~10 보통, 10~15 짙음, 15 이상 매우 짙음. 악취 센서가 있는 산업단지 둘레 동네(평리3·5·6동, 상중이동, 비산7동)는 학습 모델의 동네 단계를 쓰고, 그 냄새가 바람을 타고 바람 아래쪽 동네로 약하게 퍼지는 것까지 넣어요(가우스 연기 모형, 농도가 약 3배 묽어질 때마다 한 단계). 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 센서에서 잡힌 냄새는 센서 둘레에 고이고, 가까운(500m 안) 시설에서 피어올라요. 염색산단 배출량은 대구시 2024년 악취실태조사 실측값(25,180 OU·10³·m³/min)을 썼고, 다른 시설은 부지경계선 측정 비율로 어림했어요. 예측이라 실제와 다를 수 있어요.<br>
       건강 상태 진단이 아니라 창문·환기·외출 시간만 안내합니다.<br>
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
@@ -584,7 +584,7 @@
       3호선 위를 달리는 열차는 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)의 다니는 시간과 열차 간격으로 그린 움직임이에요. 실제 열차 위치는 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
       <span id="publicSrc" hidden></span>
       <span id="baseSrc"></span>
-      악취 센서가 있는 동네(평리동·이현동·중리동·상리동)의 단계는 AI 학습 모델(LightGBM)이 낸 예측(매일 다시 학습, 단계 경계는 냄새 의심 확률 3·8·15·30%)이고, 다른 동네는 확산 계산 단계에 센서 동에서 바람 따라 옮겨 온 냄새를 더한 거예요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
+      악취 센서가 있는 동네(평리3·5·6동, 상중이동, 비산7동)의 단계는 AI 학습 모델(LightGBM)이 낸 예측(매일 다시 학습, 단계 경계는 냄새 의심 확률 3·8·15·30%)이고, 다른 동네는 확산 계산 단계에 센서 동에서 바람 따라 옮겨 온 냄새를 더한 거예요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
     <div class="mrow"><button class="cta" id="siClose">닫기</button></div>
@@ -816,6 +816,10 @@ function inRing(x, y, r) {  // 점이 다각형 안에 있는지(짝홀 규칙)
     if ((r[i][1] > y) !== (r[j][1] > y) && x < (r[j][0] - r[i][0]) * (y - r[i][1]) / (r[j][1] - r[i][1]) + r[i][0]) c = !c;
   return c;
 }
+// 동 하나의 모든 고리: 가장 큰 덩어리의 바깥 선(poly), 그 안의 구멍(holes), 강·산단에 잘려 떨어진 나머지 덩어리(more).
+// 관문동처럼 합친 동은 여러 덩어리다. 칠하기와 안팎 판정 모두 이 고리들에 짝홀 규칙을 쓴다.
+const zoneRings = z => [z.poly, ...(z.holes || []), ...(z.more || [])];
+function inZone(z, x, y) { let c = false; for (const r of zoneRings(z)) if (inRing(x, y, r)) c = !c; return c; }
 const isWater = (x, y) => (D.water && D.water.length) ? D.water.some(w => inRing(x, y, w.poly))
   : (D.river && D.river.length) ? riverDist(x, y) < 70 : y > D.riverY + 40;
 const EDGE_FADE = 900;
@@ -903,7 +907,7 @@ function areaCanvas(grow, V = FULL) {  // 예보하는 곳을 흰색으로 칠�
   const k = V.size / V.span, mx = cv.getContext("2d"), X = x => (x - V.west) * k, Y = y => (V.north - y) * k;
   mx.fillStyle = mx.strokeStyle = "#fff"; mx.lineJoin = mx.lineCap = "round"; mx.lineWidth = (EDGE + grow) * 2 * k;
   const blob = ring => { mx.beginPath(); ring.forEach(([x, y], i) => i ? mx.lineTo(X(x), Y(y)) : mx.moveTo(X(x), Y(y))); mx.closePath(); mx.fill(); mx.stroke(); };
-  D.zones.forEach(z => z.poly && blob(z.poly));
+  D.zones.forEach(z => z.poly && [z.poly, ...(z.more || [])].forEach(blob));
   if (D.seogu) blob(D.seogu);
   (D.parks || []).forEach(pk => (pk.dye || pk.src) && blob(pk.poly));
   (D.facilities || []).forEach(({ x, y }) => { mx.beginPath(); mx.arc(X(x), Y(y), (FAC_R + grow) * k, 0, 7); mx.fill(); });
@@ -1801,11 +1805,11 @@ function setDim(id) {  // id: 밝게 둘 동(null 이면 걷는다)
   const c = dimCv.getContext("2d"), n = dimCv.width, k = n / L, X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
   c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, n, n); c.fillStyle = `rgba(18,22,30,${DIM})`; c.fillRect(0, 0, n, n);
   c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000"; c.beginPath();
-  [ring, ...(z.holes || [])].forEach(r => { r.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); });
+  [ring, ...(z.holes || []), ...(z.more || [])].forEach(r => { r.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); });
   c.fill("evenodd");
   dimTex.needsUpdate = true; dimMesh.visible = true; ctxDim.visible = ctxPlane.visible;
   if (bridgeVeil) bridgeVeil.visible = true;
-  if (!inZoneCache[id]) inZoneCache[id] = Uint8Array.from(bl, ([x, y]) => inRing(x, y, ring) && !(z.holes || []).some(h => inRing(x, y, h)) ? 1 : 0);
+  if (!inZoneCache[id]) inZoneCache[id] = Uint8Array.from(bl, ([x, y]) => (z.poly ? inZone(z, x, y) : inRing(x, y, ring)) ? 1 : 0);
 }
 
 // 냄새 안개 입자
@@ -2071,7 +2075,7 @@ function toLocal(lat, lon) {  // 위경도 → 지도 좌표(m). 모델의 정�
   const dl = lon - GEO.lon0, dp = lat - GEO.lat0;
   return { x: GEO.ax * dl + GEO.bx * dp, y: GEO.ay * dl + GEO.by * dp };
 }
-const zoneAt = (x, y) => D.zones.find(z => z.poly && inRing(x, y, z.poly) && !(z.holes || []).some(h => inRing(x, y, h)));
+const zoneAt = (x, y) => D.zones.find(z => z.poly && inZone(z, x, y));
 const inDomain = (x, y) => Math.abs(x) < L / 2 && Math.abs(y) < L / 2;
 // 지도에 그리는 곳 = 계산 범위 + 지도만 넓힌 칸. 냄새 예측·내 위치·우리 집·제보 자리는 계산 범위(inDomain)만 쓴다
 const inMap = (x, y) => inDomain(x, y) || inTile(x, y);
@@ -2230,7 +2234,7 @@ function zoneCells(z) {
     const ring = z.poly || (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])(z.rect), out = [];
     for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) {
       const x = (c + 0.5) * RES - L / 2, y = (r + 0.5) * RES - L / 2;
-      if (inRing(x, y, ring) && !(z.holes || []).some(h => inRing(x, y, h))) out.push(r * NG + c);
+      if (z.poly ? inZone(z, x, y) : inRing(x, y, ring)) out.push(r * NG + c);
     }
     zoneCellCache[z.id] = out;
   }
@@ -2359,7 +2363,7 @@ function update() {
 
   D.zones.forEach(z => {
     const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? plainLevel(key, z.id, state.idx), el = zoneLabel[z.id];
-    // 동이 21곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
+    // 동이 22곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "") + (rf ? ` <em class="rf">제보 반영</em>` : "");
     el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 올렸어요" : "");
     const lb = labels.find(q => q.zone === z.id); if (lb) lb.w = 0;  // 글자가 바뀌었으니 이름표 크기를 다시 잰다
@@ -2695,7 +2699,10 @@ function findAddr(q) {
 function buildFindIdx() {
   const out = D.zones.filter(z => z.poly).map(z => {
     let sx = 0, sy = 0; z.poly.forEach(([x, y]) => { sx += x; sy += y; });
-    return { n: z.name, k: "zone", id: z.id, x: sx / z.poly.length, y: sy / z.poly.length };
+    const [x, y] = z.labelAt || [sx / z.poly.length, sy / z.poly.length];  // labelAt 은 가장 큰 덩어리 안의 점이라 강이나 동 밖에 떨어지지 않는다
+    // 동은 행정동이다. 그 안의 법정동 이름("노곡동" → 관문동, "비산동" → 비산1~7동)과 가운뎃점을 다르게 쓴 이름("내당2.3동", "내당23동")으로도 찾는다
+    const alt = [...(z.legal || []), ...(z.name.includes("·") ? [".", ",", ""].map(c => z.name.replace("·", c)) : [])].map(norm);
+    return { n: z.name, k: "zone", id: z.id, x, y, alt: alt.length ? alt : null };
   });
   const seen = new Set();
   aptPts.forEach(([x, y, , n, , kind]) => { if (!seen.has(n)) { seen.add(n); out.push({ n, k: kind, x, y }); } });
@@ -2723,8 +2730,9 @@ function findSearch(q) {
   let k = norm(q); if (!k) return [];
   const byAddr = findAddr(q);
   k = WORD_ALIAS[k] || k;
+  const starts = o => o.key.split("|").some(w => w.startsWith(k));  // 다른 이름(옛 이름, 법정동 이름)으로 시작해도 앞에 둔다: "비산동" → 비산1~7동
   return byAddr.concat(findIdx.filter(o => o.key.includes(k) || KIND_ALIAS[k] === o.k)
-    .sort((a, b) => (b.key.startsWith(k) - a.key.startsWith(k)) || (KIND_RANK[a.k] - KIND_RANK[b.k]) || (a.n.length - b.n.length))
+    .sort((a, b) => (starts(b) - starts(a)) || (KIND_RANK[a.k] - KIND_RANK[b.k]) || (a.n.length - b.n.length))
     .slice(0, 8 - byAddr.length));
 }
 let findLocal = [], findMore = [], findSeq = 0, findTimer = 0;
@@ -2859,7 +2867,7 @@ function fitZones() {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h || !D.zones.length) return;
   const pts = [];
-  D.zones.forEach(z => (z.poly || []).forEach(([x, y]) => pts.push(new THREE.Vector3(x, zAt(x, y) || 0, -y))));  // 계산 범위 가장자리는 높이가 없어 0으로
+  D.zones.forEach(z => [z.poly || [], ...(z.more || [])].forEach(r => r.forEach(([x, y]) => pts.push(new THREE.Vector3(x, zAt(x, y) || 0, -y)))));  // 계산 범위 가장자리는 높이가 없어 0으로
   if (!pts.length) return;
   const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3()); c.y = 0;
   const dir = camera.position.clone().sub(controls.target).normalize(), v = new THREE.Vector3();
