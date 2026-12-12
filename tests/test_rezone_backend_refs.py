@@ -1,0 +1,91 @@
+"""동 구역만 바꾸는 도구(scripts/rezone_backend_refs.py) 테스트. 가짜 지리로 계산만 본다(서버 파일은 읽지 않는다).
+
+실행: .venv/bin/python -m unittest discover -s tests
+"""
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT))
+
+from backend.forecast import frame_key  # noqa: E402
+from scripts import geo_local as G  # noqa: E402
+from scripts import rezone_backend_refs as R  # noqa: E402
+from scripts.live_server import DIRS, SPEEDS  # noqa: E402
+
+SQ = lambda x0, y0, x1, y1: [[x0, y0], [x1, y0], [x1, y1], [x0, y1], [x0, y0]]  # noqa: E731
+# 가: 구멍이 하나 있고, 강 건너 떨어진 덩어리(more)가 하나 있는 동. 나: 덩어리 하나
+ZONES = [{"id": "27170610", "name": "가", "poly": SQ(0, 0, 1000, 1000), "holes": [SQ(400, 400, 600, 600)], "more": [SQ(2000, 0, 2300, 300)]},
+         {"id": "27170675", "name": "나", "poly": SQ(0, -1000, 1000, 0), "holes": [], "more": []}]
+KEYS = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
+DATA = {"zones": ZONES, "park": SQ(2400, 0, 2600, 300),
+        "zoneLevels": {k: {"27170610": 3, "27170675": 1} for k in KEYS} | {"d0_s1.0_day_b0_t0": {"27170610": 5, "27170675": 5}},
+        "zoneSources": {k: {"27170610": [60, 40, 0, 0, 0]} for k in KEYS}}
+
+
+class ZoneGeomTest(unittest.TestCase):
+    def test_reads_holes_and_far_pieces(self):
+        g = R.zone_geom(ZONES[0])
+        self.assertAlmostEqual(g.area, 1000 * 1000 - 200 * 200 + 300 * 300)
+        from shapely.geometry import Point
+        self.assertTrue(g.contains(Point(100, 100)))
+        self.assertFalse(g.contains(Point(500, 500)))    # 구멍 안은 동이 아니다
+        self.assertTrue(g.contains(Point(2100, 100)))    # 떨어진 덩어리도 그 동이다
+        self.assertFalse(g.contains(Point(1500, 100)))
+
+
+class RezoneModelTest(unittest.TestCase):
+    def setUp(self):
+        self.old = {"label": "x", "edges": [0.1, 0.2, 0.3, 0.4], "features": ["diff_lv"], "trees": [{"tree_index": 0}],
+                    "zones": [{"id": "27170103", "park_km": 9.9}], "zone_levels": {"old": {}}, "zone_sources": {"old": {}}}
+        self.new = R.rezone_model(self.old, DATA)
+
+    def test_only_zone_parts_change(self):
+        for k in ("label", "edges", "features", "trees"):
+            self.assertEqual(self.new[k], self.old[k], k)
+        self.assertEqual([z["id"] for z in self.new["zones"]], ["27170610", "27170675"])
+        self.assertEqual(self.old["zones"], [{"id": "27170103", "park_km": 9.9}])  # 넘겨받은 것은 바꾸지 않는다
+
+    def test_uses_the_48_default_conditions(self):
+        self.assertEqual(sorted(self.new["zone_levels"]), sorted(KEYS))  # 건물·지형을 켠 기본 조건만(서버가 읽는 이름)
+        self.assertEqual(len(KEYS), 48)
+        self.assertEqual(self.new["zone_levels"][KEYS[0]], {"27170610": 3, "27170675": 1})
+        self.assertEqual(sorted(self.new["zone_sources"]), sorted(KEYS))
+
+    def test_park_distance_uses_the_nearest_piece(self):
+        km = {z["id"]: z["park_km"] for z in self.new["zones"]}
+        self.assertEqual(km["27170610"], 0.1)            # 떨어진 덩어리(x 2000~2300)에서 산단(x 2400)까지 100m. 큰 덩어리만 보면 1.4km
+        self.assertEqual(km["27170675"], 1.4)
+
+
+class RezoneSensorsTest(unittest.TestCase):
+    def nodes_csv(self, rows) -> Path:
+        d = Path(tempfile.mkdtemp())
+        p = d / "nodes.csv"
+        lines = ["node,lon,lat"]
+        for node, x, y in rows:
+            lon, lat = G.to_lonlat(x, y)
+            lines.append(f"{node},{float(lon):.7f},{float(lat):.7f}")
+        p.write_text("\n".join(lines) + "\n", encoding="utf-8")
+        self.addCleanup(lambda: (p.unlink(), d.rmdir()))
+        return p
+
+    def test_moves_sensors_to_the_new_dongs(self):
+        ref = {"rule": "r", "nodes": {"9": {"zone_id": "27170103", "cuts": {"NH₃": 1.5}}, "14": {"zone_id": "27170105", "cuts": {"TVOC": 2.0}},
+                                      "30": {"zone_id": "27170103", "cuts": {}}}}
+        csv_path = self.nodes_csv([("9", 100, 100), ("14", 500, -500), ("18", 2100, 100), ("30", 500, 500), ("40", 5000, 5000)])
+        new, gone, added = R.rezone_sensors(ref, DATA, csv_path)
+        self.assertEqual(new["rule"], "r")
+        self.assertEqual(new["nodes"]["9"], {"zone_id": "27170610", "cuts": {"NH₃": 1.5}})   # 기준값은 그대로, 동만 바뀐다
+        self.assertEqual(new["nodes"]["14"]["zone_id"], "27170675")
+        self.assertEqual(gone, ["30"])                    # 구멍(산단) 안에 있어 어느 동에도 들지 않는다
+        self.assertNotIn("30", new["nodes"])
+        self.assertEqual(added, ["18"])                   # 떨어진 덩어리 안: 기준값이 없어 넣지 않고 알려만 준다
+        self.assertNotIn("18", new["nodes"])
+        self.assertEqual(ref["nodes"]["9"]["zone_id"], "27170103")  # 넘겨받은 것은 바꾸지 않는다
+
+
+if __name__ == "__main__":
+    unittest.main()
