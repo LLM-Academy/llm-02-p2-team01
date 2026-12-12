@@ -17,8 +17,9 @@
 -->
 <style>
   :root {
-    --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #8b95a1; --line: #e4e8ec; --chip: #eef2f5;
-    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #c2410c; --down: #2f7d4f;
+    --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #66707d; --line: #e4e8ec; --chip: #eef2f5;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a;
+    /* 글자 색은 흰 바탕과 고른 줄 바탕(--accent-soft)에서 대비 4.5:1 이상(웹 접근성). --faint 는 흰 바탕 위 보조 글자에만 쓴다 */
     /* 냄새 단계 색(--l0~--l5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
@@ -26,6 +27,12 @@
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
   html.locked body { visibility: hidden; }  /* 담당자 확인 전에는 아무것도 보이지 않게 */
   button { font: inherit; color: inherit; cursor: pointer; }
+  /* 키보드로 옮겨 다닐 때 지금 자리가 보이게(웹 접근성). 마우스로 누를 때는 보이지 않는다 */
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #panel:focus { outline: none; }  /* 본문 바로가기로 온 자리. 누르는 곳이 아니라 테두리는 그리지 않는다 */
+  /* 본문 바로가기: 평소에는 숨기고, 키보드로 처음 들어오면 맨 위에 보인다 */
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 20; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 700; text-decoration: none; }
+  .skip:focus { top: 8px; }
 
   /* 맨 위 */
   .top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -46,7 +53,7 @@
   .bar { display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
   .seg button { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; color: var(--sub); }
-  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .seg.small button { padding: 4px 10px; font-size: 12px; }
   .tools { margin-left: auto; display: flex; gap: 8px; }
   .tool { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
@@ -56,6 +63,7 @@
   .btn:disabled { opacity: .5; cursor: default; }
 
   main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  #panel { display: grid; gap: 16px; min-width: 0; }  /* 탭 내용 칸. main 과 같은 간격 */
   .banner { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fdf3d3; border: 1px solid #f0dc9a; color: #6b5200; font-size: 13px; }
   .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
   h1 { font-size: 20px; margin: 0; }
@@ -87,8 +95,10 @@
   table.list th { text-align: left; color: var(--sub); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   table.list td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   table.list td:first-child { font-weight: 700; white-space: nowrap; }
-  table.list td:first-child small { font-weight: 400; color: var(--faint); margin-left: 4px; }
+  table.list td:first-child small { font-weight: 400; color: var(--sub); margin-left: 4px; }
   table.list tr.row { cursor: pointer; }
+  /* 줄 고르기 단추: 마우스는 줄 어디를 눌러도 되고, 키보드는 이 단추로 고른다 */
+  .rowbtn { border: 0; background: none; padding: 0; color: inherit; font-weight: 700; text-align: left; border-radius: 4px; }
   table.list tr.row:hover td { background: #f7f9fa; }
   table.list tr.sel td { background: var(--accent-soft); }
   th button { border: 0; background: none; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; color: inherit; font-size: inherit; }
@@ -96,7 +106,7 @@
   th.cur button, th.cur { color: var(--accent); font-weight: 700; }
   td.peak, th.peak { background: #fff7ed; }
   table.hourly td, table.hourly th { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
-  .up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; } .dash { color: var(--faint); }
+  .up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; } .dash { color: var(--sub); }
   /* 예측 검증(시간별 예보 탭 아래) */
   .ver { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   .ver .vstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
@@ -160,7 +170,7 @@
   .sgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .scol { display: grid; gap: 16px; min-width: 0; }
   svg.smap { width: 100%; height: auto; max-height: 560px; display: block; }
-  svg.smap .zl { fill: var(--sub); font-weight: 600; }
+  svg.smap .zl { fill: #3b4652; font-weight: 600; }  /* 단계 색으로 옅게 칠한 동 위에서도 대비 4.5:1 이상 */
   svg.smap [data-cand] { cursor: pointer; }
   .rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; margin-right: 6px; }
   .hbars { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin-top: 8px; }
@@ -240,6 +250,7 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#panel">본문 바로가기</a>
 <header class="top">
   <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
   <div class="right">
@@ -249,15 +260,16 @@
   </div>
 </header>
 <nav class="bar" aria-label="화면 고르기">
-  <div class="seg" id="tabs">
-    <button data-view="live">실시간 현황</button>
-    <button data-view="hourly">시간별 예보</button>
-    <button data-view="suspect">의심 구역</button>
-    <button data-view="weekly">리포트</button>
+  <div class="seg" id="tabs" role="tablist" aria-label="구청 화면 탭">
+    <button role="tab" id="tab-live" data-view="live" aria-controls="panel">실시간 현황</button>
+    <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel">시간별 예보</button>
+    <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel">의심 구역</button>
+    <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel">리포트</button>
   </div>
 </nav>
 <main>
   <p class="banner" id="banner" role="status" hidden></p>
+  <div id="panel" role="tabpanel" aria-labelledby="tab-live" tabindex="-1">
   <div class="titlerow"><h1 id="title"></h1><span class="sub" id="sub"></span></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid" id="grid">
@@ -269,6 +281,7 @@
       </section>
       <section class="card zonecard" id="zoneCard"></section>
     </aside>
+  </div>
   </div>
 </main>
 
@@ -356,9 +369,9 @@ function renderSituation() {
   const rows = S.all ? s.rows : watch;
   $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계 (${isNow ? "지금" : "그 시각"}) ${TAG.pred}</h2><span class="r">${guSeg()}</span></div>` +
-    `<div class="scroll"><table class="list"><thead><tr><th>동</th><th>${isNow ? "지금" : "그 시각"} 단계</th><th>앞으로 ${s.fut.length}시간 최고</th>` +
-    `<th>1시간 뒤</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td>${r.z.name}<small>${r.z.gu}</small></td><td>${chipW(r.l)}</td>` +
+    `<div class="scroll"><table class="list"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "지금" : "그 시각"} 단계</th><th scope="col">앞으로 ${s.fut.length}시간 최고</th>` +
+    `<th scope="col">1시간 뒤</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${r.z.id === S.zone}">${r.z.name}</button><small>${r.z.gu}</small></td><td>${chipW(r.l)}</td>` +
       `<td>${r.peak ? `${lvText(r.peak)} <span class="note">(${r.peakAt.head})</span>` : '<span class="dash">—</span>'}</td>` +
       `<td>${change(r.l, r.next)}</td></tr>`).join("")
       : `<tr><td colspan="4" class="note">모든 동이 냄새 거의 없음이에요.</td></tr>`) + `</tbody></table></div>` +
@@ -395,10 +408,10 @@ function renderHourly() {
   $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계 (앞으로 ${fut.length}시간) ${TAG.pred}</h2><span class="r"><div class="seg small">${hz}</div>${guSeg()}</span></div>` +
     `<p class="note" style="margin:-4px 0 10px">시각 이름을 누르면 지도가 그 시각으로 바뀌어요. 지금 지도: ${bare(fut[S.hSel].full)}${step > 1 ? ` · ${step}시간 간격으로 보여 줘요` : ""}</p>` +
-    `<div class="scroll"><table class="list hourly"><thead><tr><th>동</th><th>${cur.now ? "지금" : "기준"} (${cur.now ? cur.t.label.split(" ").pop() : cur.head})</th>` +
-    ks.map(k => `<th class="${k === pk ? "peak" : ""} ${k === S.hSel ? "cur" : ""}"><button data-h="${k}">${fut[k].head}${k === pk ? " (정점)" : ""}</button></th>`).join("") +
-    `<th>짙음 이상</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(p => `<tr class="row ${p.z.id === S.zone ? "sel" : ""}" data-z="${p.z.id}"><td>${p.z.name}<small>${p.z.gu}</small></td><td>${cellLv(p.now)}</td>` +
+    `<div class="scroll"><table class="list hourly"><thead><tr><th scope="col">동</th><th scope="col">${cur.now ? "지금" : "기준"} (${cur.now ? cur.t.label.split(" ").pop() : cur.head})</th>` +
+    ks.map(k => `<th scope="col" class="${k === pk ? "peak" : ""} ${k === S.hSel ? "cur" : ""}"><button data-h="${k}">${fut[k].head}${k === pk ? " (정점)" : ""}</button></th>`).join("") +
+    `<th scope="col">짙음 이상</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(p => `<tr class="row ${p.z.id === S.zone ? "sel" : ""}" data-z="${p.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${p.z.id === S.zone}">${p.z.name}</button><small>${p.z.gu}</small></td><td>${cellLv(p.now)}</td>` +
       ks.map(k => `<td class="${k === pk ? "peak" : ""}">${cellLv(p.ls[k])}</td>`).join("") +
       `<td>${p.high ? `${p.high}시간` : '<span class="dash">없음</span>'}</td></tr>`).join("")
       : `<tr><td colspan="${ks.length + 3}" class="note">보통 이상으로 올라가는 동이 없어요.</td></tr>`) + `</tbody></table></div>` +
@@ -492,15 +505,15 @@ function renderSuspect() {
     suspectMap(z, t, cands) +
     `<p class="note" style="margin:8px 0 0">빨간 부채꼴은 ${z.name} 가운데에서 바람이 불어온 쪽 ±${WEDGE.half}°, ${WEDGE.reach / 1000}km 안이에요(가정값). 회색 점은 염색산단 등록 공장 위치, 동 색은 그 시각 예측 단계예요. 동을 누르면 그 동으로 바뀌어요.</p></section>` +
     `<div class="scol"><section class="card"><div class="cardhead"><h2>의심 후보 목록</h2><span class="r">${TAG.pred}</span></div>` +
-    (cands.length ? `<table class="list"><thead><tr><th>후보 · 종류</th><th>근거</th><th>이 동 냄새 몫</th></tr></thead><tbody>` +
-      cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}">${i + 1}</i>후보 ${LETTER[i]} · ${candName(x)}</td>` +
+    (cands.length ? `<table class="list"><thead><tr><th scope="col">후보 · 종류</th><th scope="col">근거</th><th scope="col">이 동 냄새 몫</th></tr></thead><tbody>` +
+      cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}" aria-hidden="true">${i + 1}</i><button type="button" class="rowbtn" aria-pressed="${i === S.cand}">후보 ${LETTER[i]} · ${candName(x)}</button></td>` +
         `<td style="white-space:nowrap">바람 위쪽 · ${(x.dist / 1000).toFixed(1)}km${x.group === "dye" ? ` · 공장 ${x.n}곳` : ""}</td><td style="white-space:nowrap">${GROUP[x.group].label} ${shareOf(x.group)}%</td></tr>`).join("") + `</tbody></table>`
       : `<div class="empty">바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안에 알려진 배출원이 없어요. 다른 산업단지처럼 위치를 점으로 알 수 없는 배출원일 수 있어요.</div>`) +
     `<p class="note" style="margin:8px 0 0">"이 동 냄새 몫"은 그 시각 이 동 냄새를 배출원 종류별로 나눈 예측 비율이에요.</p></section>` +
     (c ? `<section class="card"><div class="cardhead"><h2>의심 후보 ${LETTER[S.cand]} · ${candName(c)} 이력</h2><span class="r note">지난 기록</span></div>` +
       `<div class="note">인허가: 구청 자료 연결 전${c.group === "dye" ? ` · 이 묶음은 등록 공장 ${c.n}곳의 가운데 위치예요` : ""}</div>` +
       `<h3>시간별 의심 횟수 <span class="note">· ${D.meta.timelineTitle} 중 ${hits}시간</span></h3>` +
-      `<div class="hbars">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 바람 위쪽에 있었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
+      `<div class="hbars" role="img" aria-label="${escH(`${D.meta.timelineTitle} 동안 시간별 의심 여부 막대, 의심 ${hits}시간`)}">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 바람 위쪽에 있었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
       `<div class="hlabels"><span>${pastLabel(D.timeline[0])}</span><span>${pastLabel(D.timeline.at(-1))}</span></div>` +
       `<p class="note" style="margin:6px 0 0">색 막대는 이 후보가 ${z.name}의 바람 위쪽에 있고 ${z.name}이 보통(3단계) 이상이던 시간이에요.</p>` +
       `<h3 style="display:flex;justify-content:space-between">과거 점검 이력 <span class="note">구청 연계 확인 필요</span></h3>` +
@@ -617,8 +630,8 @@ function repHtml(rep, view) {
   const x = repStats(rep), num = n => `${n + 1}. `;
   return `<section class="card doc" id="doc">` +
     `<div class="dochead"><h2>${escH(repTitle(rep))}</h2>${TAG.pred}${docBtns()}</div>` +
-    `<table class="dmeta"><tbody><tr><th>대상 기간</th><td>${repSpan(rep)}</td><th>작성 일시</th><td>${mdhm(rep.created_at)}</td></tr>` +
-    `<tr><th>대상 지역</th><td>대구 서구 · 북구 하단</td><th>작성 방식</th><td>${x.wk ? "매주 월요일 9시 자동 작성" : "담당자 요청"}</td></tr></tbody></table>` +
+    `<table class="dmeta"><tbody><tr><th scope="row">대상 기간</th><td>${repSpan(rep)}</td><th scope="row">작성 일시</th><td>${mdhm(rep.created_at)}</td></tr>` +
+    `<tr><th scope="row">대상 지역</th><td>대구 서구 · 북구 하단</td><th scope="row">작성 방식</th><td>${x.wk ? "매주 월요일 9시 자동 작성" : "담당자 요청"}</td></tr></tbody></table>` +
     `<div class="kpis">` +
       kpi("4단계 이상 예측 시간", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.tot}시간` : "자료 없음", "동별 시간의 합계") +
       kpi("4단계 이상 예측 동", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.rows.length}곳` : "자료 없음", x.rows.length ? escH(x.rows.slice(0, 3).map(r => r.n).join(" · ")) : "") +
@@ -747,7 +760,9 @@ function syncMap() {
 }
 
 function render() {
-  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === S.view));
+  // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
+  document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
   const usesLive = ["live", "hourly"].includes(S.view) || S.view === "suspect";
   $("banner").hidden = !(usesLive && !live);
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
@@ -820,12 +835,22 @@ async function makeReport() {
   CUR.fresh = S.rep;     // 이 리포트를 처음 보여 줄 때만 쓰기 효과를 낸다
   render();
 };
+// 화면을 다시 그리면 누른 단추가 새로 만들어져 키보드 자리를 잃는다. 다시 그린 뒤 같은 단추로 초점을 돌려놓는다
+const focusSel = el => {
+  if (!el || !el.dataset) return null;
+  const row = el.classList.contains("rowbtn") && el.closest("[data-z],[data-cand]");
+  if (row) return row.dataset.z ? `tr[data-z="${row.dataset.z}"] .rowbtn` : `tr[data-cand="${row.dataset.cand}"] .rowbtn`;
+  for (const a of ["view", "gu", "hz", "h", "rep", "rkind"]) if (el.dataset[a] != null) return `[data-${a}="${el.dataset[a]}"]`;
+  return el.id ? `#${el.id}` : null;
+};
+const refocus = sel => { const t = sel && document.querySelector(sel); if (t && t !== document.activeElement) t.focus({ preventScroll: true }); };
+
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act],[data-rep],[data-rkind]"); if (!el) return;
   const a = el.dataset.act;
   if (a === "make") makeReport();
-  else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); }
-  else if (el.dataset.rep) { S.rep = el.dataset.rep; render(); }
+  else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); refocus(focusSel(el)); }
+  else if (el.dataset.rep) { S.rep = el.dataset.rep; render(); refocus(focusSel(el)); }
   else if (a === "print") print();
   else if (a === "copy" && DOC) {
     logUse("copy");
@@ -845,11 +870,21 @@ document.addEventListener("click", e => {
   else if (d.cand != null) S.cand = +d.cand;
   else if (el.id === "more") S.all = !S.all;
   else if (d.z) { S.zone = d.z; S.cand = 0; }
-  render();
+  const keep = focusSel(document.activeElement);
+  render(); refocus(keep);
+});
+
+// 탭에서 ←→·Home·End 로 옮기면 그 탭을 바로 연다(WAI-ARIA 탭 방식)
+$("tabs").addEventListener("keydown", e => {
+  const tabs = [...$("tabs").querySelectorAll("[role=tab]")], i = tabs.indexOf(document.activeElement);
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (i < 0 || j == null) return;
+  e.preventDefault();
+  const t = tabs[(j + tabs.length) % tabs.length]; t.focus(); t.click();
 });
 
 // 지도가 준비됐다고 알리면 보던 시점을 다시 보낸다
-document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { S[e.target.id === "rFrom" ? "from" : "to"] = e.target.value; render(); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); } });
+document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { const id = e.target.id; S[id === "rFrom" ? "from" : "to"] = e.target.value; render(); refocus(`#${id}`); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); refocus("#zoneSel"); } });
 
 // 그림의 시간대에 마우스를 올리면 설명
 const tip = $("tip");
@@ -896,7 +931,7 @@ function verifyHtml(v) {
     `</div>` +
     `<p class="note">등급 <span class="grade ${GRADE_CLS[grade] || ""}">${escH(grade)}</span> 구분력이 0.65 이상이면서 '그대로 예측'보다 적중률이 같거나 높으면 좋음, 0.55 이상이면 보통, 그 밖은 나쁨이에요. ` +
       `채점 칸이 30칸보다 적거나 냄새 의심이 5칸보다 적으면 판단 보류예요.${ps ? " '그대로 예측'은 예보를 낸 시각에 냄새 의심이었으면 계속 그렇다고 보는 단순한 기준이에요." : ""}</p>` +
-    (rows.length ? `<h4 style="margin:14px 0 6px;font-size:13px">조건별로 보면</h4><div class="scroll"><table class="list"><thead><tr><th>조건</th><th>채점 칸</th><th>냄새 예보 비율</th><th>센서 냄새 의심 비율</th><th>차이</th></tr></thead><tbody>` +
+    (rows.length ? `<h4 style="margin:14px 0 6px;font-size:13px">조건별로 보면</h4><div class="scroll"><table class="list"><thead><tr><th scope="col">조건</th><th scope="col">채점 칸</th><th scope="col">냄새 예보 비율</th><th scope="col">센서 냄새 의심 비율</th><th scope="col">차이</th></tr></thead><tbody>` +
       rows.map(([k, g]) => `<tr><td>${escH(gName(k))}</td><td>${g.n.toLocaleString("ko-KR")}칸</td><td>${pct(g.pred_rate)}</td><td>${pct(g.obs_rate)}</td><td>${diff(g.bias)}</td></tr>`).join("") +
       `</tbody></table></div><p class="note">차이가 ±5%p를 넘으면 많이·적게 예보한 것으로 봐요. 채점 칸이 20칸보다 적은 조건은 빼요.</p>` : "") +
     foot;
