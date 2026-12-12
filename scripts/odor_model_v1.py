@@ -7,7 +7,7 @@
       .venv/bin/python scripts/odor_model_v1.py --quick      (북서풍 약풍 밤 한 가지만 계산해 보는 시험, 저장 안 함)
 결과: prototype/data/data.js  (3D 예보 화면 prototype/index.html 이 읽는 데이터)
 
-범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 서구 법정동 9곳.
+범위: 서구 전체를 덮는 8km 정사각형(scripts/geo_local.py). 동 구역은 행정동 22곳(서구 17 + 북구 하단 5, scripts/admdong_zones.py).
 배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구산단(섬유 염색·가공 사업장 19곳) · 제3산단(면 배출).
   세기 1 = 염색산단 악취배출총량 실측값(대구시 2024 실태조사 25,180 OU·10³·m³/min, DYE_OER)이다.
   처리 시설은 부지경계선 복합악취 측정값 비율로, 다른 산단은 주민 지역 조사 비율로 그 값에 곱한다
@@ -117,7 +117,9 @@ PARKS_OUT, WATER_OUT = [], []  # 화면용 다각형
 PARK_SRC = ""
 ZONE_GEOMS = {}  # 동 id → 단순화하지 않은 원본 경계(계산용)
 ZONE_GU = ["서구", "북구"]  # 동 구역으로 보여 줄 구(앞에 있는 구가 화면에서 먼저 나온다)
-ZONE_MIN_COVER = 0.5         # 가정값: 동 넓이의 절반 이상이 계산 범위에 들어야 동 구역으로 둔다(북구 하단만 걸리게)
+ZONE_MIN_COVER = G.ZONE_MIN_COVER  # 가정값(0.5): 동 넓이의 절반 이상이 계산 범위에 들어야 동 구역으로 둔다(북구 하단만 걸리게)
+ZONE_MIN_PART = 0.03e6       # 가정값: 산단·하천에 잘린 동의 덩어리는 이 넓이(㎡) 이상만 구역에 남긴다
+DEFAULT_ZONE = None          # 화면이 처음 보여 주는 동(염색산단이 가장 많이 든 동)
 RIVER = []      # 금호강 근사선 [[x, y], ...] 목록
 GEO_LABEL = "가상"
 TERRAIN_LABEL = "가상 샘플(시험용 가정값)"
@@ -140,16 +142,17 @@ def industry_points(park):
 
 
 def load_real_geo():
-    """실제 지리로 바꾼다: 공장 좌표 → 배출원, 법정동 경계 → 동 구역, 서구·북구 경계 → 금호강 근사선.
+    """실제 지리로 바꾼다: 공장 좌표 → 배출원, 법정동 경계 + 행정동 나눔선 → 동 구역(행정동), 서구·북구 경계 → 금호강 근사선.
 
     입력
     - data/processed/factories_geo.csv       : geocode_factories.py 결과(염색산단 공장 좌표) — 필수
     - data/raw/boundary/emd_bbox.json         : 브이월드 법정동 경계(LT_C_ADEMD_INFO) — 필수
+    - data/raw/boundary/admdong_bbox.json     : 행정동 경계(admdongkor, fetch_admdong.py) — 필수. 나뉘는 동의 안쪽 선에만 쓴다
     - data/processed/odor_sources_extra.csv   : 산단 밖 악취원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설) — 있으면 넣는다
     - data/raw/boundary/damdan_bbox.json      : 산업단지 경계 — 서대구·제3산단은 면 배출원으로 넣는다
     로컬 좌표는 geo_local.py 의 범위 중심을 원점으로 한 횡메르카토르 투영(x=동쪽, y=북쪽, m)이다.
     """
-    global CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL, OTHER_PARKS, WATER, PARKS_OUT, WATER_OUT, PARK_SRC, FACILITIES, SEOGU
+    global CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL, OTHER_PARKS, WATER, PARKS_OUT, WATER_OUT, PARK_SRC, FACILITIES, SEOGU, DEFAULT_ZONE
     fp, bp = ROOT / "data" / "processed" / "factories_geo.csv", ROOT / "data" / "raw" / "boundary" / "emd_bbox.json"
     if not (fp.exists() and bp.exists()):
         return
@@ -233,34 +236,42 @@ def load_real_geo():
         WATER = unary_union(ws) if ws else None
     not_home = unary_union([g for g in (PARK, OTHER_PARKS, WATER) if g is not None])
     seo, buk, zones = [], [], []
-    for ft in json.loads(bp.read_text())["features"]:
+    for ft in json.loads(bp.read_text())["features"]:  # 서구·북구 경계선(금호강 근사선)은 법정동 경계에서 구한다
         nm = ft["properties"]["full_nm"]
         g = to_local(sg.shape(ft["geometry"]))
         if " 서구 " in nm:
             seo.append(g)
         elif " 북구 " in nm:
             buk.append(g)
-        gu = nm.split()[1]
-        if gu not in ZONE_GU:  # 동 구역(예보 대상)은 서구 전체와 북구 하단. 다른 구는 계산 범위 안에 있어도 구역으로 두지 않는다
-            continue
-        g = g.buffer(0)
-        cover = g.intersection(dom).area / g.area
-        if cover < ZONE_MIN_COVER:  # 동의 절반도 계산 범위에 안 들어오면 그 동을 대표한다고 할 수 없어 뺀다
-            continue
+
+    # 동 구역(예보 대상)은 행정동이다: 서구 전체와 북구 하단. 바깥 경계는 법정동, 나뉘는 동의 안쪽 선만 admdongkor(admdong_zones.py).
+    import admdong_zones
+    ring = lambda r: [[round(x), round(y)] for x, y in r.coords]
+    in_park = {}
+    for d in admdong_zones.forecast(to_local, dom, ZONE_MIN_COVER):  # 동의 절반도 계산 범위에 안 들어오면 뺀다(침산2동은 0.5%)
+        g, cover = d["geom"], d["cover"]
         z = g.intersection(dom).difference(not_home)
-        if z.area < 0.03e6:
+        # 합친 동(관문동 등)은 강과 산단에 잘려 여러 덩어리가 된다. 가장 큰 것만 남기면 노곡동 쪽 2.13㎢가 빠지므로 작은 자투리만 버린다.
+        parts = sorted((p for p in getattr(z, "geoms", [z]) if p.geom_type == "Polygon" and p.area >= ZONE_MIN_PART), key=lambda p: -p.area)
+        if not parts:
             continue
-        z_full = max(getattr(z, "geoms", [z]), key=lambda p: p.area)
-        ZONE_GEOMS[ft["properties"]["emd_cd"]] = z_full  # 계산(동 판정)에는 원본 경계
-        z = z_full.simplify(4)                             # 화면에는 4m 단위로 줄인 경계
-        lp = z_full.representative_point()
-        zones.append({"id": ft["properties"]["emd_cd"], "name": nm.split()[-1],
-                      "gu": gu, "cover": round(cover * 100), "poly": [[round(x), round(y)] for x, y in z.exterior.coords],
+        ZONE_GEOMS[d["id"]] = unary_union(parts)  # 계산(동 판정)에는 원본 경계
+        simple = [p.simplify(4) for p in parts]  # 화면에는 4m 단위로 줄인 경계
+        holes = lambda p: [ring(h) for h in p.interiors if sg.Polygon(h).area > 2000]
+        lp = parts[0].representative_point()
+        in_park[d["id"]] = g.intersection(PARK).area
+        zones.append({"id": d["id"], "name": d["name"], "gu": d["gu"], "cover": round(cover * 100),
+                      "poly": ring(simple[0].exterior),  # 가장 큰 덩어리의 바깥 선
                       # 구멍(동 안에 들어앉은 산단·하천)도 함께 저장해야 산단 안쪽이 주거 구역으로 잡히지 않는다
-                      "holes": [[[round(x), round(y)] for x, y in h.coords] for h in z.interiors if sg.Polygon(h).area > 2000],
-                      "labelAt": [round(lp.x), round(lp.y)], "area": round(z.area / 1e6, 2)})
-    zones.sort(key=lambda z: (ZONE_GU.index(z["gu"]), -z["area"]))  # 서구 먼저(첫 구역이 처음 보이는 동), 구 안에서는 넓은 동부터
+                      "holes": holes(simple[0]),
+                      # 나머지 덩어리의 바깥 선과 구멍. 화면은 poly·holes·more 를 한꺼번에 짝홀 규칙으로 칠하고 판정한다
+                      "more": [r for p in simple[1:] for r in [ring(p.exterior), *holes(p)]],
+                      "labelAt": [round(lp.x), round(lp.y)], "area": round(sum(p.area for p in simple) / 1e6, 2),
+                      "code": d["code"], "legal": d["legal"]})  # 행정기관코드 10자리, 이 동에 든 법정동 이름
+    zones.sort(key=lambda z: (ZONE_GU.index(z["gu"]), z["code"]))  # 서구 먼저, 구 안에서는 행정기관코드 순(내당 → 비산 → 평리 …)
     ZONES = zones
+    if zones:  # 처음 보이는 동: 염색산단이 가장 많이 든 동(비산7동)
+        DEFAULT_ZONE = max(zones, key=lambda z: (in_park[z["id"]], -zones.index(z)))["id"]
     sp_ = ROOT / "data" / "raw" / "boundary" / "seogu_sigungu.json"  # 브이월드 시군구 경계(LT_C_ADSIGG_INFO)
     if sp_.exists():
         g = to_local(sg.shape(json.loads(sp_.read_text())["geometry"]))
@@ -281,7 +292,9 @@ def zone_mask(z, gx, gy):
     """동 구역 마스크: 실제 경계(poly) 또는 가상 사각형(rect)."""
     if "poly" in z:
         import shapely
-        g = ZONE_GEOMS.get(z["id"]) or shapely.Polygon(z["poly"], z.get("holes") or None)
+        g = ZONE_GEOMS.get(z["id"])
+        if g is None:
+            g = shapely.Polygon(z["poly"], z.get("holes") or None)
         return shapely.contains_xy(g, gx, gy)
     x0, y0, x1, y1 = z["rect"]
     return (gx >= x0) & (gx < x1) & (gy >= y0) & (gy < y1)
@@ -448,7 +461,7 @@ def build_city():
     if PARK is not None:
         # 실제 지리 모드: 위치(산단·강·동)는 실제, 건물 하나하나는 아직 가상이다(GIS건물통합정보로 바꿀 자리).
         import shapely
-        land = shapely.unary_union([shapely.Polygon(z["poly"], z.get("holes") or None) for z in ZONES])
+        land = shapely.unary_union([ZONE_GEOMS[z["id"]] if z["id"] in ZONE_GEOMS else shapely.Polygon(z["poly"], z.get("holes") or None) for z in ZONES])
         def near_river(x, y, m):
             return RIVER and shapely.distance(shapely.MultiLineString(RIVER), shapely.Point(x, y)) < m
         for cx in np.arange(-L / 2 + 60, L / 2 - 60, 105):
@@ -725,16 +738,18 @@ def main():
                  ") · 서대구산단은 섬유 염색·가공 사업장 자리(대구시 대기배출시설 자료 2025년 7월), 제3산단은 산단 경계 안에 고르게 · 세기: 염색산단은 실측 악취배출총량(대구시 2024 실태조사 25,180 OU·10³·m³/min), 처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
                  "다른 산단은 주민 지역 조사 2012~2018년 비율로 그 값에 곱함 · 단계: 계산 농도 1·3·10·15 OU 기준(공기층 높이는 대구시 2024 모델링 10배 영향 범위에 맞춤)") if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
-                ("동 경계: 공개 데이터(브이월드 법정동 경계, " +
+                ("동 경계: 공개 데이터(행정동 " +
                  " · ".join(f"{gu} {sum(1 for z in ZONES if z['gu'] == gu)}곳" for gu in ZONE_GU) +
-                 f", 동 넓이의 {ZONE_MIN_COVER:.0%} 이상이 계산 범위에 든 동만)") if PARK is not None else "",
+                 f", 동 넓이의 {ZONE_MIN_COVER:.0%} 이상이 계산 범위에 든 동만 · 바깥 경계는 브이월드 법정동 경계, "
+                 "동끼리 나누는 선은 통계청 SGIS 행정동 경계를 가공한 admdongkor ver20261001(CC BY 4.0) · "
+                 "경계는 근사라 실제 행정동 경계와 일부 구간에서 약 50m 다를 수 있음)") if PARK is not None else "",
                 ("하천: 공개 데이터(브이월드 하천 면)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
                 f"지형: {TERRAIN_LABEL}" if PARK is not None else "", f"건물: {BLDG_LABEL}" if PARK is not None else "건물·지형·배출원·동 경계: 가상 샘플"])),
             "realGeo": PARK is not None,
             "realTerrain": TERRAIN_LABEL.startswith("공개"),
             "emitNight": EMIT_NIGHT,
             "realBuildings": BLDG_LABEL.startswith("공개"),
-            "defaultZone": ZONES[0]["id"],
+            "defaultZone": DEFAULT_ZONE or ZONES[0]["id"],
             "replay": replay, "timelineTitle": tl_title,
             "model": "2D 라그랑지안 입자 모델 v1 (풍향·풍속·안정도·건물풍·지형 근사, CFD 아님)",
             "L": L, "n": NO, "res": OUT_RES, "center": CENTER_LATLON, "rle": True,

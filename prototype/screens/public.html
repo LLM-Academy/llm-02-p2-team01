@@ -454,7 +454,8 @@ function suspectMap(z, t, cands) {
   const p = centerOf(z), a = t.dir * Math.PI / 180, h = WEDGE.half * Math.PI / 180;
   const at = (ang, r) => ({ x: p.x + r * Math.sin(ang), y: p.y + r * Math.cos(ang) });
   const arc = Array.from({ length: 13 }, (_, k) => at(a - h + 2 * h * k / 12, WEDGE.reach));
-  const pts = z.poly.map(([x, y]) => ({ x, y })).concat(arc, [p]), xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+  // 지도 범위: 동 전체(강·산단에 잘려 떨어진 덩어리 more 포함, 관문동)와 의심 부채꼴이 모두 들어오게
+  const pts = [z.poly, ...(z.more || [])].flat().map(([x, y]) => ({ x, y })).concat(arc, [p]), xs = pts.map(q => q.x), ys = pts.map(q => q.y);
   const x0 = Math.min(...xs) - 300, x1 = Math.max(...xs) + 300, y0 = Math.min(...ys) - 300, y1 = Math.max(...ys) + 300;
   const W = x1 - x0, H = y1 - y0, u = W / 760;  // u: 화면 1px에 해당하는 m
   const X = x => (x - x0).toFixed(0), Y = y => (y1 - y).toFixed(0);
@@ -463,9 +464,9 @@ function suspectMap(z, t, cands) {
   let g = "";
   D.zones.forEach(q => {
     const lq = lvOf(t, q.id);
-    g += `<path d="${ring(q.poly)}${(q.holes || []).map(ring).join("")}" fill-rule="evenodd" fill="${FILL[lq]}" stroke="#c9d0d6" stroke-width="${u}" data-z="${q.id}" style="cursor:pointer"><title>${q.name} · ${lq}단계 ${WORD[lq]} (예측)</title></path>`;
+    g += `<path d="${[q.poly, ...(q.holes || []), ...(q.more || [])].map(ring).join("")}" fill-rule="evenodd" fill="${FILL[lq]}" stroke="#c9d0d6" stroke-width="${u}" data-z="${q.id}" style="cursor:pointer"><title>${q.name} · ${lq}단계 ${WORD[lq]} (예측)</title></path>`;
   });
-  g += `<path d="${ring(z.poly)}" fill="none" stroke="#1b2430" stroke-width="${2.5 * u}"/>`;
+  g += `<path d="${[z.poly, ...(z.more || [])].map(ring).join("")}" fill="none" stroke="#1b2430" stroke-width="${2.5 * u}"/>`;  // more: 강·산단에 잘려 떨어진 나머지 덩어리
   D.sources.forEach(([x, y]) => { g += `<circle cx="${X(x)}" cy="${Y(y)}" r="${1.8 * u}" fill="#8b95a1" opacity=".5"/>`; });
   g += `<path d="M${X(p.x)} ${Y(p.y)}L${arc.map(q => `${X(q.x)} ${Y(q.y)}`).join("L")}Z" fill="rgba(214,66,63,.12)" stroke="#d6423f" stroke-width="${1.5 * u}"/>`;
   D.zones.forEach(q => {

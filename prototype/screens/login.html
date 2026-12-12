@@ -31,12 +31,16 @@
     font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; font-size: 14px; -webkit-font-smoothing: antialiased; }
   button, input { font: inherit; color: inherit; }
   [hidden] { display: none !important; }
-  main { width: 400px; max-width: calc(100vw - 24px); padding: 28px 30px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px; }
-  .logo { display: inline-block; font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--accent); text-decoration: none; }
+  /* 뒤 배경: 동네·생활 아이콘(집, 위치, 잎, 창문, 구름, 나무, 문서)을 옅게 되풀이한 무늬. 장식용이다 */
+  body { background: var(--bg) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='240' height='180' viewBox='0 0 240 180'%3E%3Cg fill='none' stroke='%238fa6ae' stroke-opacity='.38' stroke-width='1.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cg transform='translate%2820 18%29 scale%28.7%29'%3E%3Cpath d='M3 11 12 4l9 7'/%3E%3Cpath d='M5 10v10h14V10'/%3E%3Cpath d='M10 20v-6h4v6'/%3E%3C/g%3E%3Cg transform='translate%28100 18%29 scale%28.7%29'%3E%3Cpath d='M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/g%3E%3Cg transform='translate%28180 18%29 scale%28.7%29'%3E%3Cpath d='M5 19C5 10 10 5 20 4c-1 10-6 15-15 15z'/%3E%3Cpath d='M5 19 13 11'/%3E%3C/g%3E%3Cg transform='translate%2860 78%29 scale%28.7%29'%3E%3Crect x='4' y='4' width='16' height='16' rx='2'/%3E%3Cpath d='M12 4v16M4 12h16'/%3E%3C/g%3E%3Cg transform='translate%28140 78%29 scale%28.7%29'%3E%3Cpath d='M7 18h10a4 4 0 0 0 .5-8 6 6 0 0 0-11.4 1.5A3.3 3.3 0 0 0 7 18z'/%3E%3C/g%3E%3Cg transform='translate%2820 138%29 scale%28.7%29'%3E%3Cpath d='M12 3c3 4 5 7 5 10a5 5 0 0 1-10 0c0-3 2-6 5-10z'/%3E%3Cpath d='M12 13v8'/%3E%3C/g%3E%3Cg transform='translate%28100 138%29 scale%28.7%29'%3E%3Cpath d='M7 3h7l4 4v14H7z'/%3E%3Cpath d='M10 11h5M10 15h5'/%3E%3C/g%3E%3Cg transform='translate%28180 138%29 scale%28.7%29'%3E%3Cpath d='M12 21s-7-6.2-7-11a7 7 0 0 1 14 0c0 4.8-7 11-7 11z'/%3E%3Ccircle cx='12' cy='10' r='2.5'/%3E%3C/g%3E%3Cg transform='translate%28220 78%29 scale%28.7%29'%3E%3Cpath d='M3 11 12 4l9 7'/%3E%3Cpath d='M5 10v10h14V10'/%3E%3Cpath d='M10 20v-6h4v6'/%3E%3C/g%3E%3C/g%3E%3C/svg%3E") 0 0 / 240px 180px repeat; }
+  main { width: 400px; max-width: calc(100vw - 24px); padding: 28px 30px 24px; background: var(--panel); border: 1px solid var(--line); border-radius: 14px;
+    border-top: 3px solid var(--accent); box-shadow: 0 12px 40px rgba(22, 32, 42, .1); }
   .tabs { display: grid; grid-template-columns: 1fr 1fr; margin: 18px 0 4px; border-bottom: 1px solid var(--line); }
   .tabs button { border: 0; background: none; padding: 10px 0; font-size: 14px; color: var(--sub); cursor: pointer; border-bottom: 2px solid transparent; margin-bottom: -1px; }
   .tabs button[aria-selected="true"] { color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
-  .back { display: flex; margin-top: 14px; border: 0; background: none; padding: 0; color: var(--accent); font-size: 13px; font-weight: 700; cursor: pointer; }
+  /* 왼쪽 위 뒤로가기: 로그인 탭에서는 온 화면으로, 회원가입·찾기 화면에서는 로그인으로 돌아간다 */
+  .back { display: inline-flex; align-items: center; gap: 4px; margin: -4px 0 0 -6px; border: 0; background: none; padding: 4px 6px; border-radius: 6px; color: var(--sub); font-size: 14px; font-weight: 700; cursor: pointer; }
+  .back:hover { color: var(--ink); background: var(--chip); }
   h1 { margin: 14px 0 0; font-size: 18px; letter-spacing: -.01em; }
   .desc { margin: 6px 0 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
   label.f { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 700; color: var(--ink); }
@@ -65,8 +69,13 @@
   .results .chk { color: var(--accent); visibility: hidden; }
   .results button[aria-selected="true"] .chk { visibility: visible; }
   .results .none { padding: 10px 12px; font-size: 13px; color: var(--sub); }
-  .results .out { margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: #f1f3f4; color: var(--sub); font-size: 11px; }
   .hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); }
+  /* 회원가입 칸 확인: 조건을 못 채운 칸은 빨간 테두리와 그 밑 한 줄로 알려 준다 */
+  .ferr { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--err); }
+  .ferr:empty { display: none; }
+  input.bad { border-color: var(--err); background: #fff8f7; }
+  input.bad:focus { outline-color: var(--err); }
+  .agree.bad { border-top-color: var(--err); }
   .check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--sub); }
   .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
   .agree { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
@@ -77,9 +86,26 @@
   .primary, .kakao { width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border: 0; border-radius: 8px; cursor: pointer; }
   .primary { margin-top: 18px; background: var(--accent); color: #fff; }
   .primary:disabled { opacity: .45; cursor: default; }
-  #msg { min-height: 1.3em; margin: 10px 0 0; font-size: 13px; color: var(--err); }
-  #msg:empty { margin: 0; min-height: 0; }
-  #msg.ok { color: var(--accent); }
+  /* 서버 안내: 단추 바로 아래 색 상자로 눈에 띄게 */
+  #msg { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #fdecea; border: 1px solid #f3c2bd; font-size: 13px; font-weight: 600; color: var(--err); line-height: 1.5; }
+  #msg::before { content: "!"; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--err); color: #fff; font-size: 12px; font-weight: 800; }
+  #msg:empty { display: none; }
+  #msg.ok { background: var(--accent-soft); border-color: #c9dbe3; color: var(--accent); font-weight: 500; }
+  #msg.ok::before { display: none; }
+  .ferr a, .ferr button { border: 0; background: none; padding: 0; margin-left: 4px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  /* 넓은 화면: 카드를 키워 화면을 더 채운다(글자·칸·단추를 함께 키운다) */
+  @media (min-width: 700px) {
+    main { width: 480px; padding: 36px 42px 30px; border-radius: 16px; }
+    h1 { font-size: 22px; } .back, .tabs button { font-size: 15px; } .tabs button { padding: 12px 0; }
+    label.f { margin: 18px 0 7px; font-size: 14px; }
+    input[type=email], input[type=password], input[type=text], input[type=search] { padding: 13px 14px; font-size: 15px; border-radius: 9px; }
+    .check { font-size: 14px; } .check input { width: 17px; height: 17px; } .hint, .see, .ferr { font-size: 13px; }
+    .primary, .kakao { padding: 15px; font-size: 16px; border-radius: 10px; }
+    .fl, .lnk, .foot, .desc { font-size: 14px; }
+  }
+  .pwbox { position: relative; } .pwbox input { padding-right: 44px; }
+  .pwshow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 4px; display: grid; place-items: center; color: var(--faint); cursor: pointer; }
+  .pwshow:hover { color: var(--ink); }
   .or { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 12px; color: var(--faint); }
   .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .kakao { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fee500; color: #191919; font-size: 14px; }
@@ -87,12 +113,11 @@
 </head>
 <body>
 <main>
-  <a class="logo" id="logo" href="/">숨길</a>
+  <button class="back" id="back" type="button"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg><span id="backT">뒤로</span></button>
   <div class="tabs" role="tablist" id="tabs">
     <button role="tab" id="tabUser" aria-selected="true" aria-controls="login">일반 로그인</button>
     <button role="tab" id="tabOfficer" aria-selected="false" aria-controls="officer">공무원 로그인</button>
   </div>
-  <button class="back" id="back" type="button" hidden>← 로그인으로</button>
 
   <!-- 일반(주민) 로그인 -->
   <form id="login" novalidate>
@@ -120,31 +145,35 @@
   <form id="signup" novalidate hidden>
     <h1>회원가입</h1>
     <label class="f" for="sEmail">아이디 (이메일)</label>
-    <input id="sEmail" type="email" autocomplete="email" placeholder="예: me@example.kr" required>
+    <input id="sEmail" type="email" autocomplete="email" placeholder="예: me@example.kr" required aria-describedby="eEmail">
+    <p class="ferr" id="eEmail" aria-live="polite"></p>
     <label class="f" for="sPw">비밀번호 <small>8자 이상</small></label>
-    <input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <div class="pwbox"><input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="ePw">
+      <button type="button" class="pwshow" id="sPwShow" aria-controls="sPw" aria-pressed="false" aria-label="비밀번호 보기" title="비밀번호 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
+    <p class="ferr" id="ePw" aria-live="polite"></p>
     <label class="f" for="addrQ">집 주소</label>
     <div class="search">
       <input id="addrQ" type="search" autocomplete="off" maxlength="60" placeholder="도로명이나 동 이름·번지로 찾아요" aria-controls="addrList">
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
     <ul class="results" id="addrList" role="listbox" aria-label="찾은 주소"></ul>
-    <p class="hint" id="addrHint">도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요.</p>
-    <div id="detailBox" hidden>
-      <label class="f" for="detail">동·호 <small>선택 · 아파트라면 넣어 주세요</small></label>
-      <input id="detail" type="text" maxlength="50" placeholder="예: 101동 1001호">
-    </div>
+    <p class="hint" id="addrHint">서구·북구 하단의 도로명·지번 주소나 아파트 이름으로 찾아요.</p>
+    <p class="ferr" id="eAddr" aria-live="polite"></p>
 
     <div class="agree">
       <label class="check all"><input type="checkbox" id="agreeAll"> 모두 동의</label>
+      <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAge"> 만 14세 이상이에요 (필수)</label></div>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agTerms"> 서비스 이용약관 (필수)</label><button type="button" class="see" data-see="tTerms">보기</button></div>
       <p class="terms" id="tTerms" hidden>숨길은 냄새를 예측하고 생활에 필요한 행동을 안내하는 서비스예요. 예측은 실제와 다를 수 있어요. 건강 안내는 환기·창문·외출까지만 하고 진단이나 치료 안내는 하지 않아요.</p>
+      <div class="row"><label class="check"><input type="checkbox" class="ag" id="agPriv"> 개인정보 수집·이용 (필수)</label><button type="button" class="see" data-see="tPriv">보기</button></div>
+      <p class="terms" id="tPriv" hidden>받는 것: 이메일(아이디), 비밀번호. 쓰는 곳: 로그인과 계정 확인. 비밀번호는 알아볼 수 없는 값으로 바꿔 저장해요. 이름, 전화번호, 건강 정보는 받지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAddr"> 위치정보 수집·이용 (필수)</label><button type="button" class="see" data-see="tAddr">보기</button></div>
-      <p class="terms" id="tAddr" hidden>우리 집 근처 예보, 악취 제보, 알림에 위치를 써요. 주소 글자는 저장하지 않아요. 집 위치는 동과 대략적인 위치(약 100m)만 저장하고, 제보 위치도 동과 약 100m 단위로만 저장해요. 제보가 예보에 반영되면 그 부근을 지도에 색으로 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요. 동·호는 같은 집인지 확인하는 데만 쓰고, 되돌릴 수 없는 값으로 바꿔 저장해요.</p>
+      <p class="terms" id="tAddr" hidden>우리 집 근처 예보, 악취 제보, 알림에 위치를 써요. 주소 글자는 저장하지 않아요. 집 위치는 동과 대략적인 위치(약 100m)만 저장하고, 제보 위치도 동과 약 100m 단위로만 저장해요. 제보가 예보에 반영되면 그 부근을 지도에 색으로 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAlerts"> 알림 수신 (선택)</label><button type="button" class="see" data-see="tAlerts">보기</button></div>
       <p class="terms" id="tAlerts" hidden>우리 집 근처에 냄새가 짙어질 것으로 예측되면 미리 알려 드려요. 동의하지 않아도 숨길을 쓸 수 있어요.</p>
     </div>
-    <button class="primary" id="signupBtn" disabled>가입하고 시작하기</button>
+    <p class="ferr" id="eAgree" aria-live="polite"></p>
+    <button class="primary" id="signupBtn">가입하고 시작하기</button>
   </form>
 
   <!-- 아이디 찾기: 아이디가 이메일이라 안내만 한다 -->
@@ -225,9 +254,7 @@ function setMode(mode) {
   $("tabUser").setAttribute("aria-selected", mode === "login");
   $("tabOfficer").setAttribute("aria-selected", mode === "officer");
   // 왼쪽 위 숨길: 주민 쪽은 주민 홈, 공무원 쪽은 구청 화면(로그인 전이면 구청 화면이 다시 이 탭으로 보낸다)
-  $("logo").href = officerSide ? "/screens/public.html" : "/";
-  $("back").hidden = tabbed || mode === "reset" || mode === "signup";
-  $("back").textContent = officerSide ? "← 공무원 로그인으로" : "← 로그인으로";
+  $("backT").textContent = tabbed || mode === "reset" ? "뒤로" : officerSide ? "공무원 로그인으로" : "로그인으로";
   $("kakaoBox").hidden = !(mode === "login" || mode === "signup");
   $("footUser").hidden = mode !== "login";
   $("footSignup").hidden = mode !== "signup";
@@ -238,7 +265,12 @@ function setMode(mode) {
 }
 $("tabUser").onclick = () => setMode("login");
 $("tabOfficer").onclick = () => { setMode("officer"); initOfficer(); };
-$("back").onclick = () => setMode(S.mode === "foff" ? "officer" : "login");
+// 뒤로: 회원가입·찾기 화면이면 로그인으로, 로그인 탭이면 온 화면으로(바로 열었으면 첫 화면)
+$("back").onclick = () => {
+  if (!["login", "officer", "reset"].includes(S.mode)) return setMode(S.mode === "foff" ? "officer" : "login");
+  if (document.referrer.startsWith(location.origin + "/") && !document.referrer.includes("/screens/login.html") && history.length > 1) return history.back();
+  location.href = "/";  // 구청 화면은 로그인 전이면 이 화면으로 다시 보내므로 첫 화면으로 간다
+};
 document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => {
   setMode(b.dataset.go);
   if (b.dataset.go === "signup") loadAddr();  // 주소 자료를 미리 받아 둔다
@@ -252,7 +284,8 @@ async function afterLogin(sb) {
   const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
   const me = r.ok ? await r.json() : {};
   if (me.role && me.role !== "resident") { await sb.auth.signOut(); return say(STAFF[me.role]); }  // 주민 로그인 창에서는 주민만 들어간다
-  location.replace(me.home ? "/" : "/screens/account.html");
+  // 우리 집이 예보 지역 안이면 그 동을 골라 둔 채로 연다(첫 화면이 기본 동을 잠깐 보여 주지 않게)
+  location.replace(!me.home ? "/screens/account.html" : me.home.zone_id ? `/?dong=${encodeURIComponent(me.home.zone_id)}` : "/");
 }
 $("login").onsubmit = async (e) => {
   e.preventDefault();
@@ -349,7 +382,7 @@ $("officer").onsubmit = async (e) => {
 
 /* ── 주소 찾기 ──
    예보하는 동은 공개 주소 자료(/data/address.json: 국토교통부 건축물대장·브이월드 연속지적도)로 이 기기 안에서 바로 찾는다.
-   그 밖의 지역과 아파트·건물 이름은 잠깐 멈춘 뒤 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾아 뒤에 붙인다. 서버는 친 글자를 저장하지 않는다.
+   그 밖의 지역과 아파트·건물 이름은 잠깐 멈춘 뒤 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾되, 예보 지역 밖 주소는 빼고 뒤에 붙인다. 서버는 친 글자를 저장하지 않는다.
    고른 주소는 가입할 때 "대구광역시 서구 국채보상로 257"처럼 전체 주소로 보내 서버가 동과 위치를 확인한다. */
 const AD = { roads: null, dongs: null, loading: null };
 // 앞의 "대구광역시 서구" 같은 말과 띄어쓰기를 뺀다. 가운데의 "대구"(서대구로 등)는 그대로 둔다
@@ -401,27 +434,35 @@ function searchLocal(q) {
 }
 let timer;
 $("addrQ").addEventListener("focus", loadAddr);
+// 주소 칸에서 Enter 는 가입이 아니라 찾기: 찾은 주소가 있으면 첫 주소를 고르고, 없으면 바로 찾는다
+$("addrQ").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  const first = $("addrList").querySelector("[data-i]");
+  if (first) first.click(); else if ($("addrQ").value.trim().length >= 2) findAddr($("addrQ").value.trim());
+});
 $("addrQ").addEventListener("input", () => {
-  S.addr = null; $("detailBox").hidden = true; updateSignup();
+  S.addr = null; updateSignup();
   clearTimeout(timer);
   const q = $("addrQ").value.trim();
-  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요."; return; }
+  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "서구·북구 하단의 도로명·지번 주소나 아파트 이름으로 찾아요."; return; }
   findAddr(q);
 });
 async function findAddr(q) {
-  const my = ++S.seq;
+  const my = ++S.seq; S.outOnly = false;
   if (!AD.roads) { $("addrHint").textContent = "찾고 있어요…"; await loadAddr(); }
   if (my !== S.seq) return;  // 더 늦게 친 글자의 결과만 보여 준다
   // 1) 이 기기 안 자료로 바로 보여 준다(예보하는 동)
   S.items = AD.roads ? searchLocal(q).map((it) => ({ ...it, in_service: true })) : [];
   renderAddr(true);
   $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요. 더 찾고 있어요…" : "찾고 있어요…";
-  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(전국 주소·건물 이름)에 묻고 뒤에 붙인다
+  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(주소·건물 이름)에 묻고 뒤에 붙인다. 지도에 있는 예보 지역 주소만 고를 수 있게 지역 밖은 뺀다
   clearTimeout(timer);
   timer = setTimeout(async () => {
     if (my !== S.seq) return;
     try {
-      const more = (await post("/api/address/search", { q })).items;
+      const all = (await post("/api/address/search", { q })).items, more = all.filter((it) => it.in_service !== false);
+      S.outOnly = !more.length && all.length > 0;  // 찾긴 했는데 모두 예보 지역 밖
       if (my !== S.seq) return;  // 더 늦게 친 글자의 결과만 보여 준다
       const key = (it) => (it.road || it.parcel).replace(/^대구광역시|^대구/, "").replace(/\s+/g, "");
       const seen = new Set(S.items.map(key));
@@ -430,21 +471,20 @@ async function findAddr(q) {
     if (my !== S.seq) return;
     renderAddr();
     const onlyDong = !S.items.length && AD.dongs && AD.dongs.some((d) => d.name.startsWith(norm(q)));  // 동 이름만 쳤으면 번지를 넣으라고 알려 준다
-    $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요." : onlyDong ? `번지도 함께 넣어 주세요. 예: ${norm(q).replace(/동?$/, "동")} 123` : "";
+    $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요." : S.outOnly ? "" : onlyDong ? `번지도 함께 넣어 주세요. 예: ${norm(q).replace(/동?$/, "동")} 123` : "";
   }, 300);
 }
 function renderAddr(waiting) {
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   $("addrList").innerHTML = S.items.length ? S.items.map((it, i) =>
-    `<li><button type="button" role="option" data-i="${i}" aria-selected="${S.addr === it.address}"><span>${it.name ? `<b>${esc(it.name)}</b> ` : ""}${esc(it.road || it.parcel)}${it.road && it.parcel ? ` <small>· ${esc(it.parcel)}</small>` : ""}${it.in_service === false ? ` <small class="out">예보 지역 밖</small>` : ""}</span>` +
+    `<li><button type="button" role="option" data-i="${i}" aria-selected="${S.addr === it.address}"><span>${it.name ? `<b>${esc(it.name)}</b> ` : ""}${esc(it.road || it.parcel)}${it.road && it.parcel ? ` <small>· ${esc(it.parcel)}</small>` : ""}</span>` +
     `<svg class="chk" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button></li>`).join("")
-    : waiting ? "" : `<li class="none">찾은 주소가 없어요. 도로명과 건물 번호(예: 국채보상로 25)나 동과 번지(예: 비산동 1708)로 찾아 주세요.</li>`;
+    : waiting ? "" : S.outOnly ? `<li class="none">예보 지역 밖 주소예요. 숨길은 지금 대구 서구와 북구 하단 주소만 등록할 수 있어요.</li>` : `<li class="none">찾은 주소가 없어요. 도로명과 건물 번호(예: 국채보상로 25)나 동과 번지(예: 비산동 1708)로 찾아 주세요.</li>`;
 }
 $("addrList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
   S.addr = S.items[+b.dataset.i].address;
   renderAddr();
-  $("detailBox").hidden = false;
   $("addrHint").textContent = "";
   updateSignup();
 });
@@ -456,27 +496,59 @@ ags.forEach((a) => (a.onchange = () => { $("agreeAll").checked = ags.every((x) =
 document.querySelectorAll("[data-see]").forEach((b) => (b.onclick = () => { const t = $(b.dataset.see); t.hidden = !t.hidden; b.textContent = t.hidden ? "보기" : "접기"; }));
 
 /* ── 회원가입 ── */
-function updateSignup() {
-  $("signupBtn").disabled = !($("sEmail").value.trim() && $("sPw").value.length >= 8 && S.addr && $("agTerms").checked && $("agAddr").checked);
+// 칸마다 조건을 확인한다. 쓰다가 칸을 벗어났거나 "가입하고 시작하기"를 누른 뒤부터 빨간 안내를 보여 준다
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const CHECKS = {
+  email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : !EMAIL_RE.test(v) ? "이메일 형식이 아니에요. 예: me@example.kr" : v.toLowerCase() === S.dupEmail ? "dup" : ""; },
+  pw: () => { const n = $("sPw").value.length; return !n ? "비밀번호를 넣어 주세요." : n < 8 ? `비밀번호는 8자 이상이어야 해요. (지금 ${n}자)` : ""; },
+  addr: () => S.addr ? "" : $("addrQ").value.trim() ? "찾은 주소 목록에서 우리 집을 눌러 골라 주세요." : "집 주소를 찾아 골라 주세요.",
+  agree: () => ["agAge", "agTerms", "agPriv", "agAddr"].every((id) => $(id).checked) ? "" : "필수 항목에 모두 동의해 주세요.",
+};
+const SHOW = { email: ["eEmail", "sEmail"], pw: ["ePw", "sPw"], addr: ["eAddr", "addrQ"], agree: ["eAgree", null] };
+const touched = new Set();
+function showErr(k) {
+  const msg = touched.has(k) ? CHECKS[k]() : "", [e, f] = SHOW[k];
+  if (msg !== "dup") $(e).textContent = msg;  // dup: 이미 가입한 이메일 안내(로그인하기 단추)는 그대로 둔다
+  if (f) { $(f).classList.toggle("bad", !!msg); $(f).setAttribute("aria-invalid", !!msg); }
+  else document.querySelector(".agree").classList.toggle("bad", !!msg);
+  return msg;
 }
+function updateSignup() { Object.keys(CHECKS).forEach(showErr); }
+$("sEmail").addEventListener("blur", () => { if ($("sEmail").value) { touched.add("email"); showErr("email"); } });
+$("sPw").addEventListener("blur", () => { if ($("sPw").value) { touched.add("pw"); showErr("pw"); } });
 ["sEmail", "sPw"].forEach((id) => $(id).addEventListener("input", updateSignup));
+$("sPwShow").onclick = () => {
+  const on = $("sPw").type === "password";
+  $("sPw").type = on ? "text" : "password"; $("sPwShow").setAttribute("aria-pressed", on);
+  $("sPwShow").innerHTML = on ? `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.6 5.1A10.4 10.4 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-2.2 3.1M6.6 6.6C3.9 8.4 2 12 2 12s3.6 7 10 7a9.6 9.6 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/><path d="m3 3 18 18"/></svg>` : `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg>`;  // 보이는 중이면 빗금 친 눈(누르면 숨긴다)
+  $("sPwShow").ariaLabel = $("sPwShow").title = on ? "비밀번호 숨기기" : "비밀번호 보기";
+};
 $("signup").onsubmit = async (e) => {
   e.preventDefault();
   if ($("signupBtn").disabled) return;
+  Object.keys(CHECKS).forEach((k) => touched.add(k));
+  const bad = Object.keys(CHECKS).map((k) => showErr(k) && k).find(Boolean);  // 틀린 칸을 모두 빨갛게 보여 주고 첫 칸으로 간다
+  if (bad) { const f = SHOW[bad][1]; (f ? $(f) : document.querySelector(".ag:not(:checked)")).focus(); return; }
   const email = $("sEmail").value.trim().toLowerCase(), password = $("sPw").value;
   $("signupBtn").disabled = true; say("가입하고 있어요…", true);
   try {
-    await post("/api/signup", { email, password, address: S.addr, detail: $("detail").value.trim(),
+    await post("/api/signup", { email, password, address: S.addr,
       agree_terms: $("agTerms").checked, agree_address: $("agAddr").checked, agree_alerts: $("agAlerts").checked });
     localStorage.setItem("sumgil-keep", "1");
     const sb = await sumgilAuth();
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setMode("login"); $("lEmail").value = email; return say("가입했어요. 로그인해 주세요.", true); }
     SUMGIL_CONSENT.give(data.user.id);  // 가입할 때 서버에도 동의가 저장되니 이 브라우저에도 남긴다
-    location.replace("/");
+    await afterLogin(sb);
   } catch (err) {
-    say(netErr(err));
-  } finally { updateSignup(); }
+    if (/이미 가입한/.test(err.message)) {
+      say("");
+      $("eEmail").innerHTML = `이미 가입한 이메일이에요.<button type="button" id="goLogin">로그인하기</button>`;
+      $("sEmail").classList.add("bad"); $("sEmail").setAttribute("aria-invalid", true); $("sEmail").focus();
+      $("goLogin").onclick = () => { const v = $("sEmail").value.trim(); setMode("login"); $("lEmail").value = v; $("lPw").focus(); };
+      S.dupEmail = email;
+    } else say(netErr(err));
+  } finally { $("signupBtn").disabled = false; }
 };
 
 /* ── 카카오: 로그인 뒤 내 계정에서 집 주소를 넣는다 ── */
