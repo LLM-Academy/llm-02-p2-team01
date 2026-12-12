@@ -296,7 +296,9 @@
   @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
   /* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) + 시간대 카드. 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
   .ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border-radius: 12px; padding: clamp(4px, .8vh, 10px) 12px; margin-top: clamp(4px, .7vh, 8px); background: #f5f6f7; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
-  .todo .chead { display: grid; grid-template-columns: 6.5em repeat(3, 1fr); margin: clamp(10px, 2vh, 20px) 0 0; padding: 0 12px; text-align: center; } .chead span { font-size: 12px; font-weight: 500; color: var(--sub); }  /* 항목 이름은 맨 위에 한 번만. 칸 너비는 .ccard 와 같다 */
+  .todo .chead { display: grid; grid-template-columns: 6.5em repeat(3, 1fr); margin: clamp(10px, 2vh, 20px) 0 0; padding: 0 12px; text-align: center; } .chead span { display: inline-flex; align-items: center; justify-content: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--sub); }
+  .chead i { display: grid; place-items: center; width: 22px; height: 22px; border-radius: 7px; } .chead i svg { width: 14px; height: 14px; }
+  .chead .iw { background: #e7effb; color: #3f73c9; } .chead .im { background: #fdeceb; color: #cf4f45; } .chead .io { background: #e4f4ec; color: #2e8b62; }  /* 항목 이름은 맨 위에 한 번만. 칸 너비는 .ccard 와 같다 */
   .ccard header { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
   .ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
   .cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
@@ -2569,7 +2571,7 @@ function renderSchedule() {
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
     document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="84"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`
-      + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span>창문</span><span>마스크</span><span>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
+      + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span><i class="iw"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="4" width="16" height="16" rx="3"/><path d="M12 4v16M4 12h16"/></svg></i>창문</span><span><i class="im"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9c3-2 11-2 14 0v3c0 3-3 6-7 6s-7-3-7-6z"/><path d="M5 10H3v2a3 3 0 0 0 2 2M19 10h2v2a3 3 0 0 1-2 2M9 12h6"/></svg></i>마스크</span><span><i class="io"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12.5" cy="7.5" r="1.3"/><path d="m10 17 1.5-4 2 1.5v3M11.5 13l.8-3 2.2 1.8"/></svg></i>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
