@@ -2095,6 +2095,8 @@ const LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 
 // 위치 안내 글은 왼쪽 예보 칸에 뜬다. 아무 위치도 안 골랐을 때의 기본 글은 동네 고르기 상자에 늘 적혀 있어 감춘다
 new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textContent === LOC_IDLE; }).observe(locMsg, { childList: true, characterData: true, subtree: true });
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
+const isPickName = how => how === "pick" && WHO.pick[0] === "찍은 곳";  // 제보 화면 지도(제보 위치)는 그대로 둔다
+const pickedDong = () => state.me && isPickName(state.meHow) && state.meZone;  // 지도에서 찍은 곳이 동 안이면 '찍은 곳' 대신 동 이름만 쓴다
 // 우리 집은 로그인한 주민만: 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다. 로그인 전에는 기억하지 않는다.
 const ACC = { logged: false, real: false, session: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
 const readHome = () => ACC.logged ? ACC.home : null;
@@ -2102,8 +2104,9 @@ function renderHome() { homeBtn.hidden = !readHome(); document.getElementById("a
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;
-  meLabel.v.set(x, zAt(x, y) + 330, -y); meLabel.hidden = false; meLabel.el.textContent = WHO[how][0];
+  meLabel.v.set(x, zAt(x, y) + 330, -y); meLabel.hidden = false;
   const z = zoneAt(x, y);
+  meLabel.el.textContent = isPickName(how) && z ? z.name : WHO[how][0];
   state.meZone = z ? z.id : null;
   if (z) state.zone = z.id;
   state.focus = !!z;  // 내 위치가 든 동만 밝게(동 밖이면 덮지 않는다)
@@ -2376,13 +2379,13 @@ function update() {
   const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
   // 내 위치 칸(f)은 이미 제보 반영이 들어 있어 다시 올리지 않는다
   const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : plainLevel(key, state.zone, state.idx));
-  const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
+  const zname = pickedDong() ? zrow.name : state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
   st.style.setProperty("--lc", lvColor(zl1)); st.style.setProperty("--lt", css(`--t${zl1}`));
   document.getElementById("sNum").textContent = zl1;
   document.getElementById("sWhen").textContent = `${zname} · ${hourLabel(state.idx)} ${modeWord(state.idx)}`;
-  document.getElementById("pickName").innerHTML = state.me ? `${WHO[state.meHow][0]}${state.meZone ? `<small>${zrow.name}</small>` : ""}` : zrow.name;
+  document.getElementById("pickName").innerHTML = pickedDong() ? zrow.name : state.me ? `${WHO[state.meHow][0]}${state.meZone ? `<small>${zrow.name}</small>` : ""}` : zrow.name;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
   // 냄새 원인 종류(동 단위, 예측): 10% 이상만 크게 보여 준다. 이름 없이 종류만.
