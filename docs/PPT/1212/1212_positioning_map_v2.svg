@@ -1,0 +1,71 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1600 900" width="1600" height="900" font-family="'Pretendard','Malgun Gothic','Apple SD Gothic Neo',sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">숨길 포지셔닝 맵</title>
+  <desc id="d">가로축은 정보를 받는 사람(왼쪽 공무원·사업장, 오른쪽 주민), 세로축은 시점(위 오기 전 예측, 아래 난 뒤 측정·신고)이다. 숨길은 오른쪽 위에 있고, 그 칸에 있는 다른 악취 서비스는 국내에서 찾지 못했다.</desc>
+  <!-- 고치는 법: 글자는 <text> 안의 글, 위치는 x·y(원은 cx·cy), 크기는 font-size(원은 r), 색은 fill 값을 바꾼다.
+       서비스 하나가 <g> 한 묶음이라 PPT에 넣고 "도형으로 변환"하면 묶음별로 옮길 수 있다. -->
+  <rect id="bg" width="1600" height="900" fill="#ffffff"/>
+
+  <!-- 숨길이 있는 칸 -->
+  <g id="highlight">
+    <rect x="850" y="70" width="700" height="360" fill="#e7ebf6"/>
+    <text x="1535" y="104" font-size="20" fill="#3b4f8f" text-anchor="end">주민에게 미리 알리는 악취 예보: 국내에서는 찾지 못함</text>
+  </g>
+
+  <!-- 축 -->
+  <g id="axes">
+    <rect x="150" y="70" width="1400" height="720" fill="none" stroke="#c3c9da" stroke-width="1.5"/>
+    <path d="M150 430 H1550" stroke="#7d87a6" stroke-width="2"/>
+    <path d="M850 70 V790" stroke="#7d87a6" stroke-width="2"/>
+  </g>
+  <g id="axis-labels" font-size="26" font-weight="700" fill="#16224d">
+    <text id="axis-top" x="850" y="50" text-anchor="middle">▲ 오기 전에 (예측)</text>
+    <text id="axis-bottom" x="850" y="832" text-anchor="middle">▼ 난 뒤에 (측정 · 신고)</text>
+    <text id="axis-left" x="166" y="468">◀ 공무원 · 사업장이 본다</text>
+    <text id="axis-right" x="1534" y="468" text-anchor="end">주민이 본다 ▶</text>
+  </g>
+
+  <!-- 가장 가까운 경쟁사: E2M3 (두 번째로 큰 글자) -->
+  <g id="e2m3">
+    <circle cx="372" cy="195" r="13" fill="#3b4f8f"/>
+    <text x="398" y="206" font-size="32" font-weight="700" fill="#16224d">E2M3</text>
+    <text x="398" y="238" font-size="22" fill="#4a5578">악취 예보 · 모델링 (서구 시스템)</text>
+  </g>
+
+  <!-- 나머지 악취 서비스 -->
+  <g id="yeongjin">
+    <circle cx="304" cy="360" r="10" fill="#8f98b3"/>
+    <text x="326" y="368" font-size="24" fill="#16224d">영진기술 (시흥 · 양산 관제)</text>
+  </g>
+  <g id="advent">
+    <circle cx="250" cy="585" r="10" fill="#8f98b3"/>
+    <text x="272" y="593" font-size="24" fill="#16224d">어드밴트 (전자코 센서)</text>
+  </g>
+  <g id="acen">
+    <circle cx="290" cy="700" r="10" fill="#8f98b3"/>
+    <text x="312" y="708" font-size="24" fill="#16224d">에이스엔 (악취 센서)</text>
+  </g>
+  <g id="jeju">
+    <circle cx="1038" cy="640" r="10" fill="#8f98b3"/>
+    <text x="1060" y="648" font-size="24" fill="#16224d">제주 우리동네 악취 모니터링 (신고 앱)</text>
+  </g>
+  <g id="iksan">
+    <circle cx="1243" cy="730" r="10" fill="#8f98b3"/>
+    <text x="1265" y="738" font-size="24" fill="#16224d">익산악취24 (신고 앱)</text>
+  </g>
+
+  <!-- 악취는 아니지만 주민이 대신 쓰는 것 (점선 원) -->
+  <g id="airkorea">
+    <circle cx="930" cy="350" r="10" fill="#ffffff" stroke="#8f98b3" stroke-width="3" stroke-dasharray="4 3"/>
+    <text x="952" y="358" font-size="24" fill="#16224d">에어코리아</text>
+    <text x="952" y="388" font-size="20" fill="#4a5578">미세먼지 예보 · 악취는 없음</text>
+  </g>
+
+  <!-- 숨길 (가장 큰 글자) -->
+  <g id="soomgil">
+    <circle cx="1294" cy="180" r="26" fill="#1b2a5c" stroke="#0f1838" stroke-width="3"/>
+    <text x="1294" y="262" font-size="48" font-weight="800" fill="#1b2a5c" text-anchor="middle">숨길</text>
+    <text x="1294" y="298" font-size="22" fill="#16224d" text-anchor="middle">동네별 악취 예측 + 창문 · 환기 · 외출 안내</text>
+  </g>
+
+  <text id="footnote" x="150" y="878" font-size="18" fill="#6b7390">위치는 공개 자료를 보고 우리가 판단한 것이다(가정). 정밀도와 가격은 이 그림에 없다.</text>
+</svg>
