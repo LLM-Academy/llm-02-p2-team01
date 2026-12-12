@@ -36,6 +36,32 @@ class ForecastModelTest(unittest.TestCase):
         model = {"edges": [0.1, 0.2, 0.3, 0.4], "trees": []}  # 나무가 없으면 확률 0.5 → 5단계
         self.assertEqual(forecast.level_of(model, 0, [0] * 9), 5)
 
+    def test_model_only_for_sensor_zones(self):
+        """센서가 있는 동만 학습 모델 단계, 없는 동은 확산 단계 그대로"""
+        model = {"edges": [0.1, 0.2, 0.3, 0.4], "trees": [], "zones": [{"id": "A", "park_km": 0.0}, {"id": "B", "park_km": 1.0}],
+                 "zone_levels": {"d0_s1.0_day_b1_t1": {"A": 2, "B": 3}}}
+        rows = [{"tm": datetime(2026, 12, 10, 12), "wd": 0, "ws": 1.0, "dir": 0, "speed": 1.0, "period": "day"}]
+        with patch.object(forecast, "sensor_zones", return_value=frozenset({"A"})):
+            got = {p["zone_id"]: p["base_risk"] for p in forecast.predict(rows, model)}
+        self.assertEqual(got, {"A": 5, "B": 3})  # A: 나무가 없으면 확률 0.5 → 5단계, B: 확산 3단계
+
+    def test_carry_downwind_only(self):
+        """냄새는 바람 아래쪽으로만, 멀어질수록 약하게 옮겨 간다. 잔잔하면 옮기지 않는다"""
+        src = [0, 0]
+        near, far, up = forecast.carry(5, src, [0, -800], 0, 2.0, False), forecast.carry(5, src, [0, -3000], 0, 2.0, False), \
+            forecast.carry(5, src, [0, 800], 0, 2.0, False)  # 북풍: 냄새는 남쪽(y 감소)으로
+        self.assertTrue(0 < near < 5)
+        self.assertLess(far, near)
+        self.assertEqual(up, 0)
+        self.assertEqual(forecast.carry(5, src, [0, -800], 0, 0.3, False), 0)
+        self.assertEqual(forecast.carry(5, src, [800, -800], 0, 2.0, False) <= near, True)  # 옆으로 비켜나면 더 약하다
+
+    def test_fallback_uses_sensor_reason(self):
+        """센서가 냄새 의심을 잡은 동은 바람이 아니라 센서를 근거로 쓴다"""
+        z = {"hours": [{"risk": 4, "dir": 0, "ws": 0.7}], "sensor": {"detected": True, "at": 17, "items": ["TVOC"]}}
+        self.assertIn("17시 동네 악취 센서", forecast.fallback(z)["reason"])
+        self.assertIn("북풍", forecast.fallback({"hours": z["hours"]})["reason"])
+
     def test_snap_keeps_direction_when_calm(self):
         rows = forecast.snap([{"tm": datetime(2026, 12, 10, 2), "wd": 90, "ws": 2.0},
                               {"tm": datetime(2026, 12, 10, 3), "wd": 300, "ws": 0.2}])

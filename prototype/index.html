@@ -509,7 +509,7 @@
         </button>
         <div class="lgCard" id="lgCard" role="dialog" aria-label="냄새 예측 단계 안내" hidden>
           <h3>냄새 예측 단계 <button id="lgClose" aria-label="닫기">×</button></h3>
-          <p>색은 바람으로 계산한 냄새 농도(OU)를 1·3·10·15 OU 기준으로 나눈 <b>예측 단계</b>예요. 직접 잰 값은 아니에요. 숫자가 클수록 냄새가 짙을 수 있어요.</p>
+          <p>색은 냄새가 바람에 실려 퍼지는 모양에, AI 학습 모델이 낸 동네 단계를 맞춘 <b>예측 단계</b>예요. 악취 센서가 있는 산업단지 둘레 동네는 학습 모델 단계에 맞춰 칠해요. 직접 잰 값은 아니에요. 숫자가 클수록 냄새가 짙을 수 있어요.</p>
           <ol class="lv" id="lgList"></ol>
           <details>
             <summary>예보는 어떻게 만들어요?</summary>
@@ -518,6 +518,7 @@
               <li><b>냄새가 나올 수 있는 곳을 놓아요.</b> 산업단지, 하수·폐수 처리 시설, 음식물 처리 시설, 매립장이에요. 위치는 공개 자료로 확인했어요.</li>
               <li><b>바람에 실려 퍼지는 길을 계산해요.</b> 건물과 언덕이 바람을 막는 것까지 넣어요.</li>
               <li><b>계산한 농도로 1~5단계를 나눠요.</b> 1 OU보다 낮으면 1단계, 15 OU부터 5단계예요. 기준은 늘 같아요.</li>
+              <li><b>학습 모델로 동네 단계를 정해요.</b> 서구 악취 센서 자료로 배운 모델이 동네마다 단계를 내요. 센서가 있는 산업단지 둘레 동네는 이 단계를 쓰고, 거기서 잡힌 냄새는 바람을 타고 바람 아래쪽 동네로 약하게 퍼져요. 다른 곳은 계산한 단계예요. 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 센서에서 잡힌 냄새는 센서 둘레에 고이고, 가까운(500m 안) 시설에서 피어올라요. 예보하는 동네 밖은 계산한 단계 그대로예요. 출처: 대구광역시 서구청 대기정보시스템</li>
             </ol>
           </details>
           <details>
@@ -571,7 +572,7 @@
   <div class="modal" id="srcInfo" role="dialog" aria-modal="true" aria-labelledby="siTitle" hidden><div class="box wide">
     <h3 id="siTitle">자료와 가정</h3>
     <p class="foot">
-      색은 계산한 악취 농도(희석배수, OU)를 정해진 기준으로 나눈 <b>단계</b>예요: 1 OU 미만 거의 없음, 1~3 약함, 3~10 보통, 10~15 짙음, 15 이상 매우 짙음. 염색산단 배출량은 대구시 2024년 악취실태조사 실측값(25,180 OU·10³·m³/min)을 썼고, 다른 시설은 부지경계선 측정 비율로 어림했어요. 예측이라 실제와 다를 수 있어요.<br>
+      색은 계산한 악취 농도(희석배수, OU)를 정해진 기준으로 나눈 <b>단계</b>예요: 1 OU 미만 거의 없음, 1~3 약함, 3~10 보통, 10~15 짙음, 15 이상 매우 짙음. 악취 센서가 있는 산업단지 둘레 동네(평리동·이현동·중리동·상리동)는 학습 모델의 동네 단계를 쓰고, 그 냄새가 바람을 타고 바람 아래쪽 동네로 약하게 퍼지는 것까지 넣어요(가우스 연기 모형, 농도가 약 3배 묽어질 때마다 한 단계). 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 센서에서 잡힌 냄새는 센서 둘레에 고이고, 가까운(500m 안) 시설에서 피어올라요. 염색산단 배출량은 대구시 2024년 악취실태조사 실측값(25,180 OU·10³·m³/min)을 썼고, 다른 시설은 부지경계선 측정 비율로 어림했어요. 예측이라 실제와 다를 수 있어요.<br>
       건강 상태 진단이 아니라 창문·환기·외출 시간만 안내합니다.<br>
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
@@ -583,7 +584,7 @@
       3호선 위를 달리는 열차는 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)의 다니는 시간과 열차 간격으로 그린 움직임이에요. 실제 열차 위치는 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
       <span id="publicSrc" hidden></span>
       <span id="baseSrc"></span>
-      동네 단계는 AI 학습 모델(LightGBM)이 확산 결과와 바람으로 낸 예측이에요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
+      악취 센서가 있는 동네(평리동·이현동·중리동·상리동)의 단계는 AI 학습 모델(LightGBM)이 낸 예측(매일 다시 학습, 단계 경계는 냄새 의심 확률 3·8·15·30%)이고, 다른 동네는 확산 계산 단계에 센서 동에서 바람 따라 옮겨 온 냄새를 더한 거예요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
     <div class="mrow"><button class="cta" id="siClose">닫기</button></div>
@@ -643,7 +644,8 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 }
 const lvColor = l => css(LEVELS[l].c);
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
-const SPEEDNAME = { "1.0": "약한 바람", "2.5": "보통 바람", "5.0": "강한 바람" };
+// 실제 풍속(m/s)으로 이름을 붙인다. 경계는 그림 칸(1.0·2.5·5.0) 중 가까운 쪽을 고르는 서버(live_server.py)와 같고, 0.5 미만은 냄새가 옮겨 가지 않는 잔잔함(CARRY_CALM)이다
+const speedName = v => v < 0.5 ? "거의 잔잔한 바람" : v < 1.75 ? "약한 바람" : v < 3.75 ? "보통 바람" : "강한 바람";
 
 // me: 지금 보고 있는 위치(지도 좌표 m). 서버로 보내지 않고 이 기기에도 남기지 않는다.
 const state = { idx: 6, zone: D.meta.defaultZone || "bisan7", e: "1", me: null, meZone: null, meHow: null, picking: false, focus: false };  // focus: 고른 동만 밝게 보는 중
@@ -1855,6 +1857,88 @@ function stepParticles(dt) {
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
 }
 
+// 바람이 거의 없을 때 센서 동에서 잡힌 냄새. 센서는 냄새가 잡히는 곳이지 나는 곳이 아니다.
+// 센서 자리는 땅에 낮게 고인 색(fitModel 의 pool)으로만 칠하고, 센서에서 VENT_NEAR 안의 실제 배출원(공장·처리 시설) 가까운 VENT_MAX 곳만 피어오른다(rise).
+// 배출원 자리 둘레(반지름 RISE_R)에서
+// 연기 기둥이 초속 12~20m 로 올라 60~160m 에서 사라지고, 오를수록 넓어지며 흐려지고 흰빛으로 바랜다(지도 크기에서 보이게 실제보다 높게 그린 것).
+// 높이는 지형 높이(zAt, 과장 배율 EXAG 포함)에서 시작한다. 그 자리는 냄새 색 그림에도 칠한다(ventPaint).
+const RISE_K = [0, 0, 0.6, 0.85, 1.1, 1.4];  // 단계별 입자 크기·오르는 속도 배율
+const VENT_GRID = 250, RISE_PER = 250;  // 잔잔할 때 피어오르는 자리 간격(m), 기둥 하나당 입자 수
+const RISE_R = 60, VENT_NEAR = 500, VENT_MAX = 3, POOL_R = 250;
+const VENTS = [...(D.sources || []).map(([x, y]) => [x, y]), ...(D.facilities || []).map(({ x, y }) => [x, y])];
+const ventsNear = ([px, py]) => VENTS.map(v => [Math.hypot(v[0] - px, v[1] - py), v]).filter(([d]) => d <= VENT_NEAR)
+  .sort((a, b) => a[0] - b[0]).slice(0, VENT_MAX).map(([, v]) => v);
+const NR = 5000, rGeo = new THREE.BufferGeometry(), rPos = new Float32Array(NR * 3), rCol = new Float32Array(NR * 3), rT = new Float32Array(NR),
+  rLife = new Float32Array(NR), rAge = new Float32Array(NR), rVel = new Float32Array(NR), rS = new Float32Array(NR);
+rGeo.setAttribute("position", new THREE.BufferAttribute(rPos, 3));
+rGeo.setAttribute("color", new THREE.BufferAttribute(rCol, 3));
+rGeo.setAttribute("aT", new THREE.BufferAttribute(rT, 1));
+rGeo.setAttribute("aS", new THREE.BufferAttribute(rS, 1));
+const rMat = new THREE.ShaderMaterial({  // 입자마다 크기·투명도를 바꾸려고 PointsMaterial 대신 쓴다(크기 원근은 PointsMaterial 과 같은 식)
+  uniforms: { uScale: { value: 400 }, uMap: { value: pMat.map } },
+  vertexShader: `attribute float aT; attribute float aS; varying vec3 vC; varying float vA;
+    uniform float uScale;
+    void main() { vC = mix(color, vec3(0.92), aT * 0.55); vA = smoothstep(0.0, 0.08, aT) * (1.0 - smoothstep(0.45, 1.0, aT)) * 0.35;
+      vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+      gl_PointSize = mix(35.0, 190.0, aT) * aS * uScale / -mv.z; }`,
+  fragmentShader: `uniform sampler2D uMap; varying vec3 vC; varying float vA;
+    void main() { float a = texture2D(uMap, gl_PointCoord).a * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a); }`,
+  vertexColors: true, transparent: true, depthWrite: false,
+});
+const risePts = new THREE.Points(rGeo, rMat);
+risePts.renderOrder = 3; risePts.frustumCulled = false; scene.add(risePts);  // 처음 위치(땅 아래 숨김)로 잰 범위에 묶여 비스듬히 보면 안 그려지던 것을 막는다
+let riseCells = [], riseAcc = [], riseLv = [], riseN = 0;
+function cellsNear([px, py], R, fn) {  // 점에서 R(m) 안 칸마다 fn(칸, 거리)
+  const r0 = Math.floor((py + L / 2) / RES), c0 = Math.floor((px + L / 2) / RES), k = Math.ceil(R / RES);
+  for (let r = r0 - k; r <= r0 + k; r++) for (let c = c0 - k; c <= c0 + k; c++) {
+    if (r < 0 || c < 0 || r >= NG || c >= NG) continue;
+    const d = Math.hypot((c + 0.5) * RES - L / 2 - px, (r + 0.5) * RES - L / 2 - py);
+    if (d <= R) fn(r * NG + c, d);
+  }
+}
+function riseSpot(p) { const out = []; cellsNear(p, RISE_R, c => out.push(c)); return out; }  // 배출원 자리 둘레 칸들
+const poolR = (m, k = 1) => POOL_R * m / 4 * k;  // 고이는 넓이도 단계에 맞춘다(4단계 250m, 배출원은 k=0.5)
+function ventPaint(f) {  // 냄새 색 그림에만 고인 자리·배출원 자리를 칠한다. 단계 숫자(f)는 바꾸지 않는다. 잔잔하면 흐름 모양을 지운다
+  if (!f.calm && !(f.rise && f.rise.length) && !(f.pool && f.pool.length)) return f;
+  if (f.shown) return f.shown;
+  const g = f.calm ? new Uint8Array(f.length) : Uint8Array.from(f);
+  (f.pool || []).forEach(([p, m, k]) => { const R = poolR(m, k); cellsNear(p, R, (c, d) => { g[c] = Math.max(g[c], Math.max(1, m - Math.round(2 * d / R))); }); });  // 가운데 m, 가장자리 m-2
+  (f.rise || []).forEach(([p, m]) => riseSpot(p).forEach(c => { g[c] = Math.max(g[c], m); }));
+  return (f.shown = g);
+}
+function setRise(list) {
+  riseCells = []; riseAcc = []; riseLv = []; let s = 0;
+  (list || []).forEach(([p, m]) => riseSpot(p).forEach(c => { s += W8[m]; riseCells.push(c); riseAcc.push(s); riseLv.push(m); }));
+  riseN = Math.min(NR, RISE_PER * (list || []).length);  // 기둥 수만큼만 입자를 쓴다(나머지는 숨김)
+  for (let i = 0; i < NR; i++) spawnRise(i, true);
+  rGeo.attributes.position.needsUpdate = true; rGeo.attributes.aS.needsUpdate = true;
+}
+function spawnRise(i, mid) {
+  if (!riseAcc.length || i >= riseN) { rPos[i * 3 + 1] = -9999; rLife[i] = 99; rAge[i] = 0; rT[i] = 0; return; }
+  const r = Math.random() * riseAcc[riseAcc.length - 1];
+  let lo = 0, hi = riseAcc.length - 1;
+  while (lo < hi) { const m = (lo + hi) >> 1; if (riseAcc[m] < r) lo = m + 1; else hi = m; }
+  const cell = riseCells[lo], x = (cell % NG + 0.5) * RES - L / 2 + (Math.random() - .5) * 8, y = (Math.floor(cell / NG) + 0.5) * RES - L / 2 + (Math.random() - .5) * 8;
+  const k = RISE_K[riseLv[lo]];  // 단계가 높을수록 굵고 높게 오른다
+  rS[i] = k; rLife[i] = 5 + Math.random() * 3; rVel[i] = (12 + Math.random() * 8) * k; rAge[i] = mid ? Math.random() * rLife[i] : 0;  // mid: 처음엔 오르는 중간부터 보이게
+  rPos[i * 3] = x; rPos[i * 3 + 1] = zAt(x, y) + 1 + rAge[i] * rVel[i]; rPos[i * 3 + 2] = -y;
+  tmpC.set(lvColor(riseLv[lo])); rCol[i * 3] = tmpC.r; rCol[i * 3 + 1] = tmpC.g; rCol[i * 3 + 2] = tmpC.b;
+}
+function stepRise(dt) {
+  if (!riseAcc.length) return;
+  rMat.uniforms.uScale.value = renderer.domElement.height / 2;
+  for (let i = 0; i < NR; i++) {
+    rAge[i] += dt;
+    if (rAge[i] >= rLife[i]) { spawnRise(i); continue; }
+    rT[i] = rAge[i] / rLife[i];
+    rPos[i * 3 + 1] += rVel[i] * dt;
+    const sway = 14 * rT[i];  // 오를수록 옆으로 흔들리며 퍼지고 바람에 조금 휜다
+    rPos[i * 3] += (wind.x * 8 * rT[i] + (Math.random() - .5) * sway) * dt;
+    rPos[i * 3 + 2] -= (wind.y * 8 * rT[i] + (Math.random() - .5) * sway) * dt;
+  }
+  rGeo.attributes.position.needsUpdate = true; rGeo.attributes.color.needsUpdate = true; rGeo.attributes.aT.needsUpdate = true; rGeo.attributes.aS.needsUpdate = true;
+}
+
 // 화면 위 이름표
 const labels = [];
 function addLabel(html, x, y, h, cls, onClick) {
@@ -2130,6 +2214,12 @@ function paintOdor(f, f2 = f, u = 0) {
   tex.needsUpdate = true;
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
+// 센서 없는 동(또는 모델 값이 없을 때)의 단계: 확산 단계. 그 시각 제보가 반영된 동이면 지도 칸(withReports)처럼 +1
+function plainLevel(key, zid, i) {
+  let raised = false;
+  try { raised = view !== "past" && i >= NOW && !!AI && !!AI[zid] && AI[zid].raised.has(D.timeline[i].hour); } catch { /* 처음 그릴 때는 view 가 아직 없다 */ }
+  return raised ? bump(zoneLevel(key, zid)) : zoneLevel(key, zid);
+}
 // 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
 const reflectedZones = () => { try { return !IS_OFFICER && view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
@@ -2163,15 +2253,102 @@ function withReports(f, RZ) {
   RZ.forEach(id => (SPOTS[id] || []).forEach(i => { g[i] = bump(f[i]); }));
   return g;
 }
+// 지도 색 = 서버 예보 단계(/api/forecast). 서버는 센서 동은 학습 모델, 나머지 동은 확산 단계를 쓰고,
+// 센서 자리에서 잡힌 냄새를 바람 아래쪽으로 약하게 옮긴다(backend/forecast.py carry). 화면도 같은 방법으로 그린다.
+// ① 확산 흐름: 배출원에서 바람 따라 퍼지는 확산 그림. 센서 동 안에서는 그 동 가장 짙은 칸이 모델 단계가 되게 올리거나 내린다
+//    (약 400m 폭으로 섞어 동 경계에서 끊기지 않고, 센서 동에서 멀어질수록 확산 그대로). 다른 동은 확산 그대로(제보 반영 +1 은 withReports).
+// ② 센서 흐름: 센서 동이 2단계 이상이면 센서 자리에서 바람 아래쪽으로 carry 와 같은 식으로 퍼지는 흐름을 더한다(더 짙은 쪽).
+// ③ 잔잔할 때: 바람이 거의 없으면(0.5m/s 미만) 냄새가 옮겨 가지 않는다. 센서 자리는 땅에 고인 색(pool)으로, 센서 가까운 실제 배출원은 피어오른다(rise). 다른 배출원도 mapFrame 의 calmVents 가 같은 모양으로 바꾼다.
+// 예보가 없는 시각(지난 시간 등)은 확산 단계 그대로다.
+const FIT_R = 10, FIT_K = Array.from({ length: 2 * FIT_R + 1 }, (_, k) => Math.exp(-(((k - FIT_R) / (FIT_R / 2)) ** 2) / 2));
+const FIT_PEAK = FIT_K.reduce((a, b) => a + b, 0) ** 2;  // 넓은 동 한가운데서 흐린 값
+let fitCache = {};
+function blur1(src, dst, dx, dy) {
+  for (let r = 0; r < NG; r++) for (let c = 0; c < NG; c++) {
+    let v = 0;
+    for (let k = -FIT_R; k <= FIT_R; k++) {
+      const rr = r + k * dy, cc = c + k * dx;
+      if (rr >= 0 && rr < NG && cc >= 0 && cc < NG) v += src[rr * NG + cc] * FIT_K[k + FIT_R];
+    }
+    dst[r * NG + c] = v;
+  }
+}
+// backend/forecast.py carry 와 같은 식이다(한쪽을 바꾸면 다른 쪽도 바꾼다). 가우스 연기 모형, 농도가 3배 묽어질 때마다 한 단계
+const CARRY_CALM = 0.5, CARRY_X0 = 250, CARRY_STEP = Math.log(3);
+const carrySigma = (x, n) => n ? 0.04 * x / Math.sqrt(1 + 1e-4 * x) * 0.016 * x / (1 + 3e-4 * x) : 0.08 * x / Math.sqrt(1 + 1e-4 * x) * 0.06 * x / Math.sqrt(1 + 0.0015 * x);
+function carryLv(level, src, dx, dy, wd, ws, night) {
+  if (ws < CARRY_CALM || level < 2) return 0;
+  const to = (wd + 180) * Math.PI / 180, ex = dx - src[0], ey = dy - src[1];
+  let x = ex * Math.sin(to) + ey * Math.cos(to); const y = -ex * Math.cos(to) + ey * Math.sin(to);
+  if (x <= 0) return 0;
+  x = Math.max(x, CARRY_X0);
+  const sy = (night ? 0.04 : 0.08) * x / Math.sqrt(1 + 1e-4 * x), ratio = carrySigma(CARRY_X0, night) / carrySigma(x, night) * Math.exp(-y * y / (2 * sy * sy));
+  return ratio < 1e-9 ? 0 : Math.max(0, Math.round(level - Math.log(1 / ratio) / CARRY_STEP));
+}
+const tlWind = i => { const tl = D.timeline[i]; return { wd: tl.wd ?? tl.obs?.wd ?? tl.dir, ws: tl.ws ?? tl.obs?.ws ?? tl.speed, night: tl.period === "night" }; };  // 실제 바람(없으면 그림 칸 값)
+function fitModel(f, key, i, RZ) {
+  const { wd, ws, night } = tlWind(i);
+  const sens = D.zones.filter(z => AI[z.id] && AI[z.id].sensor && aiLevel(z.id, i) != null);
+  const base = withReports(f, new Set([...RZ].filter(id => !sens.some(z => z.id === id))));  // 센서 동 모델 단계에는 제보 반영이 이미 들어 있다
+  const off = new Float32Array(f.length), has = new Float32Array(f.length), t = new Float32Array(f.length), rise = [], pool = [];
+  sens.forEach(z => {
+    const m = aiLevel(z.id, i), cs = zoneCells(z); let mx = 0;
+    cs.forEach(c => { if (base[c] > mx) mx = base[c]; });
+    if (mx) cs.forEach(c => { off[c] = m - mx; has[c] = 1; });
+  });
+  [off, has].forEach(a => { blur1(a, t, 1, 0); blur1(t, a, 0, 1); });
+  const g = Uint8Array.from(base);
+  for (let c = 0; c < f.length; c++) {
+    if (!base[c] || has[c] < 1e-3) continue;
+    g[c] = Math.max(1, Math.min(5, Math.round(base[c] + off[c] / has[c] * Math.min(1, 2 * has[c] / FIT_PEAK))));
+  }
+  sens.forEach(z => {
+    const m = aiLevel(z.id, i), pts = AI[z.id].xy || [];
+    if (m < 2 || !pts.length) return;
+    if (ws < CARRY_CALM) {  // 잔잔하면: 센서 자리는 땅에 고인 색, 가까운 실제 배출원에서만 피어오른다
+      pts.forEach(p => { pool.push([p, m]); ventsNear(p).forEach(v => { if (!rise.some(([q]) => q === v)) rise.push([v, m]); }); });
+      return;
+    }
+    for (let c = 0; c < f.length; c++) {
+      const x = (c % NG + 0.5) * RES - L / 2, y = (Math.floor(c / NG) + 0.5) * RES - L / 2;
+      let lv = 0;
+      for (const p of pts) lv = Math.max(lv, carryLv(m, p, x, y, wd, ws, night));
+      if (lv > g[c]) g[c] = lv;
+    }
+  });
+  g.rise = rise; g.pool = pool;
+  return g;
+}
+function mapFrame(key, i, RZ) {
+  const ai = D.zones.some(z => aiLevel(z.id, i) != null), { wd, ws } = tlWind(i);
+  const ck = `${key}|${D.timeline[i].hour}|${wd}|${ws}|${ai}|${[...RZ].sort()}`;  // 예보 단계는 시(hour)마다, 바람은 10분마다 바뀐다
+  if (fitCache[ck]) return fitCache[ck];
+  const g = ai ? fitModel(frame(key), key, i, RZ) : Uint8Array.from(withReports(frame(key), RZ));
+  if (ws < CARRY_CALM) calmVents(g);
+  return (fitCache[ck] = g);
+}
+// 바람이 거의 없으면(낮밤 상관없이) 냄새는 흘러가지 않는다. 흐름 모양 대신, 단계가 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인다.
+// 단계 숫자(g)는 그대로 두고 그림에만 쓴다(ventPaint). 센서 동에서 정한 자리(fitModel)와 겹치면 더 짙은 쪽.
+function calmVents(g) {
+  const lv = new Map((g.rise || []).map(([p, m]) => [p, m]));
+  const best = new Map();  // 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID 칸마다 가장 짙은 한 곳만
+  VENTS.forEach(v => {
+    const m = g[cellOf(v[0], v[1])], k = `${Math.floor(v[0] / VENT_GRID)},${Math.floor(v[1] / VENT_GRID)}`;
+    if (m >= 2 && m > (best.get(k)?.[1] || 0)) best.set(k, [v, m]);
+  });
+  best.forEach(([v, m]) => { if (m > (lv.get(v) || 0)) lv.set(v, m); });
+  g.calm = true; g.rise = [...lv];
+  g.pool = [...(g.pool || []), ...g.rise.map(([p, m]) => [p, m, 0.5])];  // 배출원 둘레는 센서보다 좁게 고인다
+}
 function update() {
   const { key, dir, sp, pe } = frameKey();
   const RZ = holdZone ? new Set([...reflectedZones()].filter(id => id !== holdZone)) : reflectedZones();
-  const f = withReports(frame(key), RZ); curFrame = f;
-  paintOdor(f);
+  const f = mapFrame(key, state.idx, RZ), shown = ventPaint(f); curFrame = shown;  // 안개 입자·건물 색은 그린 그림(잔잔하면 고인 색)을 따른다
+  paintOdor(shown);
   setDim(state.focus ? state.zone : null);
   const lit = state.focus && dimKey ? inZoneCache[dimKey] : null;  // 고른 동 안 건물만 밝게
   bl.forEach(([x, y, , , , k], i) => {
-    const l = f[cellOf(x, y)], hot = k !== "factory" && l >= 3, tint = hot ? new THREE.Color(lvColor(l)) : null, amt = 0.25 + 0.12 * (l - 3);
+    const l = shown[cellOf(x, y)], hot = k !== "factory" && l >= 3, tint = hot ? new THREE.Color(lvColor(l)) : null, amt = 0.25 + 0.12 * (l - 3);
     const c = (k !== "factory" && fMesh && bWall && bWall[i] || BASE[k]).clone();  // 산업단지 안 건물은 전처럼 짙은 회색
     if (hot) c.lerp(tint, amt);
     if (lit && !lit[i]) c.multiplyScalar(DIM_BLD);
@@ -2179,11 +2356,13 @@ function update() {
   });
   if (fMesh) fMesh.geometry.attributes.color.needsUpdate = true; else bMesh.instanceColor.needsUpdate = true;
   const to = THREE.MathUtils.degToRad(dir + 180);
-  wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
-  buildCdf(f); for (let i = 0; i < NP; i++) spawn(i);
+  const wsr = tlWind(state.idx).ws;
+  wind = { x: Math.sin(to) * wsr, y: Math.cos(to) * wsr };
+  buildCdf(shown); for (let i = 0; i < NP; i++) spawn(i);
+  setRise(f.rise);
 
   D.zones.forEach(z => {
-    const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? zoneLevel(key, z.id), el = zoneLabel[z.id];
+    const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? plainLevel(key, z.id, state.idx), el = zoneLabel[z.id];
     // 동이 22곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "") + (rf ? ` <em class="rf">제보 반영</em>` : "");
     el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 올렸어요" : "");
@@ -2200,7 +2379,7 @@ function update() {
   const zrow = D.zones.find(z => z.id === state.zone);
   const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
   // 내 위치 칸(f)은 이미 제보 반영이 들어 있어 다시 올리지 않는다
-  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : zoneLevel(key, state.zone));
+  const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : plainLevel(key, state.zone, state.idx));
   const zname = state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
@@ -2221,8 +2400,8 @@ function update() {
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
   const toName = DIRNAME[(dir + 180) % 360];
   zoneLv = zl;
-  zoneTalk = [why, said ? "" : `${DIRNAME[dir]}풍 ${SPEEDNAME[sp.toFixed(1)]}(${sp}m/s), 냄새가 ${toName}쪽으로 흘러요.`, cover].filter(Boolean).join(" ");
-  const cur = D.timeline[state.idx], ws = cur.ws ?? cur.obs?.ws;
+  const cur = D.timeline[state.idx], ws = cur.ws ?? cur.obs?.ws, wsv = ws ?? sp;
+  zoneTalk = [why, said ? "" : `${DIRNAME[dir]}풍 ${speedName(wsv)}(${wsv}m/s), ${wsv < 0.5 ? "냄새가 멀리 옮겨 가지 않고 그 자리에 머물러요." : `냄새가 ${toName}쪽으로 흘러요.`}`, cover].filter(Boolean).join(" ");
   {  // 배경 색: '지금'은 실제 시각, 그 밖에는 보고 있는 칸의 시각
     const kst = new Date(Date.now() + 9 * 3600e3), md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
     const nowView = cur.kind === "obs";
@@ -2337,7 +2516,7 @@ function renderSchedule() {
   D.timeline.forEach((t, i) => {
     const k = tlKey(t);
     const a = !state.me || state.meZone ? aiLevel(state.zone, i) : null;
-    const l = a ?? (state.me ? frame(k)[cellOf(state.me.x, state.me.y)] : zoneLevel(k, state.zone));
+    const l = a ?? (state.me ? mapFrame(k, i, new Set())[cellOf(state.me.x, state.me.y)] : plainLevel(k, state.zone, i));
     lvls.push(l);
     const btn = document.createElement("button");
     btn.style.background = lvColor(Math.max(l, 1));
@@ -2652,11 +2831,11 @@ function tweenTo(t) {
   const a = D.timeline[state.idx], b = D.timeline[state.idx + 1];
   if (!tw || tw.idx !== state.idx) tw = { idx: state.idx, ...tweenPath(a, b), RZ: reflectedZones(), seg: -1 };
   const m = tw.keys.length - 1, s = Math.min(t * m, m - 1e-6), k = Math.floor(s), u = s - k;
-  if (tw.seg !== k) { tw.seg = k; tw.fa = withReports(frame(tw.keys[k]), tw.RZ); tw.fb = withReports(frame(tw.keys[k + 1]), tw.RZ); }
-  paintOdor(tw.fa, tw.fb, u);
-  const near = u < .5 ? tw.fa : tw.fb;
-  if (curFrame !== near) { curFrame = near; buildCdf(near); }  // 안개 입자는 가까운 그림을 따라 새로 생긴다
-  const sp = a.speed + (b.speed - a.speed) * t, to = THREE.MathUtils.degToRad(a.dir + tw.d * t + 180);
+  if (tw.seg !== k) { tw.seg = k; const at = j => mapFrame(tw.keys[j], j * 2 < m ? tw.idx : tw.idx + 1, tw.RZ); tw.fa = at(k); tw.fb = at(k + 1); }  // 사이 그림은 가까운 시각의 모델 단계에 맞춘다
+  paintOdor(ventPaint(tw.fa), ventPaint(tw.fb), u);
+  const near = ventPaint(u < .5 ? tw.fa : tw.fb);
+  if (curFrame !== near) { curFrame = near; buildCdf(near); setRise((u < .5 ? tw.fa : tw.fb).rise); }  // 안개·피어오름 입자는 가까운 그림을 따라 새로 생긴다
+  const wa = tlWind(state.idx).ws, wb = tlWind(state.idx + 1).ws, sp = wa + (wb - wa) * t, to = THREE.MathUtils.degToRad(a.dir + tw.d * t + 180);
   wind = { x: Math.sin(to) * sp, y: Math.cos(to) * sp };
 }
 playBtn.onclick = () => {
@@ -2773,7 +2952,7 @@ function renderWx(cur, dir, sp, ws, pe, wx) {
   document.getElementById("hudText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>`;
   document.getElementById("wxIco").innerHTML = document.getElementById("wxIcoBig").innerHTML = wxIcon(cur, night);
   document.getElementById("wxTitle").textContent = `서구 바람·날씨 · ${hourLabel(state.idx)}`;
-  document.getElementById("wxNowText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>${SPEEDNAME[sp.toFixed(1)]}(${kind})${wx ? ` · ${wx}` : ""}<br>${night ? "밤이라 공기가 가라앉아요" : "낮이라 공기가 잘 섞여요"} · 냄새는 ${DIRNAME[(dir + 180) % 360]}쪽으로`;
+  document.getElementById("wxNowText").innerHTML = `<b>${DIRNAME[dir]}풍 ${v}m/s</b>${speedName(v)}(${kind})${wx ? ` · ${wx}` : ""}<br>${night ? "밤이라 공기가 가라앉아요" : "낮이라 공기가 잘 섞여요"} · 냄새는 ${DIRNAME[(dir + 180) % 360]}쪽으로`;
   const key = D.timeline.map(t => t.label || t.hour).join();
   if (key !== wxHoursKey) {  // 시간표가 바뀔 때만 다시 그린다
     wxHoursKey = key; wxHours.innerHTML = "";
@@ -2890,7 +3069,7 @@ let last = performance.now();
 function loop(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); stepTrains(now); stepRailTrains(now); placeSun(); paintSky(); if (waterFx) waterFx.tick(dt, hemi.intensity / 1.6); if (waterFxT) waterFxT.tick(dt, hemi.intensity / 1.6); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
+  stepCamera(now); controls.update(); stepParticles(dt); stepRise(dt); stepTrains(now); stepRailTrains(now); placeSun(); paintSky(); if (waterFx) waterFx.tick(dt, hemi.intensity / 1.6); if (waterFxT) waterFxT.tick(dt, hemi.intensity / 1.6); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
   if (moving && !camAnim) { renderCompass(); refreshDetail(); }
   if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
     const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
@@ -2921,8 +3100,8 @@ function setView(v, idx) {
   update();
 }
 // ---------- AI 에이전트 (backend/forecast.py, backend/coach.py)
-// 악취 예측 에이전트: 동네 단계·시간표·이유는 학습 모델 결과(/api/forecast)를 쓴다. 지금+앞으로 시간표일 때만 쓰고,
-// 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도의 격자 색은 확산 결과(공간 분포) 그대로다.
+// 악취 예측 에이전트: 동네 단계·시간표·이유는 서버 예보(/api/forecast)를 쓴다. 센서 동은 학습 모델, 나머지 동은 확산 단계 + 센서 동에서 바람 따라 옮겨 온 냄새다. 지금+앞으로 시간표일 때만 쓰고,
+// 못 받거나 지난 기록을 볼 때는 화면이 확산 결과로 계산한 단계를 그대로 쓴다. 3D 지도 색도 같은 서버 예보 단계를 확산 흐름 모양으로 칠한다(fitModel).
 const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var AI = null, COACH = null, coachTimer = 0;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
@@ -2935,7 +3114,8 @@ async function loadAgent() {
     const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
     if (!r.ok) return;
     const d = await r.json();
-    AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, ex: z.explanation, agent: z.by_agent,
+    fitCache = {};
+    AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, xy: z.sensor_xy || [], ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
       raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
     const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
