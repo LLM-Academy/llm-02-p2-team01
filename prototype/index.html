@@ -582,6 +582,7 @@
       지도를 가까이 당기면 길 이름(브이월드 표준노드링크)과 공동주택 단지 이름(건축물대장)이 보여요. 가게·공장 같은 사업장 이름은 싣지 않아요.<br>
       <span id="placeSrc" hidden>지하철역·기찻길·공원·호수·유원지는 공개 데이터(OpenStreetMap, © OpenStreetMap contributors)예요. 3호선은 땅 위 고가라 선로를 세웠고(높이·굵기는 가정), 1·2호선은 지하라 역 이름만 보여요. 경부선 같은 기찻길을 달리는 열차는 실제 위치나 시각표가 아닌 가상 움직임이에요.<br>
       3호선 위를 달리는 열차는 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)의 다니는 시간과 열차 간격으로 그린 움직임이에요. 실제 열차 위치는 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
+      <span id="publicSrc" hidden></span>
       <span id="baseSrc"></span>
       악취 센서가 있는 동네(평리동·이현동·중리동·상리동)의 단계는 AI 학습 모델(LightGBM)이 낸 예측(매일 다시 학습, 단계 경계는 냄새 의심 확률 3·8·15·30%)이고, 다른 동네는 확산 계산 단계에 센서 동에서 바람 따라 옮겨 온 냄새를 더한 거예요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
@@ -813,6 +814,9 @@ const LY = window.SUMGIL_LAYERS || null;
 const show = { road: true, green: true };  // 도로와 공원·녹지는 언제나 그린다(켜고 끄는 단추는 없앴다)
 // 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면과 끼워 넣은 작은 지도는 2048(약 4m)
 const IS_EMBED = new URLSearchParams(location.search).has("embed");
+// 구청 화면(screens/public.html)에 끼운 지도(?embed&officer): 구청 화면에는 주민 제보를 넣지 않는다(AGENTS.md).
+// 제보로 올린 동 단계, "제보 반영" 표시, 반영된 제보 자리 약 100m 표시를 모두 빼고 제보 전 예측(base_risk)만 그린다
+const IS_OFFICER = IS_EMBED && new URLSearchParams(location.search).has("officer");
 const GS = innerWidth >= 820 && !IS_EMBED && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
 const gcv = document.createElement("canvas"); gcv.width = gcv.height = GS;
 const gx = gcv.getContext("2d");
@@ -1575,6 +1579,11 @@ async function loadPlaces() {
   paintGround(); refreshDetail(true);   // 호수와 땅 위 철길을 바닥에 그린다
   if (waterFx) waterFx.setLakes(PL.lakes);
   document.getElementById("placeSrc").hidden = false;
+  if (PL.public && PL.public.length) {  // 공공시설은 장소 찾기에만 쓴다
+    const el = document.getElementById("publicSrc");
+    el.innerHTML = `장소 찾기의 구청·행정복지센터·경찰·소방·우체국·도서관·체육시설 같은 공공시설 ${PL.public.length}곳은 ${PL.publicLabel}예요(${PL.publicFetched} 기준). 이름은 자료에 적힌 그대로이고, 문을 닫았거나 옮긴 곳이 있을 수 있어요.<br>`;
+    el.hidden = false;
+  }
 }
 
 // 랜드마크 탑: 건물 자료에 높이가 없는(0으로 적힌) 높은 탑만 직접 세운다. 이름표는 달지 않는다.
@@ -2012,7 +2021,7 @@ function plainLevel(key, zid, i) {
   return raised ? bump(zoneLevel(key, zid)) : zoneLevel(key, zid);
 }
 // 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
-const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+const reflectedZones = () => { try { return !IS_OFFICER && view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
 let holdZone = null;
 // 격자 칸에만 쓴다. 동 단계(aiLevel)는 서버가 제보까지 반영한 값이라 다시 올리지 않는다
@@ -2389,15 +2398,20 @@ function selectZone(id, fly = true) {  // fly: 고른 동으로 지도를 옮길
   document.addEventListener("click", () => { if (!pop.hidden) close(); });
   addEventListener("keydown", e => { if (e.key === "Escape" && !pop.hidden) close(true); });
 }
-// ---------- 장소 찾기: 도로명·지번 주소(address.json), 동, 공동주택 단지·학교·병원(bldnames.json), 길 이름(layers.js).
+// ---------- 장소 찾기: 도로명·지번 주소(address.json), 동, 공동주택 단지·학교·병원(bldnames.json), 길 이름(layers.js),
+// 역·공원·호수·유원지와 공공시설(places.json — 공공시설은 찾기에만 쓰고 지도에 이름표를 달지 않는다).
 // 목록을 화면이 통째로 받아 이 기기 안에서 먼저 찾고, 잠깐 멈추면 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾아 뒤에 붙인다.
 // 검색어는 POST 본문으로만 보내고 서버는 저장하지 않는다. 지도 밖 결과는 "지도 밖"으로 보여 주기만 한다.
 const findIn = document.getElementById("findIn"), findList = document.getElementById("findList");
-const KIND_WORD = { addr: "주소", place: "장소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로", station: "역", park: "공원", water: "호수", theme: "유원지" };
-const KIND_RANK = { addr: -1, zone: 0, station: 1, theme: 1, water: 1, school: 1, hospital: 1, park: 2, apt: 2, road: 3 };
+const KIND_WORD = { addr: "주소", place: "장소", zone: "동", apt: "아파트", school: "학교", hospital: "병원", road: "도로", station: "역", park: "공원", water: "호수", theme: "유원지",
+  gov: "관공서", agency: "공공기관", library: "도서관", culture: "문화시설", sports: "체육시설", welfare: "복지시설" };
+const KIND_RANK = { addr: -1, zone: 0, station: 1, theme: 1, water: 1, school: 1, hospital: 1, gov: 1, library: 1, culture: 1, park: 2, apt: 2, sports: 2, welfare: 2, agency: 2, road: 3 };
 const LINE_WORD = { 0: "기차", 1: "1호선", 2: "2호선", 3: "3호선" };
 // 종류를 가리키는 말로도 찾는다: "유원지" → 유원지 전부, "지상철" → 3호선 역
-const KIND_ALIAS = { 유원지: "theme", 놀이공원: "theme", 호수: "water", 저수지: "water", 지하철: "station", 지하철역: "station", 기차역: "station" };
+const KIND_ALIAS = { 유원지: "theme", 놀이공원: "theme", 호수: "water", 저수지: "water", 지하철: "station", 지하철역: "station", 기차역: "station",
+  관공서: "gov", 공공기관: "agency", 문화시설: "culture", 체육시설: "sports", 복지시설: "welfare" };
+// 행정복지센터는 옛 이름으로도 찾는다: "평리1동 주민센터", "평리1동 동사무소"
+const OLD_OFFICE = ["주민센터", "동사무소"];
 const WORD_ALIAS = { 지상철: "3호선", 모노레일: "3호선" };
 const norm = t => t.replace(/\s+/g, "").toLowerCase();
 let findIdx = null, findHits = [], findSel = 0;
@@ -2448,6 +2462,9 @@ function buildFindIdx() {
   if (PL) {  // 지하철역·기차역("반고개역 (2호선)" — 호선으로도 찾을 수 있다), 공원·호수·유원지
     PL.stations.forEach(([n, lines, x, y]) => { if (inDomain(x, y)) out.push({ n: `${n} (${lines.map(l => LINE_WORD[l]).join("·")})`, k: "station", x, y }); });
     PL.places.forEach(([n, k, x, y]) => out.push({ n, k, x, y }));
+    // 공공시설(관공서·공공기관·도서관·문화·체육·복지 시설). 냄새 시설 이름이 든 곳은 자료를 만들 때 뺐다(scripts/export_places.py)
+    (PL.public || []).forEach(([n, k, x, y]) => out.push({ n, k, x, y,
+      alt: n.includes("행정복지센터") ? OLD_OFFICE.map(w => norm(n.replace("행정복지센터", w))) : null }));
   }
   // 길은 같은 이름 조각이 여럿이라 가장 긴 조각의 가운데 점 하나만 쓴다
   const roads = new Map();
@@ -2457,7 +2474,7 @@ function buildFindIdx() {
     if (!roads.has(n) || roads.get(n).len < len) roads.set(n, { n, k: "road", x: c[m], y: c[m + 1], len });
   });
   roads.forEach(r => { if (inDomain(r.x, r.y)) out.push(r); });
-  out.forEach(o => { o.key = norm(o.n); });
+  out.forEach(o => { o.key = norm(o.n) + (o.alt ? "|" + o.alt.join("|") : ""); });  // 다른 이름은 '|' 뒤에 붙여 함께 찾는다
   return out;
 }
 function findSearch(q) {
@@ -2494,7 +2511,7 @@ function paintFind(q, waiting) {
   findList.innerHTML = "";
   if (!q) { findList.hidden = true; findIn.setAttribute("aria-expanded", false); return; }
   if (!findHits.length) {
-    findList.innerHTML = `<li class="none">${waiting ? "찾는 중이에요…" : "찾는 곳이 없어요. '평리로 157', '평리동 1351', 아파트·학교 이름처럼 써 보세요."}</li>`;
+    findList.innerHTML = `<li class="none">${waiting ? "찾는 중이에요…" : "찾는 곳이 없어요. '평리로 157', '평리동 1351', 아파트·학교·행정복지센터 이름처럼 써 보세요."}</li>`;
   }
   findHits.forEach((o, i) => {
     const li = document.createElement("li"); li.setAttribute("role", "option"); li.id = "find" + i;
@@ -2838,10 +2855,11 @@ async function loadAgent() {
     const d = await r.json();
     fitCache = {};
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, ex: z.explanation, agent: z.by_agent,
-      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
+      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
       raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
-    SPOT_LL = d.report_spots || {};
-    SPOTS = Object.fromEntries(D.zones.filter(z => (d.report_spots || {})[z.id]).map(z => [z.id, spotCells(z, d.report_spots[z.id])]));
+    const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
+    SPOT_LL = rs;
+    SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
     update(); sayMine();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
 }
