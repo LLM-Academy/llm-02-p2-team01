@@ -59,12 +59,29 @@ def sky_of_cloud(tenths: float) -> float:
     return NAN if tenths != tenths else 1.0 if tenths <= 5 else 3.0 if tenths <= 8 else 4.0
 
 
-@lru_cache(maxsize=1)
+_model_cache: dict = {}
+MODEL_TTL = timedelta(hours=1)
+
+
 def load_model() -> dict | None:
+    """매일 다시 학습한 모델(forecast_models 표, .github/workflows/train.yml)이 있으면 그것을, 없거나 못 읽으면 저장소 파일을 쓴다.
+    DB 는 1시간에 한 번만 본다."""
+    now = datetime.now(wind.KST)
+    if _model_cache.get("at") and now - _model_cache["at"] < MODEL_TTL:
+        return _model_cache["model"]
+    model = None
     try:
-        return json.loads(MODEL_PATH.read_text(encoding="utf-8"))
-    except (OSError, ValueError):
-        return None
+        rows = get_db().table("forecast_models").select("model").order("trained_at", desc=True).limit(1).execute().data
+        model = rows[0]["model"] if rows else None
+    except Exception:
+        model = None  # 표가 아직 없거나(배포 전) DB 오류면 파일로
+    if not model:
+        try:
+            model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            model = None
+    _model_cache.update(at=now, model=model)
+    return model
 
 
 def _leaf(node: dict, x: list[float]) -> float:
@@ -90,10 +107,43 @@ def level_of(model: dict | None, diff_lv: int, x: list[float]) -> int:
     return bisect.bisect(model["edges"], predict_prob(model, x)) + 1
 
 
+CALM = 0.5        # m/s. 이보다 약하면 냄새가 옮겨 가지 않고 그 자리에 머문다고 본다
+LEVEL_STEP = 3.0  # 농도가 이 배수만큼 묽어지면 한 단계 내려간다(확산 단계 기준 1·3·10·15 OU 가 약 3배씩)
+X0 = 250.0        # m. 냄새가 잡힌 동 안의 기준 거리
+
+
+def _sigma(x: float, night: bool) -> float:
+    """가우스 연기 모형의 σy·σz 곱(Briggs 시골 식). 낮은 중립(D), 밤은 안정(F)."""
+    if night:
+        return 0.04 * x / math.sqrt(1 + 0.0001 * x) * 0.016 * x / (1 + 0.0003 * x)
+    return 0.08 * x / math.sqrt(1 + 0.0001 * x) * 0.06 * x / math.sqrt(1 + 0.0015 * x)
+
+
+def carry(level: int, src: list[float], dst: list[float], wd: float, ws: float, night: bool) -> int:
+    """냄새가 잡힌 동(src, 단계 level)에서 바람을 타고 dst 동까지 갔을 때의 단계. 바람이 안 가는 쪽이거나 잔잔하면 0.
+    바람 아래쪽 거리 x, 옆 거리 y 로 가우스 연기 모형의 묽어짐을 구하고, LEVEL_STEP 배마다 한 단계씩 낮춘다."""
+    if ws < CALM or level < 2:
+        return 0
+    to = math.radians(wd + 180)  # 풍향은 불어오는 쪽, 냄새는 반대쪽으로 간다
+    dx, dy = dst[0] - src[0], dst[1] - src[1]
+    x, y = dx * math.sin(to) + dy * math.cos(to), -dx * math.cos(to) + dy * math.sin(to)
+    if x <= X0:
+        return 0
+    sy = 0.04 * x / math.sqrt(1 + 0.0001 * x) if night else 0.08 * x / math.sqrt(1 + 0.0001 * x)
+    ratio = _sigma(X0, night) / _sigma(x, night) * math.exp(-y * y / (2 * sy * sy))
+    if ratio < 1e-9:  # 너무 묽으면(옆으로 크게 비켜남) 0. log 가 넘치지 않게 먼저 거른다
+        return 0
+    return max(0, round(level - math.log(1 / ratio) / math.log(LEVEL_STEP)))
+
+
 def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[dict]:
-    """rows: 시각별 바람·날씨(snap 을 거친 것). sensors: {동: (냄새 의심 0/1, 측정 시각)}. 동네마다 시각별 단계."""
-    out, sensors = [], sensors or {}
+    """rows: 시각별 바람·날씨(snap 을 거친 것). sensors: {동: (냄새 의심 0/1, 측정 시각)}. 동네마다 시각별 단계.
+    학습 모델은 학습 정답(센서)이 있는 동에만 쓴다. 센서가 없는 동은 확산 단계 그대로다(모델이 바람을 거의 안 써 그 동을 설명하지 못한다)."""
+    out, sensors, own = [], sensors or {}, sensor_zones()
+    pts = {z["id"]: z.get("pts") or ([z["xy"]] if z.get("xy") else []) for z in model["zones"]}
+    starts = sensor_points()
     for r in rows:
+        start = len(out)
         zl = model["zone_levels"][frame_key(r["dir"], r["speed"], r["period"])]
         rain = NAN if r.get("pty") is None else float(r["pty"] > 0)
         for z in model["zones"]:
@@ -101,9 +151,20 @@ def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[
             s = sensors.get(z["id"])
             x = features(d, z["park_km"], r["ws"], r["dir"], r["tm"], r.get("ta", NAN), r.get("hm", NAN), rain, r.get("sky", NAN),
                          float(s[0]) if s else NAN, max(0.0, (r["tm"] - s[1]).total_seconds() / 3600) if s else NAN)
-            out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model, d, x),
+            out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model if z["id"] in own else None, d, x),
                         "wind_dir": r["wd"], "wind_speed": r["ws"], "dir": r["dir"], "source": model.get("zone_sources", {}).get(
                             frame_key(r["dir"], r["speed"], r["period"]), {}).get(z["id"])})
+        # 바람 따라 옮기기: 센서 동에서 잡힌(모델이 낸) 냄새가 바람 아래쪽 동에 약하게 닿는다. 그 동 단계보다 높을 때만 올린다
+        hour = out[start:]
+        # 출발점은 센서 자리, 도착은 그 동 가운데와 둘레 점 중 가장 잘 닿는 곳이다
+        for src in [p for p in hour if p["zone_id"] in own and p["base_risk"] >= 2]:
+            for p in hour:
+                if p is src:
+                    continue
+                got = max((carry(src["base_risk"], a, b, r["wd"], r["ws"], r["period"] == "night")
+                           for a in starts.get(src["zone_id"], []) for b in pts.get(p["zone_id"], [])), default=0)
+                if got > p["base_risk"]:
+                    p["base_risk"] = min(5, got)
     return out
 
 
@@ -120,7 +181,8 @@ def weather_rows(now: datetime) -> list[dict]:
 
 
 def fetch_sensors(now: datetime) -> dict:
-    """서구청 악취 센서의 가장 최근 값(3시간 안)으로 동마다 (냄새 의심 0/1, 측정 시각). 센서가 있는 동만 담는다.
+    """서구청 악취 센서의 가장 최근 값(3시간 안)으로 동마다 (냄새 의심 0/1, 측정 시각, 기준을 넘은 물질들). 센서가 있는 동만 담는다.
+    물질 하나만 기준을 넘어도 냄새 의심이다. 넘은 물질 이름은 설명 에이전트가 근거로 쓴다.
     서구청 서버에 부담을 주지 않게 cached 로 10분에 한 번만 부른다. 출처: 대구광역시 서구청 대기정보시스템"""
     import time
 
@@ -128,7 +190,7 @@ def fetch_sensors(now: datetime) -> dict:
     ref = json.loads(SENSOR_REF.read_text(encoding="utf-8"))["nodes"]
     s, token = session()
     ids = [n["id"] for n in s.post(f"{BASE}/nodes", data={"_csrf": token}, timeout=10).json() if n["id"].split(",")[-1] in ref]
-    latest = {}  # 동 → (시각, 냄새 의심)
+    latest = {}  # 동 → (시각, 기준을 넘은 물질들)
     for nid in ids:
         r = s.post(f"{BASE}/chartData", timeout=10, data={"node": nid, "_csrf": token, "year": now.year, "month": now.month, "day": now.day})
         r.raise_for_status()
@@ -139,15 +201,38 @@ def fetch_sensors(now: datetime) -> dict:
             t = datetime.strptime(tm, "%Y%m%d%H%M").replace(tzinfo=wind.KST)
             zid = ref[node]["zone_id"]
             old = latest.get(zid)
+            over = {item} if v > cut else set()
             if not old or t > old[0]:
-                latest[zid] = (t, v > cut)
+                latest[zid] = (t, over)
             elif t == old[0]:
-                latest[zid] = (t, old[1] or v > cut)
+                latest[zid] = (t, old[1] | over)
         time.sleep(0.2)
-    return {z: (int(flag), t) for z, (t, flag) in latest.items() if now - t <= timedelta(hours=3)}
+    return {z: (int(bool(over)), t, sorted(over)) for z, (t, over) in latest.items() if now - t <= timedelta(hours=3)}
 
 
 FALLBACK_END = "바람 예보를 바탕으로 계산한 예측이에요."  # 정해진 문장의 끝. 저장된 설명을 에이전트가 썼는지 이것으로 가린다
+
+
+@lru_cache(maxsize=1)
+def sensor_zones() -> frozenset:
+    """서구청 악취 센서가 있는 동(산업단지 둘레). 화면은 이 동들만 학습 모델 단계를 쓰고, 나머지 동은 확산 단계로 보여 준다."""
+    try:
+        return frozenset(v["zone_id"] for v in json.loads(SENSOR_REF.read_text(encoding="utf-8"))["nodes"].values())
+    except (OSError, ValueError, KeyError):
+        return frozenset()
+
+
+@lru_cache(maxsize=1)
+def sensor_points() -> dict:
+    """동 → 그 동 센서 자리들(지도 좌표 m). 냄새를 바람 따라 옮기는 출발점이다(센서는 그 자리에서만 잰다)."""
+    try:
+        out = {}
+        for v in json.loads(SENSOR_REF.read_text(encoding="utf-8"))["nodes"].values():
+            if v.get("xy"):
+                out.setdefault(v["zone_id"], []).append(v["xy"])
+        return out
+    except (OSError, ValueError, KeyError):
+        return {}
 
 
 def by_agent(e: dict | None) -> bool:
@@ -158,6 +243,9 @@ def fallback(z: dict) -> dict:
     top = max(z["hours"], key=lambda h: h["risk"])
     action = ("창문을 닫아 두고, 외출할 때는 마스크를 챙겨 주세요." if top["risk"] >= 4 else
               "환기는 짧게 해 주세요." if top["risk"] == 3 else "환기하기 좋은 때예요.")
+    s = z.get("sensor")
+    if s and s["detected"]:  # 센서 근거가 있으면 바람보다 그것을 먼저 쓴다
+        return {"reason": f"{s['at']}시 동네 악취 센서에서 냄새 의심 값({', '.join(s['items'])})이 잡혀 학습 모델로 {FALLBACK_END}", "action": action}
     return {"reason": f"{DIR_NAME[top['dir']]}풍 {top['ws']}m/s {FALLBACK_END}", "action": action}
 
 
@@ -170,7 +258,8 @@ def summary(z: dict, groups: list) -> dict:
     main = max(src, key=src.get) if src else None
     return {"zone": z["id"], "name": z["name"], "peak_risk": top, "peak_hours": [h["hour"] for h in peak][:4],
             "wind_from": DIR_NAME[peak[0]["dir"]], "wind_speed": peak[0]["ws"],
-            **({"main_source": main, "source_percent": src[main]} if main else {})}
+            **({"main_source": main, "source_percent": src[main]} if main else {}),
+            **({"sensor": z["sensor"]} if z.get("sensor") else {})}
 
 
 def action_ok(action: str, risk: int, allowed: set[str]) -> bool:
@@ -188,7 +277,8 @@ def explain(zones: list[dict], groups: list) -> dict:
     if not busy:
         return out
     data = {"zones": [summary(z, groups) for z in busy]}
-    allowed = {str(v) for d in data["zones"] for v in (d["peak_risk"], d["wind_speed"], d.get("source_percent"), *d["peak_hours"]) if v is not None}
+    allowed = {str(v) for d in data["zones"] for v in (d["peak_risk"], d["wind_speed"], d.get("source_percent"), d.get("sensor", {}).get("at"),
+                                                       *d["peak_hours"]) if v is not None}
     allowed |= {"1", "2", "3", "4", "5", "12"}
     ids = {z["id"] for z in busy}
     peak = {d["zone"]: d["peak_risk"] for d in data["zones"]}
@@ -196,6 +286,8 @@ def explain(zones: list[dict], groups: list) -> dict:
             '동네마다 왜 그 시간에 냄새가 심할 것으로 보이는지(reason, 한 문장)와 주민이 할 행동(action: 창문·환기·외출·마스크 중, 한 문장)을 쓴다. '
             'peak_risk가 4 이상이면 환기하라고 쓰지 말고 창문을 닫아 두라고 쓴다. '
             '배출원은 main_source 이름만 쓰고 "때문"이라고 단정하지 말고 "쪽에서 바람이 불어올 것으로 보여요"처럼 쓴다. '
+            'sensor가 있으면 그 동의 악취 센서(간이 측정) 결과다: detected가 true면 reason은 바람이 아니라 '
+            '"at시에 동네 악취 센서에서 냄새 의심 값(items)이 잡혀서"를 근거로 쓰고, 바람이 냄새를 몰고 온다고 쓰지 않는다. '
             '답: {"zones":[{"zone":"동 코드","reason":"...","action":"..."}]}')
 
     def check(a):
@@ -216,6 +308,7 @@ def refresh(now: datetime) -> None:
     db = get_db()
     sensors = wind.cached("악취 센서", fetch_sensors, now) if "sensor_now" in model.get("features", []) else None
     preds = predict(rows, model, sensors)
+    own = sensor_zones()
     db.table("forecasts").insert([{"zone_id": p["zone_id"], "target_at": p["target_at"].isoformat(), "issued_at": now.isoformat(),
                                    "base_risk": p["base_risk"], "risk": p["base_risk"], "wind_dir": p["wind_dir"],
                                    "wind_speed": p["wind_speed"]} for p in preds]).execute()
@@ -226,7 +319,9 @@ def refresh(now: datetime) -> None:
     names = {z["id"]: z["name"] for z in db.table("zones").select("id,name").execute().data}
     zones = [{"id": zid, "name": names.get(zid, zid), "hours": [
         {"hour": p["target_at"].hour, "risk": p["base_risk"], "dir": p["dir"], "ws": p["wind_speed"], "source": p["source"]}
-        for p in preds if p["zone_id"] == zid]} for zid in names if any(p["zone_id"] == zid for p in preds)]
+        for p in preds if p["zone_id"] == zid]} | ({"sensor": {"detected": bool(sensors[zid][0]), "at": sensors[zid][1].hour,
+                                                              "items": sensors[zid][2]}} if zid in own and sensors and zid in sensors else {})
+        for zid in names if any(p["zone_id"] == zid for p in preds)]
     texts = explain(zones, model.get("groups", []))
     db.table("explanations").upsert([{"zone_id": zid, **t, "why_changed": None, "created_at": now.isoformat()}
                                      for zid, t in texts.items()]).execute()
@@ -290,4 +385,4 @@ def forecast():
         zones.setdefault(r["zone_id"], []).append(r)
     return {"issued_at": (latest_issued() or now).isoformat(), "kind": "예측", "label": model.get("label", "확산 계산 단계(학습 모델 없음)"),
             "report_spots": spots(db, now),
-            "zones": [{"zone_id": zid, "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}
+            "zones": [{"zone_id": zid, "sensor": zid in sensor_zones(), "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}
