@@ -84,13 +84,16 @@
   .primary, .kakao { width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border: 0; border-radius: 8px; cursor: pointer; }
   .primary { margin-top: 18px; background: var(--accent); color: #fff; }
   .primary:disabled { opacity: .45; cursor: default; }
+  /* 서버 안내: 단추 바로 아래 색 상자로 눈에 띄게 */
+  #msg { display: flex; gap: 8px; align-items: flex-start; margin: 10px 0 0; padding: 10px 12px; border-radius: 8px; background: #fdecea; border: 1px solid #f3c2bd; font-size: 13px; font-weight: 600; color: var(--err); line-height: 1.5; }
+  #msg::before { content: "!"; flex: none; display: grid; place-items: center; width: 18px; height: 18px; border-radius: 50%; background: var(--err); color: #fff; font-size: 12px; font-weight: 800; }
+  #msg:empty { display: none; }
+  #msg.ok { background: var(--accent-soft); border-color: #c9dbe3; color: var(--accent); font-weight: 500; }
+  #msg.ok::before { display: none; }
   .ferr a, .ferr button { border: 0; background: none; padding: 0; margin-left: 4px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
   .pwbox { position: relative; } .pwbox input { padding-right: 64px; }
   .pwshow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 4px 6px; font-size: 12px; font-weight: 700; color: var(--sub); cursor: pointer; }
   .pwshow:hover { color: var(--ink); }
-  #msg { min-height: 1.3em; margin: 10px 0 0; font-size: 13px; color: var(--err); }
-  #msg:empty { margin: 0; min-height: 0; }
-  #msg.ok { color: var(--accent); }
   .or { display: flex; align-items: center; gap: 10px; margin: 14px 0 12px; font-size: 12px; color: var(--faint); }
   .or::before, .or::after { content: ""; flex: 1; height: 1px; background: var(--line); }
   .kakao { display: flex; align-items: center; justify-content: center; gap: 8px; background: #fee500; color: #191919; font-size: 14px; }
