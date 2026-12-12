@@ -3,7 +3,7 @@ import sys
 import unittest
 from datetime import datetime
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
@@ -139,6 +139,64 @@ class ReportTest(unittest.TestCase):
         self.assertEqual(s["clock"][19], 1)
         self.assertEqual(s["reports"]["zones"], {"비산동": {"count": 2, "applied": 1}, "평리동": {"count": 1, "applied": 0}})
         self.assertEqual((s["reports"]["total"], s["reports"]["smells"]["음식물 썩는 냄새"]), (3, 2))
+
+    def test_period_stats_status_and_reason_kinds(self):
+        from scripts.live_server import KST
+        reps = [{"zone_id": "a", "smell": "food", "status": "filtered", "reason_code": "unrelated"},
+                {"zone_id": "a", "smell": "food", "status": "dismissed", "reason_code": "below_need"},
+                {"zone_id": "a", "smell": "food", "status": "dismissed", "reason_code": "below_need"},
+                {"zone_id": "b", "smell": "burnt", "status": "dismissed", "reason_code": None},  # 이유 종류를 저장하기 전의 제보
+                {"zone_id": "b", "smell": "burnt", "status": "applied", "reason_code": None}]
+        r = report.period_stats([], reps, {"a": "비산동", "b": "평리동"}, datetime(2026, 12, 9, tzinfo=KST), datetime(2026, 12, 10, tzinfo=KST))["reports"]
+        self.assertEqual(r["total"], 5)  # AI가 걸러 낸 제보도 센다
+        self.assertEqual(r["status"], {"applied": 1, "dismissed": 3, "filtered": 1, "pending": 0, "held": 0})
+        self.assertEqual(r["reasons"], {"dismissed": {"기준(같은 동 30분 안 3명)에 못 미침": 2, "이유 기록 없음": 1},
+                                        "filtered": {"악취와 관계없는 내용": 1}})
+
+    def test_load_period_leaves_out_only_canceled(self):
+        from scripts.live_server import KST
+        db, q = MagicMock(), MagicMock()
+        db.table.return_value = q
+        for m in ("select", "gte", "lt", "order", "eq", "neq", "not_", "in_", "range"):
+            getattr(q, m).return_value = q
+        q.execute.return_value.data = []
+        report.load_period(db, {}, datetime(2026, 12, 9, tzinfo=KST), datetime(2026, 12, 10, tzinfo=KST))
+        q.neq.assert_called_with("status", "canceled")
+        q.in_.assert_not_called()  # 걸러 낸 제보를 빼던 조건은 없다
+        self.assertIn("reason_code", q.select.call_args_list[-1].args[0])
+
+    def test_link_rows_pairs(self):
+        p = {"zones": {"중리동": {"high_hours": 8, "max_risk": 5}, "평리동": {"high_hours": 3, "max_risk": 4},
+                       "팔달동": {"high_hours": 0, "max_risk": 3}, "내당동": {"high_hours": 0, "max_risk": 2}, "원대동": {"high_hours": 0, "max_risk": 1}},
+             "reports": {"zones": {"평리동": {"count": 3, "applied": 1}, "내당동": {"count": 1, "applied": 0}}}}
+        rows = report.link_rows(p, {"중리동": {"max_risk": 4, "high_hours": 5}, "팔달동": {"max_risk": 3, "high_hours": 0}})
+        self.assertEqual(rows["중리동"]["짝"], ["기간 예측 높음 + 앞으로도 높음", "예측 있음 + 제보 없음"])
+        self.assertEqual(rows["평리동"]["짝"], ["예측 높음 + 제보 있음"])
+        self.assertEqual(rows["팔달동"]["짝"], ["예측 있음 + 제보 없음"])
+        self.assertEqual(rows["내당동"]["짝"], ["제보 있음 + 예측 낮음"])
+        self.assertNotIn("원대동", rows)  # 이을 사실이 없는 동은 뺀다
+        self.assertEqual(rows["팔달동"]["앞으로 24시간 최고 예측 단계"], 3)
+        week = report.link_rows(p, prev={"zones": {"중리동": {"high_hours": 2, "max_risk": 4}}})
+        self.assertIn("지난주보다 4단계 이상 예측이 길어짐", week["중리동"]["짝"])
+        self.assertNotIn("앞으로 24시간 최고 예측 단계", week["중리동"])
+
+    def test_write_links_without_numbers(self):
+        p = {"zones": {"평리1동": {"high_hours": 3, "max_risk": 4}}, "reports": {"zones": {"평리1동": {"count": 2, "applied": 0}}}}
+        stats = {"period": p, "next_24_hours": {}}
+        good = ["평리1동은 기간 중 높은 단계가 예측되었고 접수된 제보도 있어, 예측과 주민 제보가 같은 방향을 가리킵니다.",
+                "평리1동은 앞으로 하루는 낮은 단계가 예측되어, 예측 추이를 이어서 확인할 필요가 있습니다."]
+        seen = []
+        with patch.object(report, "ask_json", side_effect=lambda t, d, check, style: seen.append((d, check)) or {"links": good}):
+            self.assertEqual(report.write("current", stats), {"links": good})
+        data, check = seen[0]
+        self.assertIn("평리1동", data["동별 연결표(대상 기간)"])
+        self.assertTrue(check({"links": good}))  # 동 이름 속 숫자는 된다
+        self.assertFalse(check({"links": [good[0], "평리1동은 4단계 이상이 3시간 예측되었습니다."]}))  # 숫자는 다시 쓰게 한다
+        self.assertFalse(check({"links": [good[0]]}))  # 2~3문장
+        self.assertFalse(check({"links": [good[0], "평리1동은 확인이 필요해요."]}))  # 보고서 문체
+        with patch.object(report, "ask_json") as ask:
+            self.assertIsNone(report.write("current", {"period": {"zones": {}, "reports": {"zones": {}}}}))
+            ask.assert_not_called()  # 이을 사실이 없으면 부르지 않는다
 
     def test_pages_reads_past_1000_rows(self):
         class Q:

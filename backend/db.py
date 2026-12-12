@@ -19,5 +19,15 @@ def get_db() -> Client:
     return create_client(os.environ["SUPABASE_URL"], os.environ["SUPABASE_SECRET_KEY"])
 
 
+def pages(query) -> list[dict]:
+    """Supabase 는 한 번에 1000줄까지만 준다. 끝까지 나눠 받는다(query 는 순서를 정해 둔다)."""
+    out = []
+    while True:
+        rows = query.range(len(out), len(out) + 999).execute().data
+        out += rows
+        if len(rows) < 1000:
+            return out
+
+
 if __name__ == "__main__":
     print(f"연결됨: 동네 {len(get_db().table('zones').select('id').execute().data)}곳 (21곳이면 정상)")

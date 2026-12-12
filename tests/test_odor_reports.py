@@ -161,8 +161,22 @@ class OdorReportsTest(unittest.TestCase):
         self.assertNotIn("user_id", data)  # 계정은 보내지 않는다
         with patch.object(rc, "ask_json", return_value=None):
             self.assertEqual(rc.check(data)["status"], "held")  # 답이 없으면 보류
-        with patch.object(rc, "ask_json", return_value={"verdict": "suspect", "reason": "한 시간에 여러 동에서 제보했어요."}):
-            self.assertEqual(rc.check(data)["status"], "filtered")
+        with patch.object(rc, "ask_json", return_value={"verdict": "suspect", "reason": "한 시간에 여러 동에서 제보했어요.", "reason_code": "duplicate"}):
+            self.assertEqual((rc.check(data)["status"], rc.check(data)["reason_code"]), ("filtered", "duplicate"))
+        with patch.object(rc, "ask_json", return_value={"verdict": "ok", "reason": "메모가 구체적이에요.", "reason_code": "other"}):
+            self.assertIsNone(rc.check(data)["reason_code"])  # 걸러 내지 않으면 이유 종류를 저장하지 않는다
+
+    def test_check_agent_needs_reason_code_to_filter(self):
+        from unittest.mock import patch
+        from backend import report_check as rc
+        data = {"wind": "자료 없음", "upwind_sources_percent": []}
+        good = {"verdict": "suspect", "reason": "메모가 냄새와 상관없는 광고예요.", "reason_code": "unrelated"}
+        seen = []
+        with patch.object(rc, "ask_json", side_effect=lambda t, d, check: seen.append(check) or None):
+            rc.check(data)
+        self.assertTrue(seen[0](good))
+        self.assertFalse(seen[0]({**good, "reason_code": None}))        # 걸러 내면서 종류가 없음
+        self.assertFalse(seen[0]({**good, "reason_code": "below_need"}))  # 기준 미달은 코드가 정한다
 
     def test_check_support(self):
         from backend import report_check as rc
@@ -206,7 +220,9 @@ class OdorReportsTest(unittest.TestCase):
             {"id": 1, "zone_id": "z", "strength": 2, "status": "dismissed"}]
         client = TestClient(server.app)
         with patch.object(rep, "current_admin_id", return_value="a"), patch.object(rep, "get_db", return_value=db),                 patch.object(rep, "window_rows", return_value=[]):
-            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "dismiss"}).status_code, 409)
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "dismiss"}).status_code, 422)  # 이유 종류가 없다
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "dismiss", "reason": "x"}).status_code, 422)
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "dismiss", "reason": "duplicate"}).status_code, 409)
             r = client.post("/api/admin/reports/handle", json={"ids": [1], "action": "apply"})
             self.assertEqual(r.status_code, 409)  # 상태는 통과했고, 예보가 없어 반영만 막혔다
             self.assertIn("예보", r.json()["detail"])

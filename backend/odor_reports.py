@@ -15,7 +15,7 @@ from statistics import median_low
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException, Path, Query
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from backend import report_check
 from backend.admins import current_admin_id
@@ -49,6 +49,13 @@ class Handle(BaseModel):
     action: Literal["apply", "dismiss", "restore"]  # restore: 걸러 냈거나 보류한 제보를 사람 수에 다시 넣는다
     level: int | None = Field(None, ge=1, le=5)  # 반영할 단계. 비우면 제보 세기로 정한다
     note: str | None = Field(None, max_length=300)
+    reason: Literal["below_need", "data_mismatch", "duplicate", "unrelated", "other"] | None = None  # 반영 안 함의 이유 종류(report_check.REASONS)
+
+    @model_validator(mode="after")
+    def need_reason(self):
+        if self.action == "dismiss" and not self.reason:
+            raise ValueError("반영하지 않는 이유의 종류를 골라 주세요.")
+        return self
 
 
 def people_by_zone(reports: list[dict], households: dict[str, str | None]) -> dict[str, dict]:
@@ -155,7 +162,7 @@ def submit(body: Report, authorization: str | None = Header(None)):
         f = report_check.facts(body, row, mine, now, sensor, sources)
         c = report_check.check(f)
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
-        db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"],
+        db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
                                     "ai_facts": evidence}).eq("id", saved["id"]).neq("status", "canceled").execute()  # 확인하는 사이 취소했으면 그대로 둔다
     z = auto_handle(db, body.zone_id, now, rows)
     reflected = z["status"] == "applied"
@@ -203,7 +210,7 @@ def admin_list(status: Literal["open", "pending", "held", "filtered", "applied",
     current_admin_id(authorization)
     q = (get_db().table("reports")
          .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,ai_verdict,ai_reason,ai_facts,handled_by,handled_at,"
-                 "handle_note,zones(name,gu),report_details(score,place,other_smell,memo)")
+                 "handle_note,reason_code,zones(name,gu),report_details(score,place,other_smell,memo)")
          .gte("created_at", (datetime.now(wind.KST) - timedelta(days=days)).isoformat()))
     q = q.in_("status", list(OPEN)) if status == "open" else q if status == "all" else q.eq("status", status)
     return {"reports": q.order("created_at", desc=True).limit(500).execute().data, "need": NEED}
@@ -229,7 +236,8 @@ def admin_handle(body: Handle, authorization: str | None = Header(None)):
             apply(db, z, targets[z], now, rows[z])
     status = {"apply": "applied", "dismiss": "dismissed", "restore": "pending"}[body.action]
     (db.table("reports").update({"status": status, "handled_by": None if status == "pending" else "admin", "admin_id": aid,
-                                 "handled_at": now.isoformat(), "handle_note": (body.note or "").strip() or None})
+                                 "handled_at": now.isoformat(), "handle_note": (body.note or "").strip() or None,
+                                 "reason_code": body.reason if body.action == "dismiss" else None})  # 반영·되살리기면 걸러 낸 이유를 지운다
      .in_("id", body.ids).execute())
     if body.action == "restore":
         for z in zones:
