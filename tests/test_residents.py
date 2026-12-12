@@ -72,7 +72,7 @@ class ResidentsTest(unittest.TestCase):
 
     @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
     def test_signup(self):
-        body = {"email": "Me@Example.kr", "password": "12345678", "address": "대구 서구 국채보상로 257", "detail": "",
+        body = {"email": "Me@Example.kr", "password": "abcd1234", "address": "대구 서구 국채보상로 257", "detail": "",
                 "agree_terms": True, "agree_address": True}
         row = {"home_zone_id": "27170640", "home_lat": 35.872, "home_lon": 128.559, "household_key": "k"}
         db = MagicMock()
@@ -82,6 +82,8 @@ class ResidentsTest(unittest.TestCase):
             client = TestClient(server.app)
             self.assertEqual(client.post("/api/signup", json={**body, "agree_address": False}).status_code, 422)  # 필수 동의 없음
             self.assertEqual(client.post("/api/signup", json={**body, "password": "short"}).status_code, 422)
+            for bad in ("12345678", "abcdefgh", "abcd 1234"):  # 숫자만, 영문만, 띄어쓰기
+                self.assertEqual(client.post("/api/signup", json={**body, "password": bad}).status_code, 422)
             self.assertEqual(client.post("/api/signup", json=body).status_code, 200)
         self.assertEqual(db.auth.admin.create_user.call_args.args[0]["email"], "me@example.kr")
         self.assertEqual(db.table.return_value.upsert.call_args.args[0], {"id": "u1", **row})
@@ -92,7 +94,7 @@ class ResidentsTest(unittest.TestCase):
         db.auth.admin.create_user.side_effect = Exception("A user with this email address has already been registered")
         with patch.object(residents, "get_db", return_value=db), patch.object(residents, "all_zones", return_value=ZONES), \
                 patch.object(residents, "home_row", return_value={}):
-            r = TestClient(server.app).post("/api/signup", json={"email": "a@b.kr", "password": "12345678", "address": "대구 서구 국채보상로 257",
+            r = TestClient(server.app).post("/api/signup", json={"email": "a@b.kr", "password": "abcd1234", "address": "대구 서구 국채보상로 257",
                                                                   "agree_terms": True, "agree_address": True})
         self.assertEqual(r.status_code, 409)
         db.table.return_value.upsert.assert_not_called()

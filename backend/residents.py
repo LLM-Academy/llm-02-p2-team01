@@ -214,6 +214,14 @@ def address_search(body: AddressQuery):
 
 
 # ── 회원가입: 이메일 계정을 만들고 집 위치를 한 번에 저장한다 ──
+PW_RULE = "비밀번호는 영문과 숫자를 섞어 8자 이상, 띄어쓰기 없이 정해 주세요."
+
+
+def pw_ok(pw: str) -> bool:
+    """비밀번호 규칙(화면 login.html 의 pwProblem 과 같다): 8~72자, 영문·숫자 모두, 띄어쓰기 없음."""
+    return 8 <= len(pw) <= 72 and bool(re.search(r"[A-Za-z]", pw)) and bool(re.search(r"\d", pw)) and not re.search(r"\s", pw)
+
+
 class Signup(Home):
     email: str = Field(max_length=254)
     password: str = Field(min_length=8, max_length=72)
@@ -227,6 +235,8 @@ def signup(body: Signup):
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "이메일 주소를 다시 확인해 주세요.")
+    if not pw_ok(body.password):
+        raise HTTPException(422, PW_RULE)
     if not (body.agree_terms and body.agree_address):
         raise HTTPException(422, "필수 약관에 동의해 주세요.")
     row = home_row(body, all_zones(), outside_ok=True)  # 서비스 지역 밖 집도 받는다(그때는 동을 비우고 서구·북구 하단 예보를 본다)
