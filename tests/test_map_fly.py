@@ -52,6 +52,32 @@ class FlyToZone(unittest.TestCase):
         self.assertIn("selectZone(z.id, false)", HTML)
 
 
+class PublicPlaceSearchTest(unittest.TestCase):
+    """공공시설은 장소 찾기에만 넣는다(지도 이름표에는 달지 않는다)."""
+
+    def test_public_places_are_in_the_search_index(self):
+        self.assertIn("(PL.public || []).forEach(([n, k, x, y]) => out.push({ n, k, x, y,", body("buildFindIdx"))
+
+    def test_every_public_kind_has_a_word_and_an_order(self):
+        word = HTML[HTML.index("const KIND_WORD = {"):HTML.index("const KIND_RANK = {")]
+        rank = HTML[HTML.index("const KIND_RANK = {"):HTML.index("const KIND_ALIAS = {")]
+        for k in ("gov", "agency", "library", "culture", "sports", "welfare"):
+            self.assertIn(f"{k}: ", word, k)
+            self.assertIn(f"{k}: ", rank, k)
+
+    def test_dong_office_is_found_by_its_old_names(self):
+        self.assertIn('const OLD_OFFICE = ["주민센터", "동사무소"];', HTML)
+        self.assertIn('o.key = norm(o.n) + (o.alt ? "|" + o.alt.join("|") : "");', body("buildFindIdx"))
+
+    def test_public_places_get_no_map_label(self):
+        load = body("loadPlaces")
+        self.assertNotIn("PL.public", load[load.index("plcPts ="):load.index("findIdx = null")])
+
+    def test_source_is_shown(self):
+        self.assertIn('<span id="publicSrc" hidden></span>', HTML)
+        self.assertIn("${PL.publicLabel}예요(${PL.publicFetched} 기준)", body("loadPlaces"))
+
+
 class LevelTest(unittest.TestCase):
     def test_report_raise_is_not_added_twice(self):
         """서버 예보 단계에는 제보 반영이 이미 들어 있다. 화면이 또 올리면 큰 숫자와 막대가 달라진다."""
