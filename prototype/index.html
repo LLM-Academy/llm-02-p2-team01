@@ -277,14 +277,14 @@
   .todo dd { margin: 0; font-size: clamp(16px, 2vh, 19px); font-weight: 800; letter-spacing: -.01em; }
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
   /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
-  .guide { display: flex; align-items: flex-end; gap: 10px; margin: 2px 0 6px; }
-  .guide img { flex: none; width: 72px; height: auto; }
-  .guide p { position: relative; margin: 0 0 8px; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
-  .guide p::before { content: ""; position: absolute; left: -7px; bottom: 14px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
+  .guide { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
+  .guide img { flex: none; width: 84px; height: auto; }
+  .guide p { position: relative; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+  .guide p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
   .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
   .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
   .guide img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
-  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-3px) rotate(-2.5deg); } }
+  @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-2deg); } }
   .tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 4px; }
   .tile { margin: 0; background: #f5f6f7; border-radius: 12px; padding: 10px 6px 11px; text-align: center; }
   .tile small { display: block; font-size: 12px; color: var(--sub); margin-bottom: 3px; }
@@ -314,7 +314,7 @@
   .ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
   body.logged .guide { margin-bottom: 0; }
   .panel.booting .ccard, .panel.booting .chead { visibility: hidden; }
-  @media (max-height: 860px) { .guide img { width: 56px; } .guide p { padding: 7px 12px; font-size: 15px; margin-bottom: 4px; } .tile { padding: 6px 6px 7px; } }
+  @media (max-height: 860px) { .guide img { width: 66px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
   /* 제보·알림 */
   .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .acts .cnt { font-size: 14px; color: var(--sub); white-space: nowrap; }
@@ -349,8 +349,8 @@
   .modal[hidden] { display: none; }
   #boot { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px;
     background: var(--bg); color: var(--sub); font-size: 15px; }
-  #boot img { width: 120px; height: auto; animation: bob 1.4s ease-in-out infinite; }
-  @keyframes bob { 50% { transform: translateY(-10px); } }
+  #boot img { width: 120px; height: auto; animation: bootBob 1.4s ease-in-out infinite; }
+  @keyframes bootBob { 50% { transform: translateY(-10px); } }
   @media (prefers-reduced-motion: reduce) { #boot img { animation: none; } }
   #boot[hidden] { display: none; }
   /* 첫 바람을 받기 전(booting): 제목·분류·막대 틀만 두고 값은 비운다. 받으면(reveal) 값이 흐릿하다가 또렷해진다 */
