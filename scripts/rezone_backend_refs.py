@@ -3,7 +3,8 @@
 실행: python -X utf8 scripts/rezone_backend_refs.py [결과 폴더=backend]
       (결과 폴더를 다른 곳으로 주면 backend/ 의 파일은 읽기만 하고 그 폴더에 새로 쓴다 — 먼저 견주어 볼 때)
 
-- forecast_model.json : zones(id, park_km) · zone_levels · zone_sources 만 바꾼다. 나무(trees) · edges · features 는 그대로.
+- forecast_model.json : zones(id, park_km, xy, pts) · zone_levels · zone_sources 만 바꾼다. 나무(trees) · edges · features 는 그대로.
+                        xy·pts(동 가운데와 둘레 200m 점)는 서버가 센서 냄새를 바람 따라 옮길 때 쓴다(backend/forecast.py carry).
 - sensor_ref.json     : nodes 의 zone_id 만 바꾼다. 기준값(cuts)은 그대로.
                         새로 동 안에 든 센서는 기준값이 없어 넣지 않고 알려만 준다(넣으려면 export_sensor_ref.py 를 다시 돌린다).
 
@@ -44,11 +45,21 @@ def zone_geom(z: dict):
     return g
 
 
+def zone_row(z: dict, park) -> dict:
+    """모델 파일의 동 한 줄: 염색산단까지 거리(가장 가까운 덩어리), 가운데, 둘레 점(덩어리마다 200m 간격). 학습(train_forecast_model.py)도 이것을 쓴다."""
+    g = zone_geom(z)
+    c = g.centroid
+    pieces = getattr(g, "geoms", [g])
+    edge = [[round(p.x), round(p.y)] for piece in pieces for ring in [piece.exterior]
+            for p in (ring.interpolate(d) for d in range(0, int(ring.length), 200))]  # 연기가 꼭짓점 사이를 지나가도 닿게
+    return {"id": z["id"], "park_km": round(g.distance(park) / 1000, 3), "xy": [round(c.x), round(c.y)], "pts": [[round(c.x), round(c.y)], *edge]}
+
+
 def rezone_model(model: dict, data: dict) -> dict:
     park = Polygon(data["park"])
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
     return {**model,
-            "zones": [{"id": z["id"], "park_km": round(zone_geom(z).distance(park) / 1000, 3)} for z in data["zones"]],
+            "zones": [zone_row(z, park) for z in data["zones"]],
             "zone_levels": {k: data["zoneLevels"][k] for k in keys},
             "zone_sources": {k: data["zoneSources"][k] for k in keys}}
 
