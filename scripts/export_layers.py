@@ -102,16 +102,16 @@ def flat(coords) -> list[int]:
     return out
 
 
-def load(name: str) -> list[dict]:
-    path = RAW / name
+def load(name: str, raw: Path = RAW) -> list[dict]:
+    path = raw / name
     if not path.exists():
         raise SystemExit(f"{path.relative_to(ROOT)} 가 없습니다. 먼저 scripts/fetch_layers.py 를 실행하세요.")
     return json.loads(path.read_text())["features"]
 
 
-def local(feature: dict):
-    """원자료 도형(위경도) → 지도 좌표 도형. 계산 범위 밖은 잘라 낸다."""
-    return G.geom_to_local(shape(feature["geometry"])).intersection(DOMAIN)
+def local(feature: dict, domain=DOMAIN):
+    """원자료 도형(위경도) → 지도 좌표 도형. 범위(domain, 기본은 계산 범위) 밖은 잘라 낸다."""
+    return G.geom_to_local(shape(feature["geometry"])).intersection(domain)
 
 
 def lines_of(g) -> list:
@@ -130,11 +130,11 @@ def merge_lines(geoms: list, tol: float) -> list:
     return lines_of(merged.simplify(tol))
 
 
-def load_water():
-    """하천 면(지도 좌표, 계산 범위 안). 파일이 없으면 None 이고, 그러면 다리를 고르지 않는다."""
-    if not RIVERS.exists():
+def load_water(rivers: Path = RIVERS, domain=DOMAIN):
+    """하천 면(지도 좌표, 범위 안). 파일이 없으면 None 이고, 그러면 다리를 고르지 않는다."""
+    if not rivers.exists():
         return None
-    ws = [G.geom_to_local(shape(f["geometry"])).buffer(0).intersection(DOMAIN) for f in json.loads(RIVERS.read_text())["features"]]
+    ws = [G.geom_to_local(shape(f["geometry"])).buffer(0).intersection(domain) for f in json.loads(rivers.read_text())["features"]]
     ws = [w for w in ws if not w.is_empty]
     return unary_union(ws) if ws else None
 
@@ -313,13 +313,13 @@ def bridges_out(bridges: list[tuple[int, object, float]]) -> list[list[int]]:
 NAME_MIN_M = 60.0  # 이보다 짧은 토막에는 이름을 쓸 자리가 없다
 
 
-def road_names_out(feats: list[dict]) -> list[list]:
+def road_names_out(feats: list[dict], domain=DOMAIN) -> list[list]:
     """이름이 같은 도로 링크를 이어 붙여 [이름, 등급, x0, y0, ...] 로. 등급은 그 이름의 링크 가운데 가장 큰 길."""
     by_name = defaultdict(list)
     cls = {}
     for f in feats:
         name = (f["properties"].get("road_name") or "").strip()
-        g = local(f)
+        g = local(f, domain)
         if not name or name == "-" or g.is_empty:
             continue
         by_name[name].append(g)
@@ -347,17 +347,19 @@ def polys_out(geoms: list, tol: float, min_area: float) -> list[list[list[int]]]
     return out
 
 
-def build() -> dict:
-    road_feats, fac, zone = load("roads_moctlink.json"), load("green_facility.json"), load("green_zone.json")
-    center = load("roads_centerline.json")
-    shaped = [(k, g) for k, g in ((road_shape(f["properties"]), local(f)) for f in center) if k is not None and not g.is_empty]
+def build(raw: Path = RAW, domain=DOMAIN, rivers: Path = RIVERS) -> dict:
+    """raw 폴더의 원자료를 domain(지도 좌표 상자)으로 잘라 화면용 자료로. 기본은 계산 범위(8km 네모)다.
+    지도만 넓힌 칸(scripts/export_map_tile.py)은 그 칸의 원자료·범위·하천 면을 넘긴다."""
+    road_feats, fac, zone = load("roads_moctlink.json", raw), load("green_facility.json", raw), load("green_zone.json", raw)
+    center = load("roads_centerline.json", raw)
+    shaped = [(k, g) for k, g in ((road_shape(f["properties"]), local(f, domain)) for f in center) if k is not None and not g.is_empty]
     no_width = sum(1 for f in center if road_shape(f["properties"]) is None)
-    picked, _ = split_bridges([(f["properties"], local(f)) for f in road_feats], load_water())
+    picked, _ = split_bridges([(f["properties"], local(f, domain)) for f in road_feats], load_water(rivers, domain))
     bridges, flat_roads, lost = fit_bridges(picked, shaped)
     roads = roads_out(flat_roads)
     done = [f for f in fac if f["properties"].get("exc_nam") in PARK_DONE and f["properties"].get("lcl_nam") in GREEN_KINDS]
-    parks = polys_out([local(f) for f in done], tol=1.5, min_area=100.0)
-    green = polys_out([local(f) for f in zone], tol=4.0, min_area=400.0)
+    parks = polys_out([local(f, domain) for f in done], tol=1.5, min_area=100.0)
+    green = polys_out([local(f, domain) for f in zone], tol=4.0, min_area=400.0)
     return {
         "meta": {
             "label": "도로 선·폭·차로 수: 공개 데이터(브이월드, 국토지리정보원 연속수치지형도 도로중심선 1:5,000) · "
@@ -369,7 +371,7 @@ def build() -> dict:
             "parksUsed": len(done), "parksRaw": len(fac), "bridges": len(bridges),
             "generated": time.strftime("%Y-%m-%d %H:%M"),
         },
-        "roads": roads, "bridges": bridges_out(bridges), "roadNames": road_names_out(road_feats), "parks": parks, "green": green,
+        "roads": roads, "bridges": bridges_out(bridges), "roadNames": road_names_out(road_feats, domain), "parks": parks, "green": green,
     }
 
 
