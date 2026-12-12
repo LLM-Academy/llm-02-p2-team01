@@ -5,8 +5,12 @@
 // 개인정보 규칙: 주소·좌표는 담지 않고 동, 시각, 냄새, 세기만 둔다.
 // 신고 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
 const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
-const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"]];
-const MY = { days: 30, sel: null, news: null };
+const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
+const MY = { days: 30, sel: null, news: null, filter: "all" };
+// 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
+const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "확인 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
+const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
+const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
 
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
 const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key, rid: r.id })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를, 서버에는 번호(rid)를 쓴다
@@ -46,6 +50,9 @@ function myTimeline(r) {
 const myParts = ms => { const k = new Date(ms + 9 * 3600e3); return { y: k.getUTCFullYear(), mo: k.getUTCMonth() + 1, d: k.getUTCDate(), w: "일월화수목금토"[k.getUTCDay()], h: k.getUTCHours(), mi: k.getUTCMinutes() }; };
 const p2 = n => String(n).padStart(2, "0");
 const myWhen = ms => { const p = myParts(ms); return `${p2(p.mo)}/${p2(p.d)} (${p.w}) ${p2(p.h)}:${p2(p.mi)}`; };
+const myTime = ms => { const p = myParts(ms); return `${p2(p.h)}:${p2(p.mi)}`; };
+const myDayKey = ms => { const p = myParts(ms); return `${p.y}-${p.mo}-${p.d}`; };
+const myDayName = ms => { const k = myDayKey(ms); return k === myDayKey(Date.now()) ? "오늘" : k === myDayKey(Date.now() - 864e5) ? "어제" : (p => `${p2(p.mo)}/${p2(p.d)} (${p.w})`)(myParts(ms)); };
 const myFull = ms => { const p = myParts(ms); return `${p.y}-${p2(p.mo)}-${p2(p.d)} ${p2(p.h)}:${p2(p.mi)}`; };
 const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
@@ -92,39 +99,51 @@ function renderMine() {
   if (!S.logged) return myNeed(el, "제보 내역");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   el.classList.remove("need");
-  const since = Date.now() - MY.days * 864e5;
-  const list = myList().filter(r => r.at >= since), live = myLive(list);
-  if (!MY.sel) MY.sel = new Set(live.map(r => r.id));
+  const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
+  const all = myList().filter(r => r.at >= since), live = myLive(all);
+  if (!MY.sel) MY.sel = new Set();  // 신고 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
-  PG.news(list).forEach(k => MY.news.add(k)); PG.markSeen(list); S.news = 0;
+  PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
   const picked = live.filter(r => MY.sel.has(r.id));
-  // 요약: 가장 많이 제보한 3시간 구간과 냄새
+  const count = f => all.filter(r => myIn(r, f)).length;
+  if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
+  const list = all.filter(r => myIn(r, MY.filter));
+  // 요약: 가장 많이 제보한 3시간 구간과 냄새, 그리고 지도에 반영된 건수
   const byH = Array(24).fill(0); live.forEach(r => byH[myParts(r.at).h]++);
   let best = 0, bh = 0;
   for (let h = 0; h < 24; h++) { const s = byH[h] + byH[(h + 1) % 24] + byH[(h + 2) % 24]; if (s > best) { best = s; bh = h; } }
   const kinds = {}; live.forEach(r => kinds[r.kind] = (kinds[r.kind] || 0) + 1);
   const topKind = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
-  const allOn = live.length && picked.length === live.length;
+  const onN = count("on");
+  const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
+  // 날짜별로 묶는다(최근 날짜가 위)
+  const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
+  const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
+        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
+        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myTime(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
+          <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
+        <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`;
+  const empty = !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
+    : !list.length ? `<p class="muted">이 상태의 제보가 없어요.</p>` : "";
+  const hidden = MY.filter === "all" ? count("canceled") : 0;
 
   el.innerHTML = `
     <div class="mycol">
       <section class="card mycard">
         <div class="myhead">
-          <div><h1>제보 내역</h1><p class="muted">내가 제보한 냄새가 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
+          <div><h1>제보 내역</h1><p class="muted">내가 제보한 냄새가 날짜별로 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
           <div class="mytools">
             <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
-            <button class="sub-btn" id="myAll" ${live.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "전체 선택"}</button>
+            <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
           </div>
         </div>
-        <p class="mysum">${live.length ? `<b>총 ${live.length}건 제보</b><span>주요 시간대 ${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</span>` : `<b>이 기간에는 제보가 없어요</b>`}</p>
+        ${live.length ? `<p class="mysum"><b>총 ${live.length}건 제보</b><b class="myon">그중 ${onN}건 지도에 반영</b><span>주요 시간대 ${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</span></p>` : ""}
+        ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="chip" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : ""}
       </section>
-      <ol class="mylist">${list.map(r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
-        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
-        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myWhen(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
-          <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
-        <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`).join("")}</ol>
-      ${list.length ? "" : `<p class="muted">기간을 늘려 보거나, 냄새가 나면 제보해 주세요.</p>`}
+      ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
+      ${empty}
+      ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
     </div>
     <aside class="myaside">
       <section class="card mycard">
@@ -135,17 +154,18 @@ function renderMine() {
       <section class="card mycard">
         <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택됨</span></h3>
         <p class="muted">목록의 네모 칸이나 위 지도의 동을 눌러 넣을 기록을 골라요. 고른 기록의 시각·냄새 종류·세기와 그때 바람을 한 장으로 정리해 드려요. 구청에 직접 신고할 때 첨부해 주세요.</p>
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>선택 ${picked.length}건 · 신고 자료 만들기</button>
+        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>${picked.length ? `선택 ${picked.length}건 · 신고 자료 만들기` : "기록을 골라 주세요"}</button>
         <p class="muted mycap">숨길이 대신 신고하지 않아요.</p>
       </section>
     </aside>`;
-  $("myDays").onchange = e => { MY.days = +e.target.value; MY.sel = null; renderMine(); };
-  $("myAll").onclick = () => { MY.sel = new Set(allOn ? [] : live.map(r => r.id)); renderMine(); };
+  $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
+  $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
+  el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
-  el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(list.find(r => r.id === b.dataset.open), b));
+  el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
   // 지도의 동: 그 동 기록이 다 골라져 있으면 풀고, 아니면 다 고른다
-  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = live.filter(r => r.zone === pz.dataset.mz).map(r => r.id), all = ids.every(id => MY.sel.has(id));
-    ids.forEach(id => all ? MY.sel.delete(id) : MY.sel.add(id)); renderMine(); };
+  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = live.filter(r => r.zone === pz.dataset.mz).map(r => r.id), every = ids.every(id => MY.sel.has(id));
+    ids.forEach(id => every ? MY.sel.delete(id) : MY.sel.add(id)); renderMine(); };
     pz.onclick = flip; pz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }; });
   $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
 }
@@ -201,7 +221,7 @@ function myOpen(r, from) {
   set("cancel", async e => { if (await myAsk()) { e.target.disabled = true; await myCancel(r); close(); renderMine(); } });
   set("pick", () => { on ? MY.sel.delete(r.id) : MY.sel.add(r.id); close(); renderMine(); });
   dlg.querySelector("[data-d=fc]").onclick = () => { location.href = `/?dong=${r.zone}`; };
-  set("doc", () => myDoc([r.id], myLive(myList()).filter(x => x.at >= Date.now() - MY.days * 864e5).length));
+  set("doc", () => myDoc([r.id], myLive(myList()).filter(x => !MY.days || x.at >= Date.now() - MY.days * 864e5).length));
   dlg.querySelector("[data-d=close]").focus();
 }
 
@@ -238,7 +258,7 @@ function renderDoc() {
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
   const office = gus.length === 1 ? `${gus[0]}청` : "구청";
   const area = `대구광역시 ${gus.join("·")} ${dongs.join(", ")}`;
-  const period = `${MY_PERIODS.find(p => p[0] === pick.days)?.[1] || "최근"} (전체 ${pick.total}건 중 ${rows.length}건)`;
+  const period = `${pick.days === 0 ? "전체 기간" : MY_PERIODS.find(p => p[0] === pick.days)?.[1] || "최근"} (전체 ${pick.total}건 중 ${rows.length}건)`;
   const srcTxt = () => "기상청 예보 바람(제보할 때 그 동 예보)";
   el.innerHTML = `${back}
     <article class="card mycard docpaper" id="docPaper">

@@ -570,6 +570,19 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mytools select { height: 40px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 14px; font-weight: 600; }
 .mysum { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
 .mysum span { font-size: 13px; color: var(--sub); }
+/* 상태 거르기 칩 · 날짜 머리글 · 빈 화면 */
+.myfilter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
+.myfilter .chip { border: 1px solid var(--rule); background: var(--white); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; }
+.myfilter .chip span { color: var(--faint); font-weight: 700; margin-left: 2px; }
+.myfilter .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
+.myfilter .chip[aria-pressed="true"] span { color: var(--accent); }
+.myon { color: var(--accent); }
+.myday { display: flex; flex-direction: column; gap: 8px; }
+.mydayh { margin: 6px 2px 0; font-size: 15px; font-weight: 800; color: var(--ink); }
+.mydayh span { font-size: 13px; font-weight: 600; color: var(--faint); margin-left: 4px; }
+.myempty { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.myempty p { margin: 0; font-size: 15px; }
+.myempty .cta { width: auto; min-height: 44px; padding: 0 20px; font-size: 15px; display: inline-flex; align-items: center; text-decoration: none; }
 .mylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .myrow { display: flex; align-items: stretch; background: var(--white); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
 .myrow:hover { border-color: var(--faint); }
