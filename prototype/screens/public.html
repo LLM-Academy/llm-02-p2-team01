@@ -244,7 +244,7 @@
     <aside class="side">
       <section class="card">
         <div class="cardhead"><h2>작은 3D 지도</h2><span class="r"><span class="tag" id="mapWhen"></span></span></div>
-        <iframe id="map" src="/?embed=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
+        <iframe id="map" src="/?embed=1&amp;officer=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
       </section>
       <section class="card zonecard" id="zoneCard"></section>
     </aside>
@@ -593,6 +593,33 @@ function repText(rep, view) {
 
 /* ── 리포트 탭: 주간(매주 자동) / 현황(직접 작성)을 나눠 보고, 왼쪽에서 고르면 오른쪽에 본문이 나온다 ── */
 const rangeErr = () => !S.from || !S.to ? "날짜를 골라 주세요." : S.from > S.to ? "시작일이 종료일보다 늦어요." : S.to > isoDay() ? "오늘까지의 날짜만 고를 수 있어요." : (Date.parse(S.to) - Date.parse(S.from)) / 864e5 > 30 ? "기간은 31일까지 고를 수 있어요." : "";
+// 다음 주간 리포트 시각: 매주 월요일 9시(한국 시간, vercel.json 의 cron "0 0 * * 1"). 월요일 9시 전이면 그날이다
+function nextWeekly(now = new Date()) {
+  const k = new Date(now.getTime() + 9 * 3600e3);  // 한국 시간 날짜·시를 UTC 칸으로 읽는다
+  let add = (8 - k.getUTCDay()) % 7;
+  if (add === 0 && k.getUTCHours() >= 9) add = 7;
+  return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + add));  // 그날 0시 UTC = 한국 9시
+}
+const weeklyLabel = t => `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일(월) 9시`;
+// 리포트가 아직 없을 때 오른쪽 칸: 숫자 없이 언제, 무엇이 만들어지는지만 알려 준다. 미리 보기용 가짜 리포트는 넣지 않는다(AGENTS.md)
+function emptyDoc(wk) {
+  const items = [
+    ["요약", "4단계(짙음) 이상 예측 시간, 최고 예측일" + (wk ? ", 지난주 대비" : "")],
+    ["악취 예측 현황", "일자별 최고 예측 단계, 동별·시간대별 4단계 이상 예측 시간"],
+    ["주민 제보 현황", "동별 제보 건수만 담고 제보 내용은 담지 않아요"],
+    ...(wk ? [] : [["현재 상황 및 전망", "작성 시점의 3단계 이상 동과 앞으로 24시간 전망"], ["의심 구역 참고", "작성 시점에 고른 동의 의심 후보(점검 판단을 위한 참고)"]]),
+    ["분석 의견 (AI 작성)", "숫자는 코드가 계산하고, AI는 그 숫자를 설명하는 글만 써요"],
+  ];
+  const head = wk ? `첫 주간 리포트는 ${weeklyLabel(nextWeekly())}에 만들어질 예정이에요` : "아직 작성한 현황 리포트가 없어요";
+  const lead = wk ? "매주 월요일 9시에 지난 7일의 예측을 정리해 주간 목록에 자동으로 올려요. 따로 누를 것은 없어요."
+    : "기간(31일까지)을 고르고 「현황 리포트 작성」을 누르면 그 기간의 리포트를 바로 만들어요.";
+  const tail = wk ? "지금 바로 정리가 필요하면 「현황」을 누르고 기간을 골라 「현황 리포트 작성」을 눌러 주세요."
+    : "만든 리포트는 글 복사와 인쇄를 할 수 있어요.";
+  return `<section class="card doc"><div class="dochead"><h2>${head}</h2></div>` +
+    `<p style="margin:0;line-height:1.7">${lead}</p>` +
+    `<h3>리포트에 들어가는 내용</h3><ul class="pts">${items.map(([h, t]) => `<li><b>${h}</b> · ${t}</li>`).join("")}</ul>` +
+    `<p class="note" style="margin:16px 0 0">${tail}</p></section>`;
+}
 function renderWeekly() {
   const b = base(), wk = S.rkind === "weekly";
   $("title").textContent = "리포트";
@@ -611,8 +638,8 @@ function renderWeekly() {
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
       (wk ? "" : `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${mdhm(CUR.at)}</span><small>작성 중</small></button>` : "") +
-      (list.length ? list.map(item).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${none}</p>`) + `</aside>` +
-    (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : `<section class="card doc"><div class="empty">${none}</div></section>`) + `</div>`;
+      (list.length ? list.map(item).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>` +
+    (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
   DOC = making || !sel ? null : () => (sel.local ? sel.text : repText(sel, mine ? CUR.d : null));
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
@@ -634,7 +661,7 @@ function syncMap() {
   if (!M) return;
   let view = "past", idx = M.idx;
   if (M.live) { const hasNow = M.cols[0].now, cur = M.cols[M.idx]; view = cur.now ? "now" : "next"; idx = cur.now ? 0 : M.idx - (hasNow ? 1 : 0); }
-  $("map").contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone }, location.origin);
+  $("map").contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, compact: true }, location.origin);  // compact: 작은 칸이라 지도 안 찾기·시각·색 단계·바람 카드를 숨긴다
   $("mapWhen").textContent = M.live && M.cols[M.idx].now ? `지금 · ${M.cols[M.idx].t.label}` : bare(M.cols[M.idx].full);
 }
 
