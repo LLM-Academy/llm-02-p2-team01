@@ -146,6 +146,8 @@
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAge"> 만 14세 이상이에요 (필수)</label></div>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agTerms"> 서비스 이용약관 (필수)</label><button type="button" class="see" data-see="tTerms">보기</button></div>
       <p class="terms" id="tTerms" hidden>숨길은 냄새를 예측하고 생활에 필요한 행동을 안내하는 서비스예요. 예측은 실제와 다를 수 있어요. 건강 안내는 환기·창문·외출까지만 하고 진단이나 치료 안내는 하지 않아요.</p>
+      <div class="row"><label class="check"><input type="checkbox" class="ag" id="agPriv"> 개인정보 수집·이용 (필수)</label><button type="button" class="see" data-see="tPriv">보기</button></div>
+      <p class="terms" id="tPriv" hidden>받는 것: 이메일(아이디), 비밀번호. 쓰는 곳: 로그인과 계정 확인. 비밀번호는 알아볼 수 없는 값으로 바꿔 저장해요. 이름, 전화번호, 건강 정보는 받지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAddr"> 위치정보 수집·이용 (필수)</label><button type="button" class="see" data-see="tAddr">보기</button></div>
       <p class="terms" id="tAddr" hidden>우리 집 근처 예보, 악취 제보, 알림에 위치를 써요. 주소 글자는 저장하지 않아요. 집 위치는 동과 대략적인 위치(약 100m)만 저장하고, 제보 위치도 동과 약 100m 단위로만 저장해요. 제보가 예보에 반영되면 그 부근을 지도에 색으로 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAlerts"> 알림 수신 (선택)</label><button type="button" class="see" data-see="tAlerts">보기</button></div>
@@ -480,7 +482,7 @@ const CHECKS = {
   email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : EMAIL_RE.test(v) ? "" : "이메일 형식이 아니에요. 예: me@example.kr"; },
   pw: () => { const n = $("sPw").value.length; return !n ? "비밀번호를 넣어 주세요." : n < 8 ? `비밀번호는 8자 이상이어야 해요. (지금 ${n}자)` : ""; },
   addr: () => S.addr ? "" : $("addrQ").value.trim() ? "찾은 주소 목록에서 우리 집을 눌러 골라 주세요." : "집 주소를 찾아 골라 주세요.",
-  agree: () => ["agAge", "agTerms", "agAddr"].every((id) => $(id).checked) ? "" : "필수 항목에 모두 동의해 주세요.",
+  agree: () => ["agAge", "agTerms", "agPriv", "agAddr"].every((id) => $(id).checked) ? "" : "필수 항목에 모두 동의해 주세요.",
 };
 const SHOW = { email: ["eEmail", "sEmail"], pw: ["ePw", "sPw"], addr: ["eAddr", "addrQ"], agree: ["eAgree", null] };
 const touched = new Set();
