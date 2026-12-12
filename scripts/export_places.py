@@ -35,6 +35,7 @@ import geo_local as G  # noqa: E402
 
 RAW = ROOT / "data" / "raw" / "osm" / "places.json"
 PUBLIC_RAW = ROOT / "data" / "raw" / "public_places" / "vworld_places.json"
+TILE_RAW = ROOT / "data" / "raw" / "map_tiles"  # 지도만 넓힌 칸의 원자료(osm_places.json, vworld_places.json)
 OUT = ROOT / "prototype" / "data" / "places.json"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 HALF = G.L / 2
@@ -123,8 +124,9 @@ def outer_rings(el: dict) -> list[list[tuple[float, float]]]:
     return rings
 
 
-def inside(x: float, y: float, pad: float = 0) -> bool:
-    return abs(x) < HALF + pad and abs(y) < HALF + pad
+def inside(x: float, y: float, pad: float = 0, dx: float = 0.0, dy: float = 0.0) -> bool:
+    """(dx, dy) 가운데 한 변 L 네모(+pad) 안인지. 기본은 계산 범위, 지도만 넓힌 칸은 geo_local.MAP_TILES 의 자리를 넘긴다."""
+    return abs(x - dx) < HALF + pad and abs(y - dy) < HALF + pad
 
 
 def center_of(el: dict) -> tuple[float, float] | None:
@@ -136,7 +138,8 @@ def center_of(el: dict) -> tuple[float, float] | None:
     return None
 
 
-def build(raw: dict) -> dict:
+def build(raw: dict, dx: float = 0.0, dy: float = 0.0) -> dict:
+    """OpenStreetMap 원자료 → 화면 자료. (dx, dy): 네모 가운데(기본은 계산 범위, 지도만 넓힌 칸은 그 칸 자리)."""
     els = raw["elements"]
     rails, line_geoms, st_raw, places, lakes, seen = [], {}, [], [], [], set()
     for el in els:
@@ -149,7 +152,7 @@ def build(raw: dict) -> dict:
             under = t.get("tunnel") in ("yes", "building_passage") or t.get("layer", "0").lstrip("-").isdigit() and int(t.get("layer", "0")) < 0
             if t["railway"] == "subway" or under or t.get("service") in ("yard", "siding", "spur"):
                 continue  # 지하로 다니는 노선과 차량기지 안 선로는 그리지 않는다
-            clip = ln.intersection(sg.box(-HALF - 300, -HALF - 300, HALF + 300, HALF + 300)).simplify(SIMPLIFY_M)
+            clip = ln.intersection(sg.box(dx - HALF - 300, dy - HALF - 300, dx + HALF + 300, dy + HALF + 300)).simplify(SIMPLIFY_M)
             for part in getattr(clip, "geoms", [clip]):
                 if part.is_empty or part.geom_type != "LineString" or part.length < 30:
                     continue
@@ -164,7 +167,7 @@ def build(raw: dict) -> dict:
                 continue
             name, k = hit
             x, y = G.to_local(*c)
-            if not inside(x, y) or (name, k) in seen:
+            if not inside(x, y, 0, dx, dy) or (name, k) in seen:
                 continue
             seen.add((name, k)); places.append([name, k, round(float(x)), round(float(y))])
             if k == "water":
@@ -181,7 +184,7 @@ def build(raw: dict) -> dict:
             best = min(((min(g.distance(p) for g in gs), no) for no, gs in line_geoms.items() if no in (1, 2, 3)), default=(0, -1))
             line = best[1]
         pts.append((name, line, x, y))
-    stations = [s for s in merge_stations(pts) if inside(s[2], s[3])]
+    stations = [s for s in merge_stations(pts) if inside(s[2], s[3], 0, dx, dy)]
     return {
         "label": "공개 데이터(OpenStreetMap, © OpenStreetMap contributors, ODbL)",
         "fetched": raw.get("fetched", ""),
@@ -202,6 +205,7 @@ PUBLIC_SMALL_LIB = re.compile(r"\d*동(작은|어린이|드림|마을)?도서관
 # 여기 없는 분류(학교도서관, 독서실, 민방위대피소, 무인민원발급기, 공기업 지사의 줄인 이름, 민간 체육·공연 시설 등)는 싣지 않는다.
 PUBLIC_RULES = [
     ("지방행정기관 > 구청", "gov", None), ("지방행정기관 > 동행정복지센터", "gov", None), ("지방행정기관", "gov", NOT_A_DONG_OFFICE),
+    ("지방행정기관 > 읍행정복지센터", "gov", None), ("지방행정기관 > 면행정복지센터", "gov", None),  # 지도만 넓힌 칸의 읍·면(다사읍·하빈면)
     ("중앙행정기관 > 경찰청 > *", "gov", None), ("중앙행정기관 > 소방청 > *", "gov", None),
     ("중앙행정기관 > 우정사업본부 > 우체국", "gov", None), ("중앙행정기관 > 국세청 > 세무서", "gov", None),
     ("중앙행정기관 > 법무부 > 등기소", "gov", None), ("중앙행정기관 > 법무부 > 법원민원실", "gov", None),
@@ -314,8 +318,8 @@ def merge_public(rows: list[tuple]) -> list[list]:
     return sorted(out, key=lambda r: (r[1], r[0], r[2], r[3]))
 
 
-def build_public(raw: dict) -> list[list]:
-    """공공시설 원자료 → [[이름, 종류, x, y]] (3D 범위 안, 같은 곳은 하나)."""
+def build_public(raw: dict, dx: float = 0.0, dy: float = 0.0) -> list[list]:
+    """공공시설 원자료 → [[이름, 종류, x, y]] ((dx, dy) 가운데 네모 안, 같은 곳은 하나)."""
     rows = []
     for it in raw.get("items", []):
         name = public_name(it.get("title", ""))
@@ -323,13 +327,30 @@ def build_public(raw: dict) -> list[list]:
         if not hit:
             continue
         x, y = G.to_local(it["lon"], it["lat"])
-        if inside(float(x), float(y)):
+        if inside(float(x), float(y), 0, dx, dy):
             rows.append((name, hit[0], hit[1], float(x), float(y), area_of(it.get("parcel", ""), it.get("road", ""))))
     return merge_public(rows)
 
 
-def fetch() -> dict:
-    r = requests.post(OVERPASS, data={"data": query(G.bbox_lonlat(400))}, timeout=120,
+def with_tile_date(base: str, tile: str, date: str) -> str:
+    """받은 날 글. 지도만 넓힌 칸을 다른 날 받았으면 '2026-12-11, 다사읍 쪽 2026-12-12' 처럼 함께 적는다."""
+    return base if not date or date == base else f"{base}, {G.MAP_TILE_NAMES.get(tile, tile)} 쪽 {date}"
+
+
+def merge_tile(out: dict, t: dict) -> None:
+    """지도만 넓힌 칸의 자료 t 를 계산 범위 자료 out 에 잇는다. 이름이 같은 역·같은 이름과 종류의 장소는 한 번만."""
+    names = {s[0] for s in out["stations"]}
+    out["stations"] = sorted(out["stations"] + [s for s in t["stations"] if s[0] not in names], key=lambda s: s[0])
+    seen = {(p[0], p[1]) for p in out["places"]}
+    out["places"] = sorted(out["places"] + [p for p in t["places"] if (p[0], p[1]) not in seen], key=lambda s: (s[1], s[0]))
+    out["rails"] += t["rails"]
+    out["lakes"] += t["lakes"]
+    if "public" in out and t.get("public"):
+        out["public"] += t["public"]
+
+
+def fetch(bbox: tuple[float, float, float, float] | None = None) -> dict:
+    r = requests.post(OVERPASS, data={"data": query(bbox or G.bbox_lonlat(400))}, timeout=120,
                       headers={"User-Agent": "sumgil-prototype/0.1 (student project)"})
     r.raise_for_status()
     raw = r.json()
@@ -348,6 +369,20 @@ def main() -> None:
     if PUBLIC_RAW.exists():  # 공공시설: scripts/fetch_public_places.py 가 받아 둔 것이 있을 때만
         pub = json.loads(PUBLIC_RAW.read_text(encoding="utf-8"))
         out.update({"public": build_public(pub), "publicLabel": PUBLIC_LABEL, "publicFetched": pub.get("fetched", "")})
+    for name, (dx, dy) in G.MAP_TILES.items():  # 지도만 넓힌 칸(예: 다사읍)의 역·공원·호수·공공시설도 같은 목록에 잇는다
+        raw_t = TILE_RAW / name / "osm_places.json"
+        if args.refresh or not raw_t.exists():
+            raw_t.parent.mkdir(parents=True, exist_ok=True)
+            raw_t.write_text(json.dumps(fetch(G.tile_bbox_lonlat(name, 400)), ensure_ascii=False), encoding="utf-8")
+        t = build(json.loads(raw_t.read_text(encoding="utf-8")), dx, dy)
+        out["fetched"] = with_tile_date(out["fetched"], name, t["fetched"])
+        pub_t = TILE_RAW / name / "vworld_places.json"
+        if pub_t.exists():
+            pub = json.loads(pub_t.read_text(encoding="utf-8"))
+            t["public"] = build_public(pub, dx, dy)
+            if out.get("publicFetched"):
+                out["publicFetched"] = with_tile_date(out["publicFetched"], name, pub.get("fetched", ""))
+        merge_tile(out, t)
     OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")), encoding="utf-8")
     print(f"역 {len(out['stations'])}곳, 땅 위 노선 {len(out['rails'])}조각, 장소 {len(out['places'])}곳, 호수 모양 {len(out['lakes'])}개, "
           f"공공시설 {len(out.get('public', []))}곳 → {OUT.relative_to(ROOT)}")

@@ -24,6 +24,12 @@ L = 8000.0       # 계산 범위 한 변(m)
 RES = 20.0       # 계산 격자(m)
 OUT_RES = 40.0   # 화면용 격자(m)
 
+# 지도만 넓힌 칸: 확산 계산은 하지 않고 3D 지도(지형·건물·길·녹지·물)만 보여 준다.
+# 계산 범위와 같은 크기(한 변 L)의 네모를 (dx, dy) m 만큼 옮긴 자리라, 화면은 계산 범위의 격자를 그대로 이어 붙인다.
+# dasa: 바로 서쪽 한 칸(달성군 다사읍 넓이의 87%가 이 칸에, 12%가 계산 범위에 든다. 남쪽 끝 0.17km²는 두 칸 밖). 2026-12-12 추가.
+MAP_TILES = {"dasa": (-L, 0.0)}
+MAP_TILE_NAMES = {"dasa": "다사읍"}  # 화면 글에 쓰는 칸 이름
+
 
 def center() -> tuple[float, float]:
     return CENTER
@@ -57,6 +63,20 @@ def bbox_lonlat(pad: float = 200.0) -> tuple[float, float, float, float]:
     """계산 범위(+여유 pad m)의 위경도 상자 (서, 남, 동, 북)."""
     h = L / 2 + pad
     lon, lat = to_lonlat(np.array([-h, h, h, -h]), np.array([-h, -h, h, h]))
+    return float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())
+
+
+def tile_box(name: str, pad: float = 0.0) -> tuple[float, float, float, float]:
+    """지도만 넓힌 칸(MAP_TILES)의 로컬 상자 (서, 남, 동, 북) m. pad 만큼 사방으로 넓힌다."""
+    dx, dy = MAP_TILES[name]
+    h = L / 2 + pad
+    return dx - h, dy - h, dx + h, dy + h
+
+
+def tile_bbox_lonlat(name: str, pad: float = 200.0) -> tuple[float, float, float, float]:
+    """지도만 넓힌 칸(+여유 pad m)의 위경도 상자 (서, 남, 동, 북)."""
+    x0, y0, x1, y1 = tile_box(name, pad)
+    lon, lat = to_lonlat(np.array([x0, x1, x1, x0]), np.array([y0, y0, y1, y1]))
     return float(lon.min()), float(lat.min()), float(lon.max()), float(lat.max())
 
 

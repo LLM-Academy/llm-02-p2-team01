@@ -1,7 +1,9 @@
 """공공시설(관공서·공공기관·도서관·문화·체육·복지 시설) 이름과 자리 — 3D 지도의 장소 찾기에 넣을 공개 자료를 받는다.
 
-실행: .venv/bin/python scripts/fetch_public_places.py     (받은 뒤 scripts/export_places.py 를 돌리면 화면 자료에 들어간다)
+실행: .venv/bin/python scripts/fetch_public_places.py          (받은 뒤 scripts/export_places.py 를 돌리면 화면 자료에 들어간다)
+      .venv/bin/python scripts/fetch_public_places.py dasa     지도만 넓힌 칸(geo_local.MAP_TILES)
 결과: data/raw/public_places/vworld_places.json   원자료(공공시설 후보만, 받은 날짜 포함)
+      data/raw/map_tiles/<칸>/vworld_places.json   칸 이름을 주었을 때
 필요: .env 의 VWORLD_KEY
 
 - 자료: 브이월드 검색 API(type=place, 국토교통부). 3D 범위(scripts/geo_local.py) 안에서 낱말(KEYWORDS)마다 한 번씩 찾고 결과를 저장해 둔다.
@@ -81,7 +83,11 @@ def main() -> None:
     key = os.getenv("VWORLD_KEY")
     if not key:
         raise SystemExit(".env 에 VWORLD_KEY 가 없습니다.")
-    bbox = G.bbox_lonlat(0)
+    tile = sys.argv[1] if len(sys.argv) > 1 else None
+    if tile and tile not in G.MAP_TILES:
+        raise SystemExit(f"칸 이름은 {', '.join(G.MAP_TILES)} 가운데 하나예요.")
+    bbox = G.tile_bbox_lonlat(tile, 0) if tile else G.bbox_lonlat(0)
+    out = ROOT / "data" / "raw" / "map_tiles" / tile / "vworld_places.json" if tile else RAW
     found, hits = {}, {}
     for q in KEYWORDS:
         got = [s for s in map(slim, search(key, q, bbox)) if s and s["id"] and s["title"]]
@@ -97,9 +103,9 @@ def main() -> None:
         "bbox": [round(v, 5) for v in bbox], "keywords": hits,
         "items": sorted(found.values(), key=lambda s: (s["category"], s["title"], s["id"])),
     }
-    RAW.parent.mkdir(parents=True, exist_ok=True)
-    RAW.write_text(json.dumps(raw, ensure_ascii=False, indent=0), encoding="utf-8")
-    print(f"공공시설 후보 {len(raw['items'])}건 → {RAW.relative_to(ROOT)}")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    out.write_text(json.dumps(raw, ensure_ascii=False, indent=0), encoding="utf-8")
+    print(f"공공시설 후보 {len(raw['items'])}건 → {out.relative_to(ROOT)}")
 
 
 if __name__ == "__main__":

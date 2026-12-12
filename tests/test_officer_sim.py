@@ -1,0 +1,187 @@
+"""구청 "배출 변경 시뮬레이션" 화면(prototype/screens/officer-sim.html)과 그 자료(prototype/data/sim.js)의 약속을 본다.
+
+- 바꾸기 전 계산이 예보(data.js)와 같다: 배출원별로 나눠 둔 농도를 다시 더하면 같은 단계가 나온다.
+- 배출량·조업 시간·새 배출원 계산이 배출량에 정비례한다(확산을 새로 계산하지 않는다).
+- 담당자 로그인 확인, "가정" 표시, 저장·전송 없음, 사업장 이름 없음.
+실행: .venv/bin/python -m unittest discover -s tests
+"""
+import csv
+import json
+import os
+import re
+import shutil
+import subprocess
+import unittest
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+SIM = (ROOT / "prototype" / "screens" / "officer-sim.html").read_text(encoding="utf-8")
+PUBLIC = (ROOT / "prototype" / "screens" / "public.html").read_text(encoding="utf-8")
+DATA = ROOT / "prototype" / "data" / "data.js"
+SIMJS = ROOT / "prototype" / "data" / "sim.js"
+NODE = shutil.which("node") or next((p for p in [os.path.expanduser("~/.local/node/bin/node")] if os.path.exists(p)), None)
+
+
+def load(path: Path) -> dict:
+    t = path.read_text(encoding="utf-8")
+    return json.loads(t[t.index("{"):t.rindex("}") + 1])
+
+
+def node(body: str):
+    """화면의 계산 부분만 꺼내 data.js · sim.js 와 함께 node 로 돌린다."""
+    calc = SIM[SIM.index("// ---- 계산 ("):SIM.index("// ---- 계산 끝 ----")]
+    src = ("const fs = require('fs'); const w = {};\n"
+           f"for (const f of [{json.dumps(str(DATA))}, {json.dumps(str(SIMJS))}]) new Function('window', fs.readFileSync(f, 'utf8'))(w);\n"
+           "const D = w.SUMGIL_DATA, S = w.SUMGIL_SIM;\n" + calc + body)
+    r = subprocess.run([NODE, "-e", src], capture_output=True, text=True)
+    if r.returncode:
+        raise AssertionError(r.stderr[-2000:])
+    return json.loads(r.stdout)
+
+
+CONDS = "const CONDS = []; for (const dir of D.dirs) for (const speed of D.speeds) for (const period of ['day', 'night']) CONDS.push({ dir, speed, period });\n"
+
+
+@unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
+class CalcTest(unittest.TestCase):
+    def test_before_equals_forecast(self):
+        """바꾸기 전 = 예보: 48개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
+        out = node(CONDS + """
+const unrle = s => { const a = new Uint8Array(NC); let p = 0; for (const t of s.split(',')) { const n = parseInt(t.slice(1), 36); a.fill(t.charCodeAt(0) - 48, p, p + n); p += n; } return a; };
+let cells = 0, zones = 0, n = 0;
+for (const c of CONDS) {
+  const k = condKey(c) + '_b1_t1', r = levelsOf(ouAt(c, 12, null)), f = unrle(D.frames[k]);
+  for (let i = 0; i < NC; i++) if (r.lv[i] !== f[i]) cells++;
+  S.zones.forEach((id, z) => { n++; if (r.zl[z] !== D.zoneLevels[k][id]) zones++; });
+}
+console.log(JSON.stringify({ cells, zones, n, conds: CONDS.length }));""")
+        self.assertEqual(out["conds"], 48)
+        self.assertEqual(out["zones"], 0)
+        self.assertEqual(out["cells"], 0)
+
+    def test_untouched_scenario_equals_before(self):
+        out = node("""
+const c = { dir: 315, speed: 1, period: 'night' }, a = ouAt(c, 3, null), b = ouAt(c, 3, blank());
+let d = 0; for (let i = 0; i < NC; i++) if (a[i] !== b[i]) d++;
+console.log(JSON.stringify(d));""")
+        self.assertEqual(out, 0)
+
+    def test_emission_is_linear(self):
+        """배출량을 절반으로 하면 그 배출원 몫만 절반이 된다. 모두 0%면 냄새가 없다."""
+        out = node("""
+const c = { dir: 270, speed: 1, period: 'night' }, base = ouAt(c, 0, null), F = fieldsOf(condKey(c));
+const half = blank(); half.sites[0].on = 50;
+const h = ouAt(c, 0, half); let err = 0, sum = 0;
+for (let i = 0; i < NC; i++) { err = Math.max(err, Math.abs(h[i] - (base[i] - 0.5 * F[0][i]))); sum += F[0][i]; }
+const none = blank(); none.sites.forEach(o => { o.on = 0; });
+console.log(JSON.stringify({ err, sum, none: Math.max(...levelsOf(ouAt(c, 0, none)).lv), zl: Math.max(...levelsOf(ouAt(c, 0, none)).zl) }));""")
+        self.assertLess(out["err"], 1e-6)
+        self.assertGreater(out["sum"], 1)
+        self.assertEqual(out["none"], 0)
+        self.assertEqual(out["zl"], 0)
+
+    def test_operating_hours(self):
+        """조업 시간: 시작부터 끝 전까지, 밤을 넘길 수 있고 0~24는 24시간. 조업 밖에는 '조업 밖' 비율."""
+        out = node("""
+const night = { s: 22, e: 6, on: 100, off: 20 }, day = { s: 6, e: 22, on: 80, off: 0 }, all = { s: 0, e: 24, on: 100, off: 0 };
+const c = { dir: 0, speed: 1, period: 'night' }, sc = blank(); sc.sites.forEach(o => Object.assign(o, { s: 6, e: 22, on: 100, off: 0 }));
+console.log(JSON.stringify({
+  night: [23, 0, 5, 6, 12, 21].map(h => runs(night, h)), day: [5, 6, 21, 22].map(h => rate(day, h)), nightRate: [0, 12].map(h => rate(night, h)),
+  all: [0, 12, 23].every(h => runs(all, h)), same: [0, 7, 23].every(h => runs({ s: 7, e: 7, on: 1, off: 0 }, h)),
+  stop: Math.max(...levelsOf(ouAt(c, 23, sc)).lv), go: Math.max(...levelsOf(ouAt(c, 7, sc)).lv) }));""")
+        self.assertEqual(out["night"], [True, True, True, False, False, False])
+        self.assertEqual(out["day"], [0, 0.8, 0.8, 0])
+        self.assertEqual(out["nightRate"], [1, 0.2])
+        self.assertTrue(out["all"])
+        self.assertTrue(out["same"])
+        self.assertEqual(out["stop"], 0)   # 조업 밖 0%: 밤 11시에는 냄새가 없다
+        self.assertGreaterEqual(out["go"], 2)
+
+    def test_new_source_scales_and_blows_downwind(self):
+        """새 배출원: 배출량에 정비례하고, 냄새는 바람이 불어 가는 쪽에 생긴다. 조업 밖이면 더하지 않는다."""
+        out = node("""
+const c = { dir: 270, speed: 2.5, period: 'day' }, base = ouAt(c, 12, null);  // 서풍 → 동쪽으로 간다
+const run = emit => { const sc = blank(); sc.adds.push({ x: -1000, y: -2000, emit, s: 8, e: 18, from: null }); return sc; };
+const add = (emit, h) => { const o = ouAt(c, h, run(emit)); let sum = 0, mx = 0, cx = 0; for (let i = 0; i < NC; i++) { const v = o[i] - base[i]; sum += v; cx += v * ((i % NG + 0.5) * RES - HALF); if (v > mx) mx = v; } return { sum, mx, cx: sum ? cx / sum : 0 }; };
+const a = add(1000, 12), b = add(2000, 12), off = add(1000, 20);
+console.log(JSON.stringify({ a, ratio: b.sum / a.sum, off: off.sum, kernels: Object.keys(S.kernels).length }));""")
+        self.assertGreater(out["a"]["sum"], 0)
+        self.assertAlmostEqual(out["ratio"], 2.0, places=6)
+        self.assertGreater(out["a"]["cx"], -1000)  # 냄새 무게중심이 배출 자리보다 동쪽
+        self.assertEqual(out["off"], 0)
+        self.assertEqual(out["kernels"], 48)
+
+
+class DataTest(unittest.TestCase):
+    def setUp(self):
+        self.S, self.D = load(SIMJS), load(DATA)
+
+    def test_built_from_current_map_data(self):
+        """data.js 를 다시 만들면 sim.js 도 다시 만들어야 한다(scripts/build_sim_fields.py)."""
+        self.assertEqual(self.S["meta"]["dataGenerated"], self.D["meta"]["generated"])
+
+    def test_every_wind_condition_and_site(self):
+        keys = {f"d{d}_s{s}_{p}" for d in self.D["dirs"] for s in self.D["speeds"] for p in ("day", "night")}
+        self.assertEqual(set(self.S["fields"]), keys)
+        self.assertEqual(set(self.S["kernels"]), keys)
+        self.assertTrue(all(len(v) == len(self.S["sites"]) for v in self.S["fields"].values()))
+        self.assertEqual(self.S["zones"], [z["id"] for z in self.D["zones"]])
+
+    def test_site_strength_matches_model_groups(self):
+        for g in self.D["meta"]["groups"]:
+            self.assertAlmostEqual(sum(s["weight"] for s in self.S["sites"] if s["group"] == g["id"]), g["weight"], places=3)
+        self.assertEqual(self.S["meta"]["dyeOerKm3"], 25180)  # 대구시 2024 실태조사 염색산단 악취배출총량(천 OU·m³/분)
+
+    def test_new_source_approximation_is_checked(self):
+        """새 배출원 근사: 처리 시설을 같은 자리에 다시 놓았을 때 동 단계가 95% 이상 같아야 한다(빌드가 잰 값)."""
+        c = self.S["meta"]["kernelCheck"]
+        self.assertEqual(c["total"], c["sites"] * c["conds"] * len(self.S["zones"]))
+        self.assertGreaterEqual(c["same"] / c["total"], 0.95)
+        self.assertLess(c["off2"] / c["total"], 0.01)
+
+    def test_no_business_names(self):
+        """배출원은 종류와 동 이름으로만. 사업장·시설 이름은 자료에도 화면에도 넣지 않는다."""
+        txt = SIMJS.read_text(encoding="utf-8")[:20000] + json.dumps(self.S["sites"], ensure_ascii=False) + SIM
+        with open(ROOT / "data" / "processed" / "odor_sources_extra.csv", encoding="utf-8") as f:
+            for row in csv.DictReader(f):
+                for part in re.split(r"[()]", row["name"]):
+                    if part.strip():
+                        self.assertNotIn(part.strip(), txt)
+
+
+class RulesTest(unittest.TestCase):
+    def test_officer_login_required(self):
+        self.assertIn('<html lang="ko" class="locked">', SIM)
+        self.assertIn('fetch("/api/officer/me"', SIM)
+        self.assertIn('location.replace("/screens/login.html?officer&need=officer")', SIM)
+
+    def test_marked_as_assumption(self):
+        self.assertIn("가정 · 시뮬레이션", SIM)
+        self.assertIn("실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요", SIM)
+        self.assertGreaterEqual(SIM.count('<span class="tag virt">가정</span>'), 3)
+        self.assertIn("건물·지형 효과는 없다고 보고 계산한 모양을 옮겨 붙인 근사예요(가정)", SIM)
+
+    def test_inputs_for_emission_hours_and_place(self):
+        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 자리 고르기", "천 OU·m³/분"):
+            self.assertIn(w, SIM)
+
+    def test_nothing_sent_or_saved(self):
+        script = SIM[SIM.index('<script src="/data/data.js"></script>'):]
+        self.assertNotIn("localStorage", script)
+        self.assertNotIn("sessionStorage", script)
+        self.assertIsNone(re.search(r"method:\s*\"(POST|PUT|PATCH|DELETE)\"", script))
+        self.assertEqual(re.findall(r'fetch\("([^"]+)"', script), ["/wind.json"])
+
+    def test_no_absolute_words(self):
+        text = re.sub(r"<style>.*?</style>", "", SIM, flags=re.S)  # CSS 의 width: 100% 는 화면 문구가 아니다
+        text = text.replace("배출량 100%는 지금 예보에 쓰는 값", "").replace("(모든 배출원 100%, 24시간)", "")  # 배출량 비율 100%는 예측 단정이 아니다
+        for w in ("무조건", "100%", "확실히", "보장", "의심 후보"):
+            self.assertNotIn(w, text)
+
+    def test_linked_from_officer_screen_and_back(self):
+        self.assertIn('<a href="/screens/officer-sim.html">시뮬레이션</a>', PUBLIC)
+        self.assertIn('<a href="/screens/public.html">구청 화면으로</a>', SIM)
+
+
+if __name__ == "__main__":
+    unittest.main()
