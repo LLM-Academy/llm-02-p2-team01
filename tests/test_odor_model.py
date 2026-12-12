@@ -195,25 +195,89 @@ class DataJsTest(unittest.TestCase):
 
 
 class ZoneTest(unittest.TestCase):
+    """동 구역은 행정동이다: 서구 17곳 전체와, 계산 범위에 절반 넘게 든 북구 하단 5곳."""
+
     def setUp(self):
         if M.PARK is None:
             self.skipTest("실제 지리 자료 없음")
 
     def test_seogu_first_then_lower_bukgu(self):
         gus = [z["gu"] for z in M.ZONES]
-        self.assertEqual(gus.count("서구"), 9)            # 서구 법정동 전체
-        self.assertGreater(gus.count("북구"), 0)          # 북구 하단
-        self.assertEqual(set(gus), {"서구", "북구"})
-        self.assertEqual(gus, sorted(gus, key=M.ZONE_GU.index))  # 서구가 먼저 → 처음 보이는 동은 서구
-        self.assertEqual(M.ZONES[0]["name"], "비산동")
+        self.assertEqual(gus.count("서구"), 17)           # 서구 행정동 전체
+        self.assertEqual(gus.count("북구"), 5)            # 북구 하단
+        self.assertEqual(gus, sorted(gus, key=M.ZONE_GU.index))  # 서구가 먼저
+        for gu in M.ZONE_GU:                              # 구 안에서는 행정기관코드 순
+            codes = [z["code"] for z in M.ZONES if z["gu"] == gu]
+            self.assertEqual(codes, sorted(codes), gu)
+        self.assertEqual({z["name"] for z in M.ZONES if z["gu"] == "북구"}, {"고성동", "침산1동", "침산3동", "관문동", "노원동"})
+
+    def test_first_shown_dong_holds_the_dye_complex(self):
+        first = next(z for z in M.ZONES if z["id"] == M.DEFAULT_ZONE)
+        self.assertEqual(first["name"], "비산7동")        # 염색산단이 든 동
+        self.assertEqual(first["gu"], "서구")
 
     def test_only_dongs_mostly_inside_range(self):
         for z in M.ZONES:
             self.assertGreaterEqual(z["cover"], M.ZONE_MIN_COVER * 100, z["name"])
         names = [z["name"] for z in M.ZONES]
         self.assertEqual(len(names), len(set(names)))    # 화면에서 동 이름만으로 구분되어야 한다
-        for far in ("조야동", "서변동", "태전동"):          # 범위에 조금만 걸친 북구 동은 넣지 않는다
+        for far in ("침산2동", "칠성동", "무태조야동", "태전2동"):  # 범위에 조금만 걸친 북구 동은 넣지 않는다
             self.assertNotIn(far, names)
+
+    def test_ids_are_first_8_digits_of_the_office_code(self):
+        ids = [z["id"] for z in M.ZONES]
+        self.assertEqual(len(ids), len(set(ids)))
+        for z in M.ZONES:
+            self.assertRegex(z["id"], r"^\d{8}$")         # 서버의 동 번호 규칙(8자리 숫자)
+            self.assertEqual(z["code"], z["id"] + "00", z["name"])
+            self.assertTrue(z["id"].startswith("27170" if z["gu"] == "서구" else "27230"), z["name"])  # 화면이 앞 5자리로 구를 나눈다
+            self.assertTrue(z["legal"], z["name"])        # 이 동에 든 법정동 이름(장소 찾기에서 옛 이름으로 찾는다)
+
+    def test_zones_do_not_overlap_and_stay_in_range(self):
+        import shapely
+        dom = shapely.box(-M.L / 2, -M.L / 2, M.L / 2, M.L / 2).buffer(0.01)
+        gs = [M.ZONE_GEOMS[z["id"]] for z in M.ZONES]
+        for i, g in enumerate(gs):
+            self.assertTrue(dom.contains(g), M.ZONES[i]["name"])
+            for j in range(i):
+                self.assertLess(g.intersection(gs[j]).area, 1.0, (M.ZONES[i]["name"], M.ZONES[j]["name"]))
+
+    def test_split_dong_keeps_every_big_piece(self):
+        """합친 동은 강과 산단에 잘려 여러 덩어리다. 가장 큰 것만 남기면 관문동의 노곡동 쪽(2㎢ 넘음)이 빠진다."""
+        z = next(q for q in M.ZONES if q["name"] == "관문동")
+        parts = sorted((p.area for p in M.ZONE_GEOMS[z["id"]].geoms), reverse=True)
+        self.assertGreaterEqual(len(parts), 2)
+        self.assertGreater(parts[1], 2.0e6)
+        self.assertGreaterEqual(parts[-1], M.ZONE_MIN_PART)
+        self.assertTrue(z["more"])                        # 화면 자료에도 나머지 덩어리가 있다
+        c = (np.arange(M.NO) + 0.5) * M.OUT_RES - M.L / 2
+        gx, gy = np.meshgrid(c, c)
+        mask = M.zone_mask(z, gx, gy)
+        self.assertGreater(mask.sum() * M.OUT_RES ** 2, parts[0] * 1.15)  # 동 단계는 모든 덩어리의 칸으로 구한다
+
+    def test_screen_rings_match_the_zone_by_even_odd_rule(self):
+        """화면은 poly · holes · more 를 짝홀 규칙으로 읽는다. 그렇게 읽은 모양이 계산에 쓴 구역과 같아야 한다(4m 단순화 오차만)."""
+        import shapely
+        for z in M.ZONES:
+            g = shapely.Polygon()
+            for r in [z["poly"], *z["holes"], *z["more"]]:
+                g = g.symmetric_difference(shapely.Polygon(r).buffer(0))
+            full = M.ZONE_GEOMS[z["id"]]
+            self.assertLess(g.symmetric_difference(full).area, 0.03 * full.area, z["name"])
+            self.assertTrue(full.buffer(5).contains(shapely.Point(z["labelAt"])), z["name"])  # 이름표는 동 안에 선다
+
+    def test_data_js_has_the_same_zones(self):
+        s = (M.ROOT / "prototype" / "data" / "data.js").read_text(encoding="utf-8")
+        data = json.loads(s[s.index("{"):s.rindex("}") + 1])
+        self.assertEqual([(z["id"], z["name"]) for z in data["zones"]], [(z["id"], z["name"]) for z in M.ZONES])
+        self.assertEqual(data["zones"], json.loads(json.dumps(M.ZONES)))
+        self.assertEqual(data["meta"]["defaultZone"], M.DEFAULT_ZONE)
+        ids = {z["id"] for z in M.ZONES}
+        for key in data["frames"]:
+            self.assertEqual(set(data["zoneLevels"][key]), ids, key)
+            self.assertLessEqual(set(data["zoneSources"][key]), ids, key)  # 냄새가 닿은 동만 들어 있다
+        self.assertIn("admdongkor", data["meta"]["label"])  # 자료 라이선스(CC BY 4.0)가 요구하는 출처 표기
+        self.assertIn("근사", data["meta"]["label"])
 
 
 if __name__ == "__main__":
