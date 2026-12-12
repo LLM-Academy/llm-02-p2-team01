@@ -84,6 +84,9 @@
   .primary, .kakao { width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border: 0; border-radius: 8px; cursor: pointer; }
   .primary { margin-top: 18px; background: var(--accent); color: #fff; }
   .primary:disabled { opacity: .45; cursor: default; }
+  .pwbox { position: relative; } .pwbox input { padding-right: 64px; }
+  .pwshow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 4px 6px; font-size: 12px; font-weight: 700; color: var(--sub); cursor: pointer; }
+  .pwshow:hover { color: var(--ink); }
   #msg { min-height: 1.3em; margin: 10px 0 0; font-size: 13px; color: var(--err); }
   #msg:empty { margin: 0; min-height: 0; }
   #msg.ok { color: var(--accent); }
@@ -130,7 +133,8 @@
     <input id="sEmail" type="email" autocomplete="email" placeholder="예: me@example.kr" required aria-describedby="eEmail">
     <p class="ferr" id="eEmail" aria-live="polite"></p>
     <label class="f" for="sPw">비밀번호 <small>8자 이상</small></label>
-    <input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="ePw">
+    <div class="pwbox"><input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="ePw">
+      <button type="button" class="pwshow" id="sPwShow" aria-controls="sPw" aria-pressed="false">보기</button></div>
     <p class="ferr" id="ePw" aria-live="polite"></p>
     <label class="f" for="addrQ">집 주소</label>
     <div class="search">
@@ -497,6 +501,10 @@ function updateSignup() { Object.keys(CHECKS).forEach(showErr); }
 $("sEmail").addEventListener("blur", () => { if ($("sEmail").value) { touched.add("email"); showErr("email"); } });
 $("sPw").addEventListener("blur", () => { if ($("sPw").value) { touched.add("pw"); showErr("pw"); } });
 ["sEmail", "sPw"].forEach((id) => $(id).addEventListener("input", updateSignup));
+$("sPwShow").onclick = () => {
+  const on = $("sPw").type === "password";
+  $("sPw").type = on ? "text" : "password"; $("sPwShow").textContent = on ? "숨기기" : "보기"; $("sPwShow").setAttribute("aria-pressed", on);
+};
 $("signup").onsubmit = async (e) => {
   e.preventDefault();
   if ($("signupBtn").disabled) return;
