@@ -117,16 +117,22 @@ class CancelTest(unittest.TestCase):
 
 class OdorReportsTest(unittest.TestCase):
     def test_same_household_is_one_person(self):
-        reports = [{"user_id": "a", "zone_id": "z1", "strength": 1}, {"user_id": "b", "zone_id": "z1", "strength": 3},
-                   {"user_id": "a", "zone_id": "z1", "strength": 2}, {"user_id": "c", "zone_id": "z2", "strength": 1}]
+        reports = [{"user_id": "a", "zone_id": "z1", "strength": 2}, {"user_id": "b", "zone_id": "z1", "strength": 4},
+                   {"user_id": "a", "zone_id": "z1", "strength": 3}, {"user_id": "c", "zone_id": "z2", "strength": 2}]
         out = rep.people_by_zone(reports, {"a": "home1", "b": "home1", "c": None})
         self.assertEqual(out["z1"]["people"], 1)  # a, b는 같은 집
         self.assertEqual(out["z2"]["people"], 1)  # 집 정보가 없으면 계정으로 센다
 
     def test_target_is_median_of_strongest_per_person(self):
-        reports = [{"user_id": u, "zone_id": "z", "strength": s} for u, s in [("a", 1), ("a", 3), ("b", 2), ("c", 1)]]
+        reports = [{"user_id": u, "zone_id": "z", "strength": s} for u, s in [("a", 2), ("a", 5), ("b", 3), ("c", 2)]]
         out = rep.people_by_zone(reports, {})
-        self.assertEqual(out["z"], {"people": 3, "target": 3})  # 사람별 3, 2, 1 → 보통 → 3단계
+        self.assertEqual(out["z"], {"people": 3, "target": 3})  # 사람별 5, 3, 2 → 가운데 3 → 예보 3단계
+
+    def test_faint_not_counted_and_strong_reaches_5(self):
+        faint = [{"user_id": u, "zone_id": "z", "strength": 1} for u in "abc"]
+        self.assertEqual(rep.people_by_zone(faint, {}), {})  # 거의 없음은 3명이어도 예보를 올리지 않는다
+        strong = [{"user_id": u, "zone_id": "z", "strength": 5} for u in "abc"] + [{"user_id": "d", "zone_id": "z", "strength": 1}]
+        self.assertEqual(rep.people_by_zone(strong, {})["z"], {"people": 3, "target": 5})
 
     def test_raise_only(self):
         rows = [{"target_at": "t1", "risk": 1}, {"target_at": "t2", "risk": 3}, {"target_at": "t3", "risk": 5}]
@@ -137,7 +143,7 @@ class OdorReportsTest(unittest.TestCase):
         self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 2}).status_code, 401)
         self.assertEqual(client.get("/api/me/reports").status_code, 401)
         self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "x", "strength": 2}).status_code, 422)
-        self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 9}).status_code, 422)
+        self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 6}).status_code, 422)
         self.assertEqual(client.post("/api/reports", json={"zone_id": "27170102", "smell": "burnt", "strength": 2,
                                                            "memo": "가" * 201}).status_code, 422)
 

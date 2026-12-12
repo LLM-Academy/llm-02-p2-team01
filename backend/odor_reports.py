@@ -7,8 +7,8 @@
   그 동 예보를 올리고 그 제보들을 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다.
 - 기준을 못 채운 제보(pending), 보류(held), 걸러 낸 제보(filtered)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
 - 주민은 예보에 반영되기 전(OPEN)인 자기 제보를 취소할 수 있다(canceled). 지우지 않고 사람 수에서만 빠진다.
-- 반영 규칙은 팀 확정 전 가정이다: 사람마다 가장 센 세기의 중앙값이 약함이면 2, 보통이면 3, 강함이면 4단계까지,
-  지금 시간대부터 2시간 뒤까지 올린다. 예보를 내리지는 않는다.
+- 반영 규칙은 가정이다: 세기는 지도 예보와 같은 1~5단계이고, 1(거의 없음)은 사람 수에 넣지 않는다.
+  사람마다 가장 센 세기의 중앙값 단계까지 지금 시간대부터 2시간 뒤까지 올린다. 예보를 내리지는 않는다.
 """
 from datetime import datetime, timedelta
 from statistics import median_low
@@ -25,7 +25,7 @@ from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
 WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 3
-TARGET = {1: 2, 2: 3, 3: 4}  # 제보 세기 → 올릴 예보 단계 (가정)
+FAINT = 1  # 세기 1(거의 없음)은 저장만 하고 사람 수에 넣지 않는다. 세기는 예보와 같은 1~5단계라 올릴 단계 = 세기 (가정)
 OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."
@@ -34,7 +34,7 @@ NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어�
 class Report(BaseModel):
     zone_id: str = Field(min_length=1, max_length=20)
     smell: Literal["ironing", "burnt", "sewage", "food", "chemical", "other"]
-    strength: int = Field(ge=1, le=3)
+    strength: int = Field(ge=1, le=5)  # 지도 예보와 같은 1~5단계
     minutes_ago: int = Field(0, ge=0, le=24 * 60)  # 냄새가 난 때(지금부터 몇 분 전)
     score: int | None = Field(None, ge=1, le=10)
     place: Literal["out", "in"] | None = None
@@ -59,13 +59,15 @@ class Handle(BaseModel):
 
 
 def people_by_zone(reports: list[dict], households: dict[str, str | None]) -> dict[str, dict]:
-    """제보로 동마다 서로 다른 사람 수와 올릴 단계를 낸다. 같은 집(household_key)은 1명이다."""
+    """제보로 동마다 서로 다른 사람 수와 올릴 단계를 낸다. 같은 집(household_key)은 1명이다. 세기 1(거의 없음)은 세지 않는다."""
     zones: dict[str, dict] = {}
     for r in reports:
+        if r["strength"] <= FAINT:
+            continue
         who = households.get(r["user_id"]) or r["user_id"]
         z = zones.setdefault(r["zone_id"], {})
         z[who] = max(z.get(who, 0), r["strength"])
-    return {zid: {"people": len(p), "target": TARGET[median_low(list(p.values()))]} for zid, p in zones.items()}
+    return {zid: {"people": len(p), "target": median_low(list(p.values()))} for zid, p in zones.items()}
 
 
 def raised(rows: list[dict], target: int) -> list[dict]:
@@ -228,7 +230,7 @@ def admin_handle(body: Handle, authorization: str | None = Header(None)):
         raise HTTPException(409, "이미 처리됐거나 없는 제보가 있어요. 목록을 새로 불러와 주세요.")
     zones = sorted({r["zone_id"] for r in reps})
     if body.action == "apply":
-        targets = {z: body.level or TARGET[max(r["strength"] for r in reps if r["zone_id"] == z)] for z in zones}
+        targets = {z: body.level or max(r["strength"] for r in reps if r["zone_id"] == z) for z in zones}
         rows = {z: window_rows(db, z, now) for z in zones}
         if not all(rows.values()):  # 한 동이라도 예보가 없으면 아무것도 바꾸지 않는다
             raise HTTPException(409, "지금 예보가 없는 동이 있어 반영할 수 없어요. 예보가 나온 뒤 다시 눌러 주세요.")
