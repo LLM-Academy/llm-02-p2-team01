@@ -84,6 +84,7 @@
   .primary, .kakao { width: 100%; padding: 12px; font-size: 15px; font-weight: 700; border: 0; border-radius: 8px; cursor: pointer; }
   .primary { margin-top: 18px; background: var(--accent); color: #fff; }
   .primary:disabled { opacity: .45; cursor: default; }
+  .ferr a, .ferr button { border: 0; background: none; padding: 0; margin-left: 4px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
   .pwbox { position: relative; } .pwbox input { padding-right: 64px; }
   .pwshow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 4px 6px; font-size: 12px; font-weight: 700; color: var(--sub); cursor: pointer; }
   .pwshow:hover { color: var(--ink); }
@@ -483,7 +484,7 @@ document.querySelectorAll("[data-see]").forEach((b) => (b.onclick = () => { cons
 // 칸마다 조건을 확인한다. 쓰다가 칸을 벗어났거나 "가입하고 시작하기"를 누른 뒤부터 빨간 안내를 보여 준다
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 const CHECKS = {
-  email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : EMAIL_RE.test(v) ? "" : "이메일 형식이 아니에요. 예: me@example.kr"; },
+  email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : !EMAIL_RE.test(v) ? "이메일 형식이 아니에요. 예: me@example.kr" : v.toLowerCase() === S.dupEmail ? "dup" : ""; },
   pw: () => { const n = $("sPw").value.length; return !n ? "비밀번호를 넣어 주세요." : n < 8 ? `비밀번호는 8자 이상이어야 해요. (지금 ${n}자)` : ""; },
   addr: () => S.addr ? "" : $("addrQ").value.trim() ? "찾은 주소 목록에서 우리 집을 눌러 골라 주세요." : "집 주소를 찾아 골라 주세요.",
   agree: () => ["agAge", "agTerms", "agPriv", "agAddr"].every((id) => $(id).checked) ? "" : "필수 항목에 모두 동의해 주세요.",
@@ -492,7 +493,7 @@ const SHOW = { email: ["eEmail", "sEmail"], pw: ["ePw", "sPw"], addr: ["eAddr", 
 const touched = new Set();
 function showErr(k) {
   const msg = touched.has(k) ? CHECKS[k]() : "", [e, f] = SHOW[k];
-  $(e).textContent = msg;
+  if (msg !== "dup") $(e).textContent = msg;  // dup: 이미 가입한 이메일 안내(로그인하기 단추)는 그대로 둔다
   if (f) { $(f).classList.toggle("bad", !!msg); $(f).setAttribute("aria-invalid", !!msg); }
   else document.querySelector(".agree").classList.toggle("bad", !!msg);
   return msg;
@@ -523,7 +524,13 @@ $("signup").onsubmit = async (e) => {
     SUMGIL_CONSENT.give(data.user.id);  // 가입할 때 서버에도 동의가 저장되니 이 브라우저에도 남긴다
     await afterLogin(sb);
   } catch (err) {
-    say(netErr(err));
+    if (/이미 가입한/.test(err.message)) {
+      say("");
+      $("eEmail").innerHTML = `이미 가입한 이메일이에요.<button type="button" id="goLogin">로그인하기</button>`;
+      $("sEmail").classList.add("bad"); $("sEmail").setAttribute("aria-invalid", true); $("sEmail").focus();
+      $("goLogin").onclick = () => { const v = $("sEmail").value.trim(); setMode("login"); $("lEmail").value = v; $("lPw").focus(); };
+      S.dupEmail = email;
+    } else say(netErr(err));
   } finally { $("signupBtn").disabled = false; }
 };
 
