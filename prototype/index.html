@@ -812,6 +812,9 @@ const LY = window.SUMGIL_LAYERS || null;
 const show = { road: true, green: true };  // 도로와 공원·녹지는 언제나 그린다(켜고 끄는 단추는 없앴다)
 // 그림 한 변(px): 넓은 화면은 4096(한 점 약 2m), 좁은 화면과 끼워 넣은 작은 지도는 2048(약 4m)
 const IS_EMBED = new URLSearchParams(location.search).has("embed");
+// 구청 화면(screens/public.html)에 끼운 지도(?embed&officer): 구청 화면에는 주민 제보를 넣지 않는다(AGENTS.md).
+// 제보로 올린 동 단계, "제보 반영" 표시, 반영된 제보 자리 약 100m 표시를 모두 빼고 제보 전 예측(base_risk)만 그린다
+const IS_OFFICER = IS_EMBED && new URLSearchParams(location.search).has("officer");
 const GS = innerWidth >= 820 && !IS_EMBED && renderer.capabilities.maxTextureSize >= 4096 ? 4096 : 2048;
 const gcv = document.createElement("canvas"); gcv.width = gcv.height = GS;
 const gx = gcv.getContext("2d");
@@ -1970,7 +1973,7 @@ function paintOdor(f, f2 = f, u = 0) {
 }
 function zoneLevel(key, zid) { return D.zoneLevels[key][zid]; }
 // 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
-const reflectedZones = () => { try { return view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
+const reflectedZones = () => { try { return !IS_OFFICER && view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
 let holdZone = null;
 // 격자 칸에만 쓴다. 동 단계(aiLevel)는 서버가 제보까지 반영한 값이라 다시 올리지 않는다
@@ -2750,10 +2753,11 @@ async function loadAgent() {
     if (!r.ok) return;
     const d = await r.json();
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, ex: z.explanation, agent: z.by_agent,
-      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.risk])),
+      byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
       raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
-    SPOT_LL = d.report_spots || {};
-    SPOTS = Object.fromEntries(D.zones.filter(z => (d.report_spots || {})[z.id]).map(z => [z.id, spotCells(z, d.report_spots[z.id])]));
+    const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
+    SPOT_LL = rs;
+    SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
     update(); sayMine();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
 }

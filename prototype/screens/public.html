@@ -244,7 +244,7 @@
     <aside class="side">
       <section class="card">
         <div class="cardhead"><h2>작은 3D 지도</h2><span class="r"><span class="tag" id="mapWhen"></span></span></div>
-        <iframe id="map" src="/?embed=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
+        <iframe id="map" src="/?embed=1&amp;officer=1" title="서구·북구 3D 냄새 예측 지도"></iframe>
       </section>
       <section class="card zonecard" id="zoneCard"></section>
     </aside>
@@ -634,7 +634,7 @@ function syncMap() {
   if (!M) return;
   let view = "past", idx = M.idx;
   if (M.live) { const hasNow = M.cols[0].now, cur = M.cols[M.idx]; view = cur.now ? "now" : "next"; idx = cur.now ? 0 : M.idx - (hasNow ? 1 : 0); }
-  $("map").contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone }, location.origin);
+  $("map").contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, compact: true }, location.origin);
   $("mapWhen").textContent = M.live && M.cols[M.idx].now ? `지금 · ${M.cols[M.idx].t.label}` : bare(M.cols[M.idx].full);
 }
 
