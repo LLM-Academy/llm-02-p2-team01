@@ -45,7 +45,7 @@ window.render = function () {
   const el = $("detail"), cur = REPS.rows.find(x => String(x.id) === String(ID));
   if (!cur) { el.innerHTML = `<p class="empty">${REPS.err ? esc(REPS.err) : "이 제보를 찾지 못했어요. 최근 30일 안의 제보만 볼 수 있어요."}</p>`; return; }
   const d0 = cur.report_details, d = (Array.isArray(d0) ? d0[0] : d0) || {}, open = OPEN.includes(cur.status);
-  const kv = [["냄새", smell(cur)], ["직접 적은 냄새", d.other_smell], ["세기", cur.strength ? `${STRENGTH[cur.strength]} (${cur.strength}/3)` : ""],
+  const kv = [["냄새", smell(cur)], ["직접 적은 냄새", d.other_smell], ["세기", cur.strength ? `${STRENGTH[cur.strength]} (${cur.strength}단계)` : ""],
     ["불쾌한 정도", d.score ? `${d.score}/10` : ""], ["장소", d.place === "out" ? "실외" : d.place === "in" ? "실내" : ""],
     ["냄새가 난 시각", when(cur.occurred_at)], ["접수", when(cur.created_at)], ["그때 예보", cur.forecast_risk ? `${lv(cur.forecast_risk)} (예측)` : ""],
     ["메모", d.memo]].filter(([, v]) => v);

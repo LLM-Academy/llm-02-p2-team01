@@ -106,7 +106,7 @@ def facts(body, forecast_row: dict | None, mine: list[dict], now: datetime, sens
     last_hour = [r for r in mine if datetime.fromisoformat(r["created_at"]) > hour_ago]
     level = forecast_row and forecast_row["risk"]
     wd, ws = (forecast_row or {}).get("wind_dir"), (forecast_row or {}).get("wind_speed")
-    return {"smell": SMELL_KO[body.smell], "strength": ["", "약함", "보통", "강함"][body.strength], "score_1_to_10": body.score,
+    return {"smell": SMELL_KO[body.smell], "strength": ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"][body.strength], "score_1_to_10": body.score,
             "minutes_ago": body.minutes_ago, "place": {"out": "실외", "in": "실내 유입"}.get(body.place),
             "other_smell": body.other_smell, "memo": body.memo,
             "sensor": ("이 동에는 센서가 없어요" if sensor is None else "센서 서버에 연결하지 못했어요" if sensor.get("error")
