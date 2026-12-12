@@ -520,14 +520,13 @@ function renderReport() {
   el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
 }
-// 보내기 전 확인 창: 고른 내용을 한 문장으로 보여 주고, "제보하기"를 눌러야 보낸다. Esc 나 "고치기"는 보내지 않는다
+// 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "고치기"는 보내지 않는다
 function rpAsk(sum) {
   keepInputs();
   const d = document.createElement("dialog");
-  d.className = "myask rpask"; d.setAttribute("aria-labelledby", "rpAskT");
-  d.innerHTML = `<form method="dialog"><h3 id="rpAskT">이대로 제보할까요?</h3><p class="rfsum">${sum}</p>
-    ${R.memo.trim() ? `<p class="muted rpask-memo">메모: ${esc(R.memo.trim())}</p>` : ""}
-    <p class="muted">제보한 뒤에는 제보 내역에서 취소할 수 있어요.</p>
+  d.className = "myask rpask"; d.setAttribute("aria-label", "이대로 제보할까요?");
+  d.innerHTML = `<form method="dialog"><div class="rpask-top"><img src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
+      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}</p></div>
     <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>제보하기</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
