@@ -49,7 +49,7 @@
   <form id="form" hidden novalidate>
     <label class="f" for="address">주소</label>
     <input id="address" required minlength="4" maxlength="200" placeholder="예: 대구 서구 국채보상로 257" autocomplete="street-address">
-    <p class="hint">대구 서구와 북구 하단 주소만 등록할 수 있어요. 주소 글자는 저장하지 않아요. 동과 대략적인 위치(약 100m)만 저장해요. 저장한 주소는 30일에 한 번만 바꿀 수 있어요.</p>
+    <p class="hint">전국 주소를 등록할 수 있어요. 예보 지역(대구 서구·북구 하단) 밖이면 그 지역 예보를 보여 드려요. 주소 글자는 저장하지 않아요. 동과 대략적인 위치(약 100m)만 저장해요. 저장한 주소는 30일에 한 번만 바꿀 수 있어요.</p>
     <button class="primary" id="save">저장하기</button>
   </form>
   <p id="msg" role="alert"></p>
@@ -95,9 +95,7 @@ $("form").onsubmit = async (e) => {
   if ($("address").value.trim().length < 4) return ($("msg").textContent = "주소를 4글자 이상 넣어 주세요.");
   $("save").disabled = true;
   try {
-    // 지도에 있는 예보 지역(대구 서구·북구 하단) 주소만 받는다. 찾은 주소가 모두 지역 밖이면 저장하지 않는다(저장하면 30일 동안 못 바꾼다)
-    const found = (await api("/api/address/search", { method: "POST", body: JSON.stringify({ q: $("address").value.trim() }) }).catch(() => ({ items: [] }))).items || [];
-    if (found.length && !found.some((it) => it.in_service)) throw new Error("예보 지역 밖 주소예요. 숨길은 지금 대구 서구와 북구 하단 주소만 등록할 수 있어요.");
+    // 전국 주소를 받는다. 예보 지역 밖이면 서버가 동을 비우고, 주민은 서구·북구 하단 예보를 본다
     await api("/api/me/home", { method: "PUT", body: JSON.stringify({ address: $("address").value }) });
     location.replace(MAIN);
   } catch (err) { $("msg").textContent = err.message; $("save").disabled = false; }
