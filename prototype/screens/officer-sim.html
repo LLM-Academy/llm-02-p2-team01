@@ -424,9 +424,20 @@ function drawMap(R, t) {
   g.lineWidth = 1; g.strokeStyle = "rgba(27,36,48,.35)";
   // 동 경계: 강·산단에 잘려 떨어진 덩어리(more)도 함께 긋는다(관문동, 비산7동)
   D.zones.forEach(z => [z.poly, ...(z.more || [])].forEach(ring => { g.beginPath(); ring.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.stroke(); }));
-  g.font = "600 11px -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; g.textAlign = "center"; g.textBaseline = "middle";
+  const small = Sz < 480, LH = small ? 11 : 13;  // 좁은 화면(휴대폰)은 글자를 조금 줄인다
+  g.font = `600 ${small ? 9 : 11}px -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif`; g.textAlign = "center"; g.textBaseline = "middle";
   const label = (txt, x, y, color) => { g.lineWidth = 3; g.strokeStyle = "rgba(255,255,255,.92)"; g.strokeText(txt, x, y); g.fillStyle = color; g.fillText(txt, x, y); };
-  ZONES.forEach((z, i) => label(`${z.name} ${disp(R.zl[i])}`, X(z.labelAt[0]), Y(z.labelAt[1]), "#1b2430"));
+  // 동 이름표: 작은 동끼리 이름표가 겹치면(평리1동·비산6동) 작은 동의 이름표를 위아래로 한 줄씩 비켜 놓는다.
+  // 넓은 동부터 제자리에 두어, 시각이나 바꾼 뒤·바꾸기 전을 바꿔도 이름표 자리는 그대로다.
+  // 비켜 놓을 자리도 없으면(좁은 화면) 단계 숫자만 적고, 그것도 안 되면 뺀다. 모든 동의 단계는 아래 동별 표에 있다.
+  const placed = [], free = (x, y, w) => !placed.some(b => Math.abs(b.x - x) * 2 < b.w + w && Math.abs(b.y - y) < LH);
+  ZONES.map((z, i) => ({ z, i })).sort((a, b) => (b.z.area || 0) - (a.z.area || 0)).forEach(({ z, i }) => {
+    const x = X(z.labelAt[0]), y0 = Y(z.labelAt[1]);
+    for (const txt of [`${z.name} ${disp(R.zl[i])}`, `${disp(R.zl[i])}`]) {
+      const w = g.measureText(txt).width + 6, d = [0, -1, 1, -2, 2].find(dd => free(x, y0 + dd * LH, w));
+      if (d !== undefined) { placed.push({ x, y: y0 + d * LH, w }); label(txt, x, y0 + d * LH, "#1b2430"); return; }
+    }
+  });
   // 배출원: 처리 시설은 네모, 바꾼 배출원은 주황 테두리와 그 시각 배출량(%)
   SITES.forEach((s, j) => {
     const f = mapMode === "after" ? rate(SC.sites[j], t.hour) : 1, x = X(s.x), y = Y(s.y);
