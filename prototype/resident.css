@@ -662,6 +662,13 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mydf { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .mydf .cta { width: auto; min-height: 42px; padding: 0 18px; font-size: 15px; }
 .mydf .sub-btn { min-height: 42px; }
+/* 내가 느낀 세기 vs 그때 예보(둘 다 지도와 같은 5단계) */
+.mycmp { margin-top: 10px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 12px; border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
+.mycmp > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.mycmp small { font-size: 12px; font-weight: 700; color: var(--sub); }
+.mycmp small .muted { font-weight: 400; }
+.mycmpvs { font-size: 12px; font-weight: 700; color: var(--faint); }
+.mycmp p { grid-column: 1 / -1; margin: 6px 0 0; font-size: 14px; font-weight: 700; }
 
 /* 제보 진행 단계(접수 → 담당자 확인 → 현장 점검 → 처리 완료). 구청 담당자가 누르면 채워진다 */
 .pgbox { margin-top: 4px; padding: 12px 0 14px; border-bottom: 1px solid var(--rule); }

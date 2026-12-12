@@ -51,6 +51,15 @@ const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
 const myBadge = v => !v ? `<span class="muted">예보 없음</span>` : `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 const PLACE_TXT = { out: "실외", in: "실내 유입" };
+function myCompare(r) {
+  const me = r.level, fc = r.lv == null ? null : Math.max(r.lv, 1);
+  const say = !me ? "세기를 고르지 않은 제보라 비교할 수 없어요." : fc == null ? "그때 예보 자료가 없어 비교할 수 없어요."
+    : me > fc ? "예보보다 강하게 느꼈어요." : me < fc ? "예보보다 약하게 느꼈어요." : "예보와 비슷하게 느꼈어요.";
+  return `<div class="mycmp"><div><small>내가 느낀 세기</small>${me ? myBadge(me) : `<span class="muted">자료 없음</span>`}</div>
+    <span class="mycmpvs" aria-hidden="true">vs</span>
+    <div><small>그때 ${esc(zoneName(r.zone))} 예보 <span class="muted">예측</span></small>${myBadge(r.lv)}</div>
+    <p>${say}</p></div>`;
+}
 
 // 로그인 전·확인 중
 function myNeed(el, title) {
@@ -162,12 +171,11 @@ function myOpen(r, from) {
     </header>
     <div class="tiles">
       <div class="tile"><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
-      <div class="tile"><small>세기</small><b>${esc(r.power)}</b></div>
       <div class="tile"><small>느낀 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
       <div class="tile"><small>제보 위치</small><b>${myGu(r.zone)} ${esc(zn)}</b></div>
       <div class="tile"><small>그때 바람</small><b>${myWind(r)}</b><span class="muted">기상청 예보 바람</span></div>
-      <div class="tile"><small>그때 ${esc(zn)} 예보</small><b>${myBadge(r.lv)}</b><span class="muted">예측</span></div>
     </div>
+    ${myCompare(r)}
     <div class="myreflect ${live ? "met" : ""}">
       <div><b>${live ? "지도에 반영했어요" : met ? "지도에 반영했었어요" : off ? "취소한 제보예요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
       <span>${off ? "사람 수에 넣지 않아요." : met && !live ? `${myWhen(metAt)}에 반영했어요. 반영은 2시간쯤 이어져서 지금 지도에는 보이지 않아요.` : PG.say(pst)}${met || off ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
