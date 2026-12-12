@@ -262,7 +262,8 @@ async function afterLogin(sb) {
   const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
   const me = r.ok ? await r.json() : {};
   if (me.role && me.role !== "resident") { await sb.auth.signOut(); return say(STAFF[me.role]); }  // 주민 로그인 창에서는 주민만 들어간다
-  location.replace(me.home ? "/" : "/screens/account.html");
+  // 우리 집이 예보 지역 안이면 그 동을 골라 둔 채로 연다(첫 화면이 기본 동을 잠깐 보여 주지 않게)
+  location.replace(!me.home ? "/screens/account.html" : me.home.zone_id ? `/?dong=${encodeURIComponent(me.home.zone_id)}` : "/");
 }
 $("login").onsubmit = async (e) => {
   e.preventDefault();
@@ -503,7 +504,7 @@ $("signup").onsubmit = async (e) => {
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setMode("login"); $("lEmail").value = email; return say("가입했어요. 로그인해 주세요.", true); }
     SUMGIL_CONSENT.give(data.user.id);  // 가입할 때 서버에도 동의가 저장되니 이 브라우저에도 남긴다
-    location.replace("/");
+    await afterLogin(sb);
   } catch (err) {
     say(netErr(err));
   } finally { $("signupBtn").disabled = false; }
