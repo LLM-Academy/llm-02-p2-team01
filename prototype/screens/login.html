@@ -144,7 +144,7 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
     <ul class="results" id="addrList" role="listbox" aria-label="찾은 주소"></ul>
-    <p class="hint" id="addrHint">대구 서구와 북구 하단 주소만 등록할 수 있어요. 도로명·지번 주소나 아파트 이름으로 찾아요.</p>
+    <p class="hint" id="addrHint">서구·북구 하단의 도로명·지번 주소나 아파트 이름으로 찾아요.</p>
     <p class="ferr" id="eAddr" aria-live="polite"></p>
 
     <div class="agree">
@@ -429,7 +429,7 @@ $("addrQ").addEventListener("input", () => {
   S.addr = null; updateSignup();
   clearTimeout(timer);
   const q = $("addrQ").value.trim();
-  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "대구 서구와 북구 하단 주소만 등록할 수 있어요. 도로명·지번 주소나 아파트 이름으로 찾아요."; return; }
+  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "서구·북구 하단의 도로명·지번 주소나 아파트 이름으로 찾아요."; return; }
   findAddr(q);
 });
 async function findAddr(q) {
