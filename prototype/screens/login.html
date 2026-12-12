@@ -67,6 +67,7 @@
   .results .none { padding: 10px 12px; font-size: 13px; color: var(--sub); }
   .results .out { margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: #f1f3f4; color: var(--sub); font-size: 11px; }
   .hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); }
+  .hint.away { color: #8a5a00; }
   /* 회원가입 칸 확인: 조건을 못 채운 칸은 빨간 테두리와 그 밑 한 줄로 알려 준다 */
   .ferr { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--err); }
   .ferr:empty { display: none; }
@@ -413,7 +414,7 @@ function searchLocal(q) {
 let timer;
 $("addrQ").addEventListener("focus", loadAddr);
 $("addrQ").addEventListener("input", () => {
-  S.addr = null; $("detailBox").hidden = true; updateSignup();
+  S.addr = null; S.addrOut = false; $("detailBox").hidden = true; $("addrHint").className = "hint"; updateSignup();
   clearTimeout(timer);
   const q = $("addrQ").value.trim();
   if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요."; return; }
@@ -453,10 +454,13 @@ function renderAddr(waiting) {
 }
 $("addrList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
-  S.addr = S.items[+b.dataset.i].address;
+  const it = S.items[+b.dataset.i];
+  S.addr = it.address; S.addrOut = it.in_service === false;
   renderAddr();
   $("detailBox").hidden = false;
-  $("addrHint").textContent = "";
+  // 전국 주소를 받되, 예보 지역 밖이면 칸 밑에 작게 알려 준다
+  $("addrHint").textContent = S.addrOut ? "아직 예보 지역 밖이에요. 가입하면 대구 서구 예보를 볼 수 있어요." : "";
+  $("addrHint").className = S.addrOut ? "hint away" : "hint";
   updateSignup();
 });
 
