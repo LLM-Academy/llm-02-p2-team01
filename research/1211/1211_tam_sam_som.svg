@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 980 560" width="980" height="560" font-family="'Malgun Gothic','Apple SD Gothic Neo',sans-serif" role="img" aria-labelledby="t d">
+  <title id="t">숨길 시장 규모 TAM·SAM·SOM</title>
+  <desc id="d">TAM은 악취관리지역이 있는 지자체 38곳 약 16억 원, SAM은 그중 2024~2026년에 악취 감시·모델링 시스템을 발주한 6곳 약 2억 5천만 원, SOM은 첫 고객 서구청 1곳 4,200만 원이다.</desc>
+  <rect width="980" height="560" fill="#ffffff"/>
+  <text x="40" y="44" font-size="22" font-weight="700" fill="#12303a">숨길 시장 규모 (지자체 수 기준, 연 4,200만 원일 때)</text>
+
+  <circle cx="270" cy="290" r="220" fill="#d9eef0" stroke="#5aa9b3" stroke-width="2"/>
+  <circle cx="270" cy="370" r="140" fill="#9fd3d9" stroke="#2f8f9b" stroke-width="2"/>
+  <circle cx="270" cy="445" r="65" fill="#1f7a86" stroke="#12525b" stroke-width="2"/>
+
+  <text x="270" y="130" font-size="30" font-weight="700" fill="#12525b" text-anchor="middle">TAM</text>
+  <text x="270" y="290" font-size="28" font-weight="700" fill="#0e4047" text-anchor="middle">SAM</text>
+  <text x="270" y="455" font-size="26" font-weight="700" fill="#ffffff" text-anchor="middle">SOM</text>
+
+  <g stroke="#7a8c90" stroke-width="1.5" fill="none">
+    <path d="M330 122 H560"/>
+    <path d="M330 282 H560"/>
+    <path d="M335 446 H560"/>
+  </g>
+
+  <g fill="#12303a">
+    <text x="575" y="112" font-size="22" font-weight="700">지자체 38곳 · 약 16억 원</text>
+    <text x="575" y="140" font-size="16" fill="#44595e">악취관리지역이 있는 시·군·구</text>
+    <text x="575" y="162" font-size="16" fill="#44595e">(지정 구역은 59개)</text>
+
+    <text x="575" y="272" font-size="22" font-weight="700">6곳 · 약 2억 5천만 원</text>
+    <text x="575" y="300" font-size="16" fill="#44595e">그중 2024~2026년에 악취 감시·</text>
+    <text x="575" y="322" font-size="16" fill="#44595e">모델링 시스템을 발주한 곳</text>
+    <text x="575" y="344" font-size="14" fill="#44595e">대구 서구, 시흥, 대전, 울주, 제주, 포항</text>
+
+    <text x="575" y="436" font-size="22" font-weight="700">서구청 1곳 · 4,200만 원</text>
+    <text x="575" y="464" font-size="16" fill="#44595e">첫 고객</text>
+  </g>
+
+  <text x="40" y="540" font-size="13" fill="#6b7c80">금액은 곳 수 × 연 4,200만 원으로 계산한 값이다. 원의 크기는 실제 비율과 다르다.</text>
+</svg>
