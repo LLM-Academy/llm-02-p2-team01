@@ -278,7 +278,7 @@
   .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
   /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
   .guide { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
-  .guide img { flex: none; width: 84px; height: auto; }
+  .guide img { flex: none; width: 108px; height: auto; margin: 0 -4px -6px -6px; }  /* 그림 둘레 빈 곳만큼 당긴다 */
   .guide p { position: relative; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
   .guide p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
   .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
@@ -312,7 +312,7 @@
   .ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
   body.logged .guide { margin-bottom: 0; }
   .panel.booting .ccard, .panel.booting .chead { visibility: hidden; }
-  @media (max-height: 860px) { .guide img { width: 66px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
+  @media (max-height: 860px) { .guide img { width: 86px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
   /* 제보·알림 */
   .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
   .acts .cnt { font-size: 14px; color: var(--sub); white-space: nowrap; }
@@ -2568,7 +2568,7 @@ function renderSchedule() {
     todoTitle.textContent = plan.title || "우리 집 생활 안내";
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
-    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="84"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`
+    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`
       + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span>창문</span><span>마스크</span><span>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
