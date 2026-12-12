@@ -140,17 +140,13 @@
     <ul class="results" id="addrList" role="listbox" aria-label="찾은 주소"></ul>
     <p class="hint" id="addrHint">도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요.</p>
     <p class="ferr" id="eAddr" aria-live="polite"></p>
-    <div id="detailBox" hidden>
-      <label class="f" for="detail">동·호 <small>선택 · 아파트라면 넣어 주세요</small></label>
-      <input id="detail" type="text" maxlength="50" placeholder="예: 101동 1001호">
-    </div>
 
     <div class="agree">
       <label class="check all"><input type="checkbox" id="agreeAll"> 모두 동의</label>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agTerms"> 서비스 이용약관 (필수)</label><button type="button" class="see" data-see="tTerms">보기</button></div>
       <p class="terms" id="tTerms" hidden>숨길은 냄새를 예측하고 생활에 필요한 행동을 안내하는 서비스예요. 예측은 실제와 다를 수 있어요. 건강 안내는 환기·창문·외출까지만 하고 진단이나 치료 안내는 하지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAddr"> 위치정보 수집·이용 (필수)</label><button type="button" class="see" data-see="tAddr">보기</button></div>
-      <p class="terms" id="tAddr" hidden>우리 집 근처 예보, 악취 제보, 알림에 위치를 써요. 주소 글자는 저장하지 않아요. 집 위치는 동과 대략적인 위치(약 100m)만 저장하고, 제보 위치도 동과 약 100m 단위로만 저장해요. 제보가 예보에 반영되면 그 부근을 지도에 색으로 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요. 동·호는 같은 집인지 확인하는 데만 쓰고, 되돌릴 수 없는 값으로 바꿔 저장해요.</p>
+      <p class="terms" id="tAddr" hidden>우리 집 근처 예보, 악취 제보, 알림에 위치를 써요. 주소 글자는 저장하지 않아요. 집 위치는 동과 대략적인 위치(약 100m)만 저장하고, 제보 위치도 동과 약 100m 단위로만 저장해요. 제보가 예보에 반영되면 그 부근을 지도에 색으로 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요.</p>
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAlerts"> 알림 수신 (선택)</label><button type="button" class="see" data-see="tAlerts">보기</button></div>
       <p class="terms" id="tAlerts" hidden>우리 집 근처에 냄새가 짙어질 것으로 예측되면 미리 알려 드려요. 동의하지 않아도 숨길을 쓸 수 있어요.</p>
     </div>
@@ -414,7 +410,7 @@ function searchLocal(q) {
 let timer;
 $("addrQ").addEventListener("focus", loadAddr);
 $("addrQ").addEventListener("input", () => {
-  S.addr = null; S.addrOut = false; $("detailBox").hidden = true; $("addrHint").className = "hint"; updateSignup();
+  S.addr = null; S.addrOut = false; $("addrHint").className = "hint"; updateSignup();
   clearTimeout(timer);
   const q = $("addrQ").value.trim();
   if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요."; return; }
@@ -457,7 +453,6 @@ $("addrList").addEventListener("click", (e) => {
   const it = S.items[+b.dataset.i];
   S.addr = it.address; S.addrOut = it.in_service === false;
   renderAddr();
-  $("detailBox").hidden = false;
   // 전국 주소를 받되, 예보 지역 밖이면 칸 밑에 작게 알려 준다
   $("addrHint").textContent = S.addrOut ? "아직 예보 지역 밖이에요. 가입하면 대구 서구 예보를 볼 수 있어요." : "";
   $("addrHint").className = S.addrOut ? "hint away" : "hint";
@@ -501,7 +496,7 @@ $("signup").onsubmit = async (e) => {
   const email = $("sEmail").value.trim().toLowerCase(), password = $("sPw").value;
   $("signupBtn").disabled = true; say("가입하고 있어요…", true);
   try {
-    await post("/api/signup", { email, password, address: S.addr, detail: $("detail").value.trim(),
+    await post("/api/signup", { email, password, address: S.addr,
       agree_terms: $("agTerms").checked, agree_address: $("agAddr").checked, agree_alerts: $("agAlerts").checked });
     localStorage.setItem("sumgil-keep", "1");
     const sb = await sumgilAuth();
