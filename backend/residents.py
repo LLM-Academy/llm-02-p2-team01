@@ -43,8 +43,9 @@ def zone_of(structure: dict, zones: list[dict]) -> dict | None:
     return next((z for z in zones if z["id"] == code), None)
 
 
-def household_key(refined: str, detail: str) -> str:
-    """같은 집이면 같은 값. 주소를 되돌릴 수 없게 서버 비밀값으로 HMAC 한다."""
+def household_key(refined: str, detail: str = "") -> str:
+    """같은 주소면 같은 값(동·호는 받지 않아 같은 건물은 같은 값). 주소를 되돌릴 수 없게 서버 비밀값으로 HMAC 한다.
+    detail 은 이미 저장된 값과 같게 나오도록 빈 글자로 남겨 둔다."""
     text = re.sub(r"\s+", "", f"{refined}|{detail}").lower()
     return hmac.new(os.environ["HOUSEHOLD_SECRET"].encode(), text.encode(), hashlib.sha256).hexdigest()
 
@@ -66,8 +67,7 @@ def geocode(address: str) -> dict | None:
 
 
 class Home(BaseModel):
-    address: str = Field(min_length=4, max_length=200)  # 도로명이나 지번 주소
-    detail: str = Field(default="", max_length=50)       # 동·호. 같은 집 확인에만 쓴다
+    address: str = Field(min_length=4, max_length=200)  # 도로명이나 지번 주소. 동·호·층은 받지 않는다(개인정보)
 
 
 def home_out(row: dict | None, zones: list[dict]) -> dict | None:
@@ -119,7 +119,7 @@ def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
         raise HTTPException(422, "숨길은 지금 대구 서구와 북구 하단만 지원해요.")
     point = res["result"]["point"]
     return {"home_zone_id": z.get("id"), "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
-            "household_key": household_key(res["refined"]["text"], body.detail)}
+            "household_key": household_key(res["refined"]["text"])}
 
 
 def home_locked_until(changed_at: str | None, now: datetime) -> datetime | None:

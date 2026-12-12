@@ -2,7 +2,7 @@
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, KINDS, zoneName, esc 는 resident.js 에 있다.
 //
 // 자료는 서버(/api/history)에서 받는다: 날짜마다 3시간 칸의 가장 높은 예측 단계(그 시각에 가장 가까운 예보)와
-// 제보한 서로 다른 사람 수(같은 집은 1명, 거짓 의심으로 걸러 낸 제보는 빼고). 예보 기록이 없는 칸은 "자료 없음"이다.
+// 제보한 서로 다른 계정 수(거짓 의심으로 걸러 낸 제보는 빼고). 예보 기록이 없는 칸은 "자료 없음"이다.
 const HS = { week: 0, day: 0, zone: null, data: {}, err: {} };
 const HS_WEEKS = 4;          // 4주 전까지 본다
 const HS_BLOCK = 3;          // 3시간씩 묶는다(하루 8칸)
@@ -98,7 +98,7 @@ function renderHistory() {
               <td><span class="hslv">${dot(b.lv)}${lvTxt(b.lv)}</span></td>
               <td><span class="hsbar"><i style="width:${b.people / maxP * 100}%"></i></span><span class="num">${b.people}명</span></td></tr>`).join("")}</tbody>
           </table>
-          <p class="muted hsnote">단계는 그 시각에 가장 가까운 숨길 예보(예측)이고, 제보한 주민은 같은 집을 1명으로 센 수예요. 위치는 동까지만 보여 줘요.</p>
+          <p class="muted hsnote">단계는 그 시각에 가장 가까운 숨길 예보(예측)이고, 제보한 주민은 서로 다른 계정 수예요. 위치는 동까지만 보여 줘요.</p>
         </section>
       </div>
     </div>`;

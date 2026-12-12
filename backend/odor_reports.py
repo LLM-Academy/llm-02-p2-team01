@@ -3,7 +3,7 @@
 흐름: 주민 제보 → 제보 확인 에이전트(report_check.py)가 거짓 제보를 거른다 → 코드 규칙으로 자동 반영 → 남은 것은 관리자가 처리.
 - 제보 위치는 동과 약 100m로 줄인 좌표만 저장한다. 주소와 정확한 좌표는 저장하지 않는다. 지도에는 반영된 제보의 자리만 준다. 메모 등 내용(report_details)은 관리자만 본다.
 - 에이전트: ok → pending(사람 수에 넣음), suspect → filtered(걸러 냄), unsure 또는 답 없음 → held(보류).
-- 자동 반영(코드 규칙): 같은 동에서 냄새가 난 시각이 30분 안인 서로 다른 사람(같은 계정·같은 집은 1명)이 3명 이상이면
+- 자동 반영(코드 규칙): 같은 동에서 냄새가 난 시각이 30분 안인 서로 다른 계정이 3명 이상이면
   그 동 예보를 올리고 그 제보들을 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다.
 - 기준을 못 채운 제보(pending), 보류(held), 걸러 낸 제보(filtered)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
 - 주민은 예보에 반영되기 전(OPEN)인 자기 제보를 취소할 수 있다(canceled). 지우지 않고 사람 수에서만 빠진다.
@@ -58,15 +58,14 @@ class Handle(BaseModel):
         return self
 
 
-def people_by_zone(reports: list[dict], households: dict[str, str | None]) -> dict[str, dict]:
-    """제보로 동마다 서로 다른 사람 수와 올릴 단계를 낸다. 같은 집(household_key)은 1명이다. 세기 1(거의 없음)은 세지 않는다."""
+def people_by_zone(reports: list[dict]) -> dict[str, dict]:
+    """제보로 동마다 서로 다른 계정 수와 올릴 단계를 낸다. 세기 1(거의 없음)은 세지 않는다."""
     zones: dict[str, dict] = {}
     for r in reports:
         if r["strength"] <= FAINT:
             continue
-        who = households.get(r["user_id"]) or r["user_id"]
         z = zones.setdefault(r["zone_id"], {})
-        z[who] = max(z.get(who, 0), r["strength"])
+        z[r["user_id"]] = max(z.get(r["user_id"], 0), r["strength"])
     return {zid: {"people": len(p), "target": median_low(list(p.values()))} for zid, p in zones.items()}
 
 
@@ -79,11 +78,7 @@ def recent(db, now: datetime, zone_id: str | None = None) -> dict[str, dict]:
     """냄새가 난 시각이 30분 안이고 사람 수에 넣는 상태(pending, applied)인 제보로 동별 사람 수를 센다."""
     q = (db.table("reports").select("user_id,zone_id,strength").gt("occurred_at", (now - WINDOW).isoformat())
          .in_("status", list(COUNTED)))
-    reps = (q.eq("zone_id", zone_id) if zone_id else q).execute().data
-    ids = sorted({r["user_id"] for r in reps})
-    homes = {p["id"]: p["household_key"] for p in
-             db.table("profiles").select("id,household_key").in_("id", ids).execute().data} if ids else {}
-    return people_by_zone(reps, homes)
+    return people_by_zone((q.eq("zone_id", zone_id) if zone_id else q).execute().data)
 
 
 def window_rows(db, zone_id: str, now: datetime) -> list[dict]:
@@ -250,7 +245,7 @@ def admin_handle(body: Handle, authorization: str | None = Header(None)):
 BLOCK = 3  # 관측 이력: 하루를 3시간 칸으로 묶는다
 
 
-def history_days(forecasts: list[dict], reports: list[dict], households: dict, start: datetime, days: int) -> list[dict]:
+def history_days(forecasts: list[dict], reports: list[dict], start: datetime, days: int) -> list[dict]:
     """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수. 예보가 없는 칸은 lv=None."""
     kst = lambda t: datetime.fromisoformat(t).astimezone(wind.KST)
     out = []
@@ -266,9 +261,8 @@ def history_days(forecasts: list[dict], reports: list[dict], households: dict, s
         for r in reports:
             t = kst(r["occurred_at"])
             if t.date() == day:
-                who = households.get(r["user_id"]) or r["user_id"]
-                blocks[t.hour // BLOCK]["people"].add(who)
-                everyone.add(who)
+                blocks[t.hour // BLOCK]["people"].add(r["user_id"])
+                everyone.add(r["user_id"])
                 smells[r["smell"]] = smells.get(r["smell"], 0) + 1
         lvs = [b["lv"] for b in blocks if b["lv"]]
         out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len(everyone),
@@ -289,7 +283,4 @@ def history(zone: str = Query(..., min_length=8, max_length=8), days: int = Quer
     reps = (db.table("reports").select("user_id,occurred_at,smell").eq("zone_id", zone)
             .gte("occurred_at", start.isoformat()).lt("occurred_at", today.isoformat())
             .not_.in_("status", ["filtered", "canceled"]).limit(5000).execute().data)
-    ids = sorted({r["user_id"] for r in reps})
-    homes = {p["id"]: p["household_key"] for p in
-             db.table("profiles").select("id,household_key").in_("id", ids).execute().data} if ids else {}
-    return {"zone_id": zone, "days": list(reversed(history_days(fc, reps, homes, start, days)))}
+    return {"zone_id": zone, "days": list(reversed(history_days(fc, reps, start, days)))}
