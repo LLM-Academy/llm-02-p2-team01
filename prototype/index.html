@@ -2567,8 +2567,8 @@ function renderSchedule() {
         + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
     todoTitle.textContent = plan.title || "우리 집 생활 안내";
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
-    const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기";
-    document.getElementById("todo").innerHTML = `<section class="guide${shut0 ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="72"><p>${esc(plan.message.now)}</p></section>`
+    const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
+    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="84"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`
       + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span>창문</span><span>마스크</span><span>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
@@ -3118,6 +3118,25 @@ async function loadAgent() {
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
     update(); sayMine();
   } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+}
+// 생활 코치 말풍선: 시간표에서 지금 가장 중요한 한 가지만 고른다(창문을 닫을 때가 오면 그것, 아니면 지금 환기해도 되는지)
+const KST_D = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
+function clockWord(at) {
+  const d = new Date(at), h = +KST_H.format(d), day = h >= 6 && KST_D.format(d) !== KST_D.format(new Date()) ? "내일 " : "";  // 밤을 넘긴 새벽은 "내일" 없이도 알아듣는다
+  const w = h === 0 ? "밤 12시" : h < 5 ? `새벽 ${h}시` : h < 12 ? `오전 ${h}시` : h === 12 ? "낮 12시" : h < 18 ? `오후 ${h - 12}시` : h < 21 ? `저녁 ${h - 12}시` : `밤 ${h - 12}시`;
+  return day + w;
+}
+function coachLine(sc, best) {
+  if (!sc.length) return { text: "예보를 불러오고 있어요.", bad: false };
+  const shut = x => x.window === "창문 닫기";
+  if (shut(sc[0])) {
+    const end = sc.findIndex(x => !shut(x));
+    return { text: end < 0 ? "지금은 창문 닫아 두세요" : `${clockWord(sc[end].at)}까지 창문 닫아 두세요`, bad: true };
+  }
+  const next = sc.find(shut);
+  if (next) return { text: `${clockWord(next.at)} 전에 창문 닫아 두세요`, bad: true };
+  if (sc[0].window === "짧게 환기") return { text: best && best.risk <= 2 && best.at !== sc[0].at ? `${clockWord(best.at)}쯤 환기하기 가장 좋아요` : "지금은 짧게만 환기해 주세요", bad: false };
+  return { text: "지금 창문 열고 환기하기 좋아요", bad: false };
 }
 // 생활 코치의 답이 없을 때(받는 중, 실패, 예보 지역 밖의 집) 예보로 만드는 시간표. 행동 기준은 backend/coach.py action_of 와 같다
 function homePlan() {
