@@ -24,7 +24,7 @@ window.SUMGIL_CONSENT = (() => {
       box.style.cssText = "position:fixed;inset:0;z-index:9999;display:grid;place-items:center;padding:16px;background:rgba(22,32,42,.45);font-family:inherit";
       box.innerHTML = `<div style="width:min(460px,100%);background:#fff;color:#1b2430;border-radius:14px;padding:24px 24px 20px;box-shadow:0 18px 44px rgba(22,32,42,.25);word-break:keep-all">
         <h2 id="lcTitle" style="margin:0 0 6px;font-size:20px">위치정보 수집·이용에 동의해 주세요</h2>
-        <p style="margin:0 0 12px;font-size:14px;color:#5b6573">우리 집 근처 예보, 냄새 제보, 알림에 위치를 써요.</p>
+        <p style="margin:0 0 12px;font-size:14px;color:#5b6573">우리 집 근처 예보, 악취 제보, 알림에 위치를 써요.</p>
         <ul style="margin:0 0 14px;padding:12px 14px 12px 30px;border-radius:10px;background:#f3f5f7;font-size:14px;line-height:1.7">
           <li>집 위치는 <b>동과 대략적인 위치(약 100m)</b>만 저장해요. 주소 글자는 저장하지 않아요.</li>
           <li>제보 위치도 <b>동과 약 100m 단위</b>로만 저장해요. 제보가 예보에 반영되면 <b>그 부근을 지도에 색으로</b> 모두에게 보여 줘요. 누가 제보했는지는 보여 주지 않아요.</li>
