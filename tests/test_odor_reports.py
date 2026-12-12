@@ -116,23 +116,23 @@ class CancelTest(unittest.TestCase):
 
 
 class OdorReportsTest(unittest.TestCase):
-    def test_same_household_is_one_person(self):
+    def test_people_are_accounts(self):
         reports = [{"user_id": "a", "zone_id": "z1", "strength": 2}, {"user_id": "b", "zone_id": "z1", "strength": 4},
                    {"user_id": "a", "zone_id": "z1", "strength": 3}, {"user_id": "c", "zone_id": "z2", "strength": 2}]
-        out = rep.people_by_zone(reports, {"a": "home1", "b": "home1", "c": None})
-        self.assertEqual(out["z1"]["people"], 1)  # a, b는 같은 집
-        self.assertEqual(out["z2"]["people"], 1)  # 집 정보가 없으면 계정으로 센다
+        out = rep.people_by_zone(reports)
+        self.assertEqual(out["z1"]["people"], 2)  # 같은 건물 이웃 a, b는 2명, a가 두 번 제보해도 1명
+        self.assertEqual(out["z2"]["people"], 1)
 
     def test_target_is_median_of_strongest_per_person(self):
         reports = [{"user_id": u, "zone_id": "z", "strength": s} for u, s in [("a", 2), ("a", 5), ("b", 3), ("c", 2)]]
-        out = rep.people_by_zone(reports, {})
+        out = rep.people_by_zone(reports)
         self.assertEqual(out["z"], {"people": 3, "target": 3})  # 사람별 5, 3, 2 → 가운데 3 → 예보 3단계
 
     def test_faint_not_counted_and_strong_reaches_5(self):
         faint = [{"user_id": u, "zone_id": "z", "strength": 1} for u in "abc"]
-        self.assertEqual(rep.people_by_zone(faint, {}), {})  # 거의 없음은 3명이어도 예보를 올리지 않는다
+        self.assertEqual(rep.people_by_zone(faint), {})  # 거의 없음은 3명이어도 예보를 올리지 않는다
         strong = [{"user_id": u, "zone_id": "z", "strength": 5} for u in "abc"] + [{"user_id": "d", "zone_id": "z", "strength": 1}]
-        self.assertEqual(rep.people_by_zone(strong, {})["z"], {"people": 3, "target": 5})
+        self.assertEqual(rep.people_by_zone(strong)["z"], {"people": 3, "target": 5})
 
     def test_raise_only(self):
         rows = [{"target_at": "t1", "risk": 1}, {"target_at": "t2", "risk": 3}, {"target_at": "t3", "risk": 5}]
@@ -172,6 +172,24 @@ class OdorReportsTest(unittest.TestCase):
         with patch.object(rc, "ask_json", return_value={"verdict": "ok", "reason": "메모가 구체적이에요.", "reason_code": "other"}):
             self.assertIsNone(rc.check(data)["reason_code"])  # 걸러 내지 않으면 이유 종류를 저장하지 않는다
 
+    def test_no_sensor_zone_checked_by_wind(self):
+        from datetime import datetime
+        from unittest.mock import patch
+        from backend import report_check as rc
+        now = datetime(2026, 12, 10, 12, tzinfo=rep.wind.KST)
+        body = rep.Report(zone_id="z", smell="burnt", strength=3)
+        calm = rc.facts(body, {"risk": 1, "wind_dir": 90, "wind_speed": 2.0}, [], now, None, [["염색산단", 5]])
+        self.assertEqual(calm["data_support"], rc.WIND_ONLY)
+        for ans in ({"verdict": "ok", "reason": "괜찮아요.", "reason_code": None},
+                    {"verdict": "suspect", "reason": "자료와 안 맞아요.", "reason_code": "data_mismatch"}):
+            with patch.object(rc, "ask_json", return_value=ans):
+                self.assertEqual(rc.check(calm)["status"], "held")  # 바람이 안 맞으면 통과도 거름도 아닌 보류
+        with patch.object(rc, "ask_json", return_value={"verdict": "suspect", "reason": "광고 글이에요.", "reason_code": "unrelated"}):
+            self.assertEqual(rc.check(calm)["status"], "filtered")  # 메모가 장난·광고면 그대로 거른다
+        blow = rc.facts(body, {"risk": 1, "wind_dir": 270, "wind_speed": 2.0}, [], now, None, [["염색산단", 62]])
+        with patch.object(rc, "ask_json", return_value={"verdict": "ok", "reason": "바람 위쪽에 시설이 있어요.", "reason_code": None}):
+            self.assertEqual((blow["data_support"], rc.check(blow)["status"]), ("맞음", "pending"))  # 바람이 맞으면 통과
+
     def test_check_agent_needs_reason_code_to_filter(self):
         from unittest.mock import patch
         from backend import report_check as rc
@@ -188,7 +206,9 @@ class OdorReportsTest(unittest.TestCase):
         from backend import report_check as rc
         self.assertEqual(rc.support({"suspect": True}, [], 1), "맞음")                 # 센서가 냄새 의심
         self.assertEqual(rc.support(None, [["염색산단", 62]], 1), "맞음")             # 바람 위쪽에 배출원
-        self.assertEqual(rc.support(None, [["염색산단", 5]], 1), "판단 어려움")       # 센서 없는 동은 거르지 않는다
+        self.assertEqual(rc.support(None, [["염색산단", 5]], 1), "판단 어려움")       # 바람 자료가 없으면 판단 어려움
+        self.assertEqual(rc.support(None, [["염색산단", 5]], 1, True), rc.WIND_ONLY)  # 센서 없는 동: 바람 위쪽에 배출원 없음
+        self.assertEqual(rc.support(None, [["염색산단", 62]], 1, True), "맞음")
         self.assertEqual(rc.support({"suspect": None}, [], 2), "판단 어려움")         # 그 시각 센서 값이 아직 없음
 
     def test_auto_handle_waits_below_three_people(self):
@@ -240,10 +260,10 @@ class OdorReportsTest(unittest.TestCase):
         fc = [{"target_at": "2026-12-09T19:00:00+09:00", "risk": 3}, {"target_at": "2026-12-09T20:00:00+09:00", "risk": 4},
               {"target_at": "2026-12-09T10:00:00+00:00", "risk": 2}]  # UTC 10시 = 한국 19시
         reps = [{"user_id": "a", "occurred_at": "2026-12-09T19:10:00+09:00", "smell": "sewage"},
-                {"user_id": "b", "occurred_at": "2026-12-09T19:20:00+09:00", "smell": "sewage"},  # a 와 같은 집
+                {"user_id": "a", "occurred_at": "2026-12-09T19:20:00+09:00", "smell": "sewage"},  # 같은 계정이 다시 제보
                 {"user_id": "c", "occurred_at": "2026-12-10T01:00:00+09:00", "smell": "food"}]
-        d0, d1 = rep.history_days(fc, reps, {"a": "h1", "b": "h1"}, start, 2)
-        self.assertEqual(d0["blocks"][6], {"h": 18, "lv": 4, "people": 1})  # 18~21시 칸: 가장 높은 단계, 같은 집은 1명
+        d0, d1 = rep.history_days(fc, reps, start, 2)
+        self.assertEqual(d0["blocks"][6], {"h": 18, "lv": 4, "people": 1})  # 18~21시 칸: 가장 높은 단계, 같은 계정은 1명
         self.assertEqual((d0["top"], d0["total"], d0["kind"]), (4, 1, "하수·분뇨 냄새"))
         self.assertIsNone(d0["blocks"][0]["lv"])  # 예보가 없는 칸
         self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 1, 1))

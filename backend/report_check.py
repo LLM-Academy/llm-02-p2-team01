@@ -10,6 +10,7 @@
 - ok → pending(사람 수에 넣음), suspect → filtered(걸러 냄), unsure 또는 답 없음 → held(관리자가 봄).
 - 걸러 낼 때는 이유의 종류(REASONS 코드)도 고른다. 구청 리포트에는 이 종류별 건수만 가고, 자유 글 이유(reason)는 관리자만 본다.
 - 센서는 간이 측정이라 자료가 안 맞는다는 것만으로 바로 거르지 않고, 센서·바람·예보가 모두 안 맞을 때만 거짓 후보로 본다.
+- 센서가 없는 동은 바람으로 확인한다. 바람 위쪽에 배출원이 있으면 통과, 없으면 보류(held)다. 자료만으로 거르지 않는다(WIND_ONLY).
 - 보내는 것: 냄새 종류·세기·시각·장소·메모·기타 냄새 글과 코드 집계. 계정, 주소, 좌표는 보내지 않는다.
 """
 import json
@@ -30,12 +31,14 @@ SMELL_KO = {"ironing": "다림질·탄 냄새", "burnt": "타는 냄새", "sewag
 DIR_KO = {0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서"}
 ITEMS = ("NH₃", "H₂S", "TVOC")
 SOURCE_MIN = 20  # 바람 위쪽 배출원 몫이 이 % 이상이면 "냄새가 올 만한 바람"
+WIND_ONLY = "바람 안 맞음"  # 센서 없는 동에서 바람 위쪽에 배출원이 없을 때. 걸러 내지 않고 보류한다
+WIND_HOLD = "센서가 없는 동이라 바람으로 확인했는데, 그 시각 바람 위쪽에 냄새가 날 만한 시설이 없어 관리자 확인이 필요해요."
 REF = Path(__file__).with_name("sensor_ref.json")
 _cache: dict = {}  # (동, 10분 칸) → 센서 결과. 서구청 서버에 부담을 주지 않게 같은 동은 10분에 한 번만 묻는다
 TASK = ("주민이 보낸 악취 제보 하나가 믿을 만한지 판단한다. 입력의 data_support 는 코드가 신고 시각의 악취 센서·기상청 바람·예보를 맞춰 본 결과다. "
         "suspect(거짓·장난으로 보임): 메모가 냄새와 상관없거나 장난·광고·욕설이다, 메모가 냄새가 없다고 한다, "
         "같은 계정이 1시간 안에 여러 동에서 제보했다(recent_zones_1h 가 3 이상), data_support 가 '안 맞음'이고 메모도 근거가 약하다. "
-        "unsure(사람이 봐야 함): data_support 가 '판단 어려움'이고 메모가 없거나 애매하다, 근거가 엇갈린다. "
+        "unsure(사람이 봐야 함): data_support 가 '판단 어려움'이나 '바람 안 맞음'(센서 없는 동)이고 메모가 없거나 애매하다, 근거가 엇갈린다. "
         "ok: data_support 가 '맞음'이거나 메모가 구체적이고 자연스럽다. "
         "센서는 간이 측정이라 틀릴 수 있다. "
         "suspect 이면 reason_code 로 이유의 종류를 하나 고른다: data_mismatch(바람 방향·센서 값과 맞지 않음), "
@@ -89,14 +92,16 @@ def wind_sources(zone_id: str, wind_dir: float | None, wind_speed: float | None,
     return sorted([[g, v] for g, v in zip(model["groups"], shares) if v > 0], key=lambda x: -x[1])[:3]
 
 
-def support(sensor: dict | None, sources: list[list], level: int | None) -> str:
-    """세 자료로 본 제보의 뒷받침: 맞음 · 안 맞음 · 판단 어려움."""
+def support(sensor: dict | None, sources: list[list], level: int | None, wind_known: bool = False) -> str:
+    """세 자료로 본 제보의 뒷받침: 맞음 · 안 맞음 · 바람 안 맞음(센서 없는 동) · 판단 어려움."""
     upwind = any(v >= SOURCE_MIN for _, v in sources)
     has_sensor = bool(sensor) and sensor.get("suspect") is not None
     if (has_sensor and sensor["suspect"]) or upwind or (level or 0) >= 3:
         return "맞음"
     if has_sensor and not sensor["suspect"] and not upwind and (level or 1) <= 2:
         return "안 맞음"
+    if sensor is None and wind_known:  # 센서 없는 동: 바람 위쪽에 배출원이 없다
+        return WIND_ONLY
     return "판단 어려움"
 
 
@@ -114,7 +119,7 @@ def facts(body, forecast_row: dict | None, mine: list[dict], now: datetime, sens
                        else f"냄새 의심({', '.join(sensor['items_over'])})" if sensor["suspect"] else "냄새 의심 아님"),
             "wind": f"{DIR_KO[int(((wd + 22.5) % 360) // 45) * 45]}풍 {ws}m/s" if wd is not None and ws is not None else "자료 없음",
             "upwind_sources_percent": sources, "forecast_level_now": level,
-            "data_support": support(sensor, sources, level),
+            "data_support": support(sensor, sources, level, wd is not None and ws is not None),
             "recent_reports_24h": len(mine), "recent_zones_1h": len({r["zone_id"] for r in last_hour})}
 
 
@@ -127,5 +132,8 @@ def check(data: dict) -> dict:
                  and (a["verdict"] != "suspect" or a.get("reason_code") in AI_REASONS))
     if not a:
         return {"verdict": None, "reason": "제보 확인 에이전트가 답하지 못해 관리자 확인이 필요해요.", "status": "held", "reason_code": None}
+    if data.get("data_support") == WIND_ONLY and (a["verdict"] == "ok" or a.get("reason_code") == "data_mismatch"):
+        # 센서 없는 동은 바람만으로 통과시키거나 걸러 내지 않는다. 메모가 장난·중복이라 거른 것은 그대로 둔다
+        return {"verdict": "unsure", "reason": WIND_HOLD, "status": "held", "reason_code": None}
     return {"verdict": a["verdict"], "reason": a["reason"].strip(), "status": VERDICT_STATUS[a["verdict"]],
             "reason_code": a.get("reason_code") if a["verdict"] == "suspect" else None}
