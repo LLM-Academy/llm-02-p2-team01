@@ -50,7 +50,9 @@ function reflectedAt(zid, i) { return !!(S.reflected && S.reflected.zone === zid
 const people = zid => { loadCount(zid); return (COUNT[zid] && COUNT[zid].people) || 0; };
 const clock = m => { const d = new Date(Date.now() - m * 60e3), y = d.toDateString() !== new Date().toDateString(); return `${y ? "어제 " : ""}${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
-const zoneAt = (x, y) => (D.zones.find(z => z.poly && inRing(x, y, z.poly) && !(z.holes || []).some(h => inRing(x, y, h))) || {}).id || null;
+// 동 하나의 모든 고리: 가장 큰 덩어리의 바깥 선(poly), 구멍(holes), 강·산단에 잘려 떨어진 나머지 덩어리(more). 칠하기와 안팎 판정 모두 짝홀 규칙
+const zoneRings = z => [z.poly, ...(z.holes || []), ...(z.more || [])];
+const zoneAt = (x, y) => (D.zones.find(z => z.poly && zoneRings(z).filter(r => inRing(x, y, r)).length % 2 === 1) || {}).id || null;
 const hourOf = i => S.timeline[i].hour;
 const stamp = i => { const t = S.timeline[i]; return t.kind === "obs" ? "지금" : t.label || (t.obs && t.obs.label) || `${t.hour}시`; };
 const isHome = () => S.logged && S.zone === HOME.zone;
@@ -228,7 +230,7 @@ function nearFac(zid) {
 }
 function miniMap(grp, sel, bare = false) {
   const zs = D.zones.filter(z => z.poly && z.id.startsWith(grp));
-  const pts = zs.flatMap(z => z.poly), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const pts = zs.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
   const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";  // 북쪽이 위
   const home = S.logged ? HOME.zone : null;
@@ -236,7 +238,7 @@ function miniMap(grp, sel, bare = false) {
   const lab = z => { const [lx, ly] = z.labelAt || z.poly[0]; return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${(x1 - x0) / 22}px;stroke-width:${(x1 - x0) / 90}px">${z.name}</text>`; };
   return `<svg class="mini" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${grpName(grp)} 동네별 단계 지도">
     ${order.map(z => { const l = lvl(z.id, S.idx);
-      return `<path data-mz="${z.id}" class="${z.id === sel ? "sel" : z.id === home ? "home" : ""}" fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}" style="fill:${F[l]}"><title>${z.name} ${l}단계 ${WORD[l]}</title></path>`; }).join("")}
+      return `<path data-mz="${z.id}" class="${z.id === sel ? "sel" : z.id === home ? "home" : ""}" fill-rule="evenodd" d="${zoneRings(z).map(ring).join("")}" style="fill:${F[l]}"><title>${z.name} ${l}단계 ${WORD[l]}</title></path>`; }).join("")}
     ${zs.filter(z => z.id === sel || z.id === home).map(lab).join("")}</svg>${bare ? "" : `
     <div class="legend">거의 없음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}매우 짙음<span style="margin-left:auto">예측</span></div>`}`;
 }
