@@ -662,6 +662,11 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mydf { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; margin-top: 16px; padding-top: 14px; border-top: 1px solid var(--rule); }
 .mydf .cta { width: auto; min-height: 42px; padding: 0 18px; font-size: 15px; }
 .mydf .sub-btn { min-height: 42px; }
+.mydf { align-items: center; }
+.mylink { border: 0; background: none; padding: 6px 4px; font-size: 14px; font-weight: 600; color: var(--sub); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+.mylink:hover { color: var(--ink); }
+.mylink.mycancel { color: #b3261e; }
+.mydf .cta { margin-left: auto; }
 /* 내가 느낀 세기 vs 그때 예보(둘 다 지도와 같은 5단계) */
 .mycmp { margin-top: 10px; display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4px 12px; border: 1px solid var(--rule); border-radius: 8px; padding: 12px 14px; }
 .mycmp > div { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }

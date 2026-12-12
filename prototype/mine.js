@@ -186,10 +186,10 @@ function myOpen(r, from) {
     ${myTimeline(r)}
     <p class="muted mycap">위치는 동과 약 100m 단위로만 남겨요. 제보는 숨길이 받아서 확인해요.</p>
     <footer class="mydf">
-      ${MY_CANCEL.includes(r.status) ? `<button class="sub-btn mycancel" data-d="cancel">제보 취소</button>` : ""}
-      ${off ? "" : `<button class="sub-btn" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
-      <button class="sub-btn" data-d="fc">${esc(zn)} 예보 보기</button>
-      ${off ? "" : `<button class="cta" data-d="doc">이 기록으로 신고 자료 만들기</button>`}
+      ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
+      ${off ? "" : `<button class="mylink" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
+      ${off ? "" : `<button class="mylink" data-d="doc">이 기록으로 신고 자료 만들기</button>`}
+      <button class="cta" data-d="fc">${esc(zn)} 예보 보기</button>
     </footer></div>`;
   dlg.classList.add("on");
   const close = () => { dlg.classList.remove("on"); removeEventListener("keydown", esc_); from && from.focus(); };
