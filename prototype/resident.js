@@ -425,11 +425,6 @@ function openReport() {
   R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, other: "", score: null, level: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
   S.mode = "rp"; render(); pin3d();
 }
-// 닫기: 온 화면으로 돌아간다(바로 열었으면 3D 지도). 제보를 마친 뒤 "예보로 돌아가기"는 제보한 동의 3D 지도로 간다
-function closeReport() {
-  if (document.referrer.startsWith(location.origin + "/") && history.length > 1) history.back();
-  else gotoView("home");
-}
 // 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
 function renderNeedLogin() {
   $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>악취 제보하기</h2></div>
@@ -477,7 +472,7 @@ function renderReport() {
   const sum = !R.zone || R.out ? "" : `${em(R.when == null ? "" : R.when ? agoText(R.when) : "지금", "언제")} ${em(esc(zoneName(R.zone)))} ${R.place === "in" ? "실내로" : "실외에서"} `
     + `${em(kindTxt && esc(kindTxt), "어떤 냄새")}${kindTxt ? josa(kindTxt) : "가"} ${em(pw && `${pw[0]}단계 ${pw[1]}`, "얼마나")}${pw ? "으로" : ""} ${R.place === "in" ? "들어왔어요" : "났어요"}.`;
   el.innerHTML = `
-    <div class="rp-head"><h2>악취 제보하기</h2><button class="rp-x" data-r="close" aria-label="닫기">×</button></div>
+    <div class="rp-head"><h2>악취 제보하기</h2></div>
     <div class="rfrow">
       <span class="rflb">제보 위치</span>
       <div><div class="rfwhere"><p class="where">${PIN}<span>${whereText}</span></p>
@@ -516,7 +511,6 @@ function renderReport() {
   el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { R.kind = b.dataset.k; renderReport(); if (R.kind === "기타") $("rpOther").focus(); });
   el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.level = +b.dataset.p; R.power = POWERS[R.level - 1][1]; R.score = R.level * 2; renderReport(); });
   el.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { R.place = b.dataset.pl; renderReport(); });
-  el.querySelector("[data-r=close]").onclick = closeReport;
   el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
 }
