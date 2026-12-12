@@ -7,7 +7,7 @@
   기준 예측 둘과 비교한다: "늘 냄새 없음", "그대로 예측"(발표 시각에 냄새 의심이었으면 계속 그렇다고 봄).
 - 평가(AI): 코드 숫자로 등급(좋음·보통·나쁨·판단 보류)과 요약, 조건별 주장(예: 서풍일 때 과대 예측)을 쓴다. 숫자는 만들지 않는다.
 - 검증의 검증(코드): AI 등급이 코드 규칙 등급과 같은지, 주장마다 그 조건에서 정말 과대·과소였는지 맞춰 적중 비율을 낸다.
-- 운영: 1시간마다 GitHub Actions 가 /api/cron/verify 를 부른다. 예보를 새로 만들고(오래됐으면), 시각이 지난 예보 칸을 채점한다.
+- 운영: 매시 7분 Supabase pg_cron 이 /api/cron/verify 를 부른다(supabase/migrations/20261212210000_schedule_verify.sql). GitHub Actions 는 예비다. 예보를 새로 만들고(오래됐으면), 시각이 지난 예보 칸을 채점한다.
 """
 import json
 import os
@@ -16,7 +16,7 @@ from pathlib import Path
 
 from fastapi import APIRouter, Header, HTTPException
 
-from backend.db import get_db
+from backend.db import get_db, pages
 from backend.llm import ask_json, text_ok
 from scripts import live_server as wind
 
@@ -194,12 +194,14 @@ def score_live(db, now: datetime, ref: dict) -> list[dict]:
     """시각이 1시간 넘게 지난 최신 예보 칸(지난 48시간)을 센서 정답과 맞춰 forecast_checks 에 넣는다."""
     zones = {n["zone_id"] for n in ref["nodes"].values()}
     since = now - timedelta(hours=48)
-    fc = (db.table("forecasts").select("zone_id,target_at,issued_at,risk,wind_dir").in_("zone_id", sorted(zones))
-          .gte("target_at", since.isoformat()).lte("target_at", (now - timedelta(hours=1)).isoformat()).execute().data)
+    # 예보는 발표마다 줄이 쌓여 48시간에도 1000줄을 넘는다. 모두 나눠 받는다(전에는 1000줄에서 잘려 새 칸을 채점하지 못했다)
+    fc = pages(db.table("forecasts").select("zone_id,target_at,issued_at,risk,wind_dir").in_("zone_id", sorted(zones))
+               .gte("target_at", since.isoformat()).lte("target_at", (now - timedelta(hours=1)).isoformat()).order("target_at").order("zone_id").order("issued_at"))
     done = {(c["zone_id"], c["target_at"], c["issued_at"]) for c in
-            db.table("forecast_checks").select("zone_id,target_at,issued_at").eq("kind", "live").gte("target_at", since.isoformat()).execute().data}
-    obs = zone_observed(db.table("sensor_obs").select("node,observed_at,item,value").gte("observed_at", (since - timedelta(hours=24)).isoformat())
-                        .execute().data, ref)
+            pages(db.table("forecast_checks").select("zone_id,target_at,issued_at").eq("kind", "live").gte("target_at", since.isoformat())
+                  .order("target_at").order("zone_id").order("issued_at"))}
+    obs = zone_observed(pages(db.table("sensor_obs").select("node,observed_at,item,value").gte("observed_at", (since - timedelta(hours=24)).isoformat())
+                              .order("observed_at").order("node").order("item")), ref)
     new = []
     for f in fc:
         t = datetime.fromisoformat(f["target_at"]).astimezone(wind.KST)
@@ -232,7 +234,8 @@ def cron_verify(authorization: str | None = Header(None)):
             pass  # 센서 서버가 안 되면 이미 받은 값으로만 채점한다
     new = score_live(db, now, ref)
     start = now - timedelta(days=7)
-    checks = db.table("forecast_checks").select("*").eq("kind", "live").gte("target_at", start.isoformat()).execute().data
+    checks = pages(db.table("forecast_checks").select("*").eq("kind", "live").gte("target_at", start.isoformat())
+                   .order("target_at").order("zone_id").order("issued_at"))  # 7일이면 1000줄을 넘는다
     rows = [{**c, "target_at": datetime.fromisoformat(c["target_at"]).astimezone(wind.KST)} for c in checks]
     result = run(rows, "live", start, now)
     db.table("verification_runs").insert(result).execute()
