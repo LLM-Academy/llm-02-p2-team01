@@ -366,6 +366,8 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 #rpMap iframe { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; }
 .rpform { overflow: auto; padding: clamp(14px, 2.2vh, 24px) clamp(18px, 2vw, 28px); }
 #rp .rp-head { align-items: center; padding-bottom: 10px; }
+.rp-head h2 { display: flex; align-items: center; gap: 10px; }
+.rp-ico { flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--accent-soft); color: var(--accent); }
 .chips { display: flex; gap: 6px; }
 .chips button { border: 1px solid var(--rule); background: var(--white); border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 600; color: var(--sub); }
 .chips button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; }

@@ -427,13 +427,15 @@ function openReport() {
 }
 // 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
 function renderNeedLogin() {
-  $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>악취 제보하기</h2></div>
+  $("rp").innerHTML = `<div class="sec"><div class="rp-head"><h2>${HORN}악취 제보하기</h2></div>
     <p class="muted" style="margin-top:8px">${S.checking ? "로그인을 확인하고 있어요…" : "악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요."}</p>
     ${S.checking ? "" : `<div class="btnrow" style="margin-top:18px"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">3D 지도로 가기</button></div>`}</div>`;
 }
 const segBtns = (list, cur, name, cls = "") => list.map(([v, t, s], i) =>
   `<button type="button" data-${name}="${v}" aria-pressed="${String(v) === String(cur)}" class="${cls && i === list.length - 1 ? cls : ""}">${t}${s ? `<small>${s}</small>` : ""}</button>`).join("");
 
+// 제보 폼 제목 앞 그림(확성기)
+const HORN = `<span class="rp-ico" aria-hidden="true"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5v5h3.5L13 19V5L7.5 9.5z"/><path d="M16.5 9a4.5 4.5 0 0 1 0 6"/><path d="M19 6.5a8 8 0 0 1 0 11"/></svg></span>`;
 const CLOCK = `<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>`;
 // 세기 타일의 표정: 단계 색 동그라미에 입 모양만 달라진다(글을 읽기 전에 먼저 구분되게)
 const MOUTH = ["", "M8 14q4 3.6 8 0", "M8.5 15.2h7", "M8.5 16q3.5-2 7 0", "M8 17q4-3.6 8 0", "M7.6 17.4q4.4-5 8.8 0"];
@@ -472,7 +474,7 @@ function renderReport() {
   const sum = !R.zone || R.out ? "" : `${em(R.when == null ? "" : R.when ? agoText(R.when) : "지금", "언제")} ${em(esc(zoneName(R.zone)))} ${R.place === "in" ? "실내로" : "실외에서"} `
     + `${em(kindTxt && esc(kindTxt), "어떤 냄새")}${kindTxt ? josa(kindTxt) : "가"} ${em(pw && `${pw[0]}단계 ${pw[1]}`, "얼마나")}${pw ? "으로" : ""} ${R.place === "in" ? "들어왔어요" : "났어요"}.`;
   el.innerHTML = `
-    <div class="rp-head"><h2>악취 제보하기</h2></div>
+    <div class="rp-head"><h2>${HORN}악취 제보하기</h2></div>
     <div class="rfrow">
       <span class="rflb">제보 위치</span>
       <div><div class="rfwhere"><p class="where">${PIN}<span>${whereText}</span></p>
