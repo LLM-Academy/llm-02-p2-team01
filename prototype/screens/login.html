@@ -409,6 +409,13 @@ function searchLocal(q) {
 }
 let timer;
 $("addrQ").addEventListener("focus", loadAddr);
+// 주소 칸에서 Enter 는 가입이 아니라 찾기: 찾은 주소가 있으면 첫 주소를 고르고, 없으면 바로 찾는다
+$("addrQ").addEventListener("keydown", (e) => {
+  if (e.key !== "Enter" || e.isComposing) return;
+  e.preventDefault();
+  const first = $("addrList").querySelector("[data-i]");
+  if (first) first.click(); else if ($("addrQ").value.trim().length >= 2) findAddr($("addrQ").value.trim());
+});
 $("addrQ").addEventListener("input", () => {
   S.addr = null; S.addrOut = false; $("addrHint").className = "hint"; updateSignup();
   clearTimeout(timer);
