@@ -470,7 +470,7 @@ function renderReport() {
          : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : `${3 - after}명 더 모이면 예보에 반영돼요`}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
-  // 보내기 전에 고른 내용을 한 문장으로 다시 보여 준다(아직 안 고른 칸은 흐리게)
+  // '제보하기'를 누르면 확인 창에서 고른 내용을 한 문장으로 다시 보여 준다
   const em = (v, t) => v ? `<em>${v}</em>` : `<em class="no">${t}</em>`;
   const josa = w => { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 ? "이" : "가"; };
   const ot = R.other.trim(), kindTxt = R.kind === "기타" ? (!ot ? "기타 냄새" : ot.endsWith("냄새") ? ot : `${ot} 냄새`) : R.kind;
@@ -498,15 +498,14 @@ function renderReport() {
     <div class="rfrow big">
       <span class="rflb">냄새 세기</span>
       <div class="rfpw"><div class="rftiles">${POWERS.map(([n, t, d]) => `<button type="button" data-p="${n}" title="${d}" aria-pressed="${n === R.level}"><i style="background:var(--l${n})"></i>${face(n)}<small>${n}단계</small><b>${t}</b></button>`).join("")}</div>
-        <p class="rfsay" aria-live="polite">${pw ? `<b class="l${pw[0]}" style="background:var(--l${pw[0]})">${pw[0]}단계</b><span>${pw[2]}</span>` : `<span class="muted">가장 가까운 단계를 눌러 주세요. 누르면 기준이 나와요.</span>`}</p></div>
+        <p class="rfsay" aria-live="polite">${pw ? `<b class="l${pw[0]}" style="background:var(--l${pw[0]})">${pw[0]}단계</b><span>${pw[2]}</span>` : `<span class="muted">냄새가 얼마나 강했는지 하나를 골라 주세요.</span>`}</p></div>
     </div>
     <div class="rfrow">
       <span class="rflb">느낀 곳 · 메모</span>
       <div class="rfline"><div class="rffill place">${segBtns(PLACES, R.place, "pl")}</div>
-        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 기록과 신고 자료에만 저장해요" placeholder="메모(선택) · 내 기록과 신고 자료에만 저장해요. 이름·연락처는 적지 마세요"></div>
+        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 기록과 신고 자료에만 저장해요" placeholder="메모(선택)"></div>
     </div>
     <div class="sec last rffoot">
-      ${sum ? `<p class="rfsum" aria-live="polite">${sum}</p>` : ""}
       <div class="rfbar"><div class="rpstat">${stat}</div>
         <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>제보하기</button></div>
     </div>`;
@@ -518,8 +517,20 @@ function renderReport() {
   el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.level = +b.dataset.p; R.power = POWERS[R.level - 1][1]; R.score = R.level * 2; renderReport(); });
   el.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { R.place = b.dataset.pl; renderReport(); });
   el.querySelector("[data-r=close]").onclick = closeReport;
-  el.querySelector("[data-r=submit]").onclick = () => ok && submitReport();
+  el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
+}
+// 보내기 전 확인 창: 고른 내용을 한 문장으로 보여 주고, "제보하기"를 눌러야 보낸다. Esc 나 "고치기"는 보내지 않는다
+function rpAsk(sum) {
+  keepInputs();
+  const d = document.createElement("dialog");
+  d.className = "myask rpask"; d.setAttribute("aria-labelledby", "rpAskT");
+  d.innerHTML = `<form method="dialog"><h3 id="rpAskT">이대로 제보할까요?</h3><p class="rfsum">${sum}</p>
+    ${R.memo.trim() ? `<p class="muted rpask-memo">메모: ${esc(R.memo.trim())}</p>` : ""}
+    <p class="muted">제보한 뒤에는 제보 내역에서 취소할 수 있어요.</p>
+    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>제보하기</button></div></form>`;
+  document.body.appendChild(d); d.showModal();
+  return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }
 /* ---------- 제보 위치: 왼쪽 3D 지도(index.html?embed&pick)에서 찍는다 ----------
    지도를 누르면 3D 지도가 {type:"sumgil-picked", x, y}(지도 m)를 보내고, 이 화면이 동을 정한다.

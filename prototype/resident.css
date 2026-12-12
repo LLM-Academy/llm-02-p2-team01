@@ -418,6 +418,7 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rftiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
 .rfmemo { flex: 1; min-width: 0; height: clamp(36px, 5.2vh, 44px); border: 1px solid var(--rule); background: #f6f8f8; border-radius: 10px; padding: 0 12px; font-size: 14px; }
 .rffoot { border-top: 1px solid var(--rule); padding-top: clamp(8px, 1.4vh, 13px); }
+.myask.rpask { width: 460px; } .rpask .rfsum { margin: 12px 0 10px; word-break: keep-all; } .rpask .muted { margin: 4px 0 0; font-size: 13.5px; } .rpask-memo { overflow-wrap: anywhere; }
 .rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
 .rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
 .rfbar { display: flex; align-items: center; gap: 12px; } .rfbar .rpstat { flex: 1; margin: 0; }
