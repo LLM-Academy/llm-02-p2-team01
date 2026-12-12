@@ -138,7 +138,7 @@ def submit(body: Report, authorization: str | None = Header(None)):
     """악취 제보. 로그인해야 쓴다. 에이전트가 확인하고, 기준을 채우면 그 동 예보를 바로 올린다."""
     uid = current_user_id(authorization)
     db = get_db()
-    if not db.table("zones").select("id").eq("id", body.zone_id).execute().data:
+    if not db.table("zones").select("id").eq("id", body.zone_id).eq("active", True).execute().data:  # 옛 법정동 번호로는 받지 않는다
         raise HTTPException(400, "서비스 지역(서구, 북구 하단)의 동이 아니에요.")
     now = datetime.now(wind.KST)
     rows = window_rows(db, body.zone_id, now)
