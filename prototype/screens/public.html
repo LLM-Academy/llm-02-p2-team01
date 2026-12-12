@@ -195,6 +195,13 @@
   .doc .kpis { margin-bottom: 18px; }
   .doc h3 { color: var(--ink); font-size: 15px; margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); break-after: avoid; }
   .doc ul.pts { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
+  /* 결론 형광펜: 방금 만든 리포트에서는 글이 다 써진 뒤 왼쪽부터 칠해진다 */
+  .doc mark.hl { color: inherit; padding: 0 2px; border-radius: 2px; background: linear-gradient(transparent 52%, #fff0a6 52%) no-repeat 0 0 / 0% 100%; transition: background-size .7s ease; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .doc mark.hl.on { background-size: 100% 100%; }
+  .doc .sec { transition: opacity .3s ease; }
+  .doc .sec.pend { opacity: 0; }
+  .doc li.typing::after { content: ""; display: inline-block; width: 2px; height: 1em; margin-left: 1px; vertical-align: -2px; background: var(--ink); animation: caret .8s steps(1) infinite; }
+  @keyframes caret { 50% { opacity: 0; } }
   .docfoot { margin-top: 18px; padding-top: 12px; border-top: 1px solid var(--line); color: var(--sub); font-size: 12px; line-height: 1.8; }
   .making { max-width: 540px; width: 100%; margin: 8vh auto 0; padding: 24px 26px; }
   .making h2 { font-size: 17px; margin: 12px 0 6px; }
@@ -515,13 +522,13 @@ function repStats(rep) {
   const image = /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(st.image || "") ? st.image : null;
   return { wk, rows, tot: sumH(p.zones), prev: bz ? sumH(bz) : null, next, days, got, none: got && !got.length, clock: p.clock || null, reps, image, span: wk ? "이번 주" : st.range ? "대상 기간" : "최근 7일" };
 }
-const many = v => Array.isArray(v) ? v : v ? [v] : [];  // 예전 리포트의 글은 문자열 하나다
 const md = iso => `${+iso.slice(5, 7)}월 ${+iso.slice(8)}일`;
 const repSpan = rep => { const r = (rep.stats || {}).range; return r ? (r.start === r.end ? md(r.start) : `${md(r.start)} ~ ${md(r.end)}`) : `${mdh(rep.period_start)} ~ ${mdh(rep.period_end)}`; };
 const repNotes = (rep, view) => [
   "단계는 계산한 악취 농도(OU)를 기준으로 한 예측 단계(1~5)이며, 실제와 다를 수 있습니다.",
-  "집계 숫자는 코드가 계산했고, AI는 그 숫자를 설명하는 글만 작성했습니다.",
-  ...(repStats(rep).reps ? ["제보 건수는 숨길에 접수된 것이며, 거짓으로 의심되어 걸러 낸 제보와 취소한 제보는 제외했습니다."] : []),
+  "집계 숫자와 문장은 모두 코드가 계산했습니다.",
+  ...((r => !r ? [] : r.status ? ["제보 건수는 숨길에 접수된 것이며, 주민이 스스로 취소한 제보는 제외했습니다. 제보 내용과 위치는 싣지 않습니다."]
+    : ["제보 건수는 숨길에 접수된 것이며, 거짓으로 의심되어 걸러 낸 제보와 취소한 제보는 제외했습니다. 제보 내용과 위치는 싣지 않습니다."])(repStats(rep).reps)),
   ...(view && view.focus ? ["의심 후보와 배출원 비율은 원인을 확정한 것이 아니며, 점검 판단을 위한 참고 자료입니다."] : []),
   ...(view && !view.live ? [`기상청 바람이 연결되지 않아 현재 상황은 지난 기록(${D.meta.timelineTitle})의 고른 시각을 기준으로 작성했습니다.`] : []),
   ...(rep.has_virtual ? ["가상 자료가 포함되어 있습니다."] : []),
@@ -534,13 +541,14 @@ const numList = xs => `<dl class="nums">${xs.map(x => `<div><dt>${escH(x.n)}</dt
 // 보고서 본문을 절 단위로 만든다. 화면과 글 복사가 같은 내용을 쓴다: [{ h 제목, pts 개조식 문장, html 그래프·그림 }]
 // view: 방금 만든 현황 리포트일 때만 있는 화면 집계(curData)
 function repParts(rep, view) {
-  const x = repStats(rep), c = rep.content || {}, top = x.rows[0], out = [];
+  const x = repStats(rep), top = x.rows[0], out = [];
   const nw = (rep.stats || {}).now, nowPt = nw && (Object.keys(nw).length ? `현재 3단계(보통) 이상 예측: ${Object.entries(nw).sort((a, b) => b[1] - a[1]).map(([n, l]) => `${n}(${l}단계)`).join(", ")}입니다.` : "현재 3단계(보통) 이상이 예측되는 동은 없습니다.");
   const peak = x.got && x.got.length ? maxBy(x.got, d => d.max_risk * 1000 + d.high_hours) : null, miss = x.days ? x.days.length - x.got.length : 0;
   const high = x.none ? "대상 기간의 예측 자료가 없습니다."
     : !x.days && !rep.stats.this_week && !rep.stats.last_7_days ? "기간 집계를 서버에서 받지 못했습니다."
     : `예측 4단계(짙음) 이상 시간: 동별 합계 ${x.tot}시간` + (top ? `, 최장 ${top.n} ${top.h}시간입니다.` : "으로, 해당 동이 없습니다.") + (x.prev != null ? ` 지난주(${x.prev}시간) 대비 ${signed(x.tot - x.prev)}입니다.` : "");
-  const rep1 = x.reps && (x.reps.total ? `주민 제보: 총 ${x.reps.total}건이며, ${x.reps.rows[0].n}이 ${x.reps.rows[0].count}건으로 가장 많습니다.` : "주민 제보: 대상 기간에 접수된 제보가 없습니다.");
+  const rc = x.reps && repCounts(x.reps);
+  const rep1 = x.reps && (x.reps.total ? `숨길에 접수된 제보: ${x.reps.total}건 중 예보 반영 ${rc.applied}건이며, ${x.reps.rows[0].n}이 ${x.reps.rows[0].count}건으로 가장 많습니다.` : "숨길에 접수된 제보: 대상 기간에 접수된 제보가 없습니다.");
   out.push({ h: "요약", image: x.image, pts: [high,
     peak ? `최고 예측일: ${md(peak.date)}, 최고 ${peak.max_risk}단계(${WORD[peak.max_risk]})입니다.` : "", rep1 || "",
     nowPt || "",
@@ -557,18 +565,40 @@ function repParts(rep, view) {
       (x.rows.length ? `<h4>동별 4단계(짙음) 이상 예측 시간 (시간)</h4>` + numList(x.rows.map(r => ({ n: r.n, text: `${r.h}시간${r.prev != null ? ` (지난주 ${r.prev}시간)` : ""}` }))) : "") +
       (clockMax ? `<h4>시간대별 4단계 이상 예측 시간 (0~23시, 동별 합계)</h4>` + colChart(x.clock.map((v, h) => ({ v, text: v === clockMax ? v : "", label: h % 3 ? "" : `${h}시`, tip: `${h}시 · ${v}시간` })), clockMax, "시간대별 4단계 이상 예측 시간") : "") });
 
-  if (x.reps) out.push({ h: "주민 제보 현황", pts: x.reps.total ? [
-    `${x.reps.rows.map(r => `${r.n}에서 ${r.count}건`).join(", ")}의 제보가 있었습니다.`,
-    `냄새 종류: ${Object.entries(x.reps.smells).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v}건`).join(", ")}입니다.`] : ["대상 기간에 숨길에 접수된 제보가 없습니다."],
-    html: x.reps.total ? `<h4>동별 제보 건수 (건)</h4>` + numList(x.reps.rows.map(r => ({ n: r.n, text: `${r.count}건 (예보 반영 ${r.applied}건)` }))) : "" });
-
-  if (x.next) out.push({ h: "현재 상황 및 전망", pts: [...(view ? [`기준: ${view.basis}, ${view.wind}입니다.`] : []), ...(nowPt ? [nowPt] : []),
-    x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."] });
-  if (view && view.focus) out.push({ h: "의심 구역 참고", pts: susPts(view) });
-  const ai = [...many(c.summary), ...many(c.changes), ...many(c.now)];
-  out.push({ h: "분석 의견 (AI 작성)", pts: ai.length ? ai : ["AI 글을 만들지 못해 집계만 표시합니다."] });
+  // 현재 상황·전망과 의심 구역은 한 절로 쓴다(작성 시점 기준)
+  const outlook = x.next ? [...(view ? [`기준: ${view.basis}, ${view.wind}입니다.`] : []), ...(nowPt ? [nowPt] : []),
+    x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."] : [];
+  const sus = view && view.focus ? susPts(view) : [];
+  if (outlook.length || sus.length) out.push({ h: "현재 상황·전망 및 의심 구역 참고", pts: [...outlook, ...sus] });
+  if (x.reps) out.push(repsPart(x.reps));  // 분석 의견(AI 글) 절은 두지 않는다. 숫자는 모두 코드가 계산한다
   return out;
 }
+// 숨길에 접수된 제보의 처리 결과. status·reasons 는 서버가 주면 쓴다(backend/report.py, 이하영 님께 요청).
+// 없으면(지금 서버) 접수 건수와 반영 건수만 쓰고, 나머지는 "반영하지 않음"으로 묶는다
+function repCounts(r) {
+  const st = r.status || null, applied = st ? st.applied || 0 : r.rows.reduce((a, z) => a + (z.applied || 0), 0);
+  return st ? { applied, dismissed: st.dismissed || 0, filtered: st.filtered || 0, open: (st.pending || 0) + (st.held || 0), split: true }
+            : { applied, rest: r.total - applied, split: false };
+}
+const reasonText = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${v}건`).join(", ");
+function repsPart(r) {
+  const c = repCounts(r), h = "숨길에 접수된 악취 제보 현황";
+  if (!r.total) return { h, pts: ["대상 기간에 숨길에 접수된 제보가 없습니다."] };
+  const why = r.reasons || {};
+  const pts = [
+    c.split ? `접수 ${r.total}건 중 예보 반영 ${c.applied}건, 숨길 관리자가 반영하지 않은 제보 ${c.dismissed}건, AI가 걸러 낸 제보 ${c.filtered}건, 처리 중·보류 ${c.open}건입니다.`
+            : `접수 ${r.total}건 중 예보 반영 ${c.applied}건, 반영하지 않음 ${c.rest}건입니다.`,
+    "예보 반영 기준: 같은 동에서 30분 안에 서로 다른 주민 3명 이상이 제보하면 자동으로 반영하고, 기준에 못 미치거나 판단이 어려운 제보는 숨길 관리자가 확인합니다.",
+    ...(c.split && c.dismissed ? [`숨길 관리자가 반영하지 않은 이유: ${reasonText(why.dismissed) || "이유가 기록되지 않았습니다."}`] : []),
+    ...(c.split && c.filtered ? [`AI가 걸러 낸 이유: ${reasonText(why.filtered) || "이유가 기록되지 않았습니다."}`] : []),
+    ...(!c.split && c.rest ? ["반영하지 않은 제보의 처리 결과(관리자 반영 안 함, AI 걸러 냄)와 이유별 집계는 아직 서버에서 받지 못했습니다."] : []),
+    `동별: ${r.rows.map(z => `${z.n} ${z.count}건(반영 ${z.applied || 0}건)`).join(", ")}입니다.`,
+    `냄새 종류: ${Object.entries(r.smells || {}).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v}건`).join(", ")}입니다.`];
+  return { h, pts, html: `<h4>동별 접수·반영 건수 (건)</h4>` + numList(r.rows.map(z => ({ n: z.n, text: `접수 ${z.count}건 · 반영 ${z.applied || 0}건` }))) };
+}
+// 리포트 글에서 단위가 붙은 숫자(날짜는 빼고)를 찾아 숫자 올라가기 효과를 붙인다
+const NUM_RE = /(\d+(?:\.\d+)?)(?=\s?(?:건|시간|곳|개|단계|%|km|명))/g;
+const cnt = html => html.replace(NUM_RE, '<span class="cnt" data-n="$1">$1</span>');
 function repHtml(rep, view) {
   const x = repStats(rep), num = n => `${n + 1}. `;
   return `<section class="card doc" id="doc">` +
@@ -578,11 +608,11 @@ function repHtml(rep, view) {
     `<div class="kpis">` +
       kpi("4단계 이상 예측 시간", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.tot}시간` : "자료 없음", "동별 시간의 합계") +
       kpi("4단계 이상 예측 동", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.rows.length}곳` : "자료 없음", x.rows.length ? escH(x.rows.slice(0, 3).map(r => r.n).join(" · ")) : "") +
-      kpi("주민 제보", "", x.reps ? `${x.reps.total}건` : "자료 없음", x.reps && x.reps.rows.length ? escH(`${x.reps.rows.length}개 동`) : "") +
+      kpi("숨길 접수 제보", "", x.reps ? `${x.reps.total}건` : "자료 없음", x.reps && x.reps.total ? `예보 반영 ${repCounts(x.reps).applied}건` : "") +
       (x.wk ? kpi("지난주 대비", TAG.pred, x.prev == null ? "자료 없음" : signed(x.tot - x.prev), x.prev == null ? "" : `지난주 ${x.prev}시간`)
             : kpi("향후 24시간 3단계 이상", TAG.pred, x.next ? `${x.next.length}곳` : "해당 없음", x.next ? "작성 시점 기준" : "오늘을 포함한 기간만 표시")) + `</div>` +
-    repParts(rep, view).map((s, i) => { const ul = `<ul class="pts">${s.pts.map(t => `<li>${escH(t)}</li>`).join("")}</ul>`;
-      return `<h3>${num(i)}${s.h}</h3>` + (s.image ? `<div class="sumrow"><figure><img src="${s.image}" alt="작성 시점의 냄새 흐름 지도"><figcaption>작성 시점의 냄새 흐름 (${mdhm(rep.created_at)}, 예측)</figcaption></figure>${ul}</div>` : ul) + (s.html || ""); }).join("") +
+    repParts(rep, view).map((s, i) => { const ul = `<ul class="pts">${s.pts.map((t, j) => `<li>${j ? cnt(escH(t)) : `<mark class="hl on">${cnt(escH(t))}</mark>`}</li>`).join("")}</ul>`;  // 절의 첫 줄이 결론이다
+      return `<div class="sec"><h3>${num(i)}${s.h}</h3>` + (s.image ? `<div class="sumrow"><figure><img src="${s.image}" alt="작성 시점의 냄새 흐름 지도"><figcaption>작성 시점의 냄새 흐름 (${mdhm(rep.created_at)}, 예측)</figcaption></figure>${ul}</div>` : ul) + (s.html || "") + `</div>`; }).join("") +
     `<div class="docfoot">${repNotes(rep, view).map(t => `※ ${escH(t)}`).join("<br>")}</div></section>`;
 }
 function repText(rep, view) {
@@ -593,6 +623,42 @@ function repText(rep, view) {
 
 /* ── 리포트 탭: 주간(매주 자동) / 현황(직접 작성)을 나눠 보고, 왼쪽에서 고르면 오른쪽에 본문이 나온다 ── */
 const rangeErr = () => !S.from || !S.to ? "날짜를 골라 주세요." : S.from > S.to ? "시작일이 종료일보다 늦어요." : S.to > isoDay() ? "오늘까지의 날짜만 고를 수 있어요." : (Date.parse(S.to) - Date.parse(S.from)) / 864e5 > 30 ? "기간은 31일까지 고를 수 있어요." : "";
+// 방금 만든 현황 리포트를 처음 보여 줄 때만: 절이 차례로 나타나며 글이 타자기처럼 써지고, 숫자는 0부터 올라가고, 결론은 형광펜으로 칠해진다.
+// 글 전체를 약 6초 안에 쓴다. '움직임 줄이기'를 켠 기기는 바로 다 보여 준다. 화면을 다시 그리면(PLAY.stop) 멈춘다
+let PLAY = null;
+const wait = ms => new Promise(r => setTimeout(r, ms));
+function countUp(el, ms = 700) {
+  const to = +el.dataset.n, dec = (el.dataset.n.split(".")[1] || "").length, t0 = performance.now();
+  const tick = now => { const k = Math.min(1, (now - t0) / ms), v = to * (1 - (1 - k) ** 3); el.textContent = v.toFixed(dec); if (k < 1) requestAnimationFrame(tick); };
+  el.textContent = (0).toFixed(dec); requestAnimationFrame(tick);
+}
+async function playDoc(root, tok) {
+  if (!root) return;
+  root.querySelectorAll(".kpi b").forEach(b => { b.innerHTML = cnt(b.innerHTML); b.querySelectorAll(".cnt").forEach(e => countUp(e, 900)); });
+  if (matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+  const secs = [...root.querySelectorAll(".sec")], hls = [...root.querySelectorAll("mark.hl")];
+  hls.forEach(m => m.classList.remove("on"));
+  const items = secs.map(sec => ({ sec, lis: [...sec.querySelectorAll("ul.pts > li")].map(li => { const src = [...li.childNodes].map(n => n.cloneNode(true)); li.textContent = ""; return { li, src }; }) }));
+  secs.forEach(sec => sec.classList.add("pend"));
+  const total = items.reduce((a, it) => a + it.lis.reduce((b, l) => b + l.src.reduce((c, n) => c + n.textContent.length, 0), 0), 0);
+  const per = Math.max(1, Math.ceil(total / 375));  // 16ms마다 per 글자 → 약 6초
+  const type = async (dst, src) => {
+    if (src.nodeType === 3) { const t = document.createTextNode(""); dst.appendChild(t); for (let i = 0; i < src.data.length && !tok.stop; i += per) { t.data = src.data.slice(0, i + per); await wait(16); } return; }
+    if (src.classList && src.classList.contains("cnt")) { const e = src.cloneNode(true); dst.appendChild(e); countUp(e); return; }
+    const e = src.cloneNode(false); dst.appendChild(e);
+    for (const c of src.childNodes) { if (tok.stop) return; await type(e, c); }
+  };
+  for (const it of items) {
+    if (tok.stop) return;
+    it.sec.classList.remove("pend");
+    for (const { li, src } of it.lis) {
+      li.classList.add("typing");
+      for (const n of src) { if (tok.stop) return; await type(li, n); }
+      li.classList.remove("typing");
+      const m = li.querySelector("mark.hl"); if (m) m.classList.add("on");
+    }
+  }
+}
 // 다음 주간 리포트 시각: 매주 월요일 9시(한국 시간, vercel.json 의 cron "0 0 * * 1"). 월요일 9시 전이면 그날이다
 function nextWeekly(now = new Date()) {
   const k = new Date(now.getTime() + 9 * 3600e3);  // 한국 시간 날짜·시를 UTC 칸으로 읽는다
@@ -606,9 +672,8 @@ function emptyDoc(wk) {
   const items = [
     ["요약", "4단계(짙음) 이상 예측 시간, 최고 예측일" + (wk ? ", 지난주 대비" : "")],
     ["악취 예측 현황", "일자별 최고 예측 단계, 동별·시간대별 4단계 이상 예측 시간"],
-    ["주민 제보 현황", "동별 제보 건수만 담고 제보 내용은 담지 않아요"],
-    ...(wk ? [] : [["현재 상황 및 전망", "작성 시점의 3단계 이상 동과 앞으로 24시간 전망"], ["의심 구역 참고", "작성 시점에 고른 동의 의심 후보(점검 판단을 위한 참고)"]]),
-    ["분석 의견 (AI 작성)", "숫자는 코드가 계산하고, AI는 그 숫자를 설명하는 글만 써요"],
+    ["현재 상황·전망 및 의심 구역 참고", wk ? "작성 시점의 3단계 이상 동과 앞으로 24시간 전망" : "작성 시점의 3단계 이상 동, 앞으로 24시간 전망, 의심 후보(점검 판단을 위한 참고)"],
+    ["숨길에 접수된 악취 제보 현황", "접수·반영 건수와 반영하지 않은 이유. 제보 내용과 위치는 담지 않아요"],
   ];
   const head = wk ? `첫 주간 리포트는 ${weeklyLabel(nextWeekly())}에 만들어질 예정이에요` : "아직 작성한 현황 리포트가 없어요";
   const lead = wk ? "매주 월요일 9시에 지난 7일의 예측을 정리해 주간 목록에 자동으로 올려요. 따로 누를 것은 없어요."
@@ -641,6 +706,8 @@ function renderWeekly() {
       (list.length ? list.map(item).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>` +
     (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
   DOC = making || !sel ? null : () => (sel.local ? sel.text : repText(sel, mine ? CUR.d : null));
+  if (PLAY) PLAY.stop = true;
+  if (sel && CUR && CUR.fresh && String(CUR.fresh) === String(sel.id)) { CUR.fresh = null; PLAY = { stop: false }; playDoc($("doc"), PLAY); }
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
@@ -736,6 +803,7 @@ async function makeReport() {
     S.rep = id;
   } else S.rep = CUR.rep.id;
   S.rkind = "current";  // 방금 만든 것이 골라진 채로 보이게
+  CUR.fresh = S.rep;     // 이 리포트를 처음 보여 줄 때만 쓰기 효과를 낸다
   render();
 };
 document.addEventListener("click", async e => {
