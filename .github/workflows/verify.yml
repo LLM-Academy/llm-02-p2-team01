@@ -1,4 +1,5 @@
 # 예측 검증: 1시간마다 배포한 서버의 /api/cron/verify 를 부른다(backend/verify.py).
+# GitHub 예약 실행은 늦거나 빠져서, 매시 부르는 일은 Supabase pg_cron 이 한다(supabase/migrations/20261212210000_schedule_verify.sql). 이 파일은 예비와 직접 실행용이다.
 # 예보를 새로 만들고, 서구청 악취 센서 값을 받아, 시각이 지난 예보를 채점하고, 검증 에이전트가 평가를 쓴다.
 # 저장소 Secrets 에 CRON_SECRET(Vercel 환경 변수와 같은 값)을 넣어야 한다. 손으로 돌리려면 Actions → 예측 검증 → Run workflow
 name: 예측 검증
