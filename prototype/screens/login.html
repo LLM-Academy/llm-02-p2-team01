@@ -67,6 +67,12 @@
   .results .none { padding: 10px 12px; font-size: 13px; color: var(--sub); }
   .results .out { margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: #f1f3f4; color: var(--sub); font-size: 11px; }
   .hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); }
+  /* 회원가입 칸 확인: 조건을 못 채운 칸은 빨간 테두리와 그 밑 한 줄로 알려 준다 */
+  .ferr { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--err); }
+  .ferr:empty { display: none; }
+  input.bad { border-color: var(--err); background: #fff8f7; }
+  input.bad:focus { outline-color: var(--err); }
+  .agree.bad { border-top-color: var(--err); }
   .check { display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; color: var(--sub); }
   .check input { width: 16px; height: 16px; margin: 0; accent-color: var(--accent); }
   .agree { margin-top: 16px; padding-top: 12px; border-top: 1px solid var(--line); display: grid; gap: 8px; }
@@ -120,9 +126,11 @@
   <form id="signup" novalidate hidden>
     <h1>회원가입</h1>
     <label class="f" for="sEmail">아이디 (이메일)</label>
-    <input id="sEmail" type="email" autocomplete="email" placeholder="예: me@example.kr" required>
+    <input id="sEmail" type="email" autocomplete="email" placeholder="예: me@example.kr" required aria-describedby="eEmail">
+    <p class="ferr" id="eEmail" aria-live="polite"></p>
     <label class="f" for="sPw">비밀번호 <small>8자 이상</small></label>
-    <input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
+    <input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="ePw">
+    <p class="ferr" id="ePw" aria-live="polite"></p>
     <label class="f" for="addrQ">집 주소</label>
     <div class="search">
       <input id="addrQ" type="search" autocomplete="off" maxlength="60" placeholder="도로명이나 동 이름·번지로 찾아요" aria-controls="addrList">
@@ -130,6 +138,7 @@
     </div>
     <ul class="results" id="addrList" role="listbox" aria-label="찾은 주소"></ul>
     <p class="hint" id="addrHint">도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요.</p>
+    <p class="ferr" id="eAddr" aria-live="polite"></p>
     <div id="detailBox" hidden>
       <label class="f" for="detail">동·호 <small>선택 · 아파트라면 넣어 주세요</small></label>
       <input id="detail" type="text" maxlength="50" placeholder="예: 101동 1001호">
@@ -144,7 +153,8 @@
       <div class="row"><label class="check"><input type="checkbox" class="ag" id="agAlerts"> 알림 수신 (선택)</label><button type="button" class="see" data-see="tAlerts">보기</button></div>
       <p class="terms" id="tAlerts" hidden>우리 집 근처에 냄새가 짙어질 것으로 예측되면 미리 알려 드려요. 동의하지 않아도 숨길을 쓸 수 있어요.</p>
     </div>
-    <button class="primary" id="signupBtn" disabled>가입하고 시작하기</button>
+    <p class="ferr" id="eAgree" aria-live="polite"></p>
+    <button class="primary" id="signupBtn">가입하고 시작하기</button>
   </form>
 
   <!-- 아이디 찾기: 아이디가 이메일이라 안내만 한다 -->
@@ -456,13 +466,33 @@ ags.forEach((a) => (a.onchange = () => { $("agreeAll").checked = ags.every((x) =
 document.querySelectorAll("[data-see]").forEach((b) => (b.onclick = () => { const t = $(b.dataset.see); t.hidden = !t.hidden; b.textContent = t.hidden ? "보기" : "접기"; }));
 
 /* ── 회원가입 ── */
-function updateSignup() {
-  $("signupBtn").disabled = !($("sEmail").value.trim() && $("sPw").value.length >= 8 && S.addr && $("agTerms").checked && $("agAddr").checked);
+// 칸마다 조건을 확인한다. 쓰다가 칸을 벗어났거나 "가입하고 시작하기"를 누른 뒤부터 빨간 안내를 보여 준다
+const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+const CHECKS = {
+  email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : EMAIL_RE.test(v) ? "" : "이메일 형식이 아니에요. 예: me@example.kr"; },
+  pw: () => { const n = $("sPw").value.length; return !n ? "비밀번호를 넣어 주세요." : n < 8 ? `비밀번호는 8자 이상이어야 해요. (지금 ${n}자)` : ""; },
+  addr: () => S.addr ? "" : $("addrQ").value.trim() ? "찾은 주소 목록에서 우리 집을 눌러 골라 주세요." : "집 주소를 찾아 골라 주세요.",
+  agree: () => $("agTerms").checked && $("agAddr").checked ? "" : "필수 약관 두 가지에 동의해 주세요.",
+};
+const SHOW = { email: ["eEmail", "sEmail"], pw: ["ePw", "sPw"], addr: ["eAddr", "addrQ"], agree: ["eAgree", null] };
+const touched = new Set();
+function showErr(k) {
+  const msg = touched.has(k) ? CHECKS[k]() : "", [e, f] = SHOW[k];
+  $(e).textContent = msg;
+  if (f) { $(f).classList.toggle("bad", !!msg); $(f).setAttribute("aria-invalid", !!msg); }
+  else document.querySelector(".agree").classList.toggle("bad", !!msg);
+  return msg;
 }
+function updateSignup() { Object.keys(CHECKS).forEach(showErr); }
+$("sEmail").addEventListener("blur", () => { if ($("sEmail").value) { touched.add("email"); showErr("email"); } });
+$("sPw").addEventListener("blur", () => { if ($("sPw").value) { touched.add("pw"); showErr("pw"); } });
 ["sEmail", "sPw"].forEach((id) => $(id).addEventListener("input", updateSignup));
 $("signup").onsubmit = async (e) => {
   e.preventDefault();
   if ($("signupBtn").disabled) return;
+  Object.keys(CHECKS).forEach((k) => touched.add(k));
+  const bad = Object.keys(CHECKS).map((k) => showErr(k) && k).find(Boolean);  // 틀린 칸을 모두 빨갛게 보여 주고 첫 칸으로 간다
+  if (bad) { const f = SHOW[bad][1]; (f ? $(f) : $("agTerms")).focus(); return; }
   const email = $("sEmail").value.trim().toLowerCase(), password = $("sPw").value;
   $("signupBtn").disabled = true; say("가입하고 있어요…", true);
   try {
@@ -476,7 +506,7 @@ $("signup").onsubmit = async (e) => {
     location.replace("/");
   } catch (err) {
     say(netErr(err));
-  } finally { updateSignup(); }
+  } finally { $("signupBtn").disabled = false; }
 };
 
 /* ── 카카오: 로그인 뒤 내 계정에서 집 주소를 넣는다 ── */
