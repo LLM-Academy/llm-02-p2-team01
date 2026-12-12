@@ -29,6 +29,8 @@ begin
   a := public.submit_report(u1, z, 'ironing', 1::smallint, true);
   b := public.submit_report(u1, z, 'ironing', 3::smallint, true);
   assert a.id = b.id and b.strength = 3, '같은 동·같은 냄새는 세기만 바뀜';
+  b := public.submit_report(u1, z, 'ironing', 5::smallint, true);
+  assert b.strength = 5, '세기는 지도 예보와 같은 1~5단계';
 
   b := public.submit_report(u1, z, 'sewage', 2::smallint, true);
   assert a.id <> b.id, '다른 냄새는 따로 저장';
