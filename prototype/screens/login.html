@@ -93,6 +93,16 @@
   #msg.ok { background: var(--accent-soft); border-color: #c9dbe3; color: var(--accent); font-weight: 500; }
   #msg.ok::before { display: none; }
   .ferr a, .ferr button { border: 0; background: none; padding: 0; margin-left: 4px; font: inherit; color: var(--accent); text-decoration: underline; cursor: pointer; }
+  /* 넓은 화면: 카드를 키워 화면을 더 채운다(글자·칸·단추를 함께 키운다) */
+  @media (min-width: 700px) {
+    main { width: 480px; padding: 36px 42px 30px; border-radius: 16px; }
+    h1 { font-size: 22px; } .back, .tabs button { font-size: 15px; } .tabs button { padding: 12px 0; }
+    label.f { margin: 18px 0 7px; font-size: 14px; }
+    input[type=email], input[type=password], input[type=text], input[type=search] { padding: 13px 14px; font-size: 15px; border-radius: 9px; }
+    .check { font-size: 14px; } .check input { width: 17px; height: 17px; } .hint, .see, .ferr { font-size: 13px; }
+    .primary, .kakao { padding: 15px; font-size: 16px; border-radius: 10px; }
+    .fl, .lnk, .foot, .desc { font-size: 14px; }
+  }
   .pwbox { position: relative; } .pwbox input { padding-right: 44px; }
   .pwshow { position: absolute; right: 8px; top: 50%; transform: translateY(-50%); border: 0; background: none; padding: 4px; display: grid; place-items: center; color: var(--faint); cursor: pointer; }
   .pwshow:hover { color: var(--ink); }
