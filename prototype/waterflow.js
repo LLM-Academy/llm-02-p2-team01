@@ -119,7 +119,7 @@ void main() {
   #include <fog_vertex>
 }`;
 const FRAG = `
-uniform sampler2D uFlow; uniform float uTime; uniform float uLight; uniform float uL; uniform float uSpeed; uniform float uCycle;
+uniform sampler2D uFlow; uniform float uTime; uniform float uLight; uniform float uL; uniform float uSpeed; uniform float uCycle; uniform vec2 uOff;
 varying vec2 vUv; varying float vFade;
 #include <fog_pars_fragment>
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -133,7 +133,7 @@ void main() {
   float m = smoothstep(0.3, 0.75, f.a) * vFade;
   if (m < 0.01) discard;
   vec2 d = f.rg * 2.0 - 1.0;
-  vec2 p = vUv * uL;
+  vec2 p = vUv * uL + uOff;  // 물결 무늬 자리(m). 옆 칸은 uOff 만큼 밀어 이음매에서 무늬가 이어지게 한다
   p += vec2(sin(uTime * 0.5 + p.y / 45.0), cos(uTime * 0.4 + p.x / 45.0)) * 1.5;  // 제자리 일렁임(호수도 움직인다)
   float ph = uTime / uCycle, a = fract(ph), b = fract(ph + 0.5);
   vec2 off = d * uSpeed * uCycle;
@@ -146,14 +146,15 @@ void main() {
 }`;
 
 // 지형과 같은 모양(geometry)에 물결만 그리는 겹을 만든다. 물 자료가 없으면 null.
-export function createWater(THREE, { geometry, L, water, river, lakes = [] }) {
+// offset: 이 지형 네모의 가운데가 지도 원점에서 떨어진 거리 [동, 북](m). 지도만 넓힌 옆 칸은 그 거리를 넘겨 물결 무늬를 이어 붙인다.
+export function createWater(THREE, { geometry, L, water, river, lakes = [], offset = [0, 0] }) {
   if (!water || !water.length) return null;
   const N = FLOW.texSize;
   const tex = new THREE.DataTexture(flowData({ water, river, lakes, L, size: N }), N, N, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
     uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uFlow: { value: null }, uTime: { value: 0 }, uLight: { value: 1 }, uL: { value: L },
-      uSpeed: { value: FLOW.speed }, uCycle: { value: FLOW.cycle } }]),
+      uSpeed: { value: FLOW.speed }, uCycle: { value: FLOW.cycle }, uOff: { value: new THREE.Vector2(...offset) } }]),
     vertexShader: VERT, fragmentShader: FRAG, fog: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   });

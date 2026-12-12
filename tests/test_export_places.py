@@ -210,13 +210,14 @@ class PublicData(unittest.TestCase):
     def test_public_places_are_there_with_source_and_date(self):
         self.assertGreater(len(self.pub), 200)
         self.assertIn("브이월드", self.data["publicLabel"])
-        self.assertRegex(self.data["publicFetched"], r"^\d{4}-\d{2}-\d{2}$")
+        self.assertRegex(self.data["publicFetched"], r"^\d{4}-\d{2}-\d{2}(, \S+ 쪽 \d{4}-\d{2}-\d{2})*$")  # 지도만 넓힌 칸을 다른 날 받았으면 함께 적는다
 
     def test_kinds_and_range(self):
         half = G.L / 2
+        boxes = [(0.0, 0.0)] + list(G.MAP_TILES.values())  # 계산 범위와 지도만 넓힌 칸
         for name, k, x, y in self.pub:
             self.assertIn(k, {"gov", "agency", "library", "culture", "sports", "welfare"}, name)
-            self.assertTrue(abs(x) <= half and abs(y) <= half, name)
+            self.assertTrue(any(abs(x - dx) <= half and abs(y - dy) <= half for dx, dy in boxes), name)
 
     def test_no_odor_facility_or_shelter_names(self):
         bad = [r[0] for r in self.pub if P.ODOR_NAME.search(r[0]) or P.SHELTER_NAME.search(r[0])]
