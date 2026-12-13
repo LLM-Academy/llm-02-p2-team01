@@ -610,6 +610,7 @@
 <script>document.write('<script src="data/nearby.js' + SUMGIL_V + '"><\/script>');</script>
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
+<script src="/usermenu.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -3267,10 +3268,12 @@ function renderActs() {
 function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
+  const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료가 생기면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
+  if (ACC.logged) SUMGIL_MENU.bind(el, { logout });
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
     : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
 }
