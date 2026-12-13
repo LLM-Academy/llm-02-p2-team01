@@ -1,10 +1,10 @@
 // 오른쪽 위 내 메뉴: 포인트 칩 + 사람 아이콘(누르면 펼침 메뉴). 첫 화면(index.html)과 주민 화면(resident.js)이 같이 쓴다.
-// 포인트·연속 출석은 서버 자료가 있을 때만 숫자를 보여 주고, 없으면 "—P"로 둔다(가상 숫자를 넣지 않는다).
+// 포인트·연속 출석은 서버 자료가 있을 때만 숫자를 보여 주고, 없으면 "0P"로 둔다(가상 숫자를 넣지 않는다).
 // 쓰는 법: el.innerHTML = SUMGIL_MENU.html({ place, pts, streak, news, here }); SUMGIL_MENU.bind(el, { logout });
 window.SUMGIL_MENU = (() => {
   let open = false;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const P = n => (n == null ? "—" : Number(n).toLocaleString("ko-KR")) + "P";
+  const P = n => Number(n || 0).toLocaleString("ko-KR") + "P";  // 서버 자료가 없으면 0P
   const CHEV = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
   const ARROW = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
   const USER = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>`;

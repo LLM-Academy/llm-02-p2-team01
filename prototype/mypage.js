@@ -25,6 +25,8 @@ const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "�
 //   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스·제보로 나눈 값
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
 //     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
+//     months: { "2026-11": [2, 5, ...] }, 지난달들 출석한 날(달력 ‹ › 로 넘겨 본다)
+//     expiring,                         30일 안에 사라질 포인트
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
 const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
 const MP_COUPON = 1000, MP_MONTH_MAX = 450;
@@ -78,23 +80,21 @@ function mpNext(streak, every, todayDone) {
     date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
 }
 
-function mpHero(pt, mon) {
+function mpHero(real, mon) {
   const mine = `<div class="mpline"><span>이번 달 내 제보</span><b class="num">${S.mine ? `${mon.n}건 · 예보에 반영 ${mon.on}건` : "불러오는 중…"}</b></div>`;
-  if (!pt) return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b><span class="mptag">준비 중</span></div>
-    <div class="mpbig">— <small>P</small></div>
-    <p class="mpsub">포인트는 준비하고 있어요. 시작하면 여기에서 모은 포인트와 쿠폰까지 남은 포인트를 볼 수 있어요.</p>
-    <div class="mpbar"><i style="width:0"></i></div>${mine}
-    <button class="mpbtn" disabled>1,000P부터 쿠폰으로 바꿀 수 있어요</button></section>`;
+  const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
+  const recent = (pt.history || []).filter(h => h.p > 0).slice(0, 3);
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
   return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b><span class="mptag as">가정</span></div>
+    <div class="mprow"><b>내 포인트</b><span class="mptag${real ? " as" : ""}">${real ? "가정" : "준비 중"}</span></div>
     <div class="mprow" style="align-items:flex-end">
       <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
       <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
     </div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
     <div class="mpsplit"><span>출석 <b class="num">${mpP(pt.att || 0)}</b></span><span>보너스 <b class="num">${mpP(pt.bonus || 0)}</b></span><span>제보 <b class="num">${mpP(pt.report || 0)}</b></span></div>
+    <div class="mpline"><span>30일 안에 사라질 포인트</span><b class="num">${mpP(pt.expiring || 0)}</b></div>
+    <div class="mprecent"><small>최근 받은 포인트</small>${recent.length ? `<ul>${recent.map(h => `<li><span>${esc(h.title)}</span><b class="num">+${mpP(h.p)}</b></li>`).join("")}</ul>` : `<p>아직 받은 포인트가 없어요</p>`}</div>
     <div class="mpline"><span>이번 달 제보 보상</span><div class="mpbar sm"><i style="width:${Math.min(100, mr / MP_MONTH_MAX * 100)}%"></i></div><b class="num">${mr} / ${MP_MONTH_MAX}P</b></div>
     ${mine}
     <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰으로 바꿀 수 있어요" : "쿠폰으로 바꾸기"}</button></section>`;
