@@ -20,8 +20,11 @@ BIN = ROOT / "prototype" / "data" / "outer.bin"
 HTML = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
 
 
+PARK_FLAGS = []  # read_bin 이 채운다: 건물마다 산단 안인지
+
+
 def read_bin():
-    b = BIN.read_bytes()
+    b = BIN.read_bytes(); PARK_FLAGS.clear()
     assert b[:4] == b"OUTR" and struct.unpack_from("<I", b, 4)[0] == E.VERSION
     o, grids = 8, []
     for _ in range(2):
@@ -32,6 +35,7 @@ def read_bin():
     blds = []
     for _ in range(nb):
         h, k = struct.unpack_from("<HH", b, o); o += 4
+        PARK_FLAGS.append(bool(k & E.PARK_BIT)); k &= E.PARK_BIT - 1
         blds.append((h / 10, np.frombuffer(b, "<i2", 2 * k, o).reshape(-1, 2) / E.UNIT)); o += 4 * k
     return grids, blds, o == len(b)
 
@@ -73,11 +77,11 @@ class OuterFile(unittest.TestCase):
         self.assertGreater(len(self.blds), 100000)  # 28km 네모 전체(이름표 동만 넣던 때는 5만 동)
 
     def test_buildings_are_outside_the_calculation_range_and_inside_the_square(self):
-        X0, Y0, X1, Y1 = G.box(E.EDGE_PAD_M)
+        import shapely.geometry as sg
+        dom = sg.box(*G.box()).buffer(-1)  # 파일은 0.5m 칸으로 반올림해 경계에 붙은 꼭짓점이 1m 안으로 들 수 있다
         for h, ring in self.blds[::50]:
             cx, cy = ring.mean(0)
-            # 걸러 낼 때는 건물 안의 한 점(representative_point)으로 보고 여기서는 꼭짓점 평균으로 보므로, 경계에 걸친 건물은 조금 어긋난다
-            self.assertFalse(X0 + 50 < cx < X1 - 50 and Y0 + 50 < cy < Y1 - 50, (cx, cy))
+            self.assertLess(sg.Polygon(ring).intersection(dom).area, 1.0, (cx, cy))  # 네모 안 부분은 안쪽 건물 자료가 맡는다
             self.assertTrue(abs(cx) < F.HALF + 100 and abs(cy) < F.HALF + 100)
             self.assertGreaterEqual(len(ring), 3)
             self.assertGreater(h, 0)
@@ -137,7 +141,7 @@ class MapUsesOuter(unittest.TestCase):
         self.assertIn("outerMesh = new THREE.Group()", body)
         self.assertIn("new THREE.Mesh(g, outerMat)", body)           # 칸마다 한 덩어리, 재질은 하나를 같이 쓴다
         self.assertIn("performance.now() - t0 < budget", body)
-        self.assertIn("outerMat.color.copy(OUTER_COL)", HTML)        # 동을 고르면 재질 색 하나만 어둡게
+        self.assertIn("outerDim.value = on ? DIM : 0;", HTML)        # 동을 고르면 재질 하나에 막 색을 섞는다
 
     def test_sources_are_shown(self):
         self.assertIn("Copernicus DEM GLO-30", HTML)
@@ -196,10 +200,10 @@ class OneGround(unittest.TestCase):
     """둘레 땅은 한 겹이다: 반투명 바닥을 범위 안에 깔거나(건물을 덮는다) 아래로 내리면(가장자리에서 두 겹으로 비친다) 안 된다."""
 
     def test_page_reads_relative_heights_in_metres(self):
-        self.assertIn("dv.getUint32(4, true) !== 2", HTML)                 # 옛 판(해발 높이)은 쓰지 않는다
+        self.assertIn("dv.getUint32(4, true) !== 3", HTML)                 # 옛 판(해발 높이)은 쓰지 않는다
         self.assertIn("Float32Array.from(new Int16Array(", HTML)
         self.assertIn("v => v / 10", HTML)
-        self.assertEqual((E.VERSION, E.H_UNIT), (2, 10))
+        self.assertEqual((E.VERSION, E.H_UNIT), (3, 10))
 
     def test_outer_ground_stays_under_the_inner_terrain_inside_the_range(self):
         self.assertIn("const CTX_UNDER = 1", HTML)
@@ -308,3 +312,54 @@ class NoBuildingsInMidRiver(unittest.TestCase):
         _, blds, _ = read_bin()
         deep = [r for _, r in blds if wet.contains(sg.Polygon(r).representative_point())]
         self.assertEqual(len(deep), 0)
+
+
+class OuterParksAndDim(unittest.TestCase):
+    """둘레 산단 건물은 안쪽 산단 건물과 같은 진한 회색이고, 동을 고르면 둘레 건물도 땅과 같은 막 색으로 어두워진다."""
+
+    def test_park_buildings_are_flagged_in_the_file(self):
+        read_bin()
+        self.assertEqual(E.PARK_BIT, 0x8000)
+        self.assertGreater(sum(PARK_FLAGS), 3000)           # 성서2·4차, 검단, 왜관 등
+        self.assertLess(sum(PARK_FLAGS), len(PARK_FLAGS) * 0.05)
+
+    def test_flag_matches_the_official_park_boundary(self):
+        import shapely.geometry as sg
+        _, blds, _ = read_bin()
+        parks = E.park_areas()
+        hit = lambda r: (lambda c: any(p.contains(c) for _, p in parks))(sg.Polygon(r).representative_point())
+        idx = list(range(0, len(blds), 97))                 # 고르게 뽑아 본다
+        wrong = sum(hit(blds[i][1]) != PARK_FLAGS[i] for i in idx)
+        self.assertLessEqual(wrong, len(idx) * 0.002)       # 파일은 0.5m 칸으로 반올림해 경계 위 건물이 드물게 엇갈린다
+
+    def test_map_paints_park_buildings_like_inner_ones(self):
+        self.assertIn("const OUTER_BIT = 0x8000, OUTER_PARK = new THREE.Color(0x6c7480)", HTML)
+        self.assertIn("factory: new THREE.Color(0x6c7480)", HTML)   # 안쪽 산단 건물 색과 같은 값
+        self.assertIn("vertexColors: true", HTML)
+        self.assertIn("dv.getUint16(o + 2, true) & (OUTER_BIT - 1)", HTML)
+
+    def test_selected_dong_dims_outer_buildings_with_the_ground_film_colour(self):
+        self.assertIn("setRGB(18 / 255, 22 / 255, 30 / 255).convertLinearToSRGB()", HTML)  # ctxDim 막과 같은 값
+        self.assertIn("gl_FragColor.rgb = mix(gl_FragColor.rgb, uDimCol, uDim);", HTML)
+        self.assertIn("dimMix(outerMat, outerDim);", HTML)
+        self.assertNotIn("outerMat.color.copy(OUTER_COL).multiplyScalar", HTML)
+
+
+class NoGapAtRangeEdge(unittest.TestCase):
+    """계산 범위 끝을 따라 건물 없는 띠가 생기지 않는다: 네모에 걸친 건물은 네모 밖 부분을 둘레 건물로 넣는다."""
+
+    def test_outside_part(self):
+        import shapely.geometry as sg
+        dom = sg.box(0, 0, 100, 100)
+        self.assertIsNone(E.outside_part(sg.box(10, 10, 20, 20), dom))                      # 네모 안: 안쪽 자료가 맡는다
+        far = sg.box(200, 0, 210, 10)
+        self.assertIs(E.outside_part(far, dom), far)                                        # 네모 밖: 그대로
+        self.assertAlmostEqual(E.outside_part(sg.box(90, 0, 120, 10), dom).area, 200.0)     # 걸침: 밖 부분만
+
+    def test_buildings_reach_the_range_edge(self):
+        # 동쪽 끝(x = X1) 바로 밖 40m 띠에도 둘레 건물이 있다(전에는 무게중심 100m 안을 통째로 빼서 비어 있었다)
+        _, blds, _ = read_bin()
+        X0, Y0, X1, Y1 = G.box()
+        near = [r for _, r in blds if X1 <= r[:, 0].min() < X1 + 40 and Y0 < r[:, 1].mean() < Y1]
+        self.assertGreater(len(near), 50)
+
