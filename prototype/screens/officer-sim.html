@@ -16,6 +16,8 @@
   - 지도는 「평면 / 3D」로 바꿔 본다(2026-12-13 이찬영 확인). 3D 는 /sim3d.js 가 그리는 가벼운 3D 이고, 「3D」를 처음 누를 때 불러온다.
     첫 화면 3D 지도(index.html)는 쓰지도 고치지도 않는다. 3D 도 평면과 같은 칸 단계를 칠한다. 배출원 자리 고르기는 평면 지도에서 한다.
   - 「재생」은 시간별 띠의 시각을 2초에 한 칸씩 넘긴다(평면·3D 모두). 「바꾼 뒤 / 바꾸기 전」을 바꾸면 3D 색이 부드럽게 넘어간다.
+  - 바람이 거의 없는 시각(기상청 예보 바람 0.5m/s 미만)은 첫 화면 지도와 같이 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에
+    고인 색으로 그린다. 3D 는 그 자리에서 연기가 피어오른다. 동 단계 숫자는 바꾸지 않는다(2026-12-13 이찬영 확인).
   - AGENTS.md "구청 화면은 보기 전용, 누르는 것은 리포트 작성 하나"와 다르다. 팀이 PR #228·#229 로 승인했다(2026-12-12 머지). AGENTS.md 줄은 그 파일 담당자가 고친다.
   - 흐름은 docs/06_유저플로우_에이전트플로우.md "배출 변경 시뮬레이션"에 적었다.
 -->
@@ -126,6 +128,8 @@
   .cmp3 circle { fill: rgba(255,255,255,.92); }
   .cmp3 text { font: 600 10px -apple-system, sans-serif; fill: #1b2430; text-anchor: middle; dominant-baseline: middle; }
   .cmp3 line { stroke: #1d5a78; stroke-width: 3; } .cmp3 path { fill: #1d5a78; }
+  .cmp3 text.calm { font-size: 12px; font-weight: 700; fill: #1d5a78; }
+  #calmNote { color: #1d5a78; }
   .home3 { position: absolute; right: 8px; bottom: 8px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
   .sc3 { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.75); font-size: 11px; color: var(--sub); }
   .msg3 { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 20px; text-align: center; color: var(--sub); font-size: 13px; }
@@ -186,6 +190,7 @@
       <div class="h2row"><h2>냄새가 퍼지는 모양 <span class="tag virt">가정</span></h2>
         <div class="btns"><div class="seg" id="viewMode" aria-label="지도 보기"></div><div class="seg" id="mapMode"></div><button class="btn ghost small" id="play">▶ 재생</button></div></div>
       <p class="note" id="mapTitle"></p>
+      <p class="note" id="calmNote" hidden></p>
       <div class="mapwrap" id="mapwrap"><canvas id="cv" role="img" aria-label="고른 시각의 냄새 확산 모양"></canvas><div class="v3" id="v3"></div></div>
       <div class="legend" id="legend"></div>
       <p class="note" id="note3" hidden></p>
@@ -272,6 +277,63 @@ function levelsOf(ou) {
 }
 // ---- 계산 끝 ----
 
+// ---- 잔잔할 때 그림 (화면과 tests/test_officer_sim_calm.py 가 같이 쓴다) ----
+// 바람이 거의 없으면(0.5m/s 미만, 낮밤 같음) 냄새가 흘러가지 않는다고 보고, 흐름 모양 대신 단계 2 이상인 실제 배출원 자리에 고인 색으로 그린다.
+// 첫 화면 index.html 의 calmVents·ventPaint 와 같은 값이다(한쪽을 바꾸면 다른 쪽도 바꾼다). 그림만 바꾸고 동 단계 숫자는 그대로 둔다
+// (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 1m/s 확산, backend/forecast.py snap).
+const CALM = 0.5, VENT_GRID = 250, POOL_R = 250, RISE_R = 60;
+const calmOf = t => t.ws < CALM;
+// 실제 배출원 자리: 염색산단 등록 공장(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
+const VENT_SITES = SITES.map(s => (s.group === "dye" ? D.sources.map(([x, y]) => [x, y]) : s.kind === "point" ? [[s.x, s.y]] : []));
+// 피어오를 자리 [x, y, 단계]: 내뿜는 배출원(f[j] > 0)과 새 배출원 자리(adds = [[x, y]…]) 가운데 그 칸 단계(lv)가 2 이상인 곳.
+// 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
+function calmVents(lv, f, adds) {
+  const best = new Map(), pick = ([x, y]) => {
+    const c = Math.floor((x - GX0) / RES), r = Math.floor((y - GY0) / RES);
+    if (c < 0 || c >= NX || r < 0 || r >= NY) return;
+    const m = lv[r * NX + c], k = `${Math.floor(x / VENT_GRID)},${Math.floor(y / VENT_GRID)}`;
+    if (m >= 2 && m > (best.get(k)?.[2] || 0)) best.set(k, [x, y, m]);
+  };
+  VENT_SITES.forEach((vs, j) => { if (f[j] > 0) vs.forEach(pick); });
+  adds.forEach(pick);
+  return [...best.values()];
+}
+// 그릴 칸 단계: 흐름 모양은 지우고, 자리마다 반지름 POOL_R × 단계/4 × 0.5 안을 가운데 m · 가장자리 m-2 로, 자리 둘레 RISE_R 안을 m 으로 칠한다
+function calmPaint(vents) {
+  const g = new Uint8Array(NC);
+  const near = (px, py, R, fn) => {
+    const r0 = Math.floor((py - GY0) / RES), c0 = Math.floor((px - GX0) / RES), k = Math.ceil(R / RES);
+    for (let r = r0 - k; r <= r0 + k; r++) for (let c = c0 - k; c <= c0 + k; c++) {
+      if (r < 0 || c < 0 || r >= NY || c >= NX) continue;
+      const d = Math.hypot(GX0 + (c + 0.5) * RES - px, GY0 + (r + 0.5) * RES - py);
+      if (d <= R) fn(r * NX + c, d);
+    }
+  };
+  vents.forEach(([x, y, m]) => {
+    const R = POOL_R * m / 4 * 0.5;
+    near(x, y, R, (c, d) => { g[c] = Math.max(g[c], Math.max(1, m - Math.round(2 * d / R))); });
+    near(x, y, RISE_R, c => { g[c] = Math.max(g[c], m); });
+  });
+  return g;
+}
+// 한 시각의 잔잔한 그림 { g: 칠할 칸 단계, vents: 피어오를 자리 }. R 은 그 시각 계산 결과, sc 는 ouAt 과 같다(없으면 바꾸기 전: 모든 배출원 그대로, 새 배출원 없음).
+// 배출원이 내뿜는지는 계산과 같은 기준이다(배출량 배율 rate, 새 배출원은 조업 중이고 배출량이 있을 때). 같은 결과(R)·같은 시각이면 한 번만 만든다
+// (다시 계산하면 R 이 새로 만들어져 지난 그림이 남지 않는다)
+const CALMG = new WeakMap();
+function calmFrame(R, t, sc) {
+  const k = `${sc ? "after" : "before"}|${t.hour}`;
+  let m = CALMG.get(R);
+  if (!m) CALMG.set(R, (m = new Map()));
+  if (!m.has(k)) {
+    const f = SITES.map((s, j) => (sc ? rate(sc.sites[j], t.hour) : 1));
+    const adds = sc ? sc.adds.filter(n => runs(n, t.hour) && n.emit > 0).map(n => [n.x, n.y]) : [];
+    const vents = calmVents(R.lv, f, adds);
+    m.set(k, { g: calmPaint(vents), vents });
+  }
+  return m.get(k);
+}
+// ---- 잔잔할 때 그림 끝 ----
+
 const $ = id => document.getElementById(id);
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민·구청 화면과 같은 말
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
@@ -307,12 +369,14 @@ const kpi = (h, b, s) => `<div class="kpi"><div class="h"><span>${h}</span><span
 const hourOpts = (from, to, cur) => Array.from({ length: to - from + 1 }, (_, i) => from + i).map(h => `<option value="${h}"${h === cur ? " selected" : ""}>${h}시</option>`).join("");
 const isDefault = o => o.on === 100 && always(o);
 
+// dir·speed 는 계산에 쓰는 그림 칸(잔잔하면 직전 풍향, 1m/s), ws 는 실제 풍속(잔잔한지 가르는 데만 쓴다). 직접 고른 바람은 1m/s 이상이라 잔잔하지 않다
 function hoursOf() {
   const hs = W.mode === "fcst" && live
-    ? live.timeline.map(t => ({ hour: t.hour, dir: t.dir, speed: t.speed, period: t.period, head: t.kind === "obs" ? "지금" : `${t.hour}시`, full: `${t.label} ${t.kind === "obs" ? "실측" : "예보"} 바람` }))
-    : Array.from({ length: 24 }, (_, h) => ({ hour: h, dir: W.dir, speed: W.speed, period: h >= 8 && h <= 16 ? "day" : "night", head: `${h}시`, full: `${h}시 · 고른 바람` }));
+    ? live.timeline.map(t => ({ hour: t.hour, dir: t.dir, speed: t.speed, ws: t.ws ?? t.speed, period: t.period, head: t.kind === "obs" ? "지금" : `${t.hour}시`, full: `${t.label} ${t.kind === "obs" ? "실측" : "예보"} 바람` }))
+    : Array.from({ length: 24 }, (_, h) => ({ hour: h, dir: W.dir, speed: W.speed, ws: W.speed, period: h >= 8 && h <= 16 ? "day" : "night", head: `${h}시`, full: `${h}시 · 고른 바람` }));
   return hs.filter(t => S.fields[condKey(t)]);
 }
+const windText = t => (calmOf(t) ? `바람 거의 없음 ${t.ws} m/s` : `${DIRNAME[t.dir]}풍 ${t.speed} m/s`);
 
 // 같은 바람·같은 배율이면 한 번만 계산한다
 function compute() {
@@ -447,11 +511,14 @@ function drawAll() {
   // 시간 띠
   const nOn = h => SC.sites.filter(o => rate(o, h) !== 1).length + SC.adds.filter(n => n.from == null && runs(n, h)).length;  // 옮긴 배출원은 원래 자리 한 번만 센다
   $("strip").innerHTML = `<div class="lab"><span></span><span>바꾸기 전</span><span>바꾼 뒤</span><span>바뀐 배출원</span></div>` +
-    HOURS.map((t, h) => `<button data-h="${h}" aria-pressed="${h === sel}" title="${t.full}"><span class="hd">${t.head}</span>` +
+    HOURS.map((t, h) => `<button data-h="${h}" aria-pressed="${h === sel}" title="${t.full}${calmOf(t) ? " · 바람 거의 없음" : ""}"><span class="hd">${t.head}</span>` +
       `${chip(Math.max(...BEFORE[h].zl.map(disp)))}${chip(Math.max(...AFTER[h].zl.map(disp)))}<span class="mk">${nOn(t.hour) ? nOn(t.hour) + "곳" : ""}</span></button>`).join("");
   // 지도
   $("mapMode").innerHTML = [["after", "바꾼 뒤"], ["before", "바꾸기 전"]].map(([v, w]) => `<button data-v="${v}" aria-pressed="${mapMode === v}">${w}</button>`).join("");
-  $("mapTitle").textContent = `${t.full} · ${DIRNAME[t.dir]}풍 ${t.speed} m/s · ${t.period === "day" ? "낮" : "밤"} · ${mapMode === "after" ? "바꾼 뒤" : "바꾸기 전"}`;
+  $("mapTitle").textContent = `${t.full} · ${windText(t)} · ${t.period === "day" ? "낮" : "밤"} · ${mapMode === "after" ? "바꾼 뒤" : "바꾸기 전"}`;
+  $("calmNote").hidden = !calmOf(t);
+  $("calmNote").textContent = calmOf(t) ? `이 시각은 바람이 거의 없어요(0.5m/s 미만). 냄새가 흘러가지 않는다고 보고, 단계 2 이상인 실제 배출원(염색산단 공장·처리 시설·매립장, 새로 놓은 배출원) 자리에 고인 색으로 그려요(가정). ` +
+    `3D에서는 그 자리에서 연기가 피어올라요. 동 단계 숫자는 예보와 같은 계산(직전 풍향, ${t.speed} m/s)이에요. 제3산단·서대구산단은 실제 자리가 없어 그리지 않아요.` : "";
   drawView(shownR(), t);
   renderPlay();
   // 동별 표
@@ -464,7 +531,9 @@ function drawAll() {
   $("restNote").textContent = `나머지 ${ZONES.length - rows.length}곳은 바꾸기 전과 바꾼 뒤 모두 1단계(냄새 거의 없음)예요. 화살표는 바꾼 뒤 달라진 단계 수예요.`;
 }
 
-function drawMap(R, t) {
+// cf: 잔잔한 시각이면 고인 색 그림(잔잔할 때 그림 calmFrame). 동 이름표 단계(R.zl)는 그대로다
+function drawMap(R, t, cf) {
+  const cells = cf ? cf.g : R.lv;
   const cv = $("cv"), Sz = cv.clientWidth || 560, r = devicePixelRatio || 1;
   cv.width = Sz * r; cv.height = Sz * r;
   const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
@@ -472,10 +541,10 @@ function drawMap(R, t) {
   g.fillStyle = "#f7f8f6"; g.fillRect(0, 0, Sz, Sz);
   g.fillStyle = "#d6e6ef"; D.water.forEach(w => { g.beginPath(); w.poly.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.fill(); });
   g.strokeStyle = "#b9d3e2"; g.lineWidth = 3; D.river.forEach(([[x0, y0], [x1, y1]]) => { g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); });
-  // 확산 단계: 1단계(거의 없음)는 옅게, 2~5단계는 진하게. 0번 줄이 남쪽
+  // 확산 단계(잔잔하면 고인 색): 1단계(거의 없음)는 옅게, 2~5단계는 진하게. 0번 줄이 남쪽
   const off = document.createElement("canvas"); off.width = NX; off.height = NY;
   const og = off.getContext("2d"), img = og.createImageData(NX, NY), col = [0, 1, 2, 3, 4, 5].map(l => l ? rgb(css(`--l${l}`)) : [0, 0, 0]);
-  for (let rr = 0; rr < NY; rr++) for (let c = 0; c < NX; c++) { const l = R.lv[rr * NX + c]; if (l) img.data.set([...col[l], l === 1 ? 70 : 190], ((NY - 1 - rr) * NX + c) * 4); }
+  for (let rr = 0; rr < NY; rr++) for (let c = 0; c < NX; c++) { const l = cells[rr * NX + c]; if (l) img.data.set([...col[l], l === 1 ? 70 : 190], ((NY - 1 - rr) * NX + c) * 4); }
   og.putImageData(img, 0, 0);
   // 격자 그림에서 보여 줄 네모만 잘라 그린다(그림 맨 윗줄이 북쪽 끝)
   g.imageSmoothingEnabled = true; g.drawImage(off, (VB.x0 - GX0) / RES, (GY1 - VB.y1) / RES, VB.span / RES, VB.span / RES, 0, 0, Sz, Sz);
@@ -509,11 +578,14 @@ function drawMap(R, t) {
     g.fillStyle = on ? "#c2410c" : "#fff"; g.fill(); g.strokeStyle = "#c2410c"; g.lineWidth = 2; g.stroke();
     label(`새 ${i + 1}${on ? "" : " 멈춤"}`, x, y - 16, "#c2410c");
   });
-  // 바람 화살표: 불어오는 쪽에서 불어 가는 쪽으로
+  // 바람 화살표: 불어오는 쪽에서 불어 가는 쪽으로. 잔잔하면 화살표 대신 '잔잔'
   const to = (t.dir + 180) * Math.PI / 180, cx = Sz - 46, cy = 46, Rr = 26, ex = cx + Rr * Math.sin(to), ey = cy - Rr * Math.cos(to), sx = cx - Rr * Math.sin(to), sy = cy + Rr * Math.cos(to);
   g.fillStyle = "rgba(255,255,255,.92)"; g.beginPath(); g.arc(cx, cy, 36, 0, 7); g.fill();
-  g.strokeStyle = "#1d5a78"; g.fillStyle = "#1d5a78"; g.lineWidth = 3; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
-  g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 10 * Math.sin(to - .5), ey + 10 * Math.cos(to - .5)); g.lineTo(ex - 10 * Math.sin(to + .5), ey + 10 * Math.cos(to + .5)); g.closePath(); g.fill();
+  if (cf) { g.fillStyle = "#1d5a78"; g.font = "700 13px -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; g.fillText("잔잔", cx, cy + 4); }
+  else {
+    g.strokeStyle = "#1d5a78"; g.fillStyle = "#1d5a78"; g.lineWidth = 3; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 10 * Math.sin(to - .5), ey + 10 * Math.cos(to - .5)); g.lineTo(ex - 10 * Math.sin(to + .5), ey + 10 * Math.cos(to + .5)); g.closePath(); g.fill();
+  }
   g.fillStyle = "#1b2430"; g.font = "600 10px -apple-system, sans-serif"; g.fillText("N", cx, cy - 30);
   g.fillStyle = "rgba(27,36,48,.7)"; g.textAlign = "left"; g.fillText(`가로세로 ${(VB.span / 1000).toFixed(1)}km · 가정`, 8, Sz - 10);
 }
@@ -522,15 +594,20 @@ function drawMap(R, t) {
 // 「3D」를 처음 누를 때 /sim3d.js(Three.js 0.160.0, 첫 화면 3D 지도와 같은 판)를 불러온다. 확산을 새로 계산하지 않고,
 // 평면 지도와 같은 칸 단계(R)와 동 단계를 지형 위에 칠한다. 불러오지 못하면(인터넷·그래픽 설정) 평면 지도로 되돌린다.
 const shownR = () => (mapMode === "after" ? AFTER : BEFORE)[sel];
-function drawView(R, t) { if (view === "3d" && v3) v3.show(frame3d(R, t)); else drawMap(R, t); }
+// 평면·3D 모두 같은 그림을 쓴다: 보통은 칸 단계(R.lv), 잔잔한 시각은 고인 색(calmFrame, 바꾼 뒤는 바꾼 배출원 기준)
+function drawView(R, t) {
+  const cf = calmOf(t) ? calmFrame(R, t, mapMode === "after" ? SC : null) : null;
+  if (view === "3d" && v3) v3.show(frame3d(R, t, cf)); else drawMap(R, t, cf);
+}
 // 3D 글자에 쓸 짧은 배출원 이름: "염색산단 등록 공장 155곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
 const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장) \d+곳$/, "").trim();
 // 3D 에 넘길 그림. 배출원 배율과 글자는 평면 지도와 같은 기준이다: 바꾼 뒤를 볼 때만 바꾼 배출원(그 시각 %)과 새 배출원을 단다
-function frame3d(R, t) {
+function frame3d(R, t, cf) {
   const after = mapMode === "after", f = SITES.map((s, j) => (after ? rate(SC.sites[j], t.hour) : 1));
   return {
-    lv: R.lv, mode: mapMode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null, dir: t.dir, siteOn: f,
-    title: `${after ? "바꾼 뒤" : "바꾸기 전"} · ${t.full} · ${DIRNAME[t.dir]}풍 ${t.speed} m/s`,
+    lv: cf ? cf.g : R.lv, mode: mapMode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null, dir: t.dir, siteOn: f,
+    calm: !!cf, rise: cf ? cf.vents : null, ws: t.ws,
+    title: `${after ? "바꾼 뒤" : "바꾸기 전"} · ${t.full} · ${windText(t)}`,
     marks: [...SITES.flatMap((s, j) => (f[j] !== 1 ? [{ x: s.x, y: s.y, txt: `${shortName(s)} ${Math.round(f[j] * 100)}%`, cls: "chg" }] : [])),
       ...(after ? SC.adds.map((n, i) => ({ x: n.x, y: n.y, txt: `◆ 새 ${i + 1}${runs(n, t.hour) ? "" : " 멈춤"}`, cls: runs(n, t.hour) ? "add" : "add off" })) : [])],
   };
@@ -587,7 +664,7 @@ $("foot").textContent = `단계는 계산한 악취 농도(OU)를 1·3·10·15 O
   `계산: ${D.meta.model}. 확산을 새로 계산하지 않고, 예보와 같은 계산을 배출원마다 나눠 둔 결과에 바꾼 배율을 곱해 더해요(냄새 농도는 배출량에 정비례). ` +
   `'바꾸기 전'은 구청 화면 시간별 예보와 같은 계산이에요. 시각마다 그 시각 바람의 결과를 쓰고, 앞 시각에 내뿜은 냄새가 남는 것은 따로 따지지 않아요. ` +
   `염색산단 배출량은 대구시 2024 실태조사 실측이고, 다른 배출원 배출량·건물 높이·새 배출원 모양은 가정이에요.`;
-addEventListener("resize", () => HOURS.length && view === "flat" && drawMap(shownR(), HOURS[sel]));  // 3D 는 칸 크기가 바뀌면 스스로 맞춘다
+addEventListener("resize", () => HOURS.length && view === "flat" && drawView(shownR(), HOURS[sel]));  // 3D 는 칸 크기가 바뀌면 스스로 맞춘다
 
 async function loadLive() {
   try {
