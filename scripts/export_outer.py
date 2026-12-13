@@ -38,6 +38,7 @@ import numpy as np
 import shapely.geometry as sg
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
+from shapely.prepared import prep
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
@@ -54,6 +55,8 @@ DEMS = [ROOT / "data" / "raw" / "dem" / "copernicus" / f"Copernicus_DSM_COG_10_N
 UNIT = 2          # 1m 를 2칸으로(0.5m). 가운데에서 ±16,383m 까지 int16 에 들어간다(28km 네모는 ±14,000m)
 SIMPLIFY = 1.0    # m. 둘레는 멀리서 보므로 안쪽(0.6m)보다 조금 더 편다
 MIN_AREA = 8.0    # m², 안쪽 건물과 같은 값
+RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM). 지도에 그리는 강과 같은 자료
+WATER_IN_M = 20.0  # 강 면 안쪽으로 이만큼 넘게 들어간 건물은 뺀다. 물가는 강 면이 거칠어 실제 땅 위 건물이 걸리므로 남긴다
 FLOOR_M = 3.3     # 한 층 높이(가정)
 NO_FLOOR = 2      # 층수가 없을 때 층수(가정)
 NEAR_STEP = 100.0
@@ -78,8 +81,20 @@ def height_of(p: dict) -> float:
     return (fl if fl > 0 else NO_FLOOR) * FLOOR_M
 
 
+def deep_water(rivers: Path = RIVERS, inset: float = WATER_IN_M):
+    """강 한가운데(물가에서 inset m 넘게 안쪽) 면. 자료가 없으면 None(아무것도 빼지 않는다).
+
+    건물 자료에는 강 한가운데에 놓인 작은 건물이 있다(받칠 다리·보가 지도에 없어 물 위에 뜬 상자로 보인다).
+    """
+    if not rivers.exists():
+        return None
+    ws = [G.geom_to_local(sg.shape(f["geometry"])).buffer(0) for f in json.loads(rivers.read_text(encoding="utf-8"))["features"]]
+    return prep(unary_union(ws).buffer(-inset))
+
+
 def buildings() -> list[tuple[float, list[tuple[float, float]]]]:
     bx0, by0, bx1, by1 = G.box(EDGE_PAD_M)
+    wet = deep_water()
     seen, out = set(), []
     for path in sorted(CELLS.glob("*.json")):
         for ft in json.loads(path.read_text(encoding="utf-8"))["features"]:
@@ -102,6 +117,8 @@ def buildings() -> list[tuple[float, list[tuple[float, float]]]]:
                 continue
             if is_underground(ft["properties"], g.area, c.x, c.y, stations=()):
                 continue
+            if wet is not None and wet.contains(c):
+                continue  # 강 한가운데
             ring = list(orient(g).exterior.coords)[:-1]
             out.append((height_of(ft["properties"]), ring))
     return out
