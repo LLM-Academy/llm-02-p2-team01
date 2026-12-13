@@ -25,7 +25,7 @@ const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "�
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
 //     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
-const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", rules: false, stamp: false };
+const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", rules: false, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
 const MP_COUPON = 1000, MP_MONTH_MAX = 450;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
@@ -90,15 +90,40 @@ function mpHero(pt, mon) {
     <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰으로 바꿀 수 있어요" : "쿠폰으로 바꾸기"}</button></section>`;
 }
 
-function mpHistory(pt) {
-  if (!pt || !(pt.history || []).length) return `<section class="mpcard mpgrow" aria-label="포인트 내역"><h2>포인트 내역</h2>
-    <div class="mpempty"><span aria-hidden="true">🪙</span><b>아직 포인트 내역이 없어요</b><p class="muted">${pt ? "출석하거나 제보가 예보에 반영되면 여기에 쌓여요." : "포인트가 시작되면 출석과 반영된 제보로 받은 포인트가 여기에 쌓여요."}</p></div></section>`;
+function mpHistList(pt) {
+  if (!pt || !(pt.history || []).length) return `<div class="mpempty"><span aria-hidden="true">🪙</span><b>아직 포인트 내역이 없어요</b><p class="muted">${pt ? "출석하거나 제보가 예보에 반영되면 여기에 쌓여요." : "포인트가 시작되면 출석과 반영된 제보로 받은 포인트가 여기에 쌓여요."}</p></div>`;
   const tabs = [["all", "전체"], ["att", "출석"], ["report", "제보"], ["use", "사용"]];
   const rows = pt.history.filter(h => MP.tab === "all" || MP_KIND[h.kind][1] === tabs.find(t => t[0] === MP.tab)[1]);
-  return `<section class="mpcard mpgrow" aria-label="포인트 내역"><h2>포인트 내역</h2>
-    <div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}</button>`).join("")}</div>
+  return `<div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}</button>`).join("")}</div>
     <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>
-    <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전에 알려 드려요.</p></section>`;
+    <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전에 알려 드려요.</p>`;
+}
+function mpEarn() {
+  return `<ul class="mpearn">${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
+    <div class="mprules-box">
+      <h3>꼭 알아 두세요</h3>
+      <ul class="mprl">${MP_RULES.slice(0, MP.rules ? MP_RULES.length : 1).map(t => `<li>${t}</li>`).join("")}</ul>
+      <button class="mpmore" data-mprules aria-expanded="${MP.rules}">${MP.rules ? "접기 ▴" : "포인트 규칙 더 보기 ▾"}</button>
+    </div>`;
+}
+// 오른쪽 칸: 포인트 내역과 받는 법을 한 칸에 두고 위 탭으로 바꾼다. 내역이 없으면 받는 법부터 보여 준다
+function mpSide(pt) {
+  const side = MP.side || (pt && (pt.history || []).length ? "hist" : "earn");
+  return `<section class="mpcard mpside" aria-label="포인트 내역과 받는 법">
+    <div class="mpseg" role="tablist">${[["hist", "포인트 내역"], ["earn", "포인트 받는 법"]].map(([k, w]) => `<button role="tab" data-mpside="${k}" aria-selected="${side === k}">${w}</button>`).join("")}${side === "earn" ? '<small>숫자는 가정</small>' : ""}</div>
+    ${side === "hist" ? mpHistList(pt) : mpEarn()}</section>`;
+}
+
+// 내 정보: 계정, 우리 집, 알림. 맨 아래 작게 회원 탈퇴
+function mpMe(u, kakao) {
+  const row = (icon, label, value, href, act) => `<li><span class="mpico" aria-hidden="true">${icon}</span><div><small>${label}</small><b>${value}</b></div><a class="mpact" href="${href}">${act}</a></li>`;
+  return `<section class="mpcard mpme" aria-label="내 정보">
+    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div></div>
+    <ul class="mprows">
+      ${row("🏠", "우리 집", esc(HOME.addr || "") || "자료 없음", "/screens/account.html?edit", "바꾸기")}
+      ${row("🔔", "냄새 알림", MP.alert || "불러오는 중…", "/screens/alerts.html", MP.alert === "설정 전" ? "켜기" : "설정")}
+    </ul>
+    <button class="mpout" data-mpleave>회원 탈퇴</button></section>`;
 }
 
 function mpAttend(pt) {
@@ -167,29 +192,14 @@ function renderMypage() {
   mpLoad();
   const u = MP.user, pt = MP.pts, mon = mpMonth();
   const kakao = u && (u.app_metadata?.provider === "kakao" || (u.identities || []).some(i => i.provider === "kakao"));
-  el.innerHTML = `<div class="mpwrap">
-    <section class="mpme" aria-label="내 정보">
-      <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오 가입" : "이메일 가입") : ""}</small></div></div>
-      <div class="mpitem"><small>우리 집</small><b>${esc(HOME.addr || "")}</b><a href="/screens/account.html?edit">바꾸기</a></div>
-      <div class="mpitem"><small>알림</small><b>${MP.alert || "불러오는 중…"}</b><a href="/screens/alerts.html">설정</a></div>
-      <div class="mpacts"><button class="mplogout" data-act="logout">로그아웃</button><button class="mpout" data-mpleave>회원 탈퇴</button></div>
-    </section>
-    <div class="mpgrid">
-      <div class="mpcol">${mpHero(pt, mon)}${mpHistory(pt)}</div>
-      ${mpAttend(pt)}
-      <section class="mpcard mprules" aria-label="포인트 규칙">
-        <h2>포인트 받는 법 <small>숫자는 가정</small></h2>
-        <ul class="mpearn">${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
-        <div class="mprules-box">
-          <h2>꼭 알아 두세요</h2>
-          <ul class="mprl">${MP_RULES.slice(0, MP.rules ? MP_RULES.length : 1).map(t => `<li>${t}</li>`).join("")}</ul>
-          <button class="mpmore" data-mprules aria-expanded="${MP.rules}">${MP.rules ? "접기 ▴" : "포인트 규칙 더 보기 ▾"}</button>
-        </div>
-      </section>
-    </div>
+  el.innerHTML = `<div class="mpgrid">
+    <div class="mpcol">${mpMe(u, kakao)}${mpHero(pt, mon)}</div>
+    ${mpAttend(pt)}
+    ${mpSide(pt)}
   </div>`;
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
-  el.querySelector("[data-mprules]").onclick = () => { MP.rules = !MP.rules; renderMypage(); };
+  el.querySelectorAll("[data-mpside]").forEach(b => b.onclick = () => { MP.side = b.dataset.mpside; renderMypage(); });
+  el.querySelector("[data-mprules]")?.addEventListener("click", () => { MP.rules = !MP.rules; renderMypage(); });
   el.querySelector("[data-mpcheck]")?.addEventListener("click", mpCheckIn);
   el.querySelector("[data-mpleave]").onclick = mpLeave;
 }
