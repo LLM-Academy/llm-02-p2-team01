@@ -40,7 +40,7 @@ class RezoneModelTest(unittest.TestCase):
     def setUp(self):
         self.old = {"label": "x", "edges": [0.1, 0.2, 0.3, 0.4], "features": ["diff_lv"], "trees": [{"tree_index": 0}],
                     "zones": [{"id": "27170103", "park_km": 9.9}], "zone_levels": {"old": {}}, "zone_sources": {"old": {}}}
-        self.new = R.rezone_model(self.old, DATA)
+        self.new = R.rezone_model(self.old, DATA, nearby=[])
 
     def test_only_zone_parts_change(self):
         for k in ("label", "edges", "features", "trees"):
@@ -99,7 +99,22 @@ class ZoneRowTest(unittest.TestCase):
         self.assertEqual(row["pts"][0], row["xy"])
         self.assertTrue(any(x >= 2000 for x, _ in row["pts"][1:]))   # 강 건너 덩어리(x 2000~2300)
         self.assertTrue(any(x <= 1000 for x, _ in row["pts"][1:]))
-        self.assertIn("pts", R.rezone_model({"zones": []}, DATA)["zones"][0])  # 동 번호만 바꿔도 점이 사라지지 않는다
+        self.assertIn("pts", R.rezone_model({"zones": []}, DATA, nearby=[])["zones"][0])  # 동 번호만 바꿔도 점이 사라지지 않는다
+
+
+class AddNearbyTest(unittest.TestCase):
+    def test_nearby_gets_95th_percentile_level_and_points(self):
+        # 4×4 격자(칸 10m, 범위 40m). 이웃 동은 아래 두 줄(칸 8~15), 그 칸의 단계는 0 일곱 칸과 3 한 칸
+        frame = "08,31,07"  # 0 이 8칸, 3 이 1칸, 0 이 7칸 (36진수 개수)
+        data = {"meta": {"n": 4, "res": 10, "L": 40}, "frames": {"k": frame}}
+        zones, levels = [{"id": "a"}], {"k": {"a": 2}}
+        R.add_nearby(zones, levels, data, R.Polygon(SQ(100, 100, 110, 110)), [{"id": "nb", "cells": [8, 8]}, {"id": "a", "cells": [0, 1]}])
+        self.assertEqual([z["id"] for z in zones], ["a", "nb"])  # 이미 있는 동은 다시 넣지 않는다
+        self.assertEqual(levels["k"], {"a": 2, "nb": 1})  # 95번째 백분위수: 0 일곱 칸 + 3 한 칸 → 1.95 → 1(소수 버림)
+        nb = zones[1]
+        self.assertTrue(nb["nearby"])
+        self.assertEqual(nb["xy"], [0, 10])  # 아래 두 줄 칸 가운데의 평균
+        self.assertGreater(len(nb["pts"]), 1)
 
 
 class RezoneHomesTest(unittest.TestCase):
