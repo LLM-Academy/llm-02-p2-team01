@@ -154,8 +154,9 @@ class RulesTest(unittest.TestCase):
     def test_draws_the_same_levels_as_the_flat_map(self):
         """3D 도 평면 지도와 같은 칸 단계(R)를 받는다. 3D 쪽에는 농도·단계 계산이 없다."""
         self.assertIn("drawView(shownR(), t);", SIM)
-        self.assertIn('function drawView(R, t) { if (view === "3d" && v3) v3.show(frame3d(R, t)); else drawMap(R, t); }', SIM)
-        self.assertIn("lv: R.lv, mode: mapMode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null", SIM)
+        self.assertIn('if (view === "3d" && v3) v3.show(frame3d(R, t, cf)); else drawMap(R, t, cf);', SIM)  # 잔잔한 시각도 같은 그림(cf)
+        self.assertIn("lv: cf ? cf.g : R.lv, mode: mapMode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null", SIM)
+        self.assertIn("const cells = cf ? cf.g : R.lv;", SIM)
         for w in ("ouAt", "levelsOf", "fieldsOf", "ouEdges", "SUMGIL_SIM", "SUMGIL_DATA"):
             self.assertFalse(w in JS3D, f"sim3d.js 에 {w} 가 있다")
 
