@@ -294,7 +294,7 @@ function renderCompare() {
       <div class="card"><p class="lbl3">바람 <small>${at()} ${S.live ? "예보" : "실측"}</small></p>
         <div class="wind" style="margin-top:10px"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="var(--accent-soft)"/><text x="26" y="10" text-anchor="middle" style="font-size:8px;font-weight:800;fill:var(--sub)">북</text>
           <g transform="rotate(${to} 26 26)"><path d="M26 12 L33 26 H28 V40 H24 V26 H19 Z" fill="var(--accent)"/></g></svg>
-          <div><p class="big" style="margin:0;font-size:22px">${DIR[t.dir]}풍 초속 ${ws}m</p><p class="muted">냄새가 ${DIR[to]}쪽으로 퍼지는 바람이에요.${ws < 2 ? " 바람이 약해 냄새가 오래 머물 수 있어요." : ""}</p></div></div></div>
+          <div><p class="big" style="margin:0;font-size:22px">${DIR[t.dir]}풍 초속 ${ws}m</p><p class="muted">냄새가 ${DIR[to]}쪽으로 퍼지는 바람이에요.${ws < 2 ? "<br>바람이 약해 냄새가 오래 머물 수 있어요." : ""}</p></div></div></div>
       <div class="card"><div class="mmrow"><div id="miniBox">${miniMap(grp, S.zone, true)}</div>
         <div><p class="lbl3">${grpName(grp)} 지도 <small>${at()}, 예측</small></p>${legendHtml()}<p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
     </div>
