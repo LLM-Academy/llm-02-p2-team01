@@ -49,7 +49,7 @@ def hour_of(ts: str) -> datetime:
 
 def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: datetime, end: datetime) -> dict:
     """기간 안의 예측(동별·날짜별·시각별)과 동별 제보 건수. 예보를 만들지 않은 날은 max_risk=None(자료 없음)이다."""
-    cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc}  # 동 하나 × 1시간 = 칸 하나
+    cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc if f["zone_id"] in zones}  # 동 하나 × 1시간 = 칸 하나. 이웃 동(예보 보기만)은 뺀다
     per, clock = {}, [0] * 24
     days = {d: {"date": d.isoformat(), "max_risk": None, "high_hours": 0}
             for d in (start.date() + timedelta(days=i) for i in range((end - timedelta(microseconds=1)).date().toordinal() - start.date().toordinal() + 1))}
@@ -110,7 +110,7 @@ def now_levels(db, zones: dict, now: datetime) -> dict:
     """지금 시간대의 3단계(보통) 이상인 동과 예측 단계."""
     fc = (db.table("latest_forecasts").select("zone_id,risk").gt("target_at", (now - timedelta(hours=1)).isoformat())
           .lte("target_at", now.isoformat()).order("target_at").execute().data)
-    cur = {zones.get(f["zone_id"], f["zone_id"]): f["risk"] for f in fc}
+    cur = {zones[f["zone_id"]]: f["risk"] for f in fc if f["zone_id"] in zones}
     return {n: r for n, r in cur.items() if r >= 3}
 
 
@@ -190,7 +190,8 @@ def write(kind: str, stats: dict) -> dict | None:
 
 def make_report(kind: str, now: datetime, span: Range | None = None) -> dict:
     db = get_db()
-    zones = {z["id"]: z["name"] for z in db.table("zones").select("id,name").execute().data}
+    # 구청 리포트는 서비스 동(서구·북구 하단)만. 지난 기록을 위해 옛 법정동(active=false)은 남기고 이웃 동(service=false)은 뺀다
+    zones = {z["id"]: z["name"] for z in db.table("zones").select("id,name").eq("service", True).execute().data}
     if kind == "weekly":
         start, end = now - timedelta(days=7), now
         stats = {"this_week": load_period(db, zones, start, end), "last_week": load_period(db, zones, start - timedelta(days=7), start)}
