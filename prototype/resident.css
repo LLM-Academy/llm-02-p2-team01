@@ -104,7 +104,7 @@ button { cursor: pointer; }
 
 /* 화면마다(body data-view) 왼쪽(내용) / 오른쪽(지도) 비율만 바꾼다. 예보 화면만 3D 지도가 주인공이다 */
 /* 동네별 비교·동네 상세: 오른쪽 칸 없이 한 판. 요약 칸 → (거르기) → 표·시간표 */
-body[data-view="compare"] .body, body[data-view="detail"] .body { grid-template-columns: 1fr 0; }
+body[data-view="compare"] .body, body[data-view="detail"] .body { grid-template-columns: 1fr 0; grid-template-rows: minmax(0, 1fr); }  /* 줄 높이를 화면에 묶어 표가 칸 안에서 스크롤되게 한다 */
 body[data-view="compare"] .left, body[data-view="detail"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(24px, 5vw, 96px); }
 /* 양쪽 여백: 내용 폭을 1320px까지로 묶고 가운데에 둔다 */
 #cmp, #dt { gap: clamp(10px, 1.6vh, 14px); width: 100%; max-width: 1320px; margin: 0 auto; }
@@ -186,6 +186,8 @@ body[data-view="detail"] .mapwrap.placed { position: fixed; opacity: 1; pointer-
 .chk { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
 .chk input { width: 18px; height: 18px; accent-color: var(--accent); }
 .tcard { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.tscroll { flex: 1; min-height: 0; overflow-y: auto; }
+.tscroll .cmp th { position: sticky; top: 0; z-index: 1; }
 .tcard .empty { padding: 28px 20px; color: var(--sub); }
 body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .right { display: flex; flex-direction: column; min-height: 0; }
@@ -193,6 +195,7 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .side { flex: 1; min-height: 0; background: var(--paper); padding: clamp(16px, 2.6vh, 28px) 22px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
 .side[hidden] { display: none; }
 .card { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; flex: none; }
+.card.tcard { flex: 1; }  /* 위 .card 의 flex: none 이 표 칸을 덮어 표가 줄지 않던 것을 막는다 */
 .card h3 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .card h3 .muted { font-weight: 400; font-size: 13px; }
 .card p { margin: 0; font-size: 15px; line-height: 1.6; }

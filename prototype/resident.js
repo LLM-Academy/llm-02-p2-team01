@@ -304,7 +304,7 @@ function renderCompare() {
       <label class="chk"><input type="checkbox" id="onlyStrong" ${S.onlyStrong ? "checked" : ""}> 짙은 동네만 보기</label>
       <span class="sp"></span>${tstep()}
     </div>
-    <div class="card tcard"><table class="cmp ${rows.length > 9 ? "many" : ""}">
+    <div class="card tcard"><div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
       <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hourOf(j3)}시</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th>알림</th><th></th></tr></thead>
       <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, on = S.logged && S.alertZones.includes(z.id), st = strongText(x);
         const tr = x.d3 > 0 ? ["var(--t5)", `↑ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 짙어져요`] : x.d3 < 0 ? ["var(--t1)", `↓ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 옅어져요`] : ["var(--sub)", "지금과 비슷해요"];
@@ -318,7 +318,7 @@ function renderCompare() {
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td><button class="bell" data-bell="${z.id}" aria-pressed="${on}" aria-label="${z.name} 알림 ${on ? "끄기" : "받기"}">${on ? "받는 중" : "받기"}</button></td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
-      ${rows.length ? "" : `<p class="empty">${at()}에 냄새 짙은 동네는 없어요. 체크를 풀면 모든 동네를 볼 수 있어요.</p>`}
+      </div>${rows.length ? "" : `<p class="empty">${at()}에 냄새 짙은 동네는 없어요. 체크를 풀면 모든 동네를 볼 수 있어요.</p>`}
       <p class="tfoot">흐린 칸은 지난 시간, 테두리 칸이 기준 시각이에요. 어디서 오나는 바람과 거리로 본 구역 단위 추정이에요. 줄을 누르면 동네 상세로 가요.</p></div>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
   bindStep(el);
