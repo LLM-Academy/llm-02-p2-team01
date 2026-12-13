@@ -897,7 +897,7 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 /* 마이페이지: 맨 위 내 정보 한 줄 + 아래 세 칸(포인트 · 출석 · 규칙) */
 body[data-view="mypage"] .body { grid-template-columns: 1fr 0; }
 body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padding: 16px clamp(20px, 2.4vw, 40px); overflow-y: auto; }
-.mpgrid { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 16px; height: calc(100vh - 64px - 32px); min-height: 640px; }
+.mpgrid { display: grid; grid-template-columns: 1fr 1.1fr 1fr; gap: 16px; height: calc(100vh - 64px - 32px); }
 .mpgrid > * { min-height: 0; }
 .mpcol { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .mpcard { background: var(--white); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px; }
