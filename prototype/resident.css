@@ -189,6 +189,7 @@ body[data-view="detail"] .mapwrap.placed { position: fixed; opacity: 1; pointer-
 .cmpchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .cmpchips span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; background: var(--paper); font-size: 13.5px; font-weight: 700; }
 .cmpchips i { width: 10px; height: 10px; border-radius: 3px; }
+.big .where { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--sub); }
 .tscroll { flex: 1; min-height: 0; overflow-y: auto; }
 .tscroll .cmp th { position: sticky; top: 0; z-index: 1; }
 .tcard .empty { padding: 28px 20px; color: var(--sub); }

@@ -275,8 +275,11 @@ function strongText(x) {
 function renderCompare() {
   const grp = S.grp || grpOf(S.zone), n = S.timeline.length, j3 = Math.min(n - 1, S.idx + 3);
   let rows = D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, x: info(z.id) }));
-  const total = rows.length, strongN = rows.filter(r => r.x.l >= 4).length;
-  const byLv = [5, 4, 3, 2, 1].map(l => [l, rows.filter(r => r.x.l === l).length]).filter(([, c]) => c);  // 단계별 동네 수(거르기 전)
+  // 위 "예보 동네 한눈에" 칸은 지역 단추와 상관없이 예보하는 동네 전체(서구·북구 하단)를 센다
+  const all = D.zones.map(z => ({ z, l: info(z.id).l })), total = all.length, strong = all.filter(o => o.l >= 4), strongN = strong.length;
+  const byLv = [5, 4, 3, 2, 1].map(l => [l, all.filter(o => o.l === l).length]).filter(([, c]) => c);
+  const strongWhere = GRPS.map(([p, g]) => [g, strong.filter(o => o.z.id.startsWith(p)).length]).filter(([, c]) => c).map(([g, c]) => `${g} ${c}곳`).join(" · ");
+  const homeAny = S.logged && HOME.zone && D.zones.some(z => z.id === HOME.zone);
   const rk = ranked(grp), homeIn = S.logged && grp === grpOf(HOME.zone);
   rows.sort((a, b) => S.sort === "name" ? a.z.name.localeCompare(b.z.name, "ko")
     : S.sort === "peak" ? b.x.lv[b.x.pk] - a.x.lv[a.x.pk] || b.x.l - a.x.l || a.z.name.localeCompare(b.z.name, "ko")
@@ -287,16 +290,16 @@ function renderCompare() {
   const tick = i => `${(i + .5) / n * 100}%`;
   $("cmp").innerHTML = `
     <div class="row3">
-      <div class="card"><p class="lbl3">${grpName(grp)} 한눈에 <small>${at()}, 예측</small></p>
-        <p class="big" style="margin:6px 0 0">${strongN ? `<em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요` : `${total}곳 모두 짙지 않아요`}</p>
+      <div class="card"><p class="lbl3">예보 동네 한눈에 <small>${at()}, 예측</small></p>
+        <p class="big" style="margin:6px 0 0">${strongN ? `${total}곳 중 <em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요<small class="where">${strongWhere}</small>` : `${total}곳 모두 짙지 않아요`}</p>
         <div class="cmpchips">${byLv.map(([l, c]) => `<span><i style="background:${F[l]}"></i>${WORD[l].replace("냄새 ", "")} ${c}</span>`).join("")}</div>
-        ${homeIn ? `<p class="kv">우리 집 ${zoneName(HOME.zone)} · <b>${lvl(HOME.zone, S.idx)}단계 ${WORD[lvl(HOME.zone, S.idx)]}</b></p>` : ""}</div>
+        ${homeAny ? `<p class="kv">우리 집 ${zoneName(HOME.zone)} · <b>${lvl(HOME.zone, S.idx)}단계 ${WORD[lvl(HOME.zone, S.idx)]}</b></p>` : ""}</div>
       <div class="card"><p class="lbl3">바람 <small>${at()} ${S.live ? "예보" : "실측"}</small></p>
         <div class="wind" style="margin-top:10px"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="var(--accent-soft)"/><text x="26" y="10" text-anchor="middle" style="font-size:8px;font-weight:800;fill:var(--sub)">북</text>
           <g transform="rotate(${to} 26 26)"><path d="M26 12 L33 26 H28 V40 H24 V26 H19 Z" fill="var(--accent)"/></g></svg>
           <div><p class="big" style="margin:0;font-size:22px">${DIR[t.dir]}풍 초속 ${ws}m</p><p class="muted">냄새가 ${DIR[to]}쪽으로 퍼지는 바람이에요.${ws < 2 ? "<br>바람이 약해 냄새가 오래 머물 수 있어요." : ""}</p></div></div></div>
       <div class="card"><div class="mmrow"><div id="miniBox">${miniMap(grp, S.zone, true)}</div>
-        <div><p class="lbl3">${grpName(grp)} 지도 <small>${at()}, 예측</small></p>${legendHtml()}<p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
+        <div><p class="lbl3">${grpName(grp)} ${D.zones.filter(z => z.id.startsWith(grp)).length}곳 지도 <small>${at()}, 예측</small></p>${legendHtml()}<p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
     </div>
     <div class="card fbar">
       <div class="fg"><span>지역</span><div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${D.zones.filter(z => z.id.startsWith(p)).length}곳</button>`).join("")}</div></div>
