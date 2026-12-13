@@ -190,7 +190,7 @@ function myOpen(r, from) {
   if (!dlg) { dlg = document.createElement("div"); dlg.id = "myDlg"; dlg.className = "mydlg"; document.body.appendChild(dlg); }
   // 옛 법정동 번호(2026-12-13 전 제보)는 지금 지도에 없는 동이라 그 동 예보로 보내지 않는다
   const nowZone = D.zones.some(z => z.id === r.zone);
-  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, off = r.status === "canceled";
+  const zn = zoneName(r.zone), n = r.people ?? 1, off = r.status === "canceled";
   const ms = myStatus(r);
   dlg.innerHTML = `<div class="mybox" role="dialog" aria-modal="true" aria-labelledby="myDlgT">
     <header class="mydh">
@@ -213,7 +213,6 @@ function myOpen(r, from) {
     <p class="muted mycap">정확한 위치는 남기지 않고, 동과 약 100m 범위만 저장해요.</p>
     <footer class="mydf">
       ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
-      ${off ? "" : `<button class="mylink" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
       <button class="cta" data-d="fc">${nowZone ? `${esc(zn)} 예보 보기` : "지도 보기"}</button>
     </footer></div>`;
   dlg.classList.add("on");
@@ -224,7 +223,6 @@ function myOpen(r, from) {
   dlg.querySelector("[data-d=close]").onclick = close;
   const set = (d, f) => { const b = dlg.querySelector(`[data-d=${d}]`); if (b) b.onclick = f; };
   set("cancel", async e => { if (await myAsk()) { e.target.disabled = true; await myCancel(r); close(); renderMine(); } });
-  set("pick", () => { on ? MY.sel.delete(r.id) : MY.sel.add(r.id); close(); renderMine(); });
   dlg.querySelector("[data-d=fc]").onclick = () => { location.href = nowZone ? `/?dong=${r.zone}` : "/"; };
   dlg.querySelector("[data-d=close]").focus();
 }
