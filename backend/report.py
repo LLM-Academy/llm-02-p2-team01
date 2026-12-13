@@ -4,7 +4,9 @@
 - 현황 리포트: 구청 화면의 "리포트 작성" 버튼(POST /api/officer/reports). 담당자가 고른 기간(최대 31일)의 예측과 제보 건수.
   기간이 오늘까지면 앞으로 24시간 예측과 작성할 때의 지도 그림도 넣는다.
 - 숫자는 모두 코드가 낸다(stats). LLM이 실패하면 글(content) 없이 집계표만 저장한다.
-- LLM에는 사업장 이름을 주지 않는다. 주민 제보는 동별 건수만 넣고 내용, 계정, 위치는 넣지 않는다.
+- LLM 글은 '종합 의견'(content.links): 동마다 기간 예측·앞으로 전망·접수 제보를 이어 읽는 2~3문장이다. 숫자는 쓰지 않는다.
+- 주민 제보는 건수, 처리 결과(status), 반영하지 않은 이유의 종류(reason_code)만 넣는다. 내용, 계정, 위치, 자유 글 이유는 넣지 않는다.
+- LLM에는 사업장 이름을 주지 않는다.
 """
 import os
 import re
@@ -13,11 +15,11 @@ from datetime import date, datetime, time, timedelta
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
 
-from backend.db import get_db
+from backend.db import get_db, pages
 from backend.forecast import forecast as ensure_forecast
 from backend.llm import REPORT_STYLE, ask_json, text_ok
 from backend.officers import current_officer_id
-from backend.report_check import SMELL_KO
+from backend.report_check import REASONS, SMELL_KO
 from scripts.live_server import KST
 
 router = APIRouter(prefix="/api")
@@ -45,16 +47,6 @@ def hour_of(ts: str) -> datetime:
     return datetime.fromisoformat(ts).astimezone(KST).replace(minute=0, second=0, microsecond=0)
 
 
-def pages(query) -> list[dict]:
-    """Supabase 는 한 번에 1000줄까지만 준다. 끝까지 나눠 받는다(query 는 순서를 정해 둔다)."""
-    out = []
-    while True:
-        rows = query.range(len(out), len(out) + 999).execute().data
-        out += rows
-        if len(rows) < 1000:
-            return out
-
-
 def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: datetime, end: datetime) -> dict:
     """기간 안의 예측(동별·날짜별·시각별)과 동별 제보 건수. 예보를 만들지 않은 날은 max_risk=None(자료 없음)이다."""
     cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc}  # 동 하나 × 1시간 = 칸 하나
@@ -72,22 +64,29 @@ def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: dateti
             if d:
                 d["high_hours"] += 1
     by_zone, smells = {}, {}
+    status = dict.fromkeys(("applied", "dismissed", "filtered", "pending", "held"), 0)
+    reasons = {"dismissed": {}, "filtered": {}}
     for r in reports:
         z = by_zone.setdefault(zones.get(r["zone_id"], r["zone_id"]), {"count": 0, "applied": 0})
         z["count"] += 1
         z["applied"] += r["status"] == "applied"
         name = SMELL_KO.get(r["smell"], "기타")
         smells[name] = smells.get(name, 0) + 1
+        if r["status"] in status:
+            status[r["status"]] += 1
+        if r["status"] in reasons:
+            why = REASONS.get(r.get("reason_code"), "이유 기록 없음")  # 이유 종류를 저장하기 전의 제보
+            reasons[r["status"]][why] = reasons[r["status"]].get(why, 0) + 1
     return {"zones": per, "days": list(days.values()), "clock": clock,
-            "reports": {"total": len(reports), "zones": by_zone, "smells": smells}}
+            "reports": {"total": len(reports), "zones": by_zone, "smells": smells, "status": status, "reasons": reasons}}
 
 
 def load_period(db, zones: dict, start: datetime, end: datetime) -> dict:
-    """제보는 걸러 낸 것과 취소한 것을 뺀다. 동, 냄새, 처리 상태만 읽는다."""
+    """제보는 주민이 스스로 취소한 것만 뺀다(AI가 걸러 낸 것도 센다). 동, 냄새, 처리 상태, 이유 종류만 읽는다."""
     fc = pages(db.table("latest_forecasts").select("zone_id,target_at,risk").gte("target_at", start.isoformat())
                .lt("target_at", end.isoformat()).order("target_at").order("zone_id"))
-    reps = pages(db.table("reports").select("zone_id,smell,status").gte("occurred_at", start.isoformat()).lt("occurred_at", end.isoformat())
-                 .eq("is_virtual", False).not_.in_("status", ["filtered", "canceled"]).order("id"))
+    reps = pages(db.table("reports").select("zone_id,smell,status,reason_code").gte("occurred_at", start.isoformat()).lt("occurred_at", end.isoformat())
+                 .eq("is_virtual", False).neq("status", "canceled").order("id"))
     return period_stats(fc, reps, zones, start, end)
 
 
@@ -115,43 +114,78 @@ def now_levels(db, zones: dict, now: datetime) -> dict:
     return {n: r for n, r in cur.items() if r >= 3}
 
 
-def for_llm(stats: dict) -> dict:
-    """LLM 에 줄 집계표: 뜻을 잘못 읽지 않게 4단계 이상이 있던 동만 한국어 이름으로 준다. 날짜·시간대별 값은 화면 그래프로만 보여 준다."""
-    def one(p):
-        return {"동별 예측 4단계 이상 시간 수": {n: z["high_hours"] for n, z in p["zones"].items() if z["high_hours"]},
-                "4단계 이상이 있던 동의 최고 예측 단계": {n: z["max_risk"] for n, z in p["zones"].items() if z["high_hours"]},
-                "동별 주민 제보 건수": {n: z["count"] for n, z in p["reports"]["zones"].items()}}
-    names = {"this_week": "이번 주", "last_week": "지난주", "period": "대상 기간"}
-    out = {ko: one(stats[k]) for k, ko in names.items() if k in stats}
-    if "next_24_hours" in stats:
-        out["앞으로 24시간 3단계 이상 예측 동"] = {n: {"최고 단계": z["max_risk"], "4단계 이상 시간 수": z["high_hours"]} for n, z in stats["next_24_hours"].items()}
+def link_rows(p: dict, nxt: dict | None = None, prev: dict | None = None) -> dict:
+    """종합 의견의 연결표: 동마다 기간 예측·앞으로 24시간·접수 제보를 한 줄로 묶고, 코드가 짝 표시를 붙인다.
+    nxt: 앞으로 24시간 3단계 이상 동(오늘이 든 현황 리포트만). prev: 지난주 기간 집계(주간 리포트만). 짝이 없는 동은 뺀다."""
+    zs, rz = p["zones"], p["reports"]["zones"]
+    names = {n for n, z in zs.items() if z["high_hours"] or z["max_risk"] >= 3} | set(rz) | set(nxt or {})
+    if prev:
+        names |= {n for n, z in prev["zones"].items() if z["high_hours"]}
+    out = {}
+    for n in sorted(names):
+        z, r = zs.get(n, {"high_hours": 0, "max_risk": None}), rz.get(n, {"count": 0, "applied": 0})
+        hh, mx, cnt = z["high_hours"], z["max_risk"] or 0, r["count"]
+        ahead = (nxt or {}).get(n, {}).get("max_risk", 0)
+        row = {"대상 기간 4단계 이상 예측 시간": hh, "대상 기간 최고 예측 단계": z["max_risk"] or "자료 없음"}
+        if nxt is not None:
+            row["앞으로 24시간 최고 예측 단계"] = ahead or "3단계 미만"
+        if prev is not None:
+            row["지난주 4단계 이상 예측 시간"] = prev["zones"].get(n, {}).get("high_hours", 0)
+        row |= {"접수 제보 건수": cnt, "예보 반영 제보 건수": r["applied"]}
+        pairs = []
+        if hh and ahead >= HIGH:
+            pairs.append("기간 예측 높음 + 앞으로도 높음")
+        if hh and cnt:
+            pairs.append("예측 높음 + 제보 있음")
+        if (hh or mx >= 3 or ahead >= 3) and not cnt:
+            pairs.append("예측 있음 + 제보 없음")
+        if cnt and mx <= 2 and ahead < 3:
+            pairs.append("제보 있음 + 예측 낮음")
+        if prev is not None and hh != row["지난주 4단계 이상 예측 시간"]:
+            pairs.append("지난주보다 4단계 이상 예측이 길어짐" if hh > row["지난주 4단계 이상 예측 시간"] else "지난주보다 4단계 이상 예측이 짧아짐")
+        if pairs:
+            out[n] = {**row, "짝": pairs}
     return out
 
 
-def write(kind: str, stats: dict) -> dict | None:
-    data = for_llm(stats)
-    allowed = {"7", "24", "1", "2", "3", "4", "5"}
+def for_llm(stats: dict) -> dict:
+    """LLM 에 줄 연결표. 날짜·시간대별 값과 제보 처리 결과는 다른 절(코드가 쓴 글·그래프)에만 둔다."""
+    if "this_week" in stats:
+        return {"동별 연결표(이번 주)": link_rows(stats["this_week"], prev=stats.get("last_week"))}
+    if "period" in stats:
+        return {"동별 연결표(대상 기간)": link_rows(stats["period"], stats.get("next_24_hours"))}
+    return {}
 
-    def walk(v):
-        if isinstance(v, dict):
-            [walk(x) for x in v.values()]
-        elif isinstance(v, list):
-            [walk(x) for x in v]
-        elif isinstance(v, (int, float)) and not isinstance(v, bool):
-            allowed.add(str(v))
-    walk(data)
-    task = ("구청 환경 담당자가 읽을 서구·북구 하단 악취 " + ("주간 보고서(지난 7일과 그 전 7일 비교)" if kind == "weekly" else "현황 보고서") +
-            "의 '분석 의견'을 쓴다. 입력 집계표의 숫자만 쓴다. 집계표에 있는 동 이름과 값만 그대로 옮기고, 합계·순위 밖의 판단('다수', '급증', '집중')이나 추측을 쓰지 않는다. "
-            "외출 제한, 단속, 체계 강화 같은 조치를 요구하지 않는다. 앞으로의 참고 사항은 '어느 동의 예측 추이를 확인할 필요가 있습니다' 정도로만 쓴다. "
-            "'최고 5단계'와 '4단계 이상 시간 수'를 섞어 쓰지 않는다. "
-            "단계와 시간 수는 모두 예측이라 '발생했다'고 쓰지 않고 '예측됐다'고 쓴다. 비교할 자료가 비어 있으면 비교하지 않는다. "
-            '답: {"summary":["핵심 요약 2~3개"],"changes":["눈여겨볼 점 1~3개"],"now":["앞으로의 전망 또는 구청이 참고할 점 1~2개"]}')
+
+def no_numbers(text: str, names: list[str]) -> bool:
+    """동 이름(평리1동처럼 숫자가 든 이름도 있다)을 뺀 글에 숫자가 없다."""
+    rest = text
+    for n in sorted(names, key=len, reverse=True):
+        rest = rest.replace(n, "")
+    return not re.search(r"\d", rest) and text_ok(text, set(re.findall(r"\d+", "".join(names))))  # 금지어·문체 검사는 원래 글로
+
+
+def write(kind: str, stats: dict) -> dict | None:
+    """종합 의견(AI 작성). 연결표가 비면 부르지 않는다. 답: {"links": ["문장", ...]}"""
+    data = for_llm(stats)
+    table = next(iter(data.values()), {})
+    if not table:
+        return None
+    task = ("구청 환경 담당자가 읽을 서구·북구 하단 악취 " + ("주간 보고서" if kind == "weekly" else "현황 보고서") +
+            "의 '종합 의견'을 쓴다. 다른 절이 이미 숫자를 다 적었으니, 너는 여러 절의 사실을 이어서 읽어 주는 일만 한다. "
+            "문장마다 두 가지 이상의 사실을 잇는다: 대상 기간 예측, 앞으로의 전망(또는 지난주와의 비교), 접수된 제보 가운데 둘 이상. "
+            "연결표의 '짝'을 근거로 쓰고, 연결표에 없는 동이나 사실을 만들지 않는다. "
+            "숫자를 쓰지 않는다. 동 이름과 '가장 길었다', '같은 방향을 가리킨다', '제보는 없다' 같은 관계 말만 쓴다. "
+            "단계는 모두 예측이라 '발생했다'고 쓰지 않는다. 원인을 단정하지 않는다. "
+            "외출 제한, 단속, 체계 강화 같은 조치를 요구하지 않고 '확인할 필요가 있습니다'까지만 쓴다. "
+            '2~3문장. 답: {"links":["문장", ...]}')
+    names = list(table)
 
     def check(a):
-        return all(isinstance(a[k], list) and 1 <= len(a[k]) <= 4 and all(text_ok(x, allowed) and formal(x) for x in a[k])
-                   for k in ("summary", "changes", "now"))
+        return (isinstance(a.get("links"), list) and 2 <= len(a["links"]) <= 3
+                and all(isinstance(x, str) and len(x) <= 200 and no_numbers(x, names) and formal(x) for x in a["links"]))
     a = ask_json(task, data, check, REPORT_STYLE)
-    return {k: a[k] for k in ("summary", "changes", "now")} if a else None
+    return {"links": [x.strip() for x in a["links"]]} if a else None
 
 
 def make_report(kind: str, now: datetime, span: Range | None = None) -> dict:

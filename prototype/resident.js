@@ -31,9 +31,7 @@ const PLACES = [["out", "실외"], ["in", "실내 유입"]];
 const MEMO_MAX = 200;
 // 서버로 보내는 값: 냄새 종류와 세기(backend/odor_reports.py 의 Report)
 const SMELL = { "다림질·탄 냄새": "ironing", "화학약품 냄새": "chemical", "분뇨·하수 냄새": "sewage", "음식물 썩는 냄새": "food", "기타": "other" };
-// 서버는 아직 세기를 1~3으로만 받는다. 5단계를 1~3으로 줄여 보내고(1·2→1, 3→2, 4·5→3), 고른 단계는 score(1~10)에 2배로 실어 보낸다.
-// 서버가 1~5를 받게 되면 strength 에 단계를 그대로 보내고 score 는 뺀다. 읽는 쪽은 progress.js 의 row()
-const STRENGTH = [0, 1, 1, 2, 3, 3];
+// 세기는 지도 예보와 같은 1~5단계를 그대로 보낸다(1 거의 없음은 저장만 하고 예보 반영 인원에는 세지 않는다)
 // 동마다 30분 안 제보한 사람 수(서버 /api/reports/count). 1분 동안은 다시 묻지 않는다
 const COUNT = {};
 function loadCount(zid) {
@@ -56,7 +54,9 @@ function reflectedAt(zid, i) { return !!(S.reflected && S.reflected.zone === zid
 const people = zid => { loadCount(zid); return (COUNT[zid] && COUNT[zid].people) || 0; };
 const clock = m => { const d = new Date(Date.now() - m * 60e3), y = d.toDateString() !== new Date().toDateString(); return `${y ? "어제 " : ""}${d.getHours()}:${String(d.getMinutes()).padStart(2, "0")}`; };
 function inRing(x, y, r) { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; }
-const zoneAt = (x, y) => (D.zones.find(z => z.poly && inRing(x, y, z.poly) && !(z.holes || []).some(h => inRing(x, y, h))) || {}).id || null;
+// 동 하나의 모든 고리: 가장 큰 덩어리의 바깥 선(poly), 구멍(holes), 강·산단에 잘려 떨어진 나머지 덩어리(more). 칠하기와 안팎 판정 모두 짝홀 규칙
+const zoneRings = z => [z.poly, ...(z.holes || []), ...(z.more || [])];
+const zoneAt = (x, y) => (D.zones.find(z => z.poly && zoneRings(z).filter(r => inRing(x, y, r)).length % 2 === 1) || {}).id || null;
 const hourOf = i => S.timeline[i].hour;
 const stamp = i => { const t = S.timeline[i]; return t.kind === "obs" ? "지금" : t.label || (t.obs && t.obs.label) || `${t.hour}시`; };
 const isHome = () => S.logged && S.zone === HOME.zone;
@@ -234,7 +234,7 @@ function nearFac(zid) {
 }
 function miniMap(grp, sel, bare = false) {
   const zs = D.zones.filter(z => z.poly && z.id.startsWith(grp));
-  const pts = zs.flatMap(z => z.poly), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  const pts = zs.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
   const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";  // 북쪽이 위
   const home = S.logged ? HOME.zone : null;
@@ -242,7 +242,7 @@ function miniMap(grp, sel, bare = false) {
   const lab = z => { const [lx, ly] = z.labelAt || z.poly[0]; return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${(x1 - x0) / 22}px;stroke-width:${(x1 - x0) / 90}px">${z.name}</text>`; };
   return `<svg class="mini" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="${grpName(grp)} 동네별 단계 지도">
     ${order.map(z => { const l = lvl(z.id, S.idx);
-      return `<path data-mz="${z.id}" class="${z.id === sel ? "sel" : z.id === home ? "home" : ""}" fill-rule="evenodd" d="${ring(z.poly)}${(z.holes || []).map(ring).join("")}" style="fill:${F[l]}"><title>${z.name} ${l}단계 ${WORD[l]}</title></path>`; }).join("")}
+      return `<path data-mz="${z.id}" class="${z.id === sel ? "sel" : z.id === home ? "home" : ""}" fill-rule="evenodd" d="${zoneRings(z).map(ring).join("")}" style="fill:${F[l]}"><title>${z.name} ${l}단계 ${WORD[l]}</title></path>`; }).join("")}
     ${zs.filter(z => z.id === sel || z.id === home).map(lab).join("")}</svg>${bare ? "" : `
     <div class="legend">거의 없음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}매우 짙음<span style="margin-left:auto">예측</span></div>`}`;
 }
@@ -422,7 +422,7 @@ function renderDetail() {
 
 /* ---------- 악취 제보 ---------- */
 function openReport() {
-  R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, other: "", score: null, level: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
+  R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, other: "", level: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
   S.mode = "rp"; render(); pin3d();
 }
 // 로그인 전(또는 로그인을 확인하는 동안) 제보 화면
@@ -513,7 +513,7 @@ function renderReport() {
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => setWhere(b.dataset.w));
   el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { R.when = +b.dataset.t; renderReport(); });
   el.querySelectorAll("[data-k]").forEach(b => b.onclick = () => { R.kind = b.dataset.k; renderReport(); if (R.kind === "기타") $("rpOther").focus(); });
-  el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.level = +b.dataset.p; R.power = POWERS[R.level - 1][1]; R.score = R.level * 2; renderReport(); });
+  el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.level = +b.dataset.p; R.power = POWERS[R.level - 1][1]; renderReport(); });
   el.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { R.place = b.dataset.pl; renderReport(); });
   el.querySelector("[data-r=pwall]").onclick = () => { R.pwOpen = !R.pwOpen; renderReport(); };
   el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum)) submitReport(); };
@@ -618,8 +618,8 @@ async function submitReport() {
   try {
     const r = await fetch("/api/reports", { method: "POST", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${S.token}` },
-      body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: STRENGTH[R.level], minutes_ago: R.when,
-        score: R.score, place: R.place, other_smell: other || null, memo: memo || null, lat, lon }) });
+      body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: R.level, minutes_ago: R.when,
+        place: R.place, other_smell: other || null, memo: memo || null, lat, lon }) });
     j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(typeof j.detail === "string" ? j.detail : "제보를 보내지 못했어요. 잠시 뒤 다시 해 주세요.");
   } catch (e) {
@@ -627,7 +627,7 @@ async function submitReport() {
     if (btn) { btn.disabled = false; btn.textContent = "제보하기"; }
     return;
   }
-  S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, level: R.level, score: R.score, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
+  S.reports.push({ zone: R.zone, kind: R.kind, other, power: R.power, level: R.level, place: R.place, memo, at: Date.now() - R.when * 60e3, time: clock(R.when) });
   COUNT[R.zone] = { people: j.people, at: Date.now() };
   // 내 제보의 진행 단계: 서버가 정한 상태(에이전트 판단 포함)를 내 제보 목록에서 다시 받는다
   let rec = null;

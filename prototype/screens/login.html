@@ -69,7 +69,9 @@
   .results .chk { color: var(--accent); visibility: hidden; }
   .results button[aria-selected="true"] .chk { visibility: visible; }
   .results .none { padding: 10px 12px; font-size: 13px; color: var(--sub); }
+  .results .out { margin-left: 4px; padding: 1px 6px; border-radius: 4px; background: #f1f3f4; color: var(--sub); font-size: 11px; }
   .hint { margin: 6px 0 0; font-size: 12px; color: var(--faint); }
+  .hint.away { color: #8a5a00; }
   /* 회원가입 칸 확인: 조건을 못 채운 칸은 빨간 테두리와 그 밑 한 줄로 알려 준다 */
   .ferr { margin: 6px 0 0; font-size: 12px; font-weight: 600; color: var(--err); }
   .ferr:empty { display: none; }
@@ -147,7 +149,7 @@
     <label class="f" for="sEmail">아이디 (이메일)</label>
     <input id="sEmail" type="email" autocomplete="email" placeholder="예: me@example.kr" required aria-describedby="eEmail">
     <p class="ferr" id="eEmail" aria-live="polite"></p>
-    <label class="f" for="sPw">비밀번호 <small>8자 이상</small></label>
+    <label class="f" for="sPw">비밀번호 <small>영문·숫자 섞어 8자 이상</small></label>
     <div class="pwbox"><input id="sPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required aria-describedby="ePw">
       <button type="button" class="pwshow" id="sPwShow" aria-controls="sPw" aria-pressed="false" aria-label="비밀번호 보기" title="비밀번호 보기"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></div>
     <p class="ferr" id="ePw" aria-live="polite"></p>
@@ -157,7 +159,7 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
     <ul class="results" id="addrList" role="listbox" aria-label="찾은 주소"></ul>
-    <p class="hint" id="addrHint">서구·북구 하단의 도로명·지번 주소나 아파트 이름으로 찾아요.</p>
+    <p class="hint" id="addrHint">도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요.</p>
     <p class="ferr" id="eAddr" aria-live="polite"></p>
 
     <div class="agree">
@@ -197,7 +199,7 @@
   <!-- 재설정 메일 링크로 돌아왔을 때: 새 비밀번호 -->
   <form id="reset" novalidate hidden>
     <h1>새 비밀번호 정하기</h1>
-    <label class="f" for="rPw">새 비밀번호 <small>8자 이상</small></label>
+    <label class="f" for="rPw">새 비밀번호 <small>영문·숫자 섞어 8자 이상</small></label>
     <input id="rPw" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
     <label class="f" for="rPw2">한 번 더</label>
     <input id="rPw2" type="password" autocomplete="new-password" minlength="8" maxlength="72" required>
@@ -290,7 +292,9 @@ async function afterLogin(sb) {
 $("login").onsubmit = async (e) => {
   e.preventDefault();
   const email = $("lEmail").value.trim().toLowerCase(), pw = $("lPw").value;
-  if (!email || !pw) return say("이메일과 비밀번호를 모두 넣어 주세요.");
+  if (!email) { $("lEmail").focus(); return say("이메일을 넣어 주세요."); }
+  if (!EMAIL_RE.test(email)) { $("lEmail").focus(); return say("이메일 형식이 아니에요. 예: me@example.kr"); }
+  if (!pw) { $("lPw").focus(); return say("비밀번호를 넣어 주세요."); }
   $("loginBtn").disabled = true; say("");
   try {
     localStorage.setItem("sumgil-keep", $("keep").checked ? "1" : "0");
@@ -327,7 +331,7 @@ if (location.hash.includes("type=recovery")) {
 $("reset").onsubmit = async (e) => {
   e.preventDefault();
   const pw = $("rPw").value;
-  if (pw.length < 8) return say("비밀번호는 8자 이상으로 정해 주세요.");
+  if (pwProblem(pw)) return say(pwProblem(pw));
   if (pw !== $("rPw2").value) return say("두 비밀번호가 달라요.");
   if (!recoverySb) return say("잠시 뒤 다시 눌러 주세요.");
   $("rBtn").disabled = true; say("");
@@ -382,7 +386,7 @@ $("officer").onsubmit = async (e) => {
 
 /* ── 주소 찾기 ──
    예보하는 동은 공개 주소 자료(/data/address.json: 국토교통부 건축물대장·브이월드 연속지적도)로 이 기기 안에서 바로 찾는다.
-   그 밖의 지역과 아파트·건물 이름은 잠깐 멈춘 뒤 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾되, 예보 지역 밖 주소는 빼고 뒤에 붙인다. 서버는 친 글자를 저장하지 않는다.
+   그 밖의 지역과 아파트·건물 이름은 잠깐 멈춘 뒤 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾아 뒤에 붙인다. 서버는 친 글자를 저장하지 않는다.
    고른 주소는 가입할 때 "대구광역시 서구 국채보상로 257"처럼 전체 주소로 보내 서버가 동과 위치를 확인한다. */
 const AD = { roads: null, dongs: null, loading: null };
 // 앞의 "대구광역시 서구" 같은 말과 띄어쓰기를 뺀다. 가운데의 "대구"(서대구로 등)는 그대로 둔다
@@ -442,27 +446,26 @@ $("addrQ").addEventListener("keydown", (e) => {
   if (first) first.click(); else if ($("addrQ").value.trim().length >= 2) findAddr($("addrQ").value.trim());
 });
 $("addrQ").addEventListener("input", () => {
-  S.addr = null; updateSignup();
+  S.addr = null; S.addrOut = false; $("addrHint").className = "hint"; updateSignup();
   clearTimeout(timer);
   const q = $("addrQ").value.trim();
-  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "서구·북구 하단의 도로명·지번 주소나 아파트 이름으로 찾아요."; return; }
+  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요."; return; }
   findAddr(q);
 });
 async function findAddr(q) {
-  const my = ++S.seq; S.outOnly = false;
+  const my = ++S.seq;
   if (!AD.roads) { $("addrHint").textContent = "찾고 있어요…"; await loadAddr(); }
   if (my !== S.seq) return;  // 더 늦게 친 글자의 결과만 보여 준다
   // 1) 이 기기 안 자료로 바로 보여 준다(예보하는 동)
   S.items = AD.roads ? searchLocal(q).map((it) => ({ ...it, in_service: true })) : [];
   renderAddr(true);
   $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요. 더 찾고 있어요…" : "찾고 있어요…";
-  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(주소·건물 이름)에 묻고 뒤에 붙인다. 지도에 있는 예보 지역 주소만 고를 수 있게 지역 밖은 뺀다
+  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(전국 주소·건물 이름)에 묻고 뒤에 붙인다
   clearTimeout(timer);
   timer = setTimeout(async () => {
     if (my !== S.seq) return;
     try {
-      const all = (await post("/api/address/search", { q })).items, more = all.filter((it) => it.in_service !== false);
-      S.outOnly = !more.length && all.length > 0;  // 찾긴 했는데 모두 예보 지역 밖
+      const more = (await post("/api/address/search", { q })).items;
       if (my !== S.seq) return;  // 더 늦게 친 글자의 결과만 보여 준다
       const key = (it) => (it.road || it.parcel).replace(/^대구광역시|^대구/, "").replace(/\s+/g, "");
       const seen = new Set(S.items.map(key));
@@ -471,21 +474,24 @@ async function findAddr(q) {
     if (my !== S.seq) return;
     renderAddr();
     const onlyDong = !S.items.length && AD.dongs && AD.dongs.some((d) => d.name.startsWith(norm(q)));  // 동 이름만 쳤으면 번지를 넣으라고 알려 준다
-    $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요." : S.outOnly ? "" : onlyDong ? `번지도 함께 넣어 주세요. 예: ${norm(q).replace(/동?$/, "동")} 123` : "";
+    $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요." : onlyDong ? `번지도 함께 넣어 주세요. 예: ${norm(q).replace(/동?$/, "동")} 123` : "";
   }, 300);
 }
 function renderAddr(waiting) {
   const esc = (s) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
   $("addrList").innerHTML = S.items.length ? S.items.map((it, i) =>
-    `<li><button type="button" role="option" data-i="${i}" aria-selected="${S.addr === it.address}"><span>${it.name ? `<b>${esc(it.name)}</b> ` : ""}${esc(it.road || it.parcel)}${it.road && it.parcel ? ` <small>· ${esc(it.parcel)}</small>` : ""}</span>` +
+    `<li><button type="button" role="option" data-i="${i}" aria-selected="${S.addr === it.address}"><span>${it.name ? `<b>${esc(it.name)}</b> ` : ""}${esc(it.road || it.parcel)}${it.road && it.parcel ? ` <small>· ${esc(it.parcel)}</small>` : ""}${it.in_service === false ? ` <small class="out">예보 지역 밖</small>` : ""}</span>` +
     `<svg class="chk" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" aria-hidden="true"><path d="m5 12 5 5 9-10"/></svg></button></li>`).join("")
-    : waiting ? "" : S.outOnly ? `<li class="none">예보 지역 밖 주소예요. 숨길은 지금 대구 서구와 북구 하단 주소만 등록할 수 있어요.</li>` : `<li class="none">찾은 주소가 없어요. 도로명과 건물 번호(예: 국채보상로 25)나 동과 번지(예: 비산동 1708)로 찾아 주세요.</li>`;
+    : waiting ? "" : `<li class="none">찾은 주소가 없어요. 도로명과 건물 번호(예: 국채보상로 25)나 동과 번지(예: 비산동 1708)로 찾아 주세요.</li>`;
 }
 $("addrList").addEventListener("click", (e) => {
   const b = e.target.closest("[data-i]"); if (!b) return;
-  S.addr = S.items[+b.dataset.i].address;
+  const it = S.items[+b.dataset.i];
+  S.addr = it.address; S.addrOut = it.in_service === false;
   renderAddr();
-  $("addrHint").textContent = "";
+  // 전국 주소를 받되, 예보 지역 밖이면 칸 밑에 작게 알려 준다
+  $("addrHint").textContent = S.addrOut ? "아직 예보 지역 밖이에요. 가입하면 대구 서구·북구 하단 예보를 볼 수 있어요." : "";
+  $("addrHint").className = S.addrOut ? "hint away" : "hint";
   updateSignup();
 });
 
@@ -498,9 +504,18 @@ document.querySelectorAll("[data-see]").forEach((b) => (b.onclick = () => { cons
 /* ── 회원가입 ── */
 // 칸마다 조건을 확인한다. 쓰다가 칸을 벗어났거나 "가입하고 시작하기"를 누른 뒤부터 빨간 안내를 보여 준다
 const EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
+// 비밀번호 규칙(서버 backend/residents.py 의 pw_ok 와 같다). 맞으면 빈 글자
+function pwProblem(pw) {
+  if (!pw) return "비밀번호를 넣어 주세요.";
+  if (pw.length < 8) return "비밀번호는 8자 이상이어야 해요.";
+  if (pw.length > 72) return "비밀번호는 72자까지 쓸 수 있어요.";
+  if (/\s/.test(pw)) return "비밀번호에 띄어쓰기는 쓸 수 없어요.";
+  if (!/[A-Za-z]/.test(pw) || !/\d/.test(pw)) return "영문과 숫자를 섞어 주세요.";
+  return "";
+}
 const CHECKS = {
   email: () => { const v = $("sEmail").value.trim(); return !v ? "이메일을 넣어 주세요." : !EMAIL_RE.test(v) ? "이메일 형식이 아니에요. 예: me@example.kr" : v.toLowerCase() === S.dupEmail ? "dup" : ""; },
-  pw: () => { const n = $("sPw").value.length; return !n ? "비밀번호를 넣어 주세요." : n < 8 ? `비밀번호는 8자 이상이어야 해요. (지금 ${n}자)` : ""; },
+  pw: () => pwProblem($("sPw").value),
   addr: () => S.addr ? "" : $("addrQ").value.trim() ? "찾은 주소 목록에서 우리 집을 눌러 골라 주세요." : "집 주소를 찾아 골라 주세요.",
   agree: () => ["agAge", "agTerms", "agPriv", "agAddr"].every((id) => $(id).checked) ? "" : "필수 항목에 모두 동의해 주세요.",
 };
