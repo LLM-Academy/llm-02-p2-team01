@@ -45,7 +45,7 @@ function loadCount(zid) {
 let R = null;
 
 const $ = id => document.getElementById(id);
-const zoneName = id => D.zones.find(z => z.id === id).name;
+const zoneName = id => (D.zones.find(z => z.id === id) || {}).name || SUMGIL_PROGRESS.OLD_ZONES[id] || "알 수 없는 동";  // 옛 법정동 번호: progress.js
 const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
   + (reflectedAt(zid, i) ? 1 : 0));
@@ -647,42 +647,47 @@ const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v 
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   const n = Math.min(3, x.count), lvNow = x.after;
-  const head = x.held ? `${zn} 제보 ${n}/3명 · 숨길이 내용을 확인한 뒤 예보에 반영해요`
-    : x.off ? `${zn} 제보 ${n}/3명 · 숨길이 확인했고 지도에는 반영하지 않았어요`
-    : x.old ? `${zn} 제보 ${n}/3명 · 30분보다 전 악취는 사람 수에 넣지 않아요`
-    : x.now ? `${zn} 제보 ${n}/3명 · 이번 제보로 예보에 반영됐어요`
-    : x.count >= 3 ? `${zn} 제보 ${n}/3명 · 이미 예보에 반영된 동네예요`
-    : `${zn} 제보 ${n}/3명 · ${3 - x.count}명 더 제보하면 예보에 반영돼요`;
+  // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
+  const cnt = x.held ? "숨길이 내용을 확인한 뒤 반영해요"
+    : x.off ? "숨길이 확인했고 지도에는 반영하지 않았어요"
+    : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
+    : x.now ? "이번 제보로 예보에 반영됐어요"
+    : x.count >= 3 ? "이미 예보에 반영된 동네예요"
+    : `${3 - x.count}명 더 모이면 반영돼요`;
   const fc = x.after > x.before
-    ? `<div class="fcrow up"><span>제보 반영으로 예보가 올랐어요</span><span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span></div>
-       <p class="muted dn-note">앞으로 3시간 예보를 한 단계 올렸어요.</p>`
-    : x.now ? ""  // 이미 가장 높은 단계라 바뀐 게 없으면 예보 칸을 두지 않는다
-    : `<div class="fcrow"><span>${zn} 지금 예보</span>${lvBadge(lvNow)}</div>`;
+    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 올렸어요</small>`
+    : lvBadge(lvNow);
+  const ago = x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`;
   el.innerHTML = `
-    <div class="dcard">
+    <div class="dcard dmain">
       <div class="dn-head"><div class="dn-title"><img class="dn-char" src="/brand/character.png" alt=""><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2></div><span class="muted dn-at">접수 시각 ${x.sent} · ${zn}</span></div>
       ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b><a href="/screens/myreports.html">제보 내역에서 계속 보기 →</a></div>
-        ${mySteps(x.rec)}<p class="muted pgnote">제보는 숨길이 받아요. 단계가 바뀌면 제보 내역에 시각이 남아요.</p></div>` : ""}
-      <div class="tiles">
-        <div class="tile"><small>제보 위치</small><b>${x.addr ? `${esc(x.addr)} 근처` : zn}</b>${x.addr ? `<span class="muted"> (${zn})</span>` : ""}</div>
-        <div class="tile"><small>냄새 · 세기</small><b>${r.other ? `기타(${esc(r.other)})` : r.kind} · ${r.level}단계 ${r.power}</b></div>
-        <div class="tile"><small>발생 시각 · 장소</small><b>${r.time}${x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`} · ${PLACES.find(p => p[0] === r.place)[1]}</b></div>
-        <div class="tile"><small>저장 상태</small><b>숨길에 접수됨 · 제보 내역에 저장됨</b></div>
-        ${r.memo ? `<div class="tile wide"><small>메모 <span class="muted">(나와 숨길 관리자만 봐요)</span></small><b class="memo-t">${esc(r.memo)}</b></div>` : ""}
+        ${mySteps(x.rec)}</div>` : ""}
+      <div class="dtwo">
+        <section class="dbox"><small>내가 보낸 것</small>
+          <dl class="dnrows">
+            <div><dt>냄새</dt><dd><b>${r.other ? `기타(${esc(r.other)})` : r.kind}</b></dd></div>
+            <div><dt>세기</dt><dd>${lvBadge(r.level)}</dd></div>
+            <div><dt>시각</dt><dd><b>${r.time}${ago}</b></dd></div>
+            <div><dt>장소</dt><dd><b>${PLACES.find(p => p[0] === r.place)[1]}</b></dd></div>
+            ${x.addr ? `<div><dt>위치</dt><dd><b>${esc(x.addr)} 근처</b></dd></div>` : ""}
+            ${r.memo ? `<div><dt>메모</dt><dd><span class="memo-t">${esc(r.memo)}</span></dd></div>` : ""}
+          </dl>
+        </section>
+        <section class="dbox"><small>${zn}</small>
+          <div class="dside">
+            <div><span class="muted">30분 안 제보</span>
+              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
+              <b>${cnt}</b>${x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
+            <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
+          </div>
+        </section>
       </div>
-      <p class="muted dn-note">위치는 동과 약 100m 단위로만 저장해요. 숨길이 대신 신고하지 않아요.</p>
-    </div>
-    <div class="dcard">
-      <div class="dn-sub"><h3>${head}</h3></div>
-      <div class="dn-bar" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영"><i style="width:${n / 3 * 100}%"></i></div>
-      ${!x.held && !x.off && !x.old && !x.now && x.count < 3 ? `<p class="dn-why">아직 3명이 안 돼서 <b>지도와 예보는 그대로예요.</b> 제보는 저장됐고, 30분 안에 ${3 - x.count}명이 더 제보하면 바로 반영돼요.</p>` : ""}
-      ${x.newPerson || x.old ? "" : `<p class="muted dn-note">같은 분의 다른 악취 제보는 1명으로 세요.</p>`}
-      ${fc}
-      <div class="dn-foot"><span class="muted">30분 안에 서로 다른 3명이 모이면 예보가 자동으로 고쳐져요.</span><span class="ptag">예측</span></div>
+      <p class="muted dn-note">위치는 동과 약 100m 단위로만 저장해요.${r.memo ? " 메모는 나와 숨길 관리자만 봐요." : ""}</p>
     </div>
     <div class="dn-act">
       <button class="cta" data-r="back">${zn} 예보 보기</button>
-      <button class="sub-btn" data-r="again">다른 냄새 또 제보하기</button>
+      <button class="sub-btn" data-r="again">다른 악취 제보</button>
       <button class="sub-btn" data-r="mine">제보 내역</button>
     </div>`;
   el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
