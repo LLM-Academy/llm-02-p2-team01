@@ -344,7 +344,9 @@ function renderDetail() {
   const bad = ranges(fut.map((v, i) => v >= 4 ? i : -1).filter(i => i >= 0));
   const good = ranges(fut.map((v, i) => v >= 1 && v <= 1 ? i : -1).filter(i => i >= 0));
   const okay = good.length ? good : ranges(fut.map((v, i) => v >= 1 && v <= 2 ? i : -1).filter(i => i >= 0));
-  const range = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`}~${b === n - 1 ? `${hourOf(b)}시 넘어서도` : hh(b)}`;
+  const range = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`}~${b === n - 1 ? `${hourOf(b)}시 넘어서까지` : hh(b)}`;
+  const okFrom = ([a]) => a === x.ni ? "지금 열어도 돼요" : `${hourOf(a)}시부터 열어도 돼요`;
+  const okTill = ([, b]) => b === n - 1 ? `${hourOf(b)}시 넘어서까지 괜찮아요` : `${hh(b)}까지 괜찮아요`;
   // 순위는 3단계 이상일 때만. 옅을 때 순위를 보여 주면 괜히 걱정을 준다
   const gl = D.zones.filter(z => grpOf(z.id) === grp).map(z => info(z.id).l), calm = gl.filter(l => l <= 2).length;
   const rankLine = x.l >= 3 ? `${grpName(grp)} ${r.total}곳 중 ${r.pos === 1 ? "가장 짙어요" : `${r.pos}번째로 짙어요`}`
@@ -364,8 +366,8 @@ function renderDetail() {
   const todo = [[at(), ACT[x.l].replace(/\.$/, "")]];
   if (bad.length && bad[0][0] > S.idx) todo.push([`${hourOf(bad[0][0])}시 전에`, "창문 닫고 빨래는 실내로"]);
   else if (bad.length) todo.push(["창문", `${range(bad[0])} 닫아 두세요`]);
-  if (okay.length) todo.push([`${okay[0][0] === x.ni ? "지금" : `${hourOf(okay[0][0])}시`}부터`, good.length ? "창문 열고 환기하기" : "짧게 환기하기"]);
-  else todo.push(["환기", "예보 안에는 짧게만 해 주세요"]);
+  if (okay.length && okay[0][0] > S.idx) todo.push([`${okay[0][0] === x.ni ? "지금" : `${hourOf(okay[0][0])}시`}부터`, good.length ? "창문 열고 환기하기" : "짧게 환기하기"]);
+  else if (!okay.length) todo.push(["환기", "예보 안에는 짧게만 해 주세요"]);
   $("dt").innerHTML = `
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
       <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요</small></h1></div>
@@ -378,13 +380,13 @@ function renderDetail() {
         <p class="muted" style="margin-top:6px">${rankLine}</p></div>
       <div class="card"><p class="lbl3">다음 변화</p>
         <p class="big">${nx < 0 ? "예보 끝까지 비슷해요" : `${hourOf(nx)}시쯤 ${x.lv[nx] > x.l ? "짙어져요" : "옅어져요"}`}
-        <small>${nx < 0 ? `${hourOf(n - 1)}시까지 ${x.l} ${WORD[x.l]}` : `${x.lv[nx]} ${WORD[x.lv[nx]]}으로`}</small></p></div>
+        <small>${nx < 0 ? `${x.l} ${WORD[x.l]}이 이어져요` : `${x.lv[nx]} ${WORD[x.lv[nx]]}으로`}</small></p></div>
       <div class="card"><p class="lbl3">창문 닫을 때 <small>짙음 이상</small></p>
         <p class="big">${bad.length ? range(bad[0]) : "닫지 않아도 돼요"}
         <small>${bad.length > 1 ? `${bad.slice(1).map(range).join(", ")}에도 닫아 주세요` : bad.length ? `가장 짙을 때 ${peak} ${WORD[peak]}` : "예보 안에 짙어지는 때가 없어요"}</small></p></div>
       <div class="card"><p class="lbl3">창문 열어도 되는 때</p>
-        <p class="big">${okay.length ? range(okay[0]) : "예보 안에 없어요"}
-        <small>${okay.length ? (good.length ? "1 냄새 거의 없음" : "2 약함, 짧게 환기해 주세요") : "창문은 닫아 두세요"}</small></p></div>
+        <p class="big">${okay.length ? okFrom(okay[0]) : "예보 안에 없어요"}
+        <small>${okay.length ? okTill(okay[0]) + (good.length ? "" : " · 짧게 환기해 주세요") : "창문은 닫아 두세요"}</small></p></div>
     </div>
     <div class="card tlc"><p class="lbl3">시간대별 예보 <small>막대를 누르면 그 시각으로 바뀌어요</small></p>
       <div class="dbars" id="dbars" style="grid-template-columns:repeat(${n},1fr)">${x.lv.map((v, k) => `<button data-i="${k}" class="${k === S.idx ? "cur" : ""} ${k < x.ni ? "past" : ""}" style="height:${v * 20}%;background:${F[v]}" aria-label="${stamp(k)} ${v}단계 ${WORD[v]}">${k === S.idx || (k > S.idx && v === peak && v >= 4 && x.lv[k - 1] !== v) ? `<b>${v}</b>` : ""}</button>`).join("")}</div>
