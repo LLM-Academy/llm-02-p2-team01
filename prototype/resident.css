@@ -958,7 +958,7 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpcal .cal .today { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--white); color: var(--accent); font-weight: 800; }
 .mpcal .cal span.today.ok { background: var(--accent); color: #fff; outline-color: #0f3a52; }
 .mpcal .cal span, .mpcal .cal .today { position: relative; }
-.mpcal .cal span i, .mpcal .cal .today i { font-style: normal; font-size: 10.5px; font-weight: 700; margin-top: 3px; }
+.mpcal .cal span i, .mpcal .cal .today i { white-space: nowrap; font-style: normal; font-size: 10.5px; font-weight: 700; margin-top: 3px; }
 /* 오늘 출석 도장: 빨간 둥근 도장이 살짝 기울어 찍힌다 */
 .mpcal .cal span.stamped { background: #fff7f5; color: #b0423a; }
 .mpcal .cal span.today.stamped { background: #fff1ee; outline-color: #d63b2f; }

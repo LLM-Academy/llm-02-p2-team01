@@ -50,7 +50,7 @@ function mpCalendar(days = [], streak = 0, on = false) {
       const d = i + 1, done = days.includes(d);
       const gift = !done && (n30 && n30.day === d ? 120 : n7 && n7.day === d ? 20 : 0);
       if (d === today) return done ? `<span class="today stamped">${stamp(d, true)}</span>`
-        : `<button class="today" data-mpcheck>${d}<i>${gift ? `🎁 +${gift}` : "눌러서 출석"}</i></button>`;
+        : `<button class="today" data-mpcheck>${d}<i>${gift ? `🎁 +${gift}` : "출석하기"}</i></button>`;
       return done ? `<span class="stamped">${stamp(d)}</span>` : `<span class="${gift ? "next" : ""}">${d}${gift ? `<i>🎁 +${gift}</i>` : ""}</span>`;
     })];
   while (cells.length % 7) cells.push('<span class="x"></span>');
