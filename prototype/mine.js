@@ -182,6 +182,8 @@ function myOpen(r, from) {
   if (!r) return;
   let dlg = $("myDlg");
   if (!dlg) { dlg = document.createElement("div"); dlg.id = "myDlg"; dlg.className = "mydlg"; document.body.appendChild(dlg); }
+  // 옛 법정동 번호(2026-12-13 전 제보)는 지금 지도에 없는 동이라 그 동 예보로 보내지 않는다
+  const nowZone = D.zones.some(z => z.id === r.zone);
   const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, pst = myGet(r), met = pst.state === "on", off = r.status === "canceled";
   // 반영하면 그 동 예보를 2시간 뒤까지만 올린다(서버 AHEAD). 그 뒤에는 지금 지도에 흔적이 없어 '반영했었어요'로 바꾼다
   const metAt = r.handledAt || r.created, live = met && Date.now() - metAt < MY_REFLECT_MS;
@@ -211,7 +213,7 @@ function myOpen(r, from) {
       ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
       ${off ? "" : `<button class="mylink" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
       ${off ? "" : `<button class="mylink" data-d="doc">이 기록으로 신고 자료 만들기</button>`}
-      <button class="cta" data-d="fc">${esc(zn)} 예보 보기</button>
+      <button class="cta" data-d="fc">${nowZone ? `${esc(zn)} 예보 보기` : "지도 보기"}</button>
     </footer></div>`;
   dlg.classList.add("on");
   const close = () => { dlg.classList.remove("on"); removeEventListener("keydown", esc_); from && from.focus(); };
@@ -222,7 +224,7 @@ function myOpen(r, from) {
   const set = (d, f) => { const b = dlg.querySelector(`[data-d=${d}]`); if (b) b.onclick = f; };
   set("cancel", async e => { if (await myAsk()) { e.target.disabled = true; await myCancel(r); close(); renderMine(); } });
   set("pick", () => { on ? MY.sel.delete(r.id) : MY.sel.add(r.id); close(); renderMine(); });
-  dlg.querySelector("[data-d=fc]").onclick = () => { location.href = `/?dong=${r.zone}`; };
+  dlg.querySelector("[data-d=fc]").onclick = () => { location.href = nowZone ? `/?dong=${r.zone}` : "/"; };
   set("doc", () => myDoc([r.id], myLive(myList()).filter(x => !MY.days || x.at >= Date.now() - MY.days * 864e5).length));
   dlg.querySelector("[data-d=close]").focus();
 }
