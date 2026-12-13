@@ -36,15 +36,19 @@ function myChip(r) {
   const st = myGet(r), s = st.step;
   return `<span class="pgdots" aria-hidden="true">${MY_STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${st.state === "on" ? "end" : ["wait", "few", "off", "canceled"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${myLabel(st)}</span>`;
 }
-// 상세 창: 세로 기록. 단계마다 시각과 한 줄 설명, 반영하지 않았으면 숨길이 고른 이유
-function myTimeline(r) {
-  const st = myGet(r);
-  const done = ["제보가 저장됐어요.", st.state === "off" ? "숨길이 내용을 확인했어요." : st.auto ? `${PG.MIN}명 이상이 모여 바로 확인됐어요.` : "숨길이 내용을 확인했어요.", "3D 지도와 예보에 반영됐어요."];
-  return `<ol class="pgtl">${MY_STEPS.map((n, i) => { const c = myCls(st, i);
-    return `<li class="${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b>${c === "done" ? `<time>${PG.stamp(st.times[i])}</time>` : ""}
-      ${c === "done" ? `<p>${done[i]}</p>` : c === "now" ? `<p>${myWait(st)}</p>` : ""}</li>`; }).join("")}</ol>
-    <p class="pgsay ${st.state}">${PG.say(st)}</p>
-    ${st.memo ? `<p class="pgmemo"><small>숨길이 남긴 말</small>${esc(st.memo)}</p>` : ""}`;
+// 상세 창: 지금 상태 제목과 쉬운 설명 한 줄(상태마다 하나만 말한다)
+function myStatus(r) {
+  const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
+  const [t, say] = {
+    wait: ["사람을 모으고 있어요", `같은 동에서 30분 안에 ${PG.MIN}명이 제보하면 지도에 반영돼요.`],
+    few: ["지도에는 반영되지 않았어요", `30분 안에 같은 동에서 ${PG.MIN}명이 모이지 않았어요. 기록은 그대로 남아 있어요.`],
+    hold: ["숨길이 내용을 확인하고 있어요", "확인이 끝나면 여기에서 알려 드려요."],
+    on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
+      : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
+    off: ["지도에는 반영하지 않았어요", "숨길이 확인한 뒤 반영하지 않기로 했어요."],
+    canceled: ["취소한 제보예요", "제보한 사람 수에 넣지 않아요."],
+  }[st.state] || ["", ""];
+  return { st, t, say, met: st.state === "on" && live };
 }
 
 const myParts = ms => { const k = new Date(ms + 9 * 3600e3); return { y: k.getUTCFullYear(), mo: k.getUTCMonth() + 1, d: k.getUTCDate(), w: "일월화수목금토"[k.getUTCDay()], h: k.getUTCHours(), mi: k.getUTCMinutes() }; };
@@ -57,14 +61,16 @@ const myFull = ms => { const p = myParts(ms); return `${p.y}-${p2(p.mo)}-${p2(p.
 const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
 const myBadge = v => !v ? `<span class="muted">예보 없음</span>` : `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
-const PLACE_TXT = { out: "실외", in: "실내 유입" };
+const PLACE_TXT = { out: "실외", in: "실내 유입" };   // 신고 자료(문서)용 말
+const PLACE_EASY = { out: "밖에서", in: "집 안으로 들어옴" };   // 상세 창용 쉬운 말
+// 내가 맡은 세기와 그때 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
 function myCompare(r) {
   const me = r.level, fc = r.lv == null ? null : Math.max(r.lv, 1);
-  const say = !me ? "세기를 고르지 않은 제보라 비교할 수 없어요." : fc == null ? "그때 예보 자료가 없어 비교할 수 없어요."
-    : me > fc ? "예보보다 강하게 느꼈어요." : me < fc ? "예보보다 약하게 느꼈어요." : "예보와 비슷하게 느꼈어요.";
-  return `<div class="mycmp"><div><small>내가 느낀 세기</small>${me ? myBadge(me) : `<span class="muted">자료 없음</span>`}</div>
-    <span class="mycmpvs" aria-hidden="true">vs</span>
-    <div><small>그때 ${esc(zoneName(r.zone))} 예보 <span class="muted">예측</span></small>${myBadge(r.lv)}</div>
+  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "그때 예보 자료가 없어 비교할 수 없어요"
+    : me > fc ? "예보보다 냄새가 더 심했어요" : me < fc ? "예보보다 냄새가 덜했어요" : "예보와 비슷했어요";
+  return `<div class="mdcmp"><div class="mdvs"><div><small>내가 맡은 냄새</small>${me ? myBadge(me) : `<span class="muted">자료 없음</span>`}</div>
+    <span aria-hidden="true">vs</span>
+    <div><small>그때 예보 <span class="ptag">예측</span></small>${myBadge(r.lv)}</div></div>
     <p>${say}</p></div>`;
 }
 
@@ -184,35 +190,30 @@ function myOpen(r, from) {
   if (!dlg) { dlg = document.createElement("div"); dlg.id = "myDlg"; dlg.className = "mydlg"; document.body.appendChild(dlg); }
   // 옛 법정동 번호(2026-12-13 전 제보)는 지금 지도에 없는 동이라 그 동 예보로 보내지 않는다
   const nowZone = D.zones.some(z => z.id === r.zone);
-  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, pst = myGet(r), met = pst.state === "on", off = r.status === "canceled";
-  // 반영하면 그 동 예보를 2시간 뒤까지만 올린다(서버 AHEAD). 그 뒤에는 지금 지도에 흔적이 없어 '반영했었어요'로 바꾼다
-  const metAt = r.handledAt || r.created, live = met && Date.now() - metAt < MY_REFLECT_MS;
+  const zn = zoneName(r.zone), on = MY.sel.has(r.id), n = r.people ?? 1, off = r.status === "canceled";
+  const ms = myStatus(r);
   dlg.innerHTML = `<div class="mybox" role="dialog" aria-modal="true" aria-labelledby="myDlgT">
     <header class="mydh">
       <div><p class="muted">${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : "내 제보"}</p>
-        <h2 id="myDlgT">${myWhen(r.at)} · ${esc(zn)}</h2></div>
+        <h2 id="myDlgT">${myWhen(r.at)} · ${myGu(r.zone)} ${esc(zn)}</h2></div>
       <button class="myx" data-d="close" aria-label="닫기">×</button>
     </header>
-    <div class="tiles">
-      <div class="tile"><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
-      <div class="tile"><small>느낀 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
-      <div class="tile"><small>제보 위치</small><b>${myGu(r.zone)} ${esc(zn)}</b></div>
-      <div class="tile"><small>그때 바람</small><b>${myWind(r)}</b><span class="muted">기상청 예보 바람</span></div>
-    </div>
     ${myCompare(r)}
-    <div class="myreflect ${live ? "met" : ""}">
-      <div><b>${live ? "지도에 반영했어요" : met ? "지도에 반영했었어요" : off ? "취소한 제보예요" : pst.state === "hold" ? "숨길이 확인하고 있어요" : "예보는 그대로였어요"}</b>
-      <span>${off ? "사람 수에 넣지 않아요." : met && !live ? `${myWhen(metAt)}에 반영했어요. 반영은 2시간쯤 이어져서 지금 지도에는 보이지 않아요.` : PG.say(pst)}${met || off ? "" : " 같은 동에서 30분 안에 서로 다른 3명이 모이면 예보를 고쳐요."}</span></div>
-      ${met ? `<a ${live ? "" : 'class="ghost" '}href="/?dong=${encodeURIComponent(r.zone)}">${live ? "지도에서 보기" : "지금 지도 보기"}</a>` : "" /* 첫 화면 3D 지도의 그 동으로 간다 */}
+    <div class="mdfacts">
+      <div><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
+      <div><small>맡은 곳</small><b>${PLACE_EASY[r.place] || "밖에서"}</b></div>
+      <div><small>그때 바람 · 기상청 예보</small><b>${myWind(r)}</b></div>
     </div>
-    ${r.memo ? `<div class="mymemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small><p>${esc(r.memo)}</p></div>` : ""}
-    <h3 class="pgh">진행 기록</h3>
-    ${myTimeline(r)}
-    <p class="muted mycap">위치는 동과 약 100m 단위로만 남겨요. 제보는 숨길이 받아서 확인해요.</p>
+    <section class="mdstat ${ms.met ? "met" : ""}"><div class="mdst-h"><b>${ms.t}</b>
+        ${ms.met ? `<a href="${nowZone ? `/?dong=${encodeURIComponent(r.zone)}` : "/"}">지도에서 보기</a>` : "" /* 반영이 이어지는 동안만. 첫 화면 3D 지도의 그 동으로 간다 */}</div>
+      ${mySteps(r).replace(/<p class="pgsay[^]*$/, "")}
+      <p>${ms.say}</p>
+      ${ms.st.memo ? `<p class="mdnote"><small>숨길이 남긴 말</small>${esc(ms.st.memo)}</p>` : ""}</section>
+    ${r.memo ? `<p class="mdmemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small>${esc(r.memo)}</p>` : ""}
+    <p class="muted mycap">정확한 위치는 남기지 않고, 동과 약 100m 범위만 저장해요.</p>
     <footer class="mydf">
       ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
       ${off ? "" : `<button class="mylink" data-d="pick">${on ? "신고 자료에서 빼기" : "신고 자료에 넣기"}</button>`}
-      ${off ? "" : `<button class="mylink" data-d="doc">이 기록으로 신고 자료 만들기</button>`}
       <button class="cta" data-d="fc">${nowZone ? `${esc(zn)} 예보 보기` : "지도 보기"}</button>
     </footer></div>`;
   dlg.classList.add("on");
@@ -225,7 +226,6 @@ function myOpen(r, from) {
   set("cancel", async e => { if (await myAsk()) { e.target.disabled = true; await myCancel(r); close(); renderMine(); } });
   set("pick", () => { on ? MY.sel.delete(r.id) : MY.sel.add(r.id); close(); renderMine(); });
   dlg.querySelector("[data-d=fc]").onclick = () => { location.href = nowZone ? `/?dong=${r.zone}` : "/"; };
-  set("doc", () => myDoc([r.id], myLive(myList()).filter(x => !MY.days || x.at >= Date.now() - MY.days * 864e5).length));
   dlg.querySelector("[data-d=close]").focus();
 }
 
