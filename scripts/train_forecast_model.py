@@ -6,7 +6,8 @@
 결과: backend/forecast_model.json — 서버가 lightgbm 없이 읽는 모델(나무 목록)과 동네 입력값
 
 무엇을 배우나
-- 정답: 악취 센서 20곳의 시간별 값. 센서·물질(NH3, H2S, TVOC)마다 1년 중 상위 1%(99백분위)를 넘으면 "냄새 의심 시간"(1). 물질 하나만 넘어도 의심이다.
+- 정답: 악취 센서 20곳의 시간별 값. 센서·물질(NH3, H2S, TVOC)마다 1년 중 상위 1%(99백분위)를 넘고 평소값보다 최소 오름폭(MIN_RISE) 이상 오르면
+  "냄새 의심 시간"(1). 물질 하나만 넘어도 의심이다.
   센서는 공인 측정이 아닌 간이 측정이라 참고용 정답이다.
 - 입력: 그 시각 846 관측소 바람으로 고른 확산 단계(그 위치), 염색산단까지 거리, 풍속, 풍향, 시각, 달,
   기온·습도·비·하늘(ASOS 143 대구, 서버에서는 기상청 단기예보), 센서의 최근 냄새 의심과 그때부터 몇 시간 뒤인지(lead_h).
@@ -39,6 +40,10 @@ from scripts.live_server import DIRS, SPEEDS  # noqa: E402
 OUT = ROOT / "backend" / "forecast_model.json"
 ITEMS = ("NH₃", "H₂S", "TVOC")
 TOP = 99          # 센서·물질마다 이 백분위를 넘으면 냄새 의심 시간. 90 이면 시간의 25%가 의심이라 간이 센서의 작은 흔들림에도 걸렸다(2026-12-12)
+# 최소 오름폭(ppm): 평소값(중앙값)보다 이만큼은 올라야 냄새 의심이다. 값이 거의 늘 바닥(0.001ppm)에 붙은 센서는 상위 1%가 0.0011ppm 이라
+# 측정 흔들림만으로 냄새 의심이 켜졌다(2026-12-13, 상중이동 19번). 값은 센서마다 7일 이동 중앙값을 빼고 그 시각 모든 센서가 같이 오른 만큼을 뺀
+# '그 자리만의 오름'의 전체 센서 99백분위다(2025-12 ~ 2026-12 1년치, 2026-12-13 분석).
+MIN_RISE = {"NH₃": 0.13, "H₂S": 0.03, "TVOC": 0.27}
 # 1~5단계 경계: 앞으로 냄새 의심(상위 1%)일 확률의 절대 기준. 자료 분포로 다시 나누지 않는다(상대 단계 금지).
 # 1년 평균이 약 3%라 2단계 = 평소보다 높음, 3단계 = 평소의 약 3배, 4단계 = 약 5배, 5단계 = 약 10배
 EDGES = [0.03, 0.08, 0.15, 0.30]
@@ -132,11 +137,16 @@ def load_values() -> dict:
     return vals
 
 
+def cut_of(values, item: str) -> float:
+    """냄새 의심 기준값: 상위 1%(TOP) 와 평소값 + 최소 오름폭(MIN_RISE) 가운데 큰 값. 센서 기준값 파일(export_sensor_ref.py)도 이것을 쓴다."""
+    return float(max(np.percentile(values, TOP), np.median(values) + MIN_RISE.get(item, 0.0)))
+
+
 def load_labels() -> dict:
-    """{(node, tm): 0/1}. 센서·물질마다 상위 1%를 넘은 물질이 하나라도 있으면 1."""
+    """{(node, tm): 0/1}. 센서·물질마다 기준값(cut_of)을 넘은 물질이 하나라도 있으면 1."""
     label = {}
-    for (node, _), series in load_values().items():
-        cut = np.percentile([v for _, v in series], TOP)
+    for (node, item), series in load_values().items():
+        cut = cut_of([v for _, v in series], item)
         for tm, v in series:
             k = (node, datetime.strptime(tm, "%Y%m%d%H%M"))
             label[k] = max(label.get(k, 0), int(v > cut))
