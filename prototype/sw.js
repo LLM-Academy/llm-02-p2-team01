@@ -7,7 +7,7 @@ self.addEventListener("push", e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || "숨길 · 악취 알림", {
-    body: d.body || "", icon: "/brand/character.png", badge: "/brand/character.png", data: { url: d.url || "/" } }));
+    body: d.body || "", icon: "/brand/detective-icon.png", badge: "/brand/detective-icon.png", data: { url: d.url || "/" } }));
 });
 
 self.addEventListener("notificationclick", e => {
