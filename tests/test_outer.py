@@ -144,5 +144,11 @@ class NoFlicker(unittest.TestCase):
         self.assertNotIn("polygonOffset", HTML[HTML.index("const ctxMat"):HTML.index("const ctxPlane")])
         self.assertIn("const SINK = 60", HTML)
 
+    def test_context_plane_sinks_inside_the_calculation_range(self):
+        # 둘레 바닥 그림(반투명)이 계산 범위 안에서 지형보다 높으면 낮은 건물(산단 공장)·기차를 덮어 밝게 보였다
+        body = HTML[HTML.index("const ctxPlane ="):HTML.index("scene.add(ctxPlane)")]
+        self.assertIn("const CTX_SINK = 150", body)
+        self.assertIn("inBox(x, y) ? CTX_SINK : 0", body)
+
 if __name__ == "__main__":
     unittest.main()

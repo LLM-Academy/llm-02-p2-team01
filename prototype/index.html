@@ -1070,7 +1070,13 @@ const ctxPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L, ct
 ctxPlane.position.y = BASE_H * EXAG - 0.5;
 if (OUTER) {
   const p = ctxPlane.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, (gridH(OUTER.near, p.getX(i), -p.getZ(i)) - BASE_H) * EXAG);
+  // 계산 범위 안에서는 CTX_SINK m 아래로 내린다. 100m 칸 높이 격자는 자세한 지형보다 몇 m 높은 곳이 있어,
+  // 그대로 두면 반투명한 바닥 그림이 낮은 건물(산단 공장 등)을 위에서 덮어 밝은 덩어리처럼 보였다. 범위 안은 지형이 덮으므로 보이지 않아도 된다
+  const CTX_SINK = 150, pad = OUTER.near.step, inBox = (x, y) => x > X0 + pad && x < X1 - pad && y > Y0 + pad && y < Y1 - pad;  // 한 칸 안쪽부터 내려, 내려가는 비탈이 범위 밖으로 나오지 않게
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = -p.getZ(i);
+    p.setY(i, (gridH(OUTER.near, x, y) - (inBox(x, y) ? CTX_SINK : 0) - BASE_H) * EXAG);
+  }
   ctxPlane.geometry.computeVertexNormals();
 } ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
 scene.add(ctxPlane);
