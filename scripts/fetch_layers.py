@@ -1,6 +1,7 @@
-"""브이월드 2D 데이터 — 3D 지도에 깔 도로·녹지 레이어 원자료(모델 범위 8km, geo_local.py).
+"""브이월드 2D 데이터 — 3D 지도에 깔 도로·녹지 레이어 원자료(처음 범위 main 칸 8km, geo_local.RAW_PARTS).
 
 실행: .venv/bin/python scripts/fetch_layers.py
+      (넓힌 칸 dasa·north 의 같은 레이어는 scripts/fetch_map_tile.py <칸> 이 data/raw/map_tiles/<칸>/ 에 받는다)
 결과: data/raw/layers/
       roads_moctlink.json   도로 링크 (LT_L_MOCTLINK, 국가교통정보 표준노드링크)  선 · 도로 이름·등급·제한속도
       roads_centerline.json 도로중심선 (LT_L_N3A0020000, 국토지리정보원 연속수치지형도) 선 · 도로구분·차로 수·도로 폭·포장·일방통행(골목길 포함)
@@ -56,7 +57,7 @@ def main() -> None:
     key = os.getenv("VWORLD_KEY")
     if not key:
         raise SystemExit(".env 에 VWORLD_KEY 가 없습니다.")
-    box = "BOX({},{},{},{})".format(*G.bbox_lonlat(200))
+    box = "BOX({},{},{},{})".format(*G.part_bbox_lonlat("main", 200))
     OUT.mkdir(parents=True, exist_ok=True)
     only = set(sys.argv[1:])  # 파일 이름을 주면 그것만 다시 받는다 (예: python scripts/fetch_layers.py roads_centerline.json)
     for fname, (layer, keep, attr) in LAYERS.items():
