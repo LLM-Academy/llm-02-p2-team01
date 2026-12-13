@@ -989,8 +989,7 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpearn { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .mpearn li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f7f9f9; border: 1px solid #eef1f1; border-radius: 12px; }
 .mpearn li .mpico { background: var(--white); }
-.mpearn li b { display: block; font-size: 15px; }
-.mpearn li small { display: block; font-size: 12.5px; color: var(--faint); }
+.mpearn li b { font-size: 15px; }
 .mpearn em { margin-left: auto; font-style: normal; font-weight: 800; color: #2f7d4f; white-space: nowrap; }
 .mprules-box { margin-top: 12px; background: #f4f6f6; border-radius: 12px; padding: 14px 16px; }
 .mprules-box h3 { margin: 0 0 6px; font-size: 15px; }
