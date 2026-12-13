@@ -127,18 +127,39 @@ class NearbyTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(ids) & {z["id"] for z in self.zones})
         self.assertFalse({(d["gu"], d["name"]) for d in self.data["dongs"]} & {(z["gu"], z["name"]) for z in self.zones})
-        names = [d["name"] for d in self.data["dongs"]]
-        self.assertNotIn("다사읍", names)  # 다사읍은 읍 이름표 대신 법정리 이름표로 보여 준다
+        # 다사읍은 읍 이름표 대신 법정리 이름표로 보여 준다. 읍(split)은 이름표 없이 남아 서버가 읍 단위로 예보하고, 리를 누르면 그 읍을 연다
+        dasa = [d for d in self.data["dongs"] if d["name"] == "다사읍"]
+        self.assertEqual(len(dasa), 1)
+        self.assertTrue(dasa[0]["split"] and dasa[0]["cells"])
         ri = [d for d in self.data["dongs"] if d.get("ri")]
         self.assertTrue(ri, "다사읍 리 이름표가 없다(data/raw/map_tiles/dasa/ri.json)")
         self.assertTrue(all(d["gu"] == "달성군 다사읍" and d["name"].endswith("리") and d["cells"] for d in ri))
+        self.assertTrue(all(d["up"] == dasa[0]["id"] for d in ri))
+
+    def test_server_marks_only_dongs_in_the_db_zone_table(self):
+        """서버 예보 모델에는 DB 동 표(zones)에 있는 이웃 동만 들어간다(add_nearby). 표에 없는 동이 들어가면
+        예보 표(forecasts.zone_id → zones.id)에 한꺼번에 넣다가 예보 새로 고침 전체가 실패한다."""
+        db = NB.db_zone_ids()
+        self.assertTrue({"27710256", "27290515", "27110575"} <= db)  # 다사읍 · 성당동 · 성내2동(20261213130000_zones_nearby.sql)
+        for d in self.data["dongs"]:
+            self.assertEqual(d["server"], d["id"] in db, d["name"])
+        self.assertFalse(any(d["server"] for d in self.data["dongs"] if d.get("ri")))  # 리는 동 표에 없다
+
+    def test_db_zone_ids_reads_every_insert(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as t:
+            Path(t, "a.sql").write_text("insert into public.zones (id, name, gu) values\n  ('11', '가동', '서구'),\n  ('22', '나동', '서구');\n"
+                                        "insert into public.reports (id) values ('99');\n", encoding="utf-8")
+            Path(t, "b.sql").write_text("INSERT INTO public.zones (id, name, gu, service) values ('33', '다동', '중구', false);", encoding="utf-8")
+            self.assertEqual(NB.db_zone_ids(Path(t)), {"11", "22", "33"})
 
     def test_no_cell_belongs_to_two_dongs(self):
         nx, ny = self.data["meta"]["nx"], self.data["meta"]["ny"]
         self.assertEqual((nx, ny), G.size(G.OUT_RES))
         seen = np.zeros(nx * ny, int)
         for d in self.data["dongs"]:
-            seen[self.cells(d)] += 1
+            if not d.get("split"):  # 이름표를 띄우지 않는 읍은 리와 칸이 겹쳐도 된다
+                seen[self.cells(d)] += 1
         self.assertLessEqual(seen.max(), 1)
         taken = unary_union([z["geom"] for z in self.zones])
         idx = np.flatnonzero(seen)

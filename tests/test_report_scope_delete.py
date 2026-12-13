@@ -22,9 +22,12 @@ from backend import report, server
 from scripts.live_server import KST
 
 # 시험용 동 5곳(서구 3, 북구 2)과 지난 기록 때문에 남은 옛 동 1곳(active = false)
-ROWS = [{"id": "z1", "name": "가동", "gu": "서구"}, {"id": "z2", "name": "나동", "gu": "서구"}, {"id": "z3", "name": "다동", "gu": "서구"},
-        {"id": "z4", "name": "라동", "gu": "북구"}, {"id": "z5", "name": "마동", "gu": "북구"}]
-OLD = {"id": "old1", "name": "옛동", "gu": "서구", "active": False}
+# 이웃 동 1곳(service = false, 예보 보기만)은 리포트에 들지 않는다
+ROWS = [{"id": "z1", "name": "가동", "gu": "서구", "service": True}, {"id": "z2", "name": "나동", "gu": "서구", "service": True},
+        {"id": "z3", "name": "다동", "gu": "서구", "service": True},
+        {"id": "z4", "name": "라동", "gu": "북구", "service": True}, {"id": "z5", "name": "마동", "gu": "북구", "service": True}]
+OLD = {"id": "old1", "name": "옛동", "gu": "서구", "active": False, "service": True}
+NEAR = {"id": "nb1", "name": "이웃동", "gu": "서구", "active": True, "service": False}
 
 
 class Res:
@@ -154,7 +157,7 @@ class ApiTest(unittest.TestCase):
     def setUp(self):
         now = datetime.now(KST)
         self.day = (now.date() - timedelta(days=2)).isoformat()
-        self.db = FakeDb(zones=[{**r, "active": True} for r in ROWS] + [OLD], district_reports=[
+        self.db = FakeDb(zones=[{**r, "active": True} for r in ROWS] + [OLD, NEAR], district_reports=[
             {"id": 1, "kind": "current", "created_at": now.isoformat(), "stats": {"by": "o1", "range": {"start": self.day, "end": self.day}}},
             {"id": 2, "kind": "current", "created_at": now.isoformat(), "stats": {"by": "o2"}},
             {"id": 3, "kind": "weekly", "created_at": now.isoformat(), "stats": {}},

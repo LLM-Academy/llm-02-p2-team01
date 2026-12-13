@@ -173,7 +173,7 @@ class ScreenData(unittest.TestCase):
         html = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
         self.assertIn("D.meta.nx ? [D.meta.x0, D.meta.y0, D.meta.nx, D.meta.ny]", html)
         self.assertIn("dv.getInt16(o, true) / U + CX", html)            # buildings.bin 은 범위 가운데 기준
-        self.assertIn("NBD.meta.nx === NX && NBD.meta.ny === NY", html)  # 이웃 동·리 이름표 격자가 같을 때만
+        self.assertIn("SUMGIL_NEARBY.meta.nx === NX && window.SUMGIL_NEARBY.meta.ny === NY", html)  # 이웃 동·리 이름표 격자가 같을 때만
         for gone in ("tile_dasa", "SUMGIL_TILES", "NG * NG"):
             self.assertNotIn(gone, html)
         self.assertIsNone(re.search(r"(?<![\w.])L / 2", html))  # 정사각형 한 변(L)으로 하던 계산이 남지 않았다
