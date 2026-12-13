@@ -141,7 +141,7 @@ class MapUsesOuter(unittest.TestCase):
         self.assertIn("outerMesh = new THREE.Group()", body)
         self.assertIn("new THREE.Mesh(g, outerMat)", body)           # 칸마다 한 덩어리, 재질은 하나를 같이 쓴다
         self.assertIn("performance.now() - t0 < budget", body)
-        self.assertIn("outerMat.color.copy(OUTER_COL)", HTML)        # 동을 고르면 재질 색 하나만 어둡게
+        self.assertIn("outerDim.value = on ? DIM : 0;", HTML)        # 동을 고르면 재질 하나에 막 색을 섞는다
 
     def test_sources_are_shown(self):
         self.assertIn("Copernicus DEM GLO-30", HTML)
@@ -315,7 +315,7 @@ class NoBuildingsInMidRiver(unittest.TestCase):
 
 
 class OuterParksAndDim(unittest.TestCase):
-    """둘레 산단 건물은 안쪽 산단 건물과 같은 진한 회색이다."""
+    """둘레 산단 건물은 안쪽 산단 건물과 같은 진한 회색이고, 동을 고르면 둘레 건물도 땅과 같은 막 색으로 어두워진다."""
 
     def test_park_buildings_are_flagged_in_the_file(self):
         read_bin()
@@ -337,6 +337,13 @@ class OuterParksAndDim(unittest.TestCase):
         self.assertIn("factory: new THREE.Color(0x6c7480)", HTML)   # 안쪽 산단 건물 색과 같은 값
         self.assertIn("vertexColors: true", HTML)
         self.assertIn("dv.getUint16(o + 2, true) & (OUTER_BIT - 1)", HTML)
+
+    def test_selected_dong_dims_outer_buildings_with_the_ground_film_colour(self):
+        self.assertIn("setRGB(18 / 255, 22 / 255, 30 / 255).convertLinearToSRGB()", HTML)  # ctxDim 막과 같은 값
+        self.assertIn("gl_FragColor.rgb = mix(gl_FragColor.rgb, uDimCol, uDim);", HTML)
+        self.assertIn("dimMix(outerMat, outerDim);", HTML)
+        self.assertNotIn("outerMat.color.copy(OUTER_COL).multiplyScalar", HTML)
+
 
 class NoGapAtRangeEdge(unittest.TestCase):
     """계산 범위 끝을 따라 건물 없는 띠가 생기지 않는다: 네모에 걸친 건물은 네모 밖 부분을 둘레 건물로 넣는다."""
