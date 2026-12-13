@@ -12,7 +12,7 @@ const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225:
 const NO_HOME = { zone: null, x: null, y: null, addr: "" };
 let HOME = NO_HOME;
 
-const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", onlyStrong: false, logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
+const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null, token: null, mine: null, news: 0 };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
@@ -284,7 +284,6 @@ function renderCompare() {
   rows.sort((a, b) => S.sort === "name" ? a.z.name.localeCompare(b.z.name, "ko")
     : S.sort === "peak" ? b.x.lv[b.x.pk] - a.x.lv[a.x.pk] || b.x.l - a.x.l || a.z.name.localeCompare(b.z.name, "ko")
     : rk.findIndex(o => o.z.id === a.z.id) - rk.findIndex(o => o.z.id === b.z.id));
-  if (S.onlyStrong) rows = rows.filter(r => r.x.l >= 4 || (homeIn && r.z.id === HOME.zone));
   if (homeIn) rows.sort((a, b) => (b.z.id === HOME.zone) - (a.z.id === HOME.zone));  // 우리 집은 맨 위에
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const tick = i => `${(i + .5) / n * 100}%`;
@@ -304,7 +303,6 @@ function renderCompare() {
     <div class="card fbar">
       <div class="fg"><span>지역</span><div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${D.zones.filter(z => z.id.startsWith(p)).length}곳</button>`).join("")}</div></div>
       <div class="fg"><span>정렬</span><div class="segc" role="group" aria-label="정렬">${SORTS.map(([k, tx]) => `<button data-sort="${k}" aria-pressed="${k === S.sort}">${tx}</button>`).join("")}</div></div>
-      <label class="chk"><input type="checkbox" id="onlyStrong" ${S.onlyStrong ? "checked" : ""}> 짙은 동네만 보기</label>
       <span class="sp"></span>${tstep()}
     </div>
     <div class="card tcard"><div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
@@ -320,13 +318,12 @@ function renderCompare() {
         <td class="when">${st ? `<b>${st}</b>` : `<span class="sub">없어요</span>`}</td>
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
-      </div>${rows.length ? "" : `<p class="empty">${at()}에 냄새 짙은 동네는 없어요. 체크를 풀면 모든 동네를 볼 수 있어요.</p>`}
+      </div>
       <p class="tfoot">줄을 누르면 동네 상세로 가요.</p></div>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
   bindStep(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
   el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; render(); });
-  $("onlyStrong").onchange = e => { S.onlyStrong = e.target.checked; render(); };
   el.querySelector("[data-3d]").onclick = to3d;
   bindMini(el, goDetail);
   el.querySelectorAll("tr[data-z]").forEach(tr => {
