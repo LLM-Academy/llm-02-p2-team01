@@ -43,8 +43,12 @@ def out_path(part: str) -> Path:
 
 def fetch(key: str, part: str = "main") -> list[dict]:
     """칸 하나의 건물(외곽선이 같은 것은 하나만)."""
-    w, s, e, n = G.part_bbox_lonlat(part, PAD_M)
-    ni, nj = split_counts(part)
+    return fetch_bbox(key, G.part_bbox_lonlat(part, PAD_M), *split_counts(part))
+
+
+def fetch_bbox(key: str, bbox: tuple[float, float, float, float], ni: int = 1, nj: int = 1, quiet: bool = False) -> list[dict]:
+    """위경도 상자(서, 남, 동, 북)를 ni × nj 네모로 나눠 받은 건물(외곽선이 같은 것은 하나만)."""
+    w, s, e, n = bbox
     feats, seen = [], set()
     for i in range(ni):
         for j in range(nj):
@@ -70,7 +74,7 @@ def fetch(key: str, part: str = "main") -> list[dict]:
                 page += 1
                 time.sleep(0.1)
             done = i * nj + j + 1
-            if done % 16 == 0:
+            if done % 16 == 0 and not quiet:
                 print(f"  건물 네모 {done}/{ni * nj}: 누적 {len(feats):,}동", flush=True)
     return feats
 
