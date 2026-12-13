@@ -275,8 +275,8 @@ function strongText(x) {
 function renderCompare() {
   const grp = S.grp || grpOf(S.zone), n = S.timeline.length, j3 = Math.min(n - 1, S.idx + 3);
   let rows = D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, x: info(z.id) }));
-  const total = rows.length, strongN = rows.filter(r => r.x.l >= 4).length, worse = rows.filter(r => r.x.d3 > 0).length;
-  const top = Math.max(...rows.map(r => r.x.l)), topNames = rows.filter(r => r.x.l === top).map(r => r.z.name);
+  const total = rows.length, strongN = rows.filter(r => r.x.l >= 4).length;
+  const byLv = [5, 4, 3, 2, 1].map(l => [l, rows.filter(r => r.x.l === l).length]).filter(([, c]) => c);  // 단계별 동네 수(거르기 전)
   const rk = ranked(grp), homeIn = S.logged && grp === grpOf(HOME.zone);
   rows.sort((a, b) => S.sort === "name" ? a.z.name.localeCompare(b.z.name, "ko")
     : S.sort === "peak" ? b.x.lv[b.x.pk] - a.x.lv[a.x.pk] || b.x.l - a.x.l || a.z.name.localeCompare(b.z.name, "ko")
@@ -288,9 +288,9 @@ function renderCompare() {
   $("cmp").innerHTML = `
     <div class="row3">
       <div class="card"><p class="lbl3">${grpName(grp)} 한눈에 <small>${at()}, 예측</small></p>
-        <p class="big" style="margin:6px 0 0">${strongN ? `${total}곳 중 <em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요` : `${total}곳 모두 짙지 않아요`}</p>
-        <p class="kv">가장 짙은 곳 <b>${topNames.join(", ")}</b> (${top} ${WORD[top]})<br>3시간 안에 더 짙어지는 곳 <b>${worse ? `${worse}곳` : "없어요"}</b>
-        ${homeIn ? `<br>우리 집(${zoneName(HOME.zone)})은 <b>${(p => p === 1 ? "가장 짙어요" : `${total}곳 중 ${p}번째로 짙어요`)(rankOf(HOME.zone).pos)}</b>` : ""}</p></div>
+        <p class="big" style="margin:6px 0 0">${strongN ? `<em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요` : `${total}곳 모두 짙지 않아요`}</p>
+        <div class="cmpchips">${byLv.map(([l, c]) => `<span><i style="background:${F[l]}"></i>${WORD[l].replace("냄새 ", "")} ${c}</span>`).join("")}</div>
+        ${homeIn ? `<p class="kv">우리 집 ${zoneName(HOME.zone)} · <b>${lvl(HOME.zone, S.idx)}단계 ${WORD[lvl(HOME.zone, S.idx)]}</b></p>` : ""}</div>
       <div class="card"><p class="lbl3">바람 <small>${at()} ${S.live ? "예보" : "실측"}</small></p>
         <div class="wind" style="margin-top:10px"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="var(--accent-soft)"/><text x="26" y="10" text-anchor="middle" style="font-size:8px;font-weight:800;fill:var(--sub)">북</text>
           <g transform="rotate(${to} 26 26)"><path d="M26 12 L33 26 H28 V40 H24 V26 H19 Z" fill="var(--accent)"/></g></svg>
