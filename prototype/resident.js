@@ -687,7 +687,7 @@ function renderDone() {
     </div>
     <div class="dn-act">
       <button class="cta" data-r="back">${zn} 예보 보기</button>
-      <button class="sub-btn" data-r="again">다른 악취 또 제보하기</button>
+      <button class="sub-btn" data-r="again">다른 악취 제보</button>
       <button class="sub-btn" data-r="mine">제보 내역</button>
     </div>`;
   el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
