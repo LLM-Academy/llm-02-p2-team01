@@ -1,10 +1,11 @@
-"""지도 둘레(계산 범위 밖) 화면 자료 — 이름표 동의 건물과 둘레 땅 높이(산).
+"""지도 둘레(계산 범위 밖) 화면 자료 — 둘레 건물과 둘레 땅 높이(산).
 
 실행: .venv/bin/python -I scripts/export_outer.py     (원자료는 scripts/fetch_outer_buildings.py 로 먼저 받는다)
 결과: prototype/data/outer.bin, prototype/data/outer_parks.json
 
 둘레는 보여 주기만 한다. 냄새 계산(확산 모델)·예보 동·건물 색(냄새 단계)에는 쓰지 않는다.
-- 건물: 이름표가 보이는 동(행정동 66곳, data/raw/boundary/admdong_bbox.json) 안, 계산 범위 밖, 28km 네모(둘레 바닥 그림과 같은 넓이) 안.
+- 건물: 계산 범위 밖, 28km 네모(둘레 바닥 그림과 같은 넓이) 안 전부.
+  (처음에는 이름표가 보이는 동 66곳만 넣었다. 그 밖의 동에서 건물이 뚝 끊겨 보여 네모 전체로 넓혔다.)
   계산 범위 끝에서 EDGE_PAD_M 안의 건물은 안쪽 건물 자료(buildings.bin)에 이미 있어 뺀다.
   지하 구조물은 bldg_filter.is_underground 로 뺀다(역 위치 조건은 둘레에 역 자료가 없어 쓰지 않는다).
   높이: 원자료 높이 칸(2~300m)이 있으면 그 값, 없으면 지상 층수 × 3.3m, 층수도 없으면 2층(가정, odor_model_v1 과 같다).
@@ -34,7 +35,6 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import shapely
 import shapely.geometry as sg
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
@@ -43,7 +43,7 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 from bldg_filter import EDGE_PAD_M, is_underground  # noqa: E402
-from fetch_outer_buildings import HALF, OUT as CELLS, labelled_area  # noqa: E402
+from fetch_outer_buildings import HALF, OUT as CELLS  # noqa: E402
 
 OUT = ROOT / "prototype" / "data" / "outer.bin"
 PARKS_OUT = ROOT / "prototype" / "data" / "outer_parks.json"
@@ -79,7 +79,6 @@ def height_of(p: dict) -> float:
 
 
 def buildings() -> list[tuple[float, list[tuple[float, float]]]]:
-    area = shapely.prepared.prep(labelled_area())
     bx0, by0, bx1, by1 = G.box(EDGE_PAD_M)
     seen, out = set(), []
     for path in sorted(CELLS.glob("*.json")):
@@ -99,7 +98,7 @@ def buildings() -> list[tuple[float, list[tuple[float, float]]]]:
             c = g.representative_point()
             if bx0 <= c.x <= bx1 and by0 <= c.y <= by1:
                 continue  # 안쪽 건물 자료가 맡는다
-            if abs(c.x) >= HALF or abs(c.y) >= HALF or not area.contains(c):
+            if abs(c.x) >= HALF or abs(c.y) >= HALF:
                 continue
             if is_underground(ft["properties"], g.area, c.x, c.y, stations=()):
                 continue
