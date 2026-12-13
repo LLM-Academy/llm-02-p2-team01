@@ -64,6 +64,8 @@ class Places(unittest.TestCase):
         self.assertIsNone(P.place_of({"shop": "bakery", "name": "무슨빵집"}))  # 가게 이름은 받지 않는다
 
 
+FAR = 8000.0  # 서구 쪽 원자료 칸(RAW_PARTS main, 가운데에서 ±4km) 밖이자 계산 범위 동쪽 끝(4km) 밖
+
 class Build(unittest.TestCase):
     def setUp(self):
         self.out = P.build({"fetched": "2026-12-10", "elements": [
@@ -73,10 +75,10 @@ class Build(unittest.TestCase):
             way([(-500, 900), (500, 900)], railway="rail", tunnel="yes"),
             node(0, 10, railway="station", name="만평", station="monorail"),
             node(0, 310, railway="station", name="두류", subway="yes"),
-            node(G.L, 0, railway="station", name="먼역", station="monorail"),
+            node(FAR, 0, railway="station", name="먼역", station="monorail"),
             way([(1000, 1000), (1200, 1000), (1200, 1200), (1000, 1200), (1000, 1000)], natural="water", water="lake", name="성당못"),
             way([(-1000, -1000), (-900, -1000), (-900, -900), (-1000, -1000)], leisure="park", name="두류공원"),
-            way([(G.L, G.L), (G.L + 50, G.L), (G.L + 50, G.L + 50), (G.L, G.L)], leisure="park", name="먼공원"),
+            way([(FAR, FAR), (FAR + 50, FAR), (FAR + 50, FAR + 50), (FAR, FAR)], leisure="park", name="먼공원"),
         ]})
 
     def test_only_above_ground_lines_are_drawn(self):
@@ -193,7 +195,7 @@ class PublicBuild(unittest.TestCase):
         out = P.build_public({"items": [
             item("서구청", "지방행정기관 > 구청", 1000, -300), item("대구광역시서구청", GOV, 1010, -310),
             item("비산도서관", LIB, 2400, -700), item("환경자원사업소축구장", "생활스포츠시설 > 축구장", -2000, 2000),
-            item("먼도서관", LIB, G.L, 0), item("무슨독서실", "기타도서관 > 독서실/스터디카페", 0, 0),
+            item("먼도서관", LIB, FAR, 0), item("무슨독서실", "기타도서관 > 독서실/스터디카페", 0, 0),
         ]})
         self.assertEqual([(r[0], r[1]) for r in out], [("서구청", "gov"), ("비산도서관", "library")])
         self.assertTrue(all(abs(r[2] - x) <= 2 and abs(r[3] - y) <= 2 for r, (x, y) in zip(out, [(1000, -300), (2400, -700)])))
@@ -210,14 +212,13 @@ class PublicData(unittest.TestCase):
     def test_public_places_are_there_with_source_and_date(self):
         self.assertGreater(len(self.pub), 200)
         self.assertIn("브이월드", self.data["publicLabel"])
-        self.assertRegex(self.data["publicFetched"], r"^\d{4}-\d{2}-\d{2}(, \S+ 쪽 \d{4}-\d{2}-\d{2})*$")  # 지도만 넓힌 칸을 다른 날 받았으면 함께 적는다
+        # 원자료 칸(geo_local.RAW_PARTS)을 다른 날 받았으면 칸 이름과 날짜를 함께 적는다(예: "2026-12-11, 다사읍 쪽 2026-12-12, 북쪽 2026-12-13")
+        self.assertRegex(self.data["publicFetched"], r"^\d{4}-\d{2}-\d{2}(, [^,\d]+ \d{4}-\d{2}-\d{2})*$")
 
     def test_kinds_and_range(self):
-        half = G.L / 2
-        boxes = [(0.0, 0.0)] + list(G.MAP_TILES.values())  # 계산 범위와 지도만 넓힌 칸
         for name, k, x, y in self.pub:
             self.assertIn(k, {"gov", "agency", "library", "culture", "sports", "welfare"}, name)
-            self.assertTrue(any(abs(x - dx) <= half and abs(y - dy) <= half for dx, dy in boxes), name)
+            self.assertTrue(G.inside(x, y, pad=1), name)  # 계산 범위(2026-12-13 넓힘) 안
 
     def test_no_odor_facility_or_shelter_names(self):
         bad = [r[0] for r in self.pub if P.ODOR_NAME.search(r[0]) or P.SHELTER_NAME.search(r[0])]

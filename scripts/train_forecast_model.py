@@ -65,11 +65,27 @@ def load_data_js() -> dict:
     return json.loads(s[s.index("{"):s.rindex("}") + 1])
 
 
-def unrle(s: str, n: int) -> np.ndarray:
+def unrle(s: str, nx: int, ny: int | None = None) -> np.ndarray:
+    """data.js 의 단계 묶음 → (행 ny, 열 nx) 격자. 행 0 = 남쪽."""
     out = []
     for part in s.split(","):
         out += [int(part[0])] * int(part[1:], 36)
-    return np.array(out, np.uint8).reshape(n, n)
+    return np.array(out, np.uint8).reshape(ny or nx, nx)
+
+
+def grid_of(meta: dict) -> tuple[float, float, int, int, float]:
+    """data.js 화면 격자 (서 끝 x0, 남 끝 y0, 열 수 nx, 행 수 ny, 칸 크기 res).
+    2026-12-13 범위를 직사각형으로 넓힌 뒤로는 x0·y0·nx·ny 를 적는다. 그 전 정사각형 자료(L, n, 가운데 = 원점)도 읽는다."""
+    if "nx" in meta:
+        return meta["x0"], meta["y0"], meta["nx"], meta["ny"], meta["res"]
+    return -meta["L"] / 2, -meta["L"] / 2, meta["n"], meta["n"], meta["res"]
+
+
+def cell_of(x: float, y: float, grid: tuple) -> tuple[int, int] | None:
+    """지도 좌표 → 격자 칸 (열 ix, 행 iy). 둘레 3×3칸을 읽을 수 있게 가장자리 한 칸 안쪽만 돌려주고, 밖이면 None."""
+    x0, y0, nx, ny, res = grid
+    ix, iy = int((x - x0) // res), int((y - y0) // res)
+    return (ix, iy) if 1 <= ix < nx - 1 and 1 <= iy < ny - 1 else None
 
 
 def parse_tm(t: str) -> datetime:
@@ -133,17 +149,17 @@ def main() -> None:
     from sklearn.metrics import roc_auc_score
 
     data = load_data_js()
-    n, res, L = data["meta"]["n"], data["meta"]["res"], data["meta"]["L"]
+    grid = grid_of(data["meta"])
     park = Polygon(data["park"])
-    frames = {frame_key(d, s, p): unrle(data["frames"][frame_key(d, s, p)], n) for d in DIRS for s in SPEEDS for p in ("day", "night")}
+    frames = {frame_key(d, s, p): unrle(data["frames"][frame_key(d, s, p)], grid[2], grid[3]) for d in DIRS for s in SPEEDS for p in ("day", "night")}
 
     nodes = {}
     with open(ROOT / "data" / "raw" / "odor_sensor" / "nodes.csv", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             x, y = G.to_local(float(r["lon"]), float(r["lat"]))
-            ix, iy = int((x + L / 2) / res), int((y + L / 2) / res)
-            if 1 <= ix < n - 1 and 1 <= iy < n - 1:
-                nodes[r["node"]] = {"ix": ix, "iy": iy, "park_km": Point(x, y).distance(park) / 1000}
+            cell = cell_of(x, y, grid)
+            if cell:
+                nodes[r["node"]] = {"ix": cell[0], "iy": cell[1], "park_km": Point(x, y).distance(park) / 1000}
 
     wind = load_wind()
     label = load_labels()

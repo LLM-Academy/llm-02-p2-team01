@@ -52,6 +52,11 @@ class FlowDirections(unittest.TestCase):
             self.assertGreater((s["a"][0] - s["b"][0]) * s["dir"][0] + (s["a"][1] - s["b"][1]) * s["dir"][1], 0)
         self.assertLess(sum(s["dir"][0] for s in segs), 0)  # 전체로는 서쪽
 
+    def test_flow_picture_follows_the_range_shape(self):
+        # 방향 그림은 계산 범위 비율대로(가로 16km × 세로 9.6km → 2048 × 1229점)
+        self.assertEqual(run_js("m.texDims([-12000, -4000, 4000, 5600], 2048)"), [2048, 1229])
+        self.assertEqual(run_js("m.texDims([-4000, -4000, 4000, 4000], 1024)"), [1024, 1024])
+
     def test_order_of_points_does_not_change_the_direction(self):
         a = run_js("m.riverDirs(D.river).map(s => s.dir)")
         b = run_js("m.riverDirs([...D.river].reverse().map(l => [...l].reverse())).map(s => s.dir).reverse()")

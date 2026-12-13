@@ -1,4 +1,4 @@
-"""행정동 경계(admdongkor) — 계산 범위(8km 정사각형, geo_local.py)에 걸친 행정동만 골라 저장한다.
+"""행정동 경계(admdongkor) — 계산 범위(16km × 9.6km 직사각형, geo_local.py)에 걸친 행정동만 골라 저장한다.
 
 실행: .venv/bin/python scripts/fetch_admdong.py            (약 35MB를 임시 폴더에 받아 고른 뒤 지운다)
       .venv/bin/python scripts/fetch_admdong.py <받아 둔 geojson>   (이미 받은 파일로 다시 만들 때)

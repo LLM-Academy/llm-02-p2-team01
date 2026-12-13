@@ -102,7 +102,7 @@ console.log(JSON.stringify({
         out = node("""
 const c = { dir: 270, speed: 2.5, period: 'day' }, base = ouAt(c, 12, null);  // 서풍 → 동쪽으로 간다
 const run = emit => { const sc = blank(); sc.adds.push({ x: -1000, y: -2000, emit, s: 8, e: 18, from: null }); return sc; };
-const add = (emit, h) => { const o = ouAt(c, h, run(emit)); let sum = 0, mx = 0, cx = 0; for (let i = 0; i < NC; i++) { const v = o[i] - base[i]; sum += v; cx += v * ((i % NG + 0.5) * RES - HALF); if (v > mx) mx = v; } return { sum, mx, cx: sum ? cx / sum : 0 }; };
+const add = (emit, h) => { const o = ouAt(c, h, run(emit)); let sum = 0, mx = 0, cx = 0; for (let i = 0; i < NC; i++) { const v = o[i] - base[i]; sum += v; cx += v * cellX(i); if (v > mx) mx = v; } return { sum, mx, cx: sum ? cx / sum : 0 }; };
 const a = add(1000, 12), b = add(2000, 12), off = add(1000, 20);
 console.log(JSON.stringify({ a, ratio: b.sum / a.sum, off: off.sum, kernels: Object.keys(S.kernels).length }));""")
         self.assertGreater(out["a"]["sum"], 0)

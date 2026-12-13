@@ -67,8 +67,17 @@ def load_nearby() -> list[dict]:
     return json.loads(s[s.index("{"):s.rindex("}") + 1])["dongs"]
 
 
+def grid_of(meta: dict) -> tuple[float, float, int, int, float]:
+    """data.js meta → 화면 격자 (x0, y0, nx, ny, res). 칸 i 의 가운데는 x0 + (i % nx + 0.5)·res, y0 + (i // nx + 0.5)·res.
+    2026-12-13 계산 범위를 넓혀 직사각형(x0·y0·nx·ny)이 됐다. 그 전 정사각형 자료(L·n, 가운데가 원점)도 같은 칸으로 읽는다.
+    scripts/train_forecast_model.py 의 grid_of 와 같은 식이다(이 파일은 lightgbm 없이 돌아야 해서 따로 둔다)."""
+    if "nx" in meta:
+        return meta["x0"], meta["y0"], meta["nx"], meta["ny"], meta["res"]
+    return -meta["L"] / 2, -meta["L"] / 2, meta["n"], meta["n"], meta["res"]
+
+
 def cells_of(runs: list[int]) -> np.ndarray:
-    """[시작, 개수, ...] → 칸 번호(r * n + c)."""
+    """[시작, 개수, ...] → 칸 번호(r * nx + c)."""
     return np.concatenate([np.arange(a, a + k) for a, k in zip(runs[::2], runs[1::2])]) if runs else np.array([], int)
 
 
@@ -81,21 +90,25 @@ def unrle(s: str, n: int) -> np.ndarray:
 
 def add_nearby(zones: list[dict], levels: dict, data: dict, park, nearby: list[dict]) -> None:
     """이웃 동을 모델의 zones · zone_levels 에 더한다. 단계는 예보 동과 같게 동 안 칸의 95번째 백분위수다(odor_model_v1.py).
-    계산 범위(8km) 안에 든 칸만 쓴다. 둘레 점(pts)은 칸 가운데를 고르게 40개까지 뽑는다(센서 냄새 옮기기용)."""
+    계산 범위 안에 든 칸만 쓴다. 둘레 점(pts)은 칸 가운데를 고르게 40개까지 뽑는다(센서 냄새 옮기기용).
+    DB 동 표(zones)에 있는 이웃 동(nearby.js 의 server)만 더한다. 예보 표(forecasts.zone_id)가 동 표를 참조해서,
+    표에 없는 동(리, 범위를 넓혀 새로 든 동)이 모델에 들어가면 예보를 한꺼번에 넣다가 새로 고침 전체가 실패한다.
+    server 표시가 없는 옛 nearby.js(2026-12-13 전)의 동은 모두 동 표에 있다."""
     have = {z["id"] for z in zones}
-    rows = [(d, cells_of(d["cells"])) for d in nearby if d["id"] not in have and d["cells"]]
+    rows = [(d, cells_of(d["cells"])) for d in nearby
+            if d["id"] not in have and d["cells"] and d.get("server", True) and not d.get("ri")]
     if not rows:
         return
-    n, res, L = data["meta"]["n"], data["meta"]["res"], data["meta"]["L"]
+    x0, y0, nx, _, res = grid_of(data["meta"])
     for d, idx in rows:
-        xs, ys = (idx % n + 0.5) * res - L / 2, (idx // n + 0.5) * res - L / 2
+        xs, ys = x0 + (idx % nx + 0.5) * res, y0 + (idx // nx + 0.5) * res
         cx, cy = round(float(xs.mean())), round(float(ys.mean()))
         pick = idx[:: max(1, len(idx) // 40)]
-        pts = [[round(float((i % n + 0.5) * res - L / 2)), round(float((i // n + 0.5) * res - L / 2))] for i in pick]
+        pts = [[round(float(x0 + (i % nx + 0.5) * res)), round(float(y0 + (i // nx + 0.5) * res))] for i in pick]
         km = min(Point(float(x), float(y)).distance(park) for x, y in zip(xs[::10], ys[::10])) / 1000
         zones.append({"id": d["id"], "park_km": round(km, 3), "xy": [cx, cy], "pts": [[cx, cy], *pts], "nearby": True})
     for k in levels:
-        f = unrle(data["frames"][k], n)
+        f = unrle(data["frames"][k], nx)
         levels[k] = {**levels[k], **{d["id"]: int(np.percentile(f[idx], 95)) for d, idx in rows}}
 
 

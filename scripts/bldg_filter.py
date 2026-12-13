@@ -15,13 +15,61 @@
 
 역 위치는 prototype/data/places.json(OpenStreetMap, scripts/export_places.py)에서 읽는다. 파일이 없으면 3번 조건은 건너뛴다.
 STATION_MIN_AREA·STATION_NEAR_M 은 자료를 보고 정한 가정값이다(2026-12-11, 3번 조건에 걸리는 것은 2곳).
+
+건물 원자료는 원자료 칸(geo_local.RAW_PARTS)마다 따로 받아 둔다. 두 곳도 같은 목록을 쓰도록 load_buildings() 로 합친다.
 """
 import json
+import sys
 from functools import lru_cache
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PLACES = ROOT / "prototype" / "data" / "places.json"
+MAIN_BUILDINGS = ROOT / "data" / "raw" / "buildings" / "bldginfo.geojson"
+EDGE_PAD_M = 100.0  # 계산 범위 바깥 끝에 걸친 건물도 남기려고 칸의 바깥쪽 끝만 이만큼 넓혀 본다(fetch_buildings.PAD_M 과 같다)
+sys.path.insert(0, str(ROOT / "scripts"))
+import geo_local as G  # noqa: E402
+
+
+def building_paths() -> list[tuple[str, Path]]:
+    """(칸 이름, 건물 원자료 경로). 칸 순서(main 먼저)이고 받아 둔 것만."""
+    out = []
+    for name in G.RAW_PARTS:
+        path = MAIN_BUILDINGS if name == "main" else G.part_dir(name) / "bldginfo.geojson"
+        if path.exists():
+            out.append((name, path))
+    return out
+
+
+def owner_box(name: str) -> tuple[float, float, float, float]:
+    """칸이 맡는 건물의 무게중심 상자. 칸끼리 맞닿은 쪽은 칸 경계 그대로, 계산 범위 바깥 끝인 쪽만 EDGE_PAD_M 넓힌다."""
+    x0, y0, x1, y1 = G.RAW_PARTS[name]
+    bx0, by0, bx1, by1 = G.box()
+    return (x0 - EDGE_PAD_M if x0 <= bx0 else x0, y0 - EDGE_PAD_M if y0 <= by0 else y0,
+            x1 + EDGE_PAD_M if x1 >= bx1 else x1, y1 + EDGE_PAD_M if y1 >= by1 else y1)
+
+
+def load_buildings(paths: list[tuple[str, Path]] | None = None) -> list[dict]:
+    """칸마다 받은 건물 원자료를 한 목록으로(칸 순서, 칸 안에서는 받은 순서).
+
+    칸은 둘레 100m 를 더 받아서 맞닿은 곳의 건물이 두 칸에 함께 들어 있다. 무게중심이 든 칸의 것만 남겨 한 번만 세운다.
+    """
+    import numpy as np
+    import shapely
+    import shapely.geometry as sg
+    out = []
+    for name, path in paths if paths is not None else building_paths():
+        feats = json.loads(path.read_text())["features"]
+        if not feats:
+            continue
+        c = shapely.centroid([sg.shape(f["geometry"]) for f in feats])
+        x, y = G.to_local(shapely.get_x(c), shapely.get_y(c))
+        x0, y0, x1, y1 = owner_box(name)
+        keep = (x >= x0) & (x < x1) & (y >= y0) & (y < y1)
+        out += [f for f, k in zip(feats, np.asarray(keep)) if k]
+    return out
+
+
 UNDERGROUND_LINES = {1, 2}   # 지하로 다니는 노선. 3호선(모노레일)과 일반 철도는 땅 위다
 STATION_MIN_AREA = 1000.0    # ㎡
 STATION_NEAR_M = 120.0       # m

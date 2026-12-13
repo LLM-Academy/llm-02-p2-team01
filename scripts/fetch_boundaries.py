@@ -1,4 +1,6 @@
-"""브이월드 2D 데이터 — 모델 범위(서구 전체를 덮는 8km 정사각형, geo_local.py)의 경계 자료.
+"""브이월드 2D 데이터 — 계산 범위 전체(16km × 9.6km 직사각형, geo_local.py)의 경계 자료.
+
+경계 자료는 작아서 원자료 칸(geo_local.RAW_PARTS)으로 나누지 않고 계산 범위 전체를 한 번에 받는다(레이어마다 몇 쪽).
 
 실행: .venv/bin/python scripts/fetch_boundaries.py
 결과: data/raw/boundary/
