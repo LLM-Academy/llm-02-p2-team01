@@ -42,12 +42,24 @@ def zone_id(code10: str) -> str:
     return code10[:8]
 
 
+def areal(g):
+    """넓이가 있는 조각만 남긴다.
+
+    겹치기·합치기 결과에 넓이 0인 선이나 점이 섞이면 도형 모음(GeometryCollection)이 되고, shapely 는 그 boundary 를 None 으로 준다.
+    선이 섞이는지는 좌표 소수점 끝자리에 달려 있어 컴퓨터마다 다르다(2026-12-13, ±1e-12 m 로 재현)."""
+    if g.geom_type != "GeometryCollection":
+        return g
+    from shapely.geometry import Polygon
+    from shapely.ops import unary_union
+    return unary_union([p for p in g.geoms if p.area > 0]) if any(p.area > 0 for p in g.geoms) else Polygon()
+
+
 def split(group, pieces: dict) -> dict:
     """법정동 무리(group)를 행정동 조각(pieces: 이름 → 도형)으로 나눈다. 빈틈과 겹침 없이 group 을 꼭 채운다.
 
     조각을 group 안으로 자르고, 어느 조각에도 안 든 자투리는 가장 길게 맞닿은 조각에(안 닿으면 가장 가까운 조각에) 붙인다."""
     from shapely.ops import unary_union
-    parts = {n: g.intersection(group) for n, g in pieces.items()}
+    parts = {n: areal(g.intersection(group)) for n, g in pieces.items()}
     left = group.difference(unary_union(list(parts.values())))
     for p in getattr(left, "geoms", [left]):
         if p.is_empty or p.area <= 0:
@@ -55,7 +67,7 @@ def split(group, pieces: dict) -> dict:
         near = p.buffer(0.5)
         touch = {n: parts[n].boundary.intersection(near).length for n in parts}
         best = max(touch, key=touch.get) if max(touch.values()) > 0 else min(parts, key=lambda n: parts[n].distance(p))
-        parts[best] = parts[best].union(p)
+        parts[best] = areal(parts[best].union(p))
     return parts
 
 

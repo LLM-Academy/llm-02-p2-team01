@@ -61,6 +61,24 @@ class SplitTest(unittest.TestCase):
         self.assertAlmostEqual(parts["가"].area, 50)
         self.assertAlmostEqual(parts["나"].area, 54)
 
+    def test_drops_zero_area_lines_from_the_pieces(self):
+        group = box(0, 0, 10, 10)
+        # 가 의 오른쪽 상자는 group 과 변만 맞닿는다 → 자르면 '다각형 + 선' 묶음이 되고, 그 boundary 는 None 이다
+        piece = MultiPolygon([box(-5, 0, 5, 10), box(10, 0, 15, 5)])
+        self.assertEqual(piece.intersection(group).geom_type, "GeometryCollection")
+        parts = A.split(group, {"가": piece, "나": box(5, 0, 9, 10)})  # 자투리(x 9~10)가 있어야 boundary 를 쓴다
+        self.check_fills(group, parts)
+        for g in parts.values():
+            self.assertIn(g.geom_type, ("Polygon", "MultiPolygon"))
+        self.assertAlmostEqual(parts["가"].area, 50)
+        self.assertAlmostEqual(parts["나"].area, 50)
+
+    def test_areal_keeps_only_pieces_with_area(self):
+        from shapely.geometry import GeometryCollection, LineString
+        self.assertAlmostEqual(A.areal(GeometryCollection([box(0, 0, 2, 2), LineString([(2, 0), (5, 0)])])).area, 4)
+        self.assertTrue(A.areal(GeometryCollection([LineString([(0, 0), (1, 0)])])).is_empty)
+        self.assertIsNotNone(A.areal(GeometryCollection()).boundary)
+
 
 @unittest.skipUnless(HAS_DATA, "경계 원자료 없음(fetch_boundaries.py, fetch_admdong.py)")
 class BuildTest(unittest.TestCase):
@@ -71,6 +89,20 @@ class BuildTest(unittest.TestCase):
         for ft in json.loads(A.EMD.read_text(encoding="utf-8"))["features"]:
             nm = ft["properties"]["full_nm"].split()
             cls.emd[(nm[1], nm[-1])] = G.geom_to_local(shapely.geometry.shape(ft["geometry"])).buffer(0)
+
+    def test_build_survives_last_digit_differences(self):
+        """컴퓨터마다 다른 좌표 소수점 끝자리(±1e-12 m)를 흉내 내도 멈추지 않고 넓이가 같다. 고치기 전에는 boundary None 으로 멈췄다."""
+        base = {d["name"]: d["geom"].area for d in self.dongs}
+        for seed in range(4):
+            def noisy(g, seed=seed):
+                def f(c):
+                    x, y = G.to_local(c[:, 0], c[:, 1])
+                    k = np.sin(c[:, 0] * (91813.7 + seed) + c[:, 1] * (57721.3 + 7 * seed))
+                    return np.c_[x + k * 1e-12, y + np.cos(k * 1e4 + seed) * 1e-12]
+                return shapely.transform(g, f)
+            for d in A.build(noisy):
+                self.assertIn(d["geom"].geom_type, ("Polygon", "MultiPolygon"), d["name"])
+                self.assertAlmostEqual(d["geom"].area, base[d["name"]], delta=1.0, msg=d["name"])  # ㎡
 
     def test_every_seogu_legal_dong_is_mapped_once(self):
         seen = [(gu, n) for gu, legal, _ in A.DONG_MAP for n in legal]
