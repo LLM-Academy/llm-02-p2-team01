@@ -662,7 +662,7 @@ function renderDone() {
     <div class="dcard dmain">
       <div class="dn-head"><div class="dn-title"><img class="dn-char" src="/brand/character.png" alt=""><span class="dn-ok">${CHECK}</span><h2>제보가 접수됐어요</h2></div><span class="muted dn-at">접수 시각 ${x.sent} · ${zn}</span></div>
       ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b><a href="/screens/myreports.html">제보 내역에서 계속 보기 →</a></div>
-        ${mySteps(x.rec)}<p class="muted pgnote">제보는 숨길이 받아요. 단계가 바뀌면 제보 내역에 시각이 남아요.</p></div>` : ""}
+        ${mySteps(x.rec)}</div>` : ""}
       <div class="dtwo">
         <section class="dbox"><small>내가 보낸 것</small>
           <dl class="dnrows">
