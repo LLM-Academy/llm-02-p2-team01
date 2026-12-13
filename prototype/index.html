@@ -313,6 +313,7 @@
   .ccard.w { background: #fbeeea; } .ccard.w header b { color: #b5483a; }
   .ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
   body.logged .guide { margin-bottom: 0; }
+  .aitag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e8f0f3; color: #1e5a7a; font-size: 11px; font-weight: 700; vertical-align: 2px; }
   .panel.booting .ccard, .panel.booting .chead { visibility: hidden; }
   @media (max-height: 860px) { .guide img { width: 86px; top: 14px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
   /* 제보·알림 */
@@ -2606,8 +2607,11 @@ function renderSchedule() {
   const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
   const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW)), NOW);
   const todoTitle = document.getElementById("todoTitle"); todoTitle.hidden = false;
-  if (ACC.logged) {  // 우리 집 시간표: 로그인하면 어느 동을 보고 있어도 늘 보여 준다. 생활 코치 에이전트의 답이 없으면 예보로 만든다(homePlan)
-    const plan = COACH || homePlan();
+  // 생활 안내: 로그인 전에는 지금 보는 동, 로그인하면 우리 집 동. 모양과 기준(backend/coach.py action_of)은 같다
+  // 로그인 전에 예보 자료가 없으면(서버가 꺼진 시험판) 아래 예전 안내로 보여 준다
+  const zp = !ACC.logged && zonePlan(state.zone, `${zoneOf(state.zone).name} 생활 안내`);
+  if (ACC.logged || zp.schedule.length) {
+    const plan = ACC.logged ? (COACH || homePlan()) : zp;
     // 지금 할 일 한 줄 + 할 일이 같은 시간끼리 묶은 카드(창문·마스크·외출). 행동은 서버가 단계로 정한 값 그대로다
     const sc = plan.schedule.filter(x => Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
     const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
@@ -2616,7 +2620,7 @@ function renderSchedule() {
       return `<section class="ccard${shut ? " w" : open ? " g" : ""}"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
         + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
         + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
-    todoTitle.textContent = plan.title || "우리 집 생활 안내";
+    todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ACC.logged && COACH ? ' <span class="aitag">AI 생활 코치</span>' : "");
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
     document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`
@@ -3189,12 +3193,16 @@ function coachLine(sc, best) {
   return { text: "지금 창문 열고 환기하기 좋아요", bad: false };
 }
 // 생활 코치의 답이 없을 때(받는 중, 실패, 예보 지역 밖의 집) 예보로 만드는 시간표. 행동 기준은 backend/coach.py action_of 와 같다
-function homePlan() {
-  const hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y), id = hz ? hz.id : state.zone, hs = (AI && AI[id] && AI[id].hours) || [];
-  return { title: hz ? "" : `${zoneOf(id).name} 생활 안내`,
+function zonePlan(id, title) {
+  const hs = (AI && AI[id] && AI[id].hours) || [];
+  return { title,
     schedule: hs.map(h => ({ at: h.target_at, window: h.risk >= 4 ? "창문 닫기" : h.risk === 3 ? "짧게 환기" : "환기하기 좋음",
       outing: h.risk >= 4 ? "가능하면 더 낮은 시간에" : "평소대로", mask: h.risk >= 4 })),
     message: { now: hs.length ? LEVELS[hs[0].risk].a : "예보를 불러오고 있어요." } };
+}
+function homePlan() {
+  const hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y), id = hz ? hz.id : state.zone;
+  return zonePlan(id, hz ? "" : `${zoneOf(id).name} 생활 안내`);
 }
 // 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
 async function loadCoach() {
