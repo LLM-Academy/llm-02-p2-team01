@@ -201,8 +201,7 @@ function windLine() {
 const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <button class="icon-btn" data-step="-1" aria-label="이전 시각" ${S.idx === 0 ? "disabled" : ""}>${ICON_L}</button>
   <span class="cur num">${at()}</span>
-  <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button>
-  <button class="sub-btn" data-act="now">현재 시각</button></div>`;
+  <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
 // 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
@@ -714,7 +713,6 @@ function act(a, t) {
   }
   else if (a === "alerts") S.logged ? location.href = "/screens/alerts.html" : modal("로그인하면 우리 집 주변에 냄새가 짙어지기 전에 알려 드려요.");
   else if (a === "mine") S.logged ? location.href = "/screens/myreports.html" : modal("로그인하면 내가 제보한 냄새를 모아 보고 신고 자료를 만들 수 있어요.");
-  else if (a === "now") { S.idx = nowIdx(); syncMap(); toast("현재 시각 예보로 돌아왔어요"); render(); }
   else if (a === "need") S.logged ? alert(t) : modal(t);
 }
 // 로그인은 했지만 위치정보 동의가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다

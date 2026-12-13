@@ -854,7 +854,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .otherrow:has(input) { grid-template-columns: minmax(0, 1fr); }
   /* 점검에서 잡힌 줄바꿈·넘침(360px) */
   .tstep { gap: 4px; } .tstep .lbl { display: none; } .tstep .cur { min-width: 4em; font-size: 16px; }
-  .tstep .sub-btn { padding: 0 10px; font-size: 13px; white-space: nowrap; }
   .fbar { padding: 10px 12px; gap: 10px; }
   .fbar .fg { width: 100%; } .fbar .fg > span { flex: none; width: 2.6em; }
   .segc { flex: 1; min-width: 0; } .segc button { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
