@@ -29,7 +29,7 @@ const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "�
 //     months: { "2026-11": [2, 5, ...] }, 지난달들 출석한 날(달력 ‹ › 로 넘겨 본다)
 //     expiring,                         30일 안에 사라질 포인트
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
-const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
+const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", mon: 0, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
 const MP_COUPON = 1000, MP_MONTH_MAX = 450;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
@@ -43,8 +43,10 @@ function mpLoad() {
 }
 
 // 이번 달 달력(한국 시간). 출석한 날(days)을 칠하고, 연속 출석이 이어지면 받을 보너스 날을 금색으로 표시한다
-function mpCalendar(days = [], streak = 0, on = false) {
-  const k = new Date(Date.now() + 9 * 3600e3), y = k.getUTCFullYear(), m = k.getUTCMonth(), today = k.getUTCDate();
+function mpCalendar(days = [], streak = 0, on = false, off = 0) {
+  const now = new Date(Date.now() + 9 * 3600e3), k = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - off, 1));
+  const y = k.getUTCFullYear(), m = k.getUTCMonth(), today = off ? 0 : now.getUTCDate();
+  if (off) on = false;  // 지난달에는 오늘 칸·보너스 날이 없다
   const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const n7 = on && mpNext(streak, 7, days.includes(today)), n30 = on && mpNext(streak, 30, days.includes(today));
   const stamp = (d, now) => `<b>${d}</b><em class="mpstamp${now ? " big" : ""}${now && MP.stamp ? " new" : ""}" aria-label="${d}일 출석">출석</em>`;
@@ -136,7 +138,9 @@ function mpMe(u, kakao) {
 }
 
 function mpAttend(pt) {
-  const cal = mpCalendar(pt ? pt.days || [] : [], pt ? pt.streak || 0 : 0, !!pt);
+  const k = new Date(Date.now() + 9 * 3600e3), pm = new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth() - MP.mon, 1));
+  const key = `${pm.getUTCFullYear()}-${String(pm.getUTCMonth() + 1).padStart(2, "0")}`;
+  const cal = mpCalendar(!pt ? [] : MP.mon ? (pt.months || {})[key] || [] : pt.days || [], pt ? pt.streak || 0 : 0, !!pt, MP.mon);
   const todayOk = pt && (pt.days || []).includes(new Date(Date.now() + 9 * 3600e3).getUTCDate());
   const btn = todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
   const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
@@ -144,9 +148,9 @@ function mpAttend(pt) {
   const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
   const when = n => n.left ? `${n.left}일 남음 · ${n.date}` : "오늘 출석하면 받아요";
   return `<section class="mpcard mpcal" aria-label="출석 체크">
-    <h2>출석 체크 <small>${cal.title}</small></h2>${head}
+    <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
     <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-    ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">이번 달 ${cal.count}번 출석</span></div>
+    ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">${MP.mon ? "이달" : "이번 달"} ${cal.count}번 출석</span></div>
     <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;
 }
 
@@ -207,6 +211,7 @@ function renderMypage() {
     ${mpSide(pt)}
   </div>`;
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
+  el.querySelectorAll("[data-mpmon]").forEach(b => b.onclick = () => { MP.mon = Math.max(0, Math.min(12, MP.mon + Number(b.dataset.mpmon))); renderMypage(); });
   el.querySelectorAll("[data-mpside]").forEach(b => b.onclick = () => { MP.side = b.dataset.mpside; renderMypage(); });
   el.querySelectorAll("[data-mpcheck]").forEach(b => b.onclick = mpCheckIn);
   el.querySelector("[data-mpleave]").onclick = mpLeave;

@@ -922,6 +922,10 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mprecent li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .mprecent li b { color: #fff; white-space: nowrap; }
 .mprecent p { margin: 0; }
+.mpmon { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
+.mpmon small { margin: 0 !important; }
+.mpmon button { width: 26px; height: 26px; border: 1px solid var(--rule); border-radius: 7px; background: var(--white); color: var(--sub); font-size: 16px; line-height: 1; }
+.mpmon button:disabled { opacity: .35; cursor: default; }
 .mpbar { height: 10px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; }
 .mpbar.sm { flex: 1; height: 6px; }
 .mpbar i { display: block; height: 100%; background: #fff; border-radius: 99px; }
