@@ -19,7 +19,7 @@ import admdong_zones as A  # noqa: E402
 import export_nearby as NB  # noqa: E402
 import geo_local as G  # noqa: E402
 
-DOM = box(-G.L / 2, -G.L / 2, G.L / 2, G.L / 2)
+DOM = box(*G.box())
 HAS_DATA = A.EMD.exists() and A.ADM.exists()
 
 
@@ -127,18 +127,22 @@ class NearbyTest(unittest.TestCase):
         self.assertEqual(len(ids), len(set(ids)))
         self.assertFalse(set(ids) & {z["id"] for z in self.zones})
         self.assertFalse({(d["gu"], d["name"]) for d in self.data["dongs"]} & {(z["gu"], z["name"]) for z in self.zones})
-        self.assertIn("다사읍", [d["name"] for d in self.data["dongs"]])  # 화면은 다사읍 이름표를 리 이름표로 바꿔 보여 준다
+        names = [d["name"] for d in self.data["dongs"]]
+        self.assertNotIn("다사읍", names)  # 다사읍은 읍 이름표 대신 법정리 이름표로 보여 준다
+        ri = [d for d in self.data["dongs"] if d.get("ri")]
+        self.assertTrue(ri, "다사읍 리 이름표가 없다(data/raw/map_tiles/dasa/ri.json)")
+        self.assertTrue(all(d["gu"] == "달성군 다사읍" and d["name"].endswith("리") and d["cells"] for d in ri))
 
     def test_no_cell_belongs_to_two_dongs(self):
-        n = self.data["meta"]["n"]
-        self.assertEqual(n, int(G.L / G.OUT_RES))
-        seen = np.zeros(n * n, int)
+        nx, ny = self.data["meta"]["nx"], self.data["meta"]["ny"]
+        self.assertEqual((nx, ny), G.size(G.OUT_RES))
+        seen = np.zeros(nx * ny, int)
         for d in self.data["dongs"]:
             seen[self.cells(d)] += 1
         self.assertLessEqual(seen.max(), 1)
         taken = unary_union([z["geom"] for z in self.zones])
         idx = np.flatnonzero(seen)
-        x, y = (idx % n + 0.5) * G.OUT_RES - G.L / 2, (idx // n + 0.5) * G.OUT_RES - G.L / 2
+        x, y = G.X0 + (idx % nx + 0.5) * G.OUT_RES, G.Y0 + (idx // nx + 0.5) * G.OUT_RES
         self.assertFalse(shapely.contains_xy(taken, x, y).any())  # 이웃 동의 칸은 예보 동 밖이다
 
     def test_file_on_disk_is_current(self):

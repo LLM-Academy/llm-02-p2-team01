@@ -63,7 +63,8 @@ class NightFactorTest(unittest.TestCase):
 class GeoTest(unittest.TestCase):
     def test_browser_affine_close_to_projection(self):
         a = G.affine_for_browser()
-        self.assertLess(a["maxErr"], 5.0)  # 8km 범위에서 5m 안쪽
+        # 1차식은 가운데에서 멀수록 어긋난다. 2026-12-13 넓힌 범위(가운데에서 서쪽 12km)에서 6m 안쪽 — 칸(40m)보다 훨씬 작다
+        self.assertLess(a["maxErr"], 6.0)
         lat, lon = 35.88243, 128.51100     # 방천리 환경자원사업소(범위 서쪽 끝 부근)
         x, y = G.to_local(lon, lat)
         bx = a["ax"] * (lon - a["lon0"]) + a["bx"] * (lat - a["lat0"])
@@ -74,7 +75,7 @@ class GeoTest(unittest.TestCase):
         # 서구 경계 상자(브이월드 LT_C_ADSIGG_INFO)의 네 모서리가 계산 범위 안에 있어야 한다
         for lon, lat in [(128.5163, 35.8545), (128.5819, 35.8957), (128.5163, 35.8957), (128.5819, 35.8545)]:
             x, y = G.to_local(lon, lat)
-            self.assertLess(max(abs(float(x)), abs(float(y))), G.L / 2)
+            self.assertTrue(G.inside(float(x), float(y)), (lon, lat))
 
 
 class SourceWeightTest(unittest.TestCase):
@@ -86,10 +87,10 @@ class SourceWeightTest(unittest.TestCase):
             self.assertAlmostEqual(dye, 1.0, places=6)
 
     def test_simulate_returns_per_group_fields(self):
-        H = np.zeros((M.N, M.N))
-        Z = np.zeros((M.N, M.N))
+        H = np.zeros((M.NY, M.NX))
+        Z = np.zeros((M.NY, M.NX))
         c = M.simulate(H, Z, 315, 5.0, "day", 0, 0)
-        self.assertEqual(c.shape, (len(M.GROUPS), M.NO, M.NO))
+        self.assertEqual(c.shape, (len(M.GROUPS), M.ONY, M.ONX))
         self.assertTrue((c >= 0).all())
         self.assertGreater(c.sum(), 0)
 
@@ -235,7 +236,7 @@ class ZoneTest(unittest.TestCase):
 
     def test_zones_do_not_overlap_and_stay_in_range(self):
         import shapely
-        dom = shapely.box(-M.L / 2, -M.L / 2, M.L / 2, M.L / 2).buffer(0.01)
+        dom = shapely.box(*M.G.box()).buffer(0.01)
         gs = [M.ZONE_GEOMS[z["id"]] for z in M.ZONES]
         for i, g in enumerate(gs):
             self.assertTrue(dom.contains(g), M.ZONES[i]["name"])
@@ -250,8 +251,7 @@ class ZoneTest(unittest.TestCase):
         self.assertGreater(parts[1], 2.0e6)
         self.assertGreaterEqual(parts[-1], M.ZONE_MIN_PART)
         self.assertTrue(z["more"])                        # 화면 자료에도 나머지 덩어리가 있다
-        c = (np.arange(M.NO) + 0.5) * M.OUT_RES - M.L / 2
-        gx, gy = np.meshgrid(c, c)
+        gx, gy = np.meshgrid(*M.G.grid(M.OUT_RES))
         mask = M.zone_mask(z, gx, gy)
         self.assertGreater(mask.sum() * M.OUT_RES ** 2, parts[0] * 1.15)  # 동 단계는 모든 덩어리의 칸으로 구한다
 
