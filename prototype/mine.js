@@ -79,8 +79,10 @@ function myNeed(el, title) {
 // 고른 기록이 있는 동을 칠한 작은 지도(동 단위). 단계 색이 아니라 고른 동만 표시한다
 // 기록이 있는 동을 그린다. 고른 기록이 있는 동은 진하게, 기록만 있는 동은 테두리만. 동을 누르면 그 동 기록을 한꺼번에 고르거나 푼다
 function myMap(all, picked) {
-  const grp = (all[0] || HOME.zone || "27170").startsWith("27230") ? "27230" : "27170";
-  const zs = D.zones.filter(z => z.poly && z.id.startsWith(grp));
+  // 기록이 있는 구만 그린다(서구 27170, 북구 27230). 보통 한 구라 지금 크기 그대로이고, 두 구에 다 기록이 있을 때만 함께 그린다
+  const gu = id => id.slice(0, 5), grps = new Set(all.map(gu));
+  if (!grps.size) grps.add(gu(HOME.zone || "27170"));
+  const zs = D.zones.filter(z => z.poly && grps.has(gu(z.id)));
   const pts = zs.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);  // more: 강·산단에 잘려 떨어진 나머지 덩어리
   const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
   const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";
