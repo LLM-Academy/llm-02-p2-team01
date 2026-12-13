@@ -915,13 +915,6 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpleft { margin: 0 0 10px auto; text-align: right; font-size: 13px; color: #d4e5ee; }
 .mpleft b { color: #fff; font-size: 16px; }
 .mpsub { margin: 0 0 12px; font-size: 13.5px; color: #d4e5ee; line-height: 1.5; }
-.mprecent { flex: 1; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.2); font-size: 13.5px; color: #d4e5ee; }
-.mprecent small { display: block; margin-bottom: 6px; font-size: 12.5px; }
-.mprecent ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
-.mprecent li { display: flex; justify-content: space-between; gap: 10px; }
-.mprecent li span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mprecent li b { color: #fff; white-space: nowrap; }
-.mprecent p { margin: 0; }
 .mpmon { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .mpmon small { margin: 0 !important; }
 .mpmon button { width: 26px; height: 26px; border: 1px solid var(--rule); border-radius: 7px; background: var(--white); color: var(--sub); font-size: 16px; line-height: 1; }

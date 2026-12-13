@@ -86,7 +86,6 @@ function mpNext(streak, every, todayDone) {
 function mpHero(real, mon) {
   const mine = `<div class="mpline"><span>이번 달 내 제보</span><b class="num">${S.mine ? `${mon.n}건 · 예보에 반영 ${mon.on}건` : "불러오는 중…"}</b></div>`;
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
-  const recent = (pt.history || []).filter(h => h.p > 0).slice(0, 3);
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
   return `<section class="mpcard mphero" aria-label="내 포인트">
     <div class="mprow"><b>내 포인트</b><span class="mptag${real ? " as" : ""}">${real ? "가정" : "준비 중"}</span></div>
@@ -97,7 +96,6 @@ function mpHero(real, mon) {
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
     <div class="mpsplit"><span>출석 <b class="num">${mpP(pt.att || 0)}</b></span><span>보너스 <b class="num">${mpP(pt.bonus || 0)}</b></span><span>제보 <b class="num">${mpP(pt.report || 0)}</b></span></div>
     <div class="mpline"><span>30일 안에 사라질 포인트</span><b class="num">${mpP(pt.expiring || 0)}</b></div>
-    <div class="mprecent"><small>최근 받은 포인트</small>${recent.length ? `<ul>${recent.map(h => `<li><span>${esc(h.title)}</span><b class="num">+${mpP(h.p)}</b></li>`).join("")}</ul>` : `<p>아직 받은 포인트가 없어요</p>`}</div>
     <div class="mpline"><span>이번 달 제보 보상</span><div class="mpbar sm"><i style="width:${Math.min(100, mr / MP_MONTH_MAX * 100)}%"></i></div><b class="num">${mr} / ${MP_MONTH_MAX}P</b></div>
     ${mine}
     <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰으로 바꿀 수 있어요" : "쿠폰으로 바꾸기"}</button></section>`;
