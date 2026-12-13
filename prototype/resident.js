@@ -115,10 +115,13 @@ function render() {
     <svg class="pin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
+  // 오른쪽 위 내 메뉴(usermenu.js): 포인트 칩 + 사람 아이콘 펼침 메뉴. 포인트는 서버 자료(mypage.js MP.pts)가 있을 때만 숫자를 보여 준다
+  const pts = typeof MP !== "undefined" && MP.pts;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
+  if (S.logged) SUMGIL_MENU.bind($("nav"), { logout });
 
   // 지도 위 안내 (3D 지도가 있는 화면만)
   if ($("note")) {
@@ -138,6 +141,7 @@ function render() {
   if (v === "mine") renderMine();
   if (v === "doc") renderDoc();
   if (v === "alerts") renderAlerts();
+  if (v === "mypage") renderMypage();
   if (v === "report") renderRpMap();
   if (v === "report" && S.mode === "fc") renderNeedLogin();
   bind();
@@ -763,7 +767,7 @@ async function loadAccount() {
     SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; render(); });
     setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
-  finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts"].includes(S.view)) render(); }
+  finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts", "mypage"].includes(S.view)) render(); }
 }
 // 관리자가 처리하면 새로 고치지 않아도 보이게 20초마다 내 제보를 다시 받는다.
 // 입력 중인 제보 화면은 지우지 않으려고 완료 화면·내 제보·신고 자료일 때만 다시 그린다
