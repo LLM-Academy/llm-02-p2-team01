@@ -1,10 +1,12 @@
 """도로·녹지 원자료 → 3D 지도 바닥에 깔 화면용 자료(prototype/data/layers.js).
 
-실행: .venv/bin/python scripts/export_layers.py        (원자료는 scripts/fetch_layers.py 로 먼저 받는다)
+실행: .venv/bin/python scripts/export_layers.py        (원자료는 scripts/fetch_layers.py·fetch_map_tile.py 로 칸마다 먼저 받는다)
 결과: prototype/data/layers.js   window.SUMGIL_LAYERS = { meta, roads, bridges, roadNames, parks, green }
 
 확산 계산(odor_model_v1.py, 약 2분)과 따로 둔 까닭: 바닥 그림만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
 좌표는 모델과 같은 지도 좌표(geo_local.py, m, x = 동, y = 북)이고 1m 로 반올림한다.
+원자료는 칸(geo_local.RAW_PARTS)마다 따로 받아 두었다. 칸마다 자기 칸 안으로 잘라 만든 뒤 이어 붙인다(build_all).
+그래서 칸 경계를 지나는 길·공원은 경계에서 두 토막으로 나뉜다.
 
 roads  [[폭, 차로, x0, y0, x1, y1, ...], ...]   폭(m)과 차로 수는 도로중심선 자료에 적힌 값이다(road_shape). 일방통행이면 차로 수가 음수다.
                                              골목길까지 다 들어 있다. 멀리서 어느 폭까지 그릴지는 화면(index.html)이 정한다.
@@ -41,7 +43,7 @@ OUT = ROOT / "prototype" / "data" / "layers.js"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
 
-DOMAIN = box(-G.L / 2, -G.L / 2, G.L / 2, G.L / 2)
+DOMAIN = box(*G.box())
 
 # 도로 이름표의 등급(이름표 크기를 고르는 기준). 표준노드링크의 도로 종류와 제한속도로 나눈다. 도로 굵기에는 쓰지 않는다(굵기는 road_shape 의 폭).
 ROAD_CLASS = ["고속도로·도시고속도로", "국도·큰길(제한속도 시속 60km 이상)", "시내 길(시속 50km)", "동네 길(시속 40km 이하)"]
@@ -348,8 +350,7 @@ def polys_out(geoms: list, tol: float, min_area: float) -> list[list[list[int]]]
 
 
 def build(raw: Path = RAW, domain=DOMAIN, rivers: Path = RIVERS) -> dict:
-    """raw 폴더의 원자료를 domain(지도 좌표 상자)으로 잘라 화면용 자료로. 기본은 계산 범위(8km 네모)다.
-    지도만 넓힌 칸(scripts/export_map_tile.py)은 그 칸의 원자료·범위·하천 면을 넘긴다."""
+    """raw 폴더의 원자료를 domain(지도 좌표 상자)으로 잘라 화면용 자료로. 칸 하나 몫이다(build_all 이 칸마다 부른다)."""
     road_feats, fac, zone = load("roads_moctlink.json", raw), load("green_facility.json", raw), load("green_zone.json", raw)
     center = load("roads_centerline.json", raw)
     shaped = [(k, g) for k, g in ((road_shape(f["properties"]), local(f, domain)) for f in center) if k is not None and not g.is_empty]
@@ -375,8 +376,28 @@ def build(raw: Path = RAW, domain=DOMAIN, rivers: Path = RIVERS) -> dict:
     }
 
 
+def part_raw(name: str) -> Path:
+    """원자료 칸의 도로·녹지 원자료 폴더. 처음 범위(main)는 data/raw/layers, 나머지는 data/raw/map_tiles/<칸>."""
+    return RAW if name == "main" else G.part_dir(name)
+
+
+def build_all(parts: list[str] | None = None) -> dict:
+    """칸마다 build() 한 결과를 이어 붙인다. 칸은 서로 겹치지 않아 같은 길이 두 번 들어가지 않는다."""
+    out = None
+    for name in parts or list(G.RAW_PARTS):
+        d = build(part_raw(name), box(*G.part_box(name)))
+        if out is None:
+            out = d
+            continue
+        for k in ("roads", "bridges", "roadNames", "parks", "green"):
+            out[k] += d[k]
+        for k in ("roadsNoWidth", "bridgesNoWidth", "parksUsed", "parksRaw", "bridges"):
+            out["meta"][k] += d["meta"][k]
+    return out
+
+
 def main() -> None:
-    data = build()
+    data = build_all()
     OUT.write_text("window.SUMGIL_LAYERS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
     km = defaultdict(float)
     for w, _, *pts in data["roads"]:

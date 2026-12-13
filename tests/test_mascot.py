@@ -90,6 +90,14 @@ class FlowAndPlan(unittest.TestCase):
         grid[4] = 4  # 둘째 줄 첫 칸: 첫째 줄 끝 칸(3)과 붙어 있지 않다
         self.assertEqual(run_js(f"m.flowNear({grid}, 4, 3)"), 0)
 
+    def test_flow_near_on_a_wide_grid(self):
+        # 가로 5칸 × 세로 2줄(계산 범위가 직사각형이 된 뒤의 격자 모양). 줄 수는 격자 길이에서 구한다
+        grid = [0] * 10
+        grid[1 * 5 + 4] = 2  # 둘째 줄 끝 칸
+        self.assertEqual(run_js(f"m.flowNear({grid}, 5, 3)"), 2)   # 첫째 줄 넷째 칸과 대각선으로 붙어 있다
+        self.assertEqual(run_js(f"m.flowNear({grid}, 5, 0)"), 0)
+        self.assertEqual(run_js(f"m.flowNear({grid}, 5, 5)"), 0)   # 둘째 줄 첫 칸: 끝 칸과 줄을 넘어 이어지지 않는다
+
     def test_plan_order_and_lengths_follow_the_guide(self):
         for scene, act in (("A", "thank"), ("B", "wave"), ("C", "blow")):
             steps = run_js(f"m.plan({{ scene: {json.dumps(scene)}, act: {json.dumps(act)} }})")

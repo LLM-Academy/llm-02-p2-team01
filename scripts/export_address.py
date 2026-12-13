@@ -3,7 +3,7 @@
 실행: .venv/bin/python scripts/export_address.py
 결과: prototype/data/address.json   화면(index.html)의 장소 찾기가 처음 쓸 때 한 번 읽는다
 필요: data/raw/bldrgst (scripts/fetch_bldrgst.py, 주소 칸 platPlc·newPlatPlc 포함)
-      data/raw/parcels/cbnd.geojson (scripts/fetch_parcels.py, 지번 경계)
+      data/raw/parcels/cbnd*.geojson (scripts/fetch_parcels.py, 지번 경계. 원자료 칸마다 한 파일)
 
 - 지번: 지번 경계 하나하나의 안쪽 한 점. 건물이 없는 땅도 찾을 수 있다.
 - 도로명: 건축물대장의 도로명 주소를 그 건물이 놓인 지번의 점에 붙인다.
@@ -22,9 +22,9 @@ import shapely.geometry as sg
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+from fetch_parcels import all_paths as parcel_paths  # noqa: E402
 
 RGST = ROOT / "data" / "raw" / "bldrgst"
-PARCELS = ROOT / "data" / "raw" / "parcels" / "cbnd.geojson"
 OUT = ROOT / "prototype" / "data" / "address.json"
 
 # "대구광역시 서구 국채보상로 341 (평리동)" → ("국채보상로", 341, 0).  "평리로12길 5-3" → ("평리로12길", 5, 3)
@@ -54,7 +54,7 @@ def pnu_of(emd: str, rec: dict) -> str:
 
 def main() -> None:
     files = sorted(RGST.glob("*.json"))
-    if not files or not PARCELS.exists():
+    if not files or not parcel_paths():
         raise SystemExit("data/raw/bldrgst 와 data/raw/parcels/cbnd.geojson 이 필요합니다.")
     dongs, reg = {}, []
     for fn in files:
@@ -64,10 +64,11 @@ def main() -> None:
     if not any("newPlatPlc" in r for _, r in reg):
         raise SystemExit("대장에 주소 칸이 없습니다. scripts/fetch_bldrgst.py 를 다시 실행하세요.")
 
-    pts = {}  # pnu → (x, y)
-    for f in json.loads(PARCELS.read_text())["features"]:
+    pts = {}  # pnu → (x, y). 칸마다 받은 지번 파일을 합치고, 칸끼리 겹친 곳의 같은 지번은 먼저 읽은 것만
+    feats = [f for path in parcel_paths() for f in json.loads(path.read_text())["features"]]
+    for f in feats:
         pnu = f["properties"]["pnu"]
-        if pnu[:8] in dongs:
+        if pnu[:8] in dongs and pnu not in pts:
             p = G.geom_to_local(sg.shape(f["geometry"])).representative_point()
             pts[pnu] = (round(p.x), round(p.y))
 

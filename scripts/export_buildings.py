@@ -1,6 +1,6 @@
 """건물 바닥 모양 → 3D 지도에서 건물을 실제 모양대로 세울 화면용 자료(prototype/data/buildings.bin).
 
-실행: .venv/bin/python scripts/export_buildings.py     (원자료는 scripts/fetch_buildings.py 로 먼저 받는다)
+실행: .venv/bin/python scripts/export_buildings.py     (원자료는 scripts/fetch_buildings.py·fetch_map_tile.py 로 칸마다 먼저 받는다)
 결과: prototype/data/buildings.bin, prototype/data/bldnames.json(공동주택 단지 이름)
 
 확산 계산(odor_model_v1.py)과 따로 둔 까닭: 건물 모양만 바꿀 때 확산을 다시 계산하지 않으려는 것이다.
@@ -11,7 +11,8 @@
 파일 형식(리틀 엔디언)
   uint32            건물 수
   건물마다  uint16  꼭짓점 수 n
-            int16 × 2n   x, y (지도 좌표 m × UNIT, x = 동, y = 북), 반시계 방향, 닫는 점 없음
+            int16 × 2n   x, y ((지도 좌표 m − 범위 가운데 ORIGIN) × UNIT, x = 동, y = 북), 반시계 방향, 닫는 점 없음
+                         범위 가운데는 data.js meta 의 x0 + nx·res/2, y0 + ny·res/2 와 같다(화면이 거기서 더해 되돌린다)
   (있을 때만) 꼬리표 b"INFO" 뒤에 건물마다 4바이트
             uint16  높이(0.1m). 0 = 건축물대장에 높이·층수가 없음(화면은 data.js 의 층수 추정값을 쓴다)
             uint8   용도 묶음 USE 의 번호, uint8 지붕 ROOF 의 번호 (0 = 모름)
@@ -42,18 +43,18 @@ import shapely.geometry as sg
 from shapely.geometry.polygon import orient
 
 ROOT = Path(__file__).resolve().parents[1]
-SRC = ROOT / "data" / "raw" / "buildings" / "bldginfo.geojson"
 OUT = ROOT / "prototype" / "data" / "buildings.bin"
 NAMES = ROOT / "prototype" / "data" / "bldnames.json"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
-from bldg_filter import is_underground  # noqa: E402
+from bldg_filter import building_paths, is_underground, load_buildings  # noqa: E402
+from fetch_parcels import all_paths as parcel_paths  # noqa: E402
 
-UNIT = 4          # 1m 를 4칸으로(0.25m). ±4,000m 가 int16 에 들어간다
+UNIT = 4          # 1m 를 4칸으로(0.25m). 범위 가운데에서 ±8,191m 까지 int16 에 들어간다(범위는 가운데에서 동서 ±8,000m)
+ORIGIN = ((G.X0 + G.X1) / 2, (G.Y0 + G.Y1) / 2)  # 꼭짓점은 이 점을 뺀 값으로 적는다
 SIMPLIFY = 0.6    # m
 MIN_AREA = 8.0    # m², odor_model_v1.real_buildings 와 같은 값
 FLOOR_M = 3.3     # 층수만 있을 때 한 층 높이(가정), odor_model_v1 의 주택 층고와 같은 값
-PARCELS = ROOT / "data" / "raw" / "parcels" / "cbnd.geojson"
 RGST = ROOT / "data" / "raw" / "bldrgst"
 
 # 용도 묶음: 번호는 화면(index.html 의 USE_WALL)과 맞춘다. 건축물대장 주용도 이름에 든 낱말로 나눈다(위에서부터 먼저 맞는 것).
@@ -168,14 +169,19 @@ def pnu_of(emd: str, rec: dict) -> str:
 def registry_records(fps: list) -> list[dict | None] | None:
     """건물마다 이어진 대장 한 건(없으면 None). 지번 경계나 대장 자료가 없으면 None."""
     files = sorted(RGST.glob("*.json")) if RGST.exists() else []
-    if not PARCELS.exists() or not files:
+    if not parcel_paths() or not files:
         return None
     reg = defaultdict(list)
     for fn in files:
         d = json.loads(fn.read_text())
         for rec in d["items"]:
             reg[pnu_of(d["emd"], rec)].append(rec)
-    parcels = json.loads(PARCELS.read_text())["features"]
+    parcels, got = [], set()  # 칸마다 받은 지번 파일을 합친다. 칸끼리 겹친 곳의 같은 지번(pnu)은 하나만
+    for path in parcel_paths():
+        for f in json.loads(path.read_text())["features"]:
+            if f["properties"]["pnu"] not in got:
+                got.add(f["properties"]["pnu"])
+                parcels.append(f)
     tree = shapely.STRtree([G.geom_to_local(sg.shape(f["geometry"])) for f in parcels])
     qi, ti = tree.query([g.representative_point() for g in fps], predicate="within")
     on = defaultdict(list)  # pnu → 그 지번 위 건물 번호들
@@ -194,7 +200,7 @@ def registry_records(fps: list) -> list[dict | None] | None:
 
 def footprints(features: list[dict]) -> list:
     """원자료 건물 → 지도 좌표 바닥 모양. odor_model_v1.real_buildings 와 같은 조건·순서로 고른다."""
-    dom = sg.box(-G.L / 2, -G.L / 2, G.L / 2, G.L / 2)
+    dom = sg.box(*G.box())
     out = []
     for ft in features:
         g = G.geom_to_local(sg.shape(ft["geometry"]))
@@ -223,7 +229,7 @@ def ring(g) -> list[tuple[int, int]]:
         s = p
     pts: list[tuple[int, int]] = []
     for x, y in orient(s, 1.0).exterior.coords[:-1]:
-        q = (round(x * UNIT), round(y * UNIT))
+        q = (round((x - ORIGIN[0]) * UNIT), round((y - ORIGIN[1]) * UNIT))
         if not pts or pts[-1] != q:
             pts.append(q)
     if len(pts) > 1 and pts[0] == pts[-1]:
@@ -245,9 +251,9 @@ def pack(rings: list[list[tuple[int, int]]], info: list[tuple[int, int, int]] | 
 
 
 def main() -> None:
-    if not SRC.exists():
-        raise SystemExit(f"{SRC.relative_to(ROOT)} 가 없습니다. 먼저 scripts/fetch_buildings.py 를 실행하세요.")
-    fps = footprints(json.loads(SRC.read_text())["features"])
+    if not building_paths():
+        raise SystemExit("건물 원자료가 없습니다. 먼저 scripts/fetch_buildings.py 를 실행하세요.")
+    fps = footprints(load_buildings())  # odor_model_v1.real_buildings 와 같은 목록·순서
     rings = [ring(g) for g in fps]
     recs = registry_records(fps)
     info = None if recs is None else [info_of(r) if r else (0, 0, 0) for r in recs]

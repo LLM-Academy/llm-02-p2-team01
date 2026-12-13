@@ -7,7 +7,8 @@
 결과: data/processed/dem_grid.npz  (odor_model_v1.py 의 terrain() 이 자동으로 읽음)
       output/dem_check.png         (눈으로 확인하는 그림)
 
-- 모델 중심과 범위는 scripts/geo_local.py 에서 정한다(서구 전체를 덮는 8km 정사각형).
+- 모델 원점과 범위는 scripts/geo_local.py 에서 정한다(서구·다사읍·관문동을 덮는 16km × 9.6km 직사각형).
+  범위(box)를 함께 저장해, 범위가 바뀌면 odor_model_v1.terrain() 이 옛 격자를 쓰지 않게 한다.
 - 좌표계는 파일에 적힌 것을 쓰고, 없으면 한국에서 쓰는 좌표계 후보 중 이 지역이 파일 범위 안에 들어오는 것을 고른다.
 - 데이터 라벨: 공개 데이터(국토지리정보원 수치표고모델, 또는 Copernicus GLO-30 DSM 30m).
 - Copernicus 는 지표면 높이(DSM)라 큰 건물·나무 높이가 일부 섞인다.
@@ -25,14 +26,13 @@ OUT = ROOT / "data" / "processed" / "dem_grid.npz"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402  모델과 같은 현장 중심 투영
 
-L, RES = G.L, G.RES
-N = int(L / RES)
+RES = G.RES
+X0, Y0, X1, Y1 = G.box()
 CANDIDATES = [5186, 5187, 5185, 5188, 5179, 5174, 5176, 2097, 32652]  # 중부·동부·서부·동해 원점, UTM-K, 옛 Bessel, UTM52N
 
 
 def model_points():
-    xs = (np.arange(N) + 0.5) * RES - L / 2
-    X, Y = np.meshgrid(xs, xs)
+    X, Y = np.meshgrid(*G.grid(RES))
     lon, lat = G.to_lonlat(X, Y)
     return G.center(), lon, lat
 
@@ -114,7 +114,7 @@ def main() -> None:
     org = ("Copernicus GLO-30 DSM 30m, 유럽우주국 · 지표면 높이라 큰 건물·나무가 일부 섞임" if cop
            else "국토지리정보원 수치표고모델")
     OUT.parent.mkdir(parents=True, exist_ok=True)
-    np.savez_compressed(OUT, z=z.astype(np.float32), center=np.array(center), res=RES, L=L,
+    np.savez_compressed(OUT, z=z.astype(np.float32), center=np.array(center), res=RES, box=np.array(G.box()),
                         source=np.array(f"공개 데이터({org})"))
     print(f"저장: {OUT}")
 
@@ -122,10 +122,10 @@ def main() -> None:
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
     plt.rcParams["font.family"] = ["AppleGothic", "sans-serif"]
-    fig, ax = plt.subplots(figsize=(6, 5.4))
-    im = ax.imshow(z, origin="lower", extent=[-L / 2, L / 2, -L / 2, L / 2], cmap="terrain")
-    ax.contour(np.linspace(-L / 2, L / 2, N), np.linspace(-L / 2, L / 2, N), z, levels=12, colors="k", linewidths=.4)
-    ax.plot(0, 0, "r^", ms=9); ax.annotate("범위 중심", (0, 0), (60, 60), textcoords="offset points", color="r")
+    fig, ax = plt.subplots(figsize=(10, 5.4))
+    im = ax.imshow(z, origin="lower", extent=[X0, X1, Y0, Y1], cmap="terrain")
+    ax.contour(*G.grid(RES), z, levels=12, colors="k", linewidths=.4)
+    ax.plot(0, 0, "r^", ms=9); ax.annotate("좌표 원점", (0, 0), (60, 60), textcoords="offset points", color="r")
     ax.set_xlabel("동쪽 (m)"); ax.set_ylabel("북쪽 (m)"); fig.colorbar(im, label="높이 (m)")
     try:  # 위치 대조용: 금호강 근사선(서구·북구 경계)과 산단 구역
         import sys

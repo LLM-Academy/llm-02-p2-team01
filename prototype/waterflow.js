@@ -2,7 +2,7 @@
 // 흐르는 방향은 자료가 없어 지리로 정한 가정이다: 금호강(가장 넓은 물)은 서쪽(낙동강 쪽)으로, 금호강과 만나는 하천은 만나는 쪽으로.
 // 빠르기도 지도에서 보이도록 정한 가정값이다(실제 유속이 아니다). 보여 주기만 하고 냄새 계산에는 쓰지 않는다.
 
-export const FLOW = { speed: 5, cycle: 6, texSize: 1024 };  // speed m/초(가정), cycle 물결을 새로 잇는 주기(초), texSize 방향 그림 한 변(px)
+export const FLOW = { speed: 5, cycle: 6, texSize: 2048 };  // speed m/초(가정), cycle 물결을 새로 잇는 주기(초), texSize 방향 그림 가로(px, 세로는 범위 비율대로)
 
 const norm = (x, y) => { const n = Math.hypot(x, y) || 1; return [x / n, y / n]; };
 const pairs = r => (typeof r[0] === "number" ? Array.from({ length: r.length / 2 }, (_, i) => [r[2 * i], r[2 * i + 1]]) : r);  // [x,y,x,y…] 도 받는다
@@ -53,28 +53,31 @@ export function streamDirs(poly, main = []) {
   return { axis, edges };
 }
 
-// 한 줄 상자 흐림(반지름 rad)
-function blur(src, N, rad) {
+// 상자 흐림(반지름 rad). 그림은 가로 NW, 세로 NH 칸이고 줄 우선으로 펴 있다. 가로로 한 번, 세로로 한 번 흐린다
+function blur(src, NW, NH, rad) {
   const tmp = new Float32Array(src.length), w = 2 * rad + 1;
   for (let pass = 0; pass < 2; pass++) {
-    const from = pass ? tmp : src, to = pass ? src : tmp, step = pass ? N : 1;
-    for (let r = 0; r < N; r++) {
-      const base = pass ? r : r * N;
+    const from = pass ? tmp : src, to = pass ? src : tmp, step = pass ? NW : 1, lines = pass ? NW : NH, len = pass ? NH : NW;
+    for (let r = 0; r < lines; r++) {
+      const base = pass ? r : r * NW;
       let sum = 0;
-      for (let i = -rad; i <= rad; i++) sum += from[base + Math.max(0, Math.min(N - 1, i)) * step];
-      for (let i = 0; i < N; i++) {
+      for (let i = -rad; i <= rad; i++) sum += from[base + Math.max(0, Math.min(len - 1, i)) * step];
+      for (let i = 0; i < len; i++) {
         to[base + i * step] = sum / w;
-        sum += from[base + Math.min(N - 1, i + rad + 1) * step] - from[base + Math.max(0, i - rad) * step];
+        sum += from[base + Math.min(len - 1, i + rad + 1) * step] - from[base + Math.max(0, i - rad) * step];
       }
     }
   }
 }
 
+// 그림 크기: 가로 size px, 세로는 범위(box = [서, 남, 동, 북] m) 비율대로
+export const texDims = (box, size) => [size, Math.max(1, Math.round(size * (box[3] - box[1]) / (box[2] - box[0])))];
+
 // 방향 그림(RGBA): R·G = 흐르는 방향(동·북, 0~255 가운데 128 이 0), A = 물인 곳. 줄 0 이 남쪽 끝이다.
-function flowData({ water, river, lakes, L, size }) {
-  const N = size, k = N / L, cv = document.createElement("canvas"); cv.width = cv.height = N;
+function flowData({ water, river, lakes, box, size }) {
+  const [NW, NH] = texDims(box, size), k = NW / (box[2] - box[0]), cv = document.createElement("canvas"); cv.width = NW; cv.height = NH;
   const gx = cv.getContext("2d", { willReadFrequently: true });
-  const X = x => (x + L / 2) * k, Y = y => (L / 2 - y) * k;
+  const X = x => (x - box[0]) * k, Y = y => (box[3] - y) * k;
   const col = ([dx, dy]) => `rgb(${Math.round(128 + dx * 127)},${Math.round(128 + dy * 127)},0)`;
   const ring = r => { gx.beginPath(); pairs(r).forEach(([x, y], i) => (i ? gx.lineTo(X(x), Y(y)) : gx.moveTo(X(x), Y(y)))); gx.closePath(); };
   const line = (a, b, d, w) => { gx.strokeStyle = col(d); gx.lineWidth = w * k; gx.beginPath(); gx.moveTo(X(a[0]), Y(a[1])); gx.lineTo(X(b[0]), Y(b[1])); gx.stroke(); };
@@ -84,24 +87,24 @@ function flowData({ water, river, lakes, L, size }) {
     gx.save(); ring(w.poly); gx.clip();
     if (w === big && main.length) {
       const avg = norm(main.reduce((s, m) => s + m.dir[0], 0), main.reduce((s, m) => s + m.dir[1], 0));
-      gx.fillStyle = col(avg); gx.fillRect(0, 0, N, N);
+      gx.fillStyle = col(avg); gx.fillRect(0, 0, NW, NH);
       [...main].reverse().forEach(m => line(m.a, m.b, m.dir, 1100));
     } else {
       const s = streamDirs(w.poly, big ? ringSegs(big.poly) : []);  // 큰 강 면의 둘레와 가까운 끝이 하류
-      gx.fillStyle = col(s.axis); gx.fillRect(0, 0, N, N);
+      gx.fillStyle = col(s.axis); gx.fillRect(0, 0, NW, NH);
       s.edges.forEach(e => line(e.a, e.b, e.dir, 70));
     }
     gx.restore();
   });
   gx.fillStyle = "rgb(128,128,0)";  // 못·저수지: 흐르지 않고 제자리에서 일렁인다
   (lakes || []).forEach(r => { ring(r); gx.fill(); });
-  const px = gx.getImageData(0, 0, N, N).data, a = new Float32Array(N * N), u = new Float32Array(N * N), v = new Float32Array(N * N);
-  for (let i = 0; i < N * N; i++) { const al = px[4 * i + 3] / 255; a[i] = al; u[i] = (px[4 * i] - 128) / 127 * al; v[i] = (px[4 * i + 1] - 128) / 127 * al; }
+  const NC = NW * NH, px = gx.getImageData(0, 0, NW, NH).data, a = new Float32Array(NC), u = new Float32Array(NC), v = new Float32Array(NC);
+  for (let i = 0; i < NC; i++) { const al = px[4 * i + 3] / 255; a[i] = al; u[i] = (px[4 * i] - 128) / 127 * al; v[i] = (px[4 * i + 1] - 128) / 127 * al; }
   const a2 = a.slice();
-  blur(u, N, 5); blur(v, N, 5); blur(a, N, 5); blur(a2, N, 1);
-  const out = new Uint8Array(N * N * 4);
-  for (let r = 0; r < N; r++) for (let c = 0; c < N; c++) {
-    const i = r * N + c, o = ((N - 1 - r) * N + c) * 4, w = a[i] > 1e-4 ? 1 / a[i] : 0;
+  blur(u, NW, NH, 5); blur(v, NW, NH, 5); blur(a, NW, NH, 5); blur(a2, NW, NH, 1);
+  const out = new Uint8Array(NC * 4);
+  for (let r = 0; r < NH; r++) for (let c = 0; c < NW; c++) {
+    const i = r * NW + c, o = ((NH - 1 - r) * NW + c) * 4, w = a[i] > 1e-4 ? 1 / a[i] : 0;
     out[o] = 128 + Math.max(-1, Math.min(1, u[i] * w)) * 127; out[o + 1] = 128 + Math.max(-1, Math.min(1, v[i] * w)) * 127;
     out[o + 3] = Math.min(1, a2[i]) * 255;
   }
@@ -119,7 +122,7 @@ void main() {
   #include <fog_vertex>
 }`;
 const FRAG = `
-uniform sampler2D uFlow; uniform float uTime; uniform float uLight; uniform float uL; uniform float uSpeed; uniform float uCycle; uniform vec2 uOff;
+uniform sampler2D uFlow; uniform float uTime; uniform float uLight; uniform vec2 uSize; uniform float uSpeed; uniform float uCycle; uniform vec2 uOff;
 varying vec2 vUv; varying float vFade;
 #include <fog_pars_fragment>
 float hash(vec2 p) { p = fract(p * vec2(123.34, 456.21)); p += dot(p, p + 45.32); return fract(p.x * p.y); }
@@ -133,7 +136,7 @@ void main() {
   float m = smoothstep(0.3, 0.75, f.a) * vFade;
   if (m < 0.01) discard;
   vec2 d = f.rg * 2.0 - 1.0;
-  vec2 p = vUv * uL + uOff;  // 물결 무늬 자리(m). 옆 칸은 uOff 만큼 밀어 이음매에서 무늬가 이어지게 한다
+  vec2 p = vUv * uSize + uOff;  // 물결 무늬 자리(지도 좌표 m)
   p += vec2(sin(uTime * 0.5 + p.y / 45.0), cos(uTime * 0.4 + p.x / 45.0)) * 1.5;  // 제자리 일렁임(호수도 움직인다)
   float ph = uTime / uCycle, a = fract(ph), b = fract(ph + 0.5);
   vec2 off = d * uSpeed * uCycle;
@@ -146,15 +149,15 @@ void main() {
 }`;
 
 // 지형과 같은 모양(geometry)에 물결만 그리는 겹을 만든다. 물 자료가 없으면 null.
-// offset: 이 지형 네모의 가운데가 지도 원점에서 떨어진 거리 [동, 북](m). 지도만 넓힌 옆 칸은 그 거리를 넘겨 물결 무늬를 이어 붙인다.
-export function createWater(THREE, { geometry, L, water, river, lakes = [], offset = [0, 0] }) {
+// box: 지형 네모의 [서, 남, 동, 북] 끝(지도 좌표 m). geometry 의 uv 가 이 네모 전체를 0~1 로 덮는다.
+export function createWater(THREE, { geometry, box, water, river, lakes = [] }) {
   if (!water || !water.length) return null;
-  const N = FLOW.texSize;
-  const tex = new THREE.DataTexture(flowData({ water, river, lakes, L, size: N }), N, N, THREE.RGBAFormat);
+  const N = FLOW.texSize, [NW, NH] = texDims(box, N);
+  const tex = new THREE.DataTexture(flowData({ water, river, lakes, box, size: N }), NW, NH, THREE.RGBAFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter; tex.needsUpdate = true;
   const mat = new THREE.ShaderMaterial({
-    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uFlow: { value: null }, uTime: { value: 0 }, uLight: { value: 1 }, uL: { value: L },
-      uSpeed: { value: FLOW.speed }, uCycle: { value: FLOW.cycle }, uOff: { value: new THREE.Vector2(...offset) } }]),
+    uniforms: THREE.UniformsUtils.merge([THREE.UniformsLib.fog, { uFlow: { value: null }, uTime: { value: 0 }, uLight: { value: 1 }, uSize: { value: new THREE.Vector2(box[2] - box[0], box[3] - box[1]) },
+      uSpeed: { value: FLOW.speed }, uCycle: { value: FLOW.cycle }, uOff: { value: new THREE.Vector2(box[0], box[1]) } }]),
     vertexShader: VERT, fragmentShader: FRAG, fog: true, transparent: true, depthWrite: false,
     polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -4,
   });
@@ -165,6 +168,6 @@ export function createWater(THREE, { geometry, L, water, river, lakes = [], offs
   return {
     mesh,
     tick(dt, light = 1) { if (!still) mat.uniforms.uTime.value += dt; mat.uniforms.uLight.value = Math.max(0.2, Math.min(1, light)); },
-    setLakes(ls) { tex.image.data.set(flowData({ water, river, lakes: ls, L, size: N })); tex.needsUpdate = true; },
+    setLakes(ls) { tex.image.data.set(flowData({ water, river, lakes: ls, box, size: N })); tex.needsUpdate = true; },
   };
 }

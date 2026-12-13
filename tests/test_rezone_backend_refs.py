@@ -2,6 +2,7 @@
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
+import json
 import sys
 import tempfile
 import unittest
@@ -115,6 +116,46 @@ class AddNearbyTest(unittest.TestCase):
         self.assertTrue(nb["nearby"])
         self.assertEqual(nb["xy"], [0, 10])  # 아래 두 줄 칸 가운데의 평균
         self.assertGreater(len(nb["pts"]), 1)
+
+    def test_rect_grid_reads_the_same_cells(self):
+        """2026-12-13 계산 범위가 직사각형(x0 · y0 · nx · ny)이 됐다. 같은 칸이면 옛 정사각형(L · n)과 같은 자리 · 단계다."""
+        frame, park = "08,31,07", R.Polygon(SQ(100, 100, 110, 110))
+        old = {"meta": {"n": 4, "res": 10, "L": 40}, "frames": {"k": frame}}
+        new = {"meta": {"x0": -20, "y0": -20, "nx": 4, "ny": 4, "res": 10}, "frames": {"k": frame}}
+        out = []
+        for data in (old, new):
+            zones, levels = [], {"k": {}}
+            R.add_nearby(zones, levels, data, park, [{"id": "nb", "cells": [8, 8]}])
+            out.append((zones, levels))
+        self.assertEqual(out[0], out[1])
+        # 가로로 긴 격자(4×2, 왼쪽 아래 -100, 0): 위 줄(칸 4~7)의 가운데 평균은 (-80, 15)
+        zones, levels = [], {"k": {}}
+        R.add_nearby(zones, levels, {"meta": {"x0": -100, "y0": 0, "nx": 4, "ny": 2, "res": 10}, "frames": {"k": "04,08"}}, park,
+                     [{"id": "nb", "cells": [4, 4]}])
+        self.assertEqual(zones[0]["xy"], [-80, 15])
+        self.assertEqual(levels["k"], {"nb": 0})
+
+    def test_only_dongs_in_the_db_zone_table(self):
+        """예보 표(forecasts.zone_id)가 동 표(zones)를 참조해서, 표에 없는 동(server=false)이나 리가 모델에 들어가면
+        서버가 예보를 한꺼번에 넣다가 새로 고침 전체가 실패한다. 그래서 둘 다 넣지 않는다."""
+        data = {"meta": {"x0": -20, "y0": -20, "nx": 4, "ny": 4, "res": 10}, "frames": {"k": "0g"}}
+        zones, levels = [], {"k": {}}
+        R.add_nearby(zones, levels, data, R.Polygon(SQ(100, 100, 110, 110)),
+                     [{"id": "db", "cells": [0, 2], "server": True}, {"id": "new", "cells": [2, 2], "server": False},
+                      {"id": "ri", "cells": [4, 2], "server": False, "ri": True}, {"id": "old", "cells": [6, 2]}])  # 표시 없는 옛 자료는 표에 있던 동
+        self.assertEqual([z["id"] for z in zones], ["db", "old"])
+        self.assertEqual(set(levels["k"]), {"db", "old"})
+
+    @unittest.skipUnless((ROOT / "prototype" / "data" / "nearby.js").exists(), "화면 자료 없음")
+    def test_real_model_zones_are_all_in_the_db_zone_table(self):
+        """지금 화면 자료로 모델을 만들면 동 번호가 모두 DB 동 표(supabase/migrations 의 insert)에 있다."""
+        sys.path.insert(0, str(ROOT / "scripts"))
+        import export_nearby  # noqa: E402
+        s = (ROOT / "prototype" / "data" / "data.js").read_text(encoding="utf-8")
+        data = json.loads(s[s.index("{"):s.rindex("}") + 1])
+        ids = {z["id"] for z in R.rezone_model({}, data)["zones"]}
+        self.assertTrue(ids <= export_nearby.db_zone_ids(), sorted(ids - export_nearby.db_zone_ids()))
+        self.assertIn("27710256", ids)  # 다사읍(리로 나눠 보여 주지만 서버는 읍 단위로 예보한다)
 
 
 class RezoneHomesTest(unittest.TestCase):
