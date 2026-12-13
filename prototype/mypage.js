@@ -40,14 +40,18 @@ function mpLoad() {
 }
 
 // 이번 달 달력(한국 시간). 출석한 날(days)을 칠하고, 연속 출석이 이어지면 받을 보너스 날을 금색으로 표시한다
-function mpCalendar(days = [], streak = 0) {
+function mpCalendar(days = [], streak = 0, on = false) {
   const k = new Date(Date.now() + 9 * 3600e3), y = k.getUTCFullYear(), m = k.getUTCMonth(), today = k.getUTCDate();
   const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const n7 = on && mpNext(streak, 7, days.includes(today)), n30 = on && mpNext(streak, 30, days.includes(today));
+  const stamp = (d, now) => `<b>${d}</b><em class="mpstamp${now ? " big" : ""}${now && MP.stamp ? " new" : ""}" aria-label="${d}일 출석">출석</em>`;
   const cells = [...Array(first).fill('<span class="x"></span>'),
     ...Array.from({ length: last }, (_, i) => {
-      const d = i + 1, done = days.includes(d), ahead = d - today, run = streak + ahead;
-      const gift = streak && ahead > 0 && run % 7 === 0 ? `<i>🎁 +${run % 30 === 0 ? 120 : 20}</i>` : "";
-      return d === today ? (done ? `<span class="today stamped"><b>${d}</b><em class="mpstamp${MP.stamp ? " new" : ""}" aria-label="오늘 출석">출석</em></span>` : `<span class="today">${d}<i>오늘</i></span>`) : `<span class="${done ? "ok" : gift ? "next" : ""}">${d}${gift}</span>`;
+      const d = i + 1, done = days.includes(d);
+      const gift = !done && (n30 && n30.day === d ? 120 : n7 && n7.day === d ? 20 : 0);
+      if (d === today) return done ? `<span class="today stamped">${stamp(d, true)}</span>`
+        : `<button class="today" data-mpcheck>${d}<i>${gift ? `🎁 +${gift}` : "눌러서 출석"}</i></button>`;
+      return done ? `<span class="stamped">${stamp(d)}</span>` : `<span class="${gift ? "next" : ""}">${d}${gift ? `<i>🎁 +${gift}</i>` : ""}</span>`;
     })];
   while (cells.length % 7) cells.push('<span class="x"></span>');
   return { title: `${y}년 ${m + 1}월`, rows: cells.length / 7, count: days.length,
@@ -63,10 +67,15 @@ function mpMonth() {
 
 const mpP = n => `${n.toLocaleString("ko-KR")}P`;
 const mpWhen = t => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${"일월화수목금토"[d.getUTCDay()]}) ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
-// 다음 보너스까지 남은 날과 그날(한국 시간)
-function mpNext(streak, every) {
-  const left = every - (streak % every || (streak ? every : 0)) || every, d = new Date(Date.now() + 9 * 3600e3 + left * 864e5);
-  return { left, date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
+// 그 사람의 연속 출석 일수로 셈한 다음 보너스 날(한국 시간). 오늘 아직 안 찍었으면 오늘 찍는다고 보고 센다.
+// left: 오늘부터 며칠 뒤(0 = 오늘), day: 이번 달 날짜(다음 달이면 0)
+function mpNext(streak, every, todayDone) {
+  const run = todayDone ? streak : streak + 1;   // 오늘까지 이어진 날 수
+  let left = (every - run % every) % every;
+  if (todayDone && left === 0) left = every;      // 오늘 이미 받았으면 다음 번
+  const k = new Date(Date.now() + 9 * 3600e3), d = new Date(k.getTime() + left * 864e5);
+  return { left, day: d.getUTCMonth() === k.getUTCMonth() ? d.getUTCDate() : 0,
+    date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
 }
 
 function mpHero(pt, mon) {
@@ -127,24 +136,24 @@ function mpMe(u, kakao) {
 }
 
 function mpAttend(pt) {
-  const cal = mpCalendar(pt ? pt.days || [] : [], pt ? pt.streak || 0 : 0);
+  const cal = mpCalendar(pt ? pt.days || [] : [], pt ? pt.streak || 0 : 0, !!pt);
   const todayOk = pt && (pt.days || []).includes(new Date(Date.now() + 9 * 3600e3).getUTCDate());
-  const btn = !pt ? `<button class="mpcheck" disabled>출석은 준비 중이에요</button>`
-    : todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
+  const btn = todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
   const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
     <p class="muted">${!pt ? "시작하면 출석한 날에 도장이 찍혀요." : todayOk ? "오늘 출석 도장을 찍었어요. 내일 또 만나요" : "하루 한 번 도장을 찍으면 10P를 받아요"}</p></div>${btn}</div>`;
-  const n7 = pt && mpNext(pt.streak || 0, 7), n30 = pt && mpNext(pt.streak || 0, 30);
+  const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
+  const when = n => n.left ? `${n.left}일 남음 · ${n.date}` : "오늘 출석하면 받아요";
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <small>${cal.title}</small></h2>${head}
     <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
     ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">이번 달 ${cal.count}번 출석</span></div>
-    <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">앞으로 ${n7.left}일 더 출석하면 ${n7.date}에 받아요</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">앞으로 ${n30.left}일 더 출석하면 ${n30.date}에 받아요</span><em>+120P</em></div></div>` : ""}</section>`;
+    <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;
 }
 
 // 출석 도장. 서버가 생기면 여기서 출석 API를 부르고 받은 자료로 MP.pts 를 바꾼다.
 // 지금은 서버가 없어 포인트 자료(MP.pts)가 있을 때만(미리보기) 이 화면 안에서만 칠한다. 어디에도 저장하지 않는다
 function mpCheckIn() {
-  const pt = MP.pts; if (!pt) return;
+  const pt = MP.pts; if (!pt) { toast("출석은 아직 준비 중이에요. 시작하면 알려 드릴게요"); return; }
   const now = Date.now(), today = new Date(now + 9 * 3600e3).getUTCDate();
   if ((pt.days || []).includes(today)) return;
   pt.days = [...(pt.days || []), today]; pt.streak = (pt.streak || 0) + 1;
@@ -200,6 +209,6 @@ function renderMypage() {
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
   el.querySelectorAll("[data-mpside]").forEach(b => b.onclick = () => { MP.side = b.dataset.mpside; renderMypage(); });
   el.querySelector("[data-mprules]")?.addEventListener("click", () => { MP.rules = !MP.rules; renderMypage(); });
-  el.querySelector("[data-mpcheck]")?.addEventListener("click", mpCheckIn);
+  el.querySelectorAll("[data-mpcheck]").forEach(b => b.onclick = mpCheckIn);
   el.querySelector("[data-mpleave]").onclick = mpLeave;
 }
