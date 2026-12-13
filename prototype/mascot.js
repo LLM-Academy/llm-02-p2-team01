@@ -1,6 +1,8 @@
 // 숨길 캐릭터가 제보 자리에 나타나는 연출(제보 화면 왼쪽 3D 지도, index.html?embed&pick). 첫 화면에서는 고른 동을 설명한다(index.html sayZone, 동작은 그 동의 단계에 따라 zoneAct 가 고른다).
-// 그림: /brand/mascot/{wave,idle,blow,thank}.webp — 애니메이션 가이드 그림(brand/귀여운 지도 제보 애니메이션 가이드.png)에서
-// 잘라 낸 포즈 4장이다. 네 장 모두 같은 크기이고 발 가운데가 같은 자리라 포즈를 바꿔도 발이 제자리에 있다.
+// 그림: /brand/mascot/{wave,idle,blow,thank,pop}.webp — 탐정 마스코트 포즈 5장이다. wave(손 흔들기)·idle(대기)은 포즈 시트
+// (brand/숨길 마스코트 탐정 포즈 시트-3.png)의 왼쪽 위·왼쪽 가운데 칸, blow(후~)·thank(꾸벅 인사)·pop(두 팔을 든 모습)은
+// brand/mascot/detective-{smell,thank,cheer}.png 에서 캐릭터만 잘라 머리 크기를 맞췄다(blow 는 그림에 있던 냄새·움직임 선을 뺐다).
+// 다섯 장 모두 같은 크기(240×320)이고 발 가운데가 그림 가로 한가운데·같은 바닥선이라 포즈를 바꿔도 발이 제자리에 있다.
 // 캐릭터와 말풍선은 한 상자(.mbuddy) 안에 있어서 지도를 돌리거나 확대해도 떨어지지 않고 함께 움직인다.
 //
 // 상황 세 가지(pickScene):
@@ -79,9 +81,10 @@ export const total = p => plan(p).reduce((s, q) => s + q.dur, 0);
 // project(x, y) → { x, y, vis }: 지도 좌표(m)의 땅 위 점을 화면(px)으로. windDir(x, y) → { dx, dy }: 화면에서 바람이 불어 가는 쪽(단위 벡터), 바람이 거의 없으면 null.
 // onFlow("shine" | "spread"): 흐름 반짝임·퍼짐을 지도에 부탁한다. onEnd(): 연출이 끝나거나 멈췄을 때.
 const POSES = ["wave", "idle", "blow", "thank", "pop"];
-const RATIO = 250 / 257;   // 그림 가로/세로
+const RATIO = 240 / 320;   // 그림 가로/세로
 const TAIL = 0.35;         // 퇴장 뒤 반짝이가 사라질 때까지(초)
 const BUBBLE_AT = 0.42;    // 말풍선 아래 끝 높이(캐릭터 키 비율). 꼬리가 얼굴 옆을 가리킨다
+const GAP = 0.5;           // 발 가운데에서 말풍선까지(그림 가로 비율). 그림 끝에서 시작해 옆으로 뻗은 머리카락·돋보기를 가리지 않는다
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const easeOut = p => 1 - (1 - p) ** 3;
 const easeIn = p => p * p;
@@ -125,7 +128,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
   const img = {};
   POSES.forEach(n => {
     const im = new Image(); im.alt = ""; im.decoding = "async"; im.src = `${base}${n}.webp`; im.hidden = true;
-    im.onerror = () => { im.onerror = null; im.src = "/brand/character.png"; };  // 그림을 못 받으면 기본 캐릭터 그림
+    im.onerror = () => { im.onerror = null; im.src = "/brand/mascot/detective-intro.png"; };  // 그림을 못 받으면 기본 캐릭터 그림(탐정 소개 포즈)
     body.appendChild(im); img[n] = im;
   });
   const fxl = document.createElement("div"); fxl.className = "mb-fx";
@@ -163,7 +166,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     if (on) finish();
     at = [x, y]; T = 0; on = true;
     inside = !!choice.wide; g.style.zIndex = inside ? 7 : 5;  // 첫 화면 설명: 작은 지도에서도 다 보이게 지도 안쪽에 세운다
-    h = stage.clientWidth < 520 ? 86 : 104; w = Math.round(h * RATIO);
+    h = stage.clientWidth < 520 ? 96 : 116; w = Math.round(h * RATIO);  // 키(px). 그림이 세로로 길어 보이는 넓이가 예전과 비슷하게 잡았다
     let t = 0; ph = plan(choice).map(q => { const s = { ...q, t0: t }; t += q.dur; return s; }); ends = t;
     const acts = ph.filter(q => q.clip === choice.act), dis = ph.at(-1);
     Object.assign(body.style, { left: `${-w / 2}px`, top: `${-h}px`, width: `${w}px`, height: `${h}px`, opacity: 0 });
@@ -204,7 +207,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     }
     if (act.clip === "blow") {
       if (!inside) events.push({ t: act.t0 + 0.3, fn: () => onFlow("spread") });  // 동 설명에서는 지도 색을 건드리지 않는다
-      const mx = face * 0.2 * w, my = -0.44 * h, flipY = Math.abs(ang) > Math.PI / 2 ? -1 : 1;
+      const mx = face * 0.14 * w, my = -0.48 * h, flipY = Math.abs(ang) > Math.PI / 2 ? -1 : 1;
       fx("mb-swirl", SWIRL, act.t0 + 0.28, 1.0, (e, el) => {
         const d = 8 + 34 * easeOut(e);
         el.style.transform = `translate(${mx + Math.cos(ang) * d}px,${my + Math.sin(ang) * d - 15}px) rotate(${ang}rad) scale(${0.55 + 0.45 * easeOut(Math.min(1, e * 2))},${flipY})`;
@@ -271,7 +274,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     // 지도 위 자리: 매 화면 제보 자리를 화면 좌표로 옮긴다. 말풍선은 늘 캐릭터에 붙어 있고, 화면 밖으로 나가지 않게 자리만 바꾼다
     const s = project(at[0], at[1]), W = stage.clientWidth;
     if (inside) {
-      const H = stage.clientHeight, r = W - 8 - 0.34 * w - bw, l = 8 + 0.34 * w + bw;  // x 가 r 이하면 말풍선이 오른쪽, l 이상이면 왼쪽에 들어간다
+      const H = stage.clientHeight, r = W - 8 - GAP * w - bw, l = 8 + GAP * w + bw;  // x 가 r 이하면 말풍선이 오른쪽, l 이상이면 왼쪽에 들어간다
       s.x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, s.x));
       if (s.x > r && s.x < l && r > w / 2 && l < W - w / 2) s.x = s.x - r < l - s.x ? r : l;
       s.y = Math.min(H - 8, Math.max(s.y, Math.max(h, BUBBLE_AT * h + bh) + 8));
@@ -294,7 +297,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
 
   // 말풍선 왼쪽 위 모서리(캐릭터 발 기준 px). 오른쪽 → 왼쪽 → 머리 위 순서로 화면 안에 들어가는 자리를 고른다
   function bubbleAt(x, W) {
-    const gap = 0.34 * w, y = -BUBBLE_AT * h - bh;
+    const gap = GAP * w, y = -BUBBLE_AT * h - bh;
     if (x + gap + bw <= W - 6) { side = "right"; return [gap, y]; }
     if (x - gap - bw >= 6) { side = "left"; return [-gap - bw, y]; }
     side = "top";
