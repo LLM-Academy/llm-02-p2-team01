@@ -173,6 +173,7 @@ const grpOf = id => id.startsWith("27230") ? "27230" : "27170";
 const grpName = p => GRPS.find(g => g[0] === p)[1];
 const at = () => S.idx === nowIdx() ? "지금" : stamp(S.idx);
 const hh = i => `${(hourOf(i) + 1) % 24}시`;
+const hk = h => h === 0 ? "밤 12시" : h === 12 ? "낮 12시" : `${h}시`;
 // 한 동의 계산 결과 묶음(모두 예보 계산값에서 꺼내 쓰고, 새로 수치를 만들지 않는다)
 function info(zid) {
   const n = S.timeline.length, i0 = S.idx, ni = nowIdx(), lv = S.timeline.map((_, i) => lvl(zid, i)), l = lv[i0];
@@ -307,7 +308,7 @@ function renderCompare() {
       <span class="sp"></span>${tstep()}
     </div>
     <div class="card tcard"><div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
-      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hourOf(j3)}시</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th></th></tr></thead>
+      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hk(hourOf(j3))}</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th></th></tr></thead>
       <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, st = strongText(x);
         const tr = x.d3 > 0 ? ["var(--t5)", `↑ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 짙어져요`] : x.d3 < 0 ? ["var(--t1)", `↓ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 옅어져요`] : ["var(--sub)", "지금과 비슷해요"];
         return `<tr tabindex="0" data-z="${z.id}" class="${me ? "me" : ""}" aria-label="${z.name} ${x.l}단계 ${WORD[x.l]}, 상세 보기">
