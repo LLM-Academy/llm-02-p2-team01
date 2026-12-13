@@ -65,7 +65,7 @@ const mpWhen = t => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMont
 // 다음 보너스까지 남은 날과 그날(한국 시간)
 function mpNext(streak, every) {
   const left = every - (streak % every || (streak ? every : 0)) || every, d = new Date(Date.now() + 9 * 3600e3 + left * 864e5);
-  return { left, date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}` };
+  return { left, date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
 }
 
 function mpHero(pt, mon) {
@@ -138,7 +138,7 @@ function mpAttend(pt) {
     <h2>출석 체크 <small>${cal.title}</small></h2>${head}
     <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
     ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">이번 달 ${cal.count}번 출석</span></div>
-    <div class="mpmiles"><div><b>🔥 7일 연속</b><span class="muted">${n7.left}일 더 · ${n7.date}</span><em>+20P</em></div><div><b>🏆 30일 개근</b><span class="muted">${n30.left}일 더 · ${n30.date}</span><em>+120P</em></div></div>` : ""}</section>`;
+    <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">앞으로 ${n7.left}일 더 출석하면 ${n7.date}에 받아요</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">앞으로 ${n30.left}일 더 출석하면 ${n30.date}에 받아요</span><em>+120P</em></div></div>` : ""}</section>`;
 }
 
 // 출석 도장. 서버가 생기면 여기서 출석 API를 부르고 받은 자료로 MP.pts 를 바꾼다.
