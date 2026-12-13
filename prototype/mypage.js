@@ -26,7 +26,7 @@ const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "�
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
 //     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
-const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", rules: false, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
+const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
 const MP_COUPON = 1000, MP_MONTH_MAX = 450;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
@@ -109,11 +109,10 @@ function mpHistList(pt) {
     <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전에 알려 드려요.</p>`;
 }
 function mpEarn() {
-  return `<ul class="mpearn"${MP.rules ? " hidden" : ""}>${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
-    <div class="mprules-box${MP.rules ? " open" : ""}">
+  return `<ul class="mpearn">${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
+    <div class="mprules-box">
       <h3>꼭 알아 두세요</h3>
-      <ul class="mprl">${MP_RULES.slice(0, MP.rules ? MP_RULES.length : 1).map(t => `<li>${t}</li>`).join("")}</ul>
-      <button class="mpmore" data-mprules aria-expanded="${MP.rules}">${MP.rules ? "접기 ▴" : "포인트 규칙 더 보기 ▾"}</button>
+      <ul class="mprl" tabindex="0">${MP_RULES.map(t => `<li>${t}</li>`).join("")}</ul>
     </div>`;
 }
 // 오른쪽 칸: 포인트 내역과 받는 법을 한 칸에 두고 위 탭으로 바꾼다. 내역이 없으면 받는 법부터 보여 준다
@@ -208,7 +207,6 @@ function renderMypage() {
   </div>`;
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
   el.querySelectorAll("[data-mpside]").forEach(b => b.onclick = () => { MP.side = b.dataset.mpside; renderMypage(); });
-  el.querySelector("[data-mprules]")?.addEventListener("click", () => { MP.rules = !MP.rules; renderMypage(); });
   el.querySelectorAll("[data-mpcheck]").forEach(b => b.onclick = mpCheckIn);
   el.querySelector("[data-mpleave]").onclick = mpLeave;
 }
