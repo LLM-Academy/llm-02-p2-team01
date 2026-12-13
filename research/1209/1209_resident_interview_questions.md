@@ -6,6 +6,8 @@
 
 **언제**: 12/15 사용 확인 때 시제품을 보여 주며 함께 묻는다. 5명 이상.
 
+**온라인 설문**: [서구 악취 설문조사 (구글 폼)](https://docs.google.com/forms/d/e/1FAIpQLSfUeJTLiX_FckapwTCVSUI4PAELT6djrTo6gJrkmLnUUf2r_g/viewform?usp=dialog)
+
 **지킬 것**
 
 - 한 사람당 10분 안에 끝낸다.
