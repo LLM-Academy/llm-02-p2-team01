@@ -335,7 +335,7 @@ function renderCompare() {
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
       </div>
-      <p class="tfoot">줄을 누르면 동네 상세로 가요.</p></div>`;
+      <p class="tfoot">줄을 누르면 동네 상세로 가요.<span class="srcnote">출처: 대구광역시 서구청 대기정보시스템</span></p></div>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
   bindStep(el); bindLvHelp(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
@@ -383,7 +383,7 @@ function renderDetail() {
   else if (!okay.length) todo.push(["환기", "예보 안에는 짧게만 해 주세요"]);
   $("dt").innerHTML = `
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
-      <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요</small></h1></div>
+      <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요 · 출처: 대구광역시 서구청 대기정보시스템</small></h1></div>
       <span class="sp"></span>${tstep()}
       <button class="cta" data-act="reportHere">악취 제보하기</button></div>
     <div class="dgrid"><div class="dleft">
