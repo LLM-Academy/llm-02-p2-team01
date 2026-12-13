@@ -345,6 +345,10 @@ function renderDetail() {
   const good = ranges(fut.map((v, i) => v >= 1 && v <= 1 ? i : -1).filter(i => i >= 0));
   const okay = good.length ? good : ranges(fut.map((v, i) => v >= 1 && v <= 2 ? i : -1).filter(i => i >= 0));
   const range = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`}~${b === n - 1 ? `${hourOf(b)}시 넘어서도` : hh(b)}`;
+  // 순위는 3단계 이상일 때만. 옅을 때 순위를 보여 주면 괜히 걱정을 준다
+  const gl = D.zones.filter(z => grpOf(z.id) === grp).map(z => info(z.id).l), calm = gl.filter(l => l <= 2).length;
+  const rankLine = x.l >= 3 ? `${grpName(grp)} ${r.total}곳 중 ${r.pos === 1 ? "가장 짙어요" : `${r.pos}번째로 짙어요`}`
+    : calm === gl.length ? `${grpName(grp)} 모두 냄새가 옅어요` : calm * 2 > gl.length ? `${grpName(grp)} 대부분 냄새가 옅어요` : `${grpName(grp)} ${gl.length - calm}곳은 보통 이상이에요`;
   const nx = x.lv.findIndex((v, i) => i > S.idx && v !== x.l);
   const cnt = people(zid), reflected = reflectedAt(zid, nowIdx());
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
@@ -371,7 +375,7 @@ function renderDetail() {
     <div class="r4">
       <div class="card"><p class="lbl3">${at()} <small>${hourOf(S.idx)}시, 예측</small></p>
         <div class="nowv"><span class="n num" style="color:${T[x.l]}">${x.l}</span><span class="w" style="color:${T[x.l]}">${WORD[x.l]}</span></div>
-        <p class="muted" style="margin-top:6px">${grpName(grp)} ${r.total}곳 중 ${r.pos === 1 ? "가장 짙어요" : r.pos === r.total ? "가장 옅어요" : `${r.pos}번째로 짙어요`}</p></div>
+        <p class="muted" style="margin-top:6px">${rankLine}</p></div>
       <div class="card"><p class="lbl3">다음 변화</p>
         <p class="big">${nx < 0 ? "예보 끝까지 비슷해요" : `${hourOf(nx)}시쯤 ${x.lv[nx] > x.l ? "짙어져요" : "옅어져요"}`}
         <small>${nx < 0 ? `${hourOf(n - 1)}시까지 ${x.l} ${WORD[x.l]}` : `${x.lv[nx]} ${WORD[x.lv[nx]]}으로`}</small></p></div>
