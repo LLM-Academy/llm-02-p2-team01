@@ -27,13 +27,13 @@ export const TEXT = {
   left: n => `제보 받았어요. 30분\u00a0안에 이\u00a0동에서 ${n}명이 더 알려 주면 흐름에 반영해요!`,
 };
 
-// 단계 격자(levels, 한 변 ng칸)에서 cell 과 둘레 r칸 안의 가장 높은 단계
-export function flowNear(levels, ng, cell, r = 1) {
-  const row = Math.floor(cell / ng), col = cell % ng;
+// 단계 격자(levels, 한 행 nx칸, 행 우선)에서 cell 과 둘레 r칸 안의 가장 높은 단계. 행 수는 levels 길이에서 구한다(정사각형도 같다)
+export function flowNear(levels, nx, cell, r = 1) {
+  const ny = Math.floor(levels.length / nx), row = Math.floor(cell / nx), col = cell % nx;
   let m = 0;
   for (let dr = -r; dr <= r; dr++) for (let dc = -r; dc <= r; dc++) {
     const rr = row + dr, cc = col + dc;
-    if (rr >= 0 && rr < ng && cc >= 0 && cc < ng) m = Math.max(m, levels[rr * ng + cc]);
+    if (rr >= 0 && rr < ny && cc >= 0 && cc < nx) m = Math.max(m, levels[rr * nx + cc]);
   }
   return m;
 }

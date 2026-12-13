@@ -185,7 +185,10 @@
 const D = window.SUMGIL_DATA, S = window.SUMGIL_SIM;
 // ---- 계산 (화면과 tests/test_officer_sim.py 가 같이 쓴다) ----
 // 확산은 새로 계산하지 않는다. 배출원마다 저장한 농도(OU)에 바꾼 배율을 곱해 더하고, 모델과 같은 기준으로 단계를 나눈다.
-const NG = S.meta.n, NC = NG * NG, RES = S.meta.res, HALF = S.meta.L / 2, EDGES = S.meta.ouEdges, FLOOR = S.meta.ouFloor, NZ = S.zones.length;
+// 계산 격자: 서 끝 GX0, 남 끝 GY0(지도 좌표 m), 열 NX × 행 NY, 칸 RES(m). 행 0 이 남쪽, 칸 번호 = 행 × NX + 열(2026-12-13 직사각형으로 넓힘)
+const RES = S.meta.res, [GX0, GY0, NX, NY] = S.meta.nx ? [S.meta.x0, S.meta.y0, S.meta.nx, S.meta.ny] : [-S.meta.L / 2, -S.meta.L / 2, S.meta.n, S.meta.n];
+const NC = NX * NY, GX1 = GX0 + NX * RES, GY1 = GY0 + NY * RES, EDGES = S.meta.ouEdges, FLOOR = S.meta.ouFloor, NZ = S.zones.length;
+const cellX = i => GX0 + (i % NX + 0.5) * RES, cellY = i => GY0 + (Math.floor(i / NX) + 0.5) * RES;  // 칸 가운데 자리(m)
 const SITES = S.sites, OER = S.meta.dyeOerKm3;  // 세기 1 = 염색산단 악취배출총량(천 OU·m³/분)
 const ZG = (() => { const a = new Uint8Array(NC); let p = 0; for (const t of S.zoneGrid.split(",")) { const [v, n] = t.split(":").map(Number); a.fill(v, p, p + n); p += n; } return a; })();
 function dec(b64) {  // [건너뛸 칸, 이어진 칸, 값…] uint16 → 칸별 OU
@@ -208,7 +211,7 @@ const blank = () => ({ sites: SITES.map(() => ({ s: 0, e: 24, on: 100, off: 0 })
 // 새 배출원(n.x, n.y, 천 OU·m³/분)을 커널로 옮겨 붙이며 각 칸에 fn(칸, 값)
 function eachAdd(k, n, f, fn) {
   const K = kernelOf(k), [kx, ky] = S.kernelSrc[k], dc = Math.round((n.x - kx) / RES), dr = Math.round((n.y - ky) / RES);
-  for (const i of K.idx) { const r = Math.floor(i / NG) + dr, c = i % NG + dc; if (r >= 0 && r < NG && c >= 0 && c < NG) fn(r * NG + c, f * K.a[i]); }
+  for (const i of K.idx) { const r = Math.floor(i / NX) + dr, c = i % NX + dc; if (r >= 0 && r < NY && c >= 0 && c < NX) fn(r * NX + c, f * K.a[i]); }
 }
 // 한 시각(바람 c, 시각 h)의 칸별 농도(OU). sc 가 없으면 바꾸기 전(모든 배출원 100%, 24시간) = 예보와 같은 계산
 function ouAt(c, h, sc) {
@@ -244,7 +247,18 @@ const emitOf = s => Math.round(s.weight * OER);
 const basisOf = s => s.group === "dye" ? "대구시 2024 실태조사 실측" : "가정";
 const disp = l => Math.max(1, l);
 const fmt = v => Math.round(v).toLocaleString("ko-KR");
-const dongAt = (x, y) => { const r = Math.floor((y + HALF) / RES), c = Math.floor((x + HALF) / RES), z = r >= 0 && r < NG && c >= 0 && c < NG ? ZG[r * NG + c] : 255; return z === 255 ? "동 밖" : ZONES[z].name; };
+const dongAt = (x, y) => { const r = Math.floor((y - GY0) / RES), c = Math.floor((x - GX0) / RES), z = r >= 0 && r < NY && c >= 0 && c < NX ? ZG[r * NX + c] : 255; return z === 255 ? "동 밖" : ZONES[z].name; };
+// 지도에 보여 줄 네모(지도 좌표 m): 동 구역과 배출원을 모두 담는 정사각형(둘레 500m 여유). 계산 범위(서쪽 다사읍까지)는 더 넓지만
+// 구청이 바꿔 보는 곳은 서구 둘레라 이 네모만 그린다. 네모 밖의 냄새도 계산에는 들어 있다
+const VB = (() => {
+  const xs = [], ys = [];
+  D.zones.forEach(z => [z.poly, ...(z.more || [])].forEach(r => r.forEach(([x, y]) => { xs.push(x); ys.push(y); })));
+  SITES.forEach(t => { xs.push(t.x); ys.push(t.y); });
+  const pad = 500, x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad;
+  const span = Math.min(Math.max(x1 - x0, y1 - y0), GX1 - GX0, GY1 - GY0), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  const w = Math.max(GX0, Math.min(GX1 - span, cx - span / 2)), s = Math.max(GY0, Math.min(GY1 - span, cy - span / 2));
+  return { x0: w, y0: s, x1: w + span, y1: s + span, span };
+})();
 const addName = (n, i) => `${i + 1}. ${n.from != null ? SITES[n.from].label.split(" · ")[0] + " 옮긴 자리" : "새 배출원"}`;
 
 let SC = blank(), W = { mode: "fcst", dir: 315, speed: 1 }, live = null, sel = 0, mapMode = "after", picking = null;
@@ -338,9 +352,9 @@ $("addBtn").onclick = () => { picking = { from: null }; renderAdds(); $("mapwrap
 addEventListener("keydown", e => { if (e.key === "Escape" && picking) { picking = null; renderAdds(); } });
 $("cv").addEventListener("click", e => {
   if (!picking || (SC.adds.length >= MAX_ADD && !SC.adds.some(n => n.from === picking.from && n.from != null))) return;
-  const r = $("cv").getBoundingClientRect(), k = S.meta.L / r.width;
-  const lim = v => Math.max(-HALF + RES, Math.min(HALF - RES, Math.round(v)));  // 지도 안으로
-  const x = lim((e.clientX - r.left) * k - HALF), y = lim(HALF - (e.clientY - r.top) * k), j = picking.from;
+  const r = $("cv").getBoundingClientRect(), k = VB.span / r.width;
+  const lim = (v, a, b) => Math.max(a + RES, Math.min(b - RES, Math.round(v)));  // 지도 안으로
+  const x = lim(VB.x0 + (e.clientX - r.left) * k, VB.x0, VB.x1), y = lim(VB.y1 - (e.clientY - r.top) * k, VB.y0, VB.y1), j = picking.from;
   const o = j != null ? SC.sites[j] : null, moved = o && SC.adds.find(n => n.from === j);
   if (moved) { moved.x = x; moved.y = y; }  // 이미 옮긴 배출원은 자리만 다시 고른다
   else SC.adds.push({ x, y, emit: o ? Math.round(emitOf(SITES[j]) * (o.on || 100) / 100) : 1000, s: o ? o.s : 0, e: o ? o.e : 24, from: j });
@@ -410,16 +424,17 @@ function drawMap(R, t) {
   const cv = $("cv"), Sz = cv.clientWidth || 560, r = devicePixelRatio || 1;
   cv.width = Sz * r; cv.height = Sz * r;
   const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
-  const k = Sz / S.meta.L, X = x => (x + HALF) * k, Y = y => (HALF - y) * k;
+  const k = Sz / VB.span, X = x => (x - VB.x0) * k, Y = y => (VB.y1 - y) * k;
   g.fillStyle = "#f7f8f6"; g.fillRect(0, 0, Sz, Sz);
   g.fillStyle = "#d6e6ef"; D.water.forEach(w => { g.beginPath(); w.poly.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.fill(); });
   g.strokeStyle = "#b9d3e2"; g.lineWidth = 3; D.river.forEach(([[x0, y0], [x1, y1]]) => { g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); });
   // 확산 단계: 1단계(거의 없음)는 옅게, 2~5단계는 진하게. 0번 줄이 남쪽
-  const off = document.createElement("canvas"); off.width = off.height = NG;
-  const og = off.getContext("2d"), img = og.createImageData(NG, NG), col = [0, 1, 2, 3, 4, 5].map(l => l ? rgb(css(`--l${l}`)) : [0, 0, 0]);
-  for (let rr = 0; rr < NG; rr++) for (let c = 0; c < NG; c++) { const l = R.lv[rr * NG + c]; if (l) img.data.set([...col[l], l === 1 ? 70 : 190], ((NG - 1 - rr) * NG + c) * 4); }
+  const off = document.createElement("canvas"); off.width = NX; off.height = NY;
+  const og = off.getContext("2d"), img = og.createImageData(NX, NY), col = [0, 1, 2, 3, 4, 5].map(l => l ? rgb(css(`--l${l}`)) : [0, 0, 0]);
+  for (let rr = 0; rr < NY; rr++) for (let c = 0; c < NX; c++) { const l = R.lv[rr * NX + c]; if (l) img.data.set([...col[l], l === 1 ? 70 : 190], ((NY - 1 - rr) * NX + c) * 4); }
   og.putImageData(img, 0, 0);
-  g.imageSmoothingEnabled = true; g.drawImage(off, 0, 0, Sz, Sz);
+  // 격자 그림에서 보여 줄 네모만 잘라 그린다(그림 맨 윗줄이 북쪽 끝)
+  g.imageSmoothingEnabled = true; g.drawImage(off, (VB.x0 - GX0) / RES, (GY1 - VB.y1) / RES, VB.span / RES, VB.span / RES, 0, 0, Sz, Sz);
   g.fillStyle = "rgba(27,36,48,.45)"; D.sources.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 7); g.fill(); });
   g.lineWidth = 1; g.strokeStyle = "rgba(27,36,48,.35)";
   // 동 경계: 강·산단에 잘려 떨어진 덩어리(more)도 함께 긋는다(관문동, 비산7동)
@@ -456,7 +471,7 @@ function drawMap(R, t) {
   g.strokeStyle = "#1d5a78"; g.fillStyle = "#1d5a78"; g.lineWidth = 3; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
   g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 10 * Math.sin(to - .5), ey + 10 * Math.cos(to - .5)); g.lineTo(ex - 10 * Math.sin(to + .5), ey + 10 * Math.cos(to + .5)); g.closePath(); g.fill();
   g.fillStyle = "#1b2430"; g.font = "600 10px -apple-system, sans-serif"; g.fillText("N", cx, cy - 30);
-  g.fillStyle = "rgba(27,36,48,.7)"; g.textAlign = "left"; g.fillText(`가로세로 ${S.meta.L / 1000}km · 가정`, 8, Sz - 10);
+  g.fillStyle = "rgba(27,36,48,.7)"; g.textAlign = "left"; g.fillText(`가로세로 ${(VB.span / 1000).toFixed(1)}km · 가정`, 8, Sz - 10);
 }
 
 $("legend").innerHTML = [1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i>${l} ${WORD[l]}</span>`).join("") +
