@@ -192,6 +192,11 @@
   .acct .nav:hover { color: var(--ink); }
   .navdot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: #d63b2f; margin-left: 5px; vertical-align: 6px; }  /* 내 제보의 진행 단계가 바뀌었을 때 */
   .acct .nav.strong { color: var(--ink); font-weight: 700; }
+  /* 마이페이지 단추: 동전 + 포인트 | 마이페이지 (resident.css 의 .mypill 과 같은 모양) */
+  .acct .mypill { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid #dce3e3; border-radius: 999px; background: #fff; color: #16202a; font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+  .acct .mypill:hover { border-color: var(--accent); color: var(--accent); }
+  .acct .mypill .coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe08a, #f2b632 60%, #d9961a); box-shadow: inset 0 0 0 1.5px #e0a52a; flex: none; }
+  .acct .mypill .sep { width: 1.5px; height: 14px; background: #c9873a; }
   .officer { flex: none; margin-left: 6px; padding: 6px 12px; border: 1px solid var(--line); border-radius: 999px; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .officer:hover { color: var(--ink); border-color: var(--sub); }
   /* 왼쪽 예보 칸: 한 화면에 들도록 글자와 막대가 화면 높이에 맞춰 커진다. 아주 낮은 화면(높이 560px 아래)에서만 이 칸이 스크롤된다 */
@@ -3140,7 +3145,7 @@ function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? `<button class="nav" data-a="mine">제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><a class="mypill" href="/screens/mypage.html" title="포인트는 준비 중이에요"><i class="coin" aria-hidden="true"></i><span class="num">—P</span><span class="sep" aria-hidden="true"></span>마이페이지</a>`
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()

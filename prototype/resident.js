@@ -108,6 +108,8 @@ async function loadLive() {
   render(); syncMap();
 }
 
+// 오른쪽 위 마이페이지 단추. 포인트는 서버 기능이 아직 없어 "—"로 둔다(가상 숫자를 넣지 않는다). index.html 의 acct 도 같은 모양이다
+const MYPILL = here => `<a class="mypill" href="/screens/mypage.html" ${here ? 'aria-current="page"' : ""} title="포인트는 준비 중이에요"><i class="coin" aria-hidden="true"></i><span class="num">—P</span><span class="sep" aria-hidden="true"></span>마이페이지</a>`;
 function render() {
   placeMap();
   // 상단
@@ -116,7 +118,7 @@ function render() {
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button><button class="nav" data-act="logout">로그아웃</button>`
+    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button>${MYPILL(S.view === "mypage")}`
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
 
@@ -138,6 +140,7 @@ function render() {
   if (v === "mine") renderMine();
   if (v === "doc") renderDoc();
   if (v === "alerts") renderAlerts();
+  if (v === "mypage") renderMypage();
   if (v === "report") renderRpMap();
   if (v === "report" && S.mode === "fc") renderNeedLogin();
   bind();
@@ -763,7 +766,7 @@ async function loadAccount() {
     SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; render(); });
     setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
-  finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts"].includes(S.view)) render(); }
+  finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts", "mypage"].includes(S.view)) render(); }
 }
 // 관리자가 처리하면 새로 고치지 않아도 보이게 20초마다 내 제보를 다시 받는다.
 // 입력 중인 제보 화면은 지우지 않으려고 완료 화면·내 제보·신고 자료일 때만 다시 그린다
