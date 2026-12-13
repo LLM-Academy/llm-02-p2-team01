@@ -12,7 +12,7 @@ const DIR = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225:
 const NO_HOME = { zone: null, x: null, y: null, addr: "" };
 let HOME = NO_HOME;
 
-const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", onlyStrong: false, alertZones: [], logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
+const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", onlyStrong: false, logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null, token: null, mine: null, news: 0 };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
@@ -308,8 +308,8 @@ function renderCompare() {
       <span class="sp"></span>${tstep()}
     </div>
     <div class="card tcard"><div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
-      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hourOf(j3)}시</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th>알림</th><th></th></tr></thead>
-      <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, on = S.logged && S.alertZones.includes(z.id), st = strongText(x);
+      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hourOf(j3)}시</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th></th></tr></thead>
+      <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, st = strongText(x);
         const tr = x.d3 > 0 ? ["var(--t5)", `↑ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 짙어져요`] : x.d3 < 0 ? ["var(--t1)", `↓ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 옅어져요`] : ["var(--sub)", "지금과 비슷해요"];
         return `<tr tabindex="0" data-z="${z.id}" class="${me ? "me" : ""}" aria-label="${z.name} ${x.l}단계 ${WORD[x.l]}, 상세 보기">
         <td class="nm">${z.name}${me ? "<small>우리 집</small>" : ""}</td>
@@ -319,7 +319,6 @@ function renderCompare() {
           <div class="stripx" style="width:${n * 9 - 2}px" aria-hidden="true"><span style="left:3px;transform:none">${hourOf(0)}시</span>${S.idx > 2 && S.idx < n - 3 ? `<span style="left:${S.idx * 9 + 3}px">${hourOf(S.idx)}시</span>` : ""}<span style="right:0;transform:none">${hourOf(n - 1)}시</span></div></td>
         <td class="when">${st ? `<b>${st}</b>` : `<span class="sub">없어요</span>`}</td>
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
-        <td><button class="bell" data-bell="${z.id}" aria-pressed="${on}" aria-label="${z.name} 알림 ${on ? "끄기" : "받기"}">${on ? "받는 중" : "받기"}</button></td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
       </div>${rows.length ? "" : `<p class="empty">${at()}에 냄새 짙은 동네는 없어요. 체크를 풀면 모든 동네를 볼 수 있어요.</p>`}
       <p class="tfoot">흐린 칸은 지난 시간, 테두리 칸이 기준 시각이에요. 어디서 오나는 바람과 거리로 본 구역 단위 추정이에요. 줄을 누르면 동네 상세로 가요.</p></div>`;
@@ -330,13 +329,6 @@ function renderCompare() {
   $("onlyStrong").onchange = e => { S.onlyStrong = e.target.checked; render(); };
   el.querySelector("[data-3d]").onclick = to3d;
   bindMini(el, goDetail);
-  el.querySelectorAll("[data-bell]").forEach(b => b.onclick = e => {
-    e.stopPropagation(); const id = b.dataset.bell;
-    if (!S.logged) return modal(`로그인하면 ${zoneName(id)}에 냄새가 짙어지기 1시간 전에 알려 드려요.`);
-    const on = S.alertZones.includes(id);
-    S.alertZones = on ? S.alertZones.filter(z => z !== id) : [...S.alertZones, id];
-    toast(on ? `${zoneName(id)} 알림을 껐어요` : `${zoneName(id)} 알림을 켰어요`); render();
-  });
   el.querySelectorAll("tr[data-z]").forEach(tr => {
     tr.onclick = () => goDetail(tr.dataset.z);
     tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goDetail(tr.dataset.z); } };
@@ -354,7 +346,7 @@ function renderDetail() {
   const okay = good.length ? good : ranges(fut.map((v, i) => v >= 1 && v <= 2 ? i : -1).filter(i => i >= 0));
   const range = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`}~${b === n - 1 ? `${hourOf(b)}시 넘어서도` : hh(b)}`;
   const nx = x.lv.findIndex((v, i) => i > S.idx && v !== x.l);
-  const cnt = people(zid), reflected = reflectedAt(zid, nowIdx()), on = S.logged && S.alertZones.includes(zid);
+  const cnt = people(zid), reflected = reflectedAt(zid, nowIdx());
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const peak = Math.max(...x.lv.filter((_, i) => i >= S.idx));
   const nf = nearFac(zid);
@@ -374,7 +366,6 @@ function renderDetail() {
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
       <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요</small></h1></div>
       <span class="sp"></span>${tstep()}
-      <button class="sub-btn" data-act="zoneAlert" aria-pressed="${on}">${on ? "이 동네 알림 받는 중" : "이 동네 알림 받기"}</button>
       <button class="cta" data-act="reportHere">악취 제보하기</button></div>
     <div class="dgrid"><div class="dleft">
     <div class="r4">
@@ -717,12 +708,6 @@ function act(a, t) {
   else if (a === "login") location.href = "/screens/login.html";
   else if (a === "logout") logout();
   else if (a === "toMap") gotoView("home");
-  else if (a === "zoneAlert") {
-    if (!S.logged) return modal(`로그인하면 ${zoneName(S.zone)}에 냄새가 짙어지기 1시간 전에 알려 드려요.`);
-    const on = S.alertZones.includes(S.zone);
-    S.alertZones = on ? S.alertZones.filter(z => z !== S.zone) : [...S.alertZones, S.zone];
-    toast(on ? `${zoneName(S.zone)} 알림을 껐어요` : `${zoneName(S.zone)} 알림을 켰어요`); render();
-  }
   else if (a === "reportHere") {
     if (!S.logged) return modal("악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요.");
     gotoView("report");

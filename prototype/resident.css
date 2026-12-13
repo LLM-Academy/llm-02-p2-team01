@@ -267,9 +267,6 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .strip i.at { outline: 2px solid var(--ink); outline-offset: 1px; }
 .stripx { position: relative; height: 13px; font-size: 11px; color: var(--faint); }
 .stripx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-.bell { border: 1px solid var(--rule); background: var(--white); border-radius: 8px; height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--sub); }
-.bell:hover { border-color: var(--faint); }
-.bell[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .cmp .go { color: var(--faint); text-align: right; width: 24px; }
 .tfoot { padding: 9px 16px; font-size: 13px; color: var(--sub); border-top: 1px solid var(--rule); margin-top: auto; }
 
@@ -886,7 +883,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .cmp td.when::before { content: "냄새 짙은 시간 "; color: var(--sub); }
   .cmp td:nth-child(6) { grid-area: 5 / 1; font-size: 13px; }
   .cmp td:nth-child(6)::before { content: "어디서 오나(추정) "; }
-  .cmp td:nth-child(7) { grid-area: 4 / 2 / 6 / 3; }
   .cmp td.go { display: none; }
 
   /* 신고 자료 표 → 제보마다 묶음: 왼쪽 항목 이름, 오른쪽 값 */
