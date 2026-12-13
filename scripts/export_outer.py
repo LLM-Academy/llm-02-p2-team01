@@ -9,12 +9,16 @@
   지하 구조물은 bldg_filter.is_underground 로 뺀다(역 위치 조건은 둘레에 역 자료가 없어 쓰지 않는다).
   높이: 원자료 높이 칸(2~300m)이 있으면 그 값, 없으면 지상 층수 × 3.3m, 층수도 없으면 2층(가정, odor_model_v1 과 같다).
 - 땅 높이: Copernicus DEM GLO-30(N35·N36 두 장)에서 두 가지 격자를 뽑는다.
-  near: 28km 네모, NEAR_STEP 간격 — 둘레 바닥 그림(context.webp)을 산 모양으로 세운다.
+  near: 28km 네모, NEAR_STEP 간격 — 둘레 지형. 둘레 건물이 이 땅 위에 서고, 둘레 바닥 그림(context.webp)을 이 모양대로 입힌다.
   far:  FAR_L 네모, FAR_STEP 간격 — 그 바깥 산(팔공산·비슬산 쪽)을 지평선까지 세운다.
+  높이는 계산 범위 안 지형(data.js 의 terrain, odor_model_v1.terrain)과 같은 기준·같은 손질로 맞춘다. 그래야 안팎 땅이 한 겹으로 이어진다.
+    · 기준: 안쪽 지형은 '손질한 높이의 가장 낮은 곳 = 0'인 상대 높이다. 둘레도 같은 값(DATUM)을 뺀다. 해발 높이를 그대로 쓰면 둘레 땅이 안쪽보다 그만큼 높이 뜬다.
+    · 손질: 지표면 높이(DSM)라 건물·나무 돌기가 섞여 있다. near 는 안쪽과 같이 FINE_STEP 격자에서 열기(OPEN_CELLS 칸) → 부드럽게(SMOOTH_CELLS 칸) 한 뒤 뽑는다.
+      건물은 따로 얹으므로 돌기를 그대로 두면 건물 높이가 두 번 들어간다. far 는 멀리서 산 모양만 보여 주므로 기준만 맞춘다.
 
 파일 형식(리틀 엔디언)
-  b"OUTR", uint32 판 번호(1)
-  격자 두 개(near, far) 차례로: uint16 한 변 점 수 n, float32 간격(m), float32 반 너비(m), int16 × n·n 높이(m, 북쪽 줄부터, 줄 안에서는 서쪽부터)
+  b"OUTR", uint32 판 번호(VERSION)
+  격자 두 개(near, far) 차례로: uint16 한 변 점 수 n, float32 간격(m), float32 반 너비(m), int16 × n·n 높이(0.1m, 안쪽 지형과 같은 상대 높이, 북쪽 줄부터, 줄 안에서는 서쪽부터)
   uint32 건물 수, 건물마다 uint16 높이(0.1m), uint16 꼭짓점 수 k, int16 × 2k (x, y) 지도 좌표 × UNIT (x = 동, y = 북, 가운데 = geo_local.CENTER)
 
 outer_parks.json  [[이름, x, y], ...] 계산 범위 밖 산업단지(브이월드 LT_C_DAMDAN, fetch_outer_buildings.py 가 함께 받는다)의 기호 자리.
@@ -53,6 +57,10 @@ MIN_AREA = 8.0    # m², 안쪽 건물과 같은 값
 FLOOR_M = 3.3     # 한 층 높이(가정)
 NO_FLOOR = 2      # 층수가 없을 때 층수(가정)
 NEAR_STEP = 100.0
+VERSION = 2       # 2: 높이를 0.1m 단위·안쪽 지형과 같은 상대 높이로(1 은 해발 m)
+H_UNIT = 10       # 높이 1m 를 10칸으로(0.1m)
+DEM_GRID = ROOT / "data" / "processed" / "dem_grid.npz"  # 안쪽 지형의 원자료 격자(dem_to_grid.py). 기준 높이(DATUM)와 격자 간격을 여기서 읽는다
+OPEN_CELLS, SMOOTH_CELLS = 5, 1.5  # odor_model_v1.terrain 의 돌기 깎기와 같은 값(열기 창 칸 수, 부드럽게 하는 폭 칸 수)
 FAR_L, FAR_STEP = 80000.0, 400.0  # 바깥 산 격자 한 변(m)과 간격. DEM 두 장(위도 35~37°, 경도 128~129°)이 덮는 넓이 안이다
 
 
@@ -152,15 +160,36 @@ def dem_grid(half: float, step: float) -> np.ndarray:
     return np.clip(np.nan_to_num(h, nan=0.0), -100, 2000).reshape(n, n)
 
 
+def debump(z: np.ndarray) -> np.ndarray:
+    """지표면 높이에서 건물·나무 돌기를 깎는다(odor_model_v1.terrain 과 같은 손질). 넓은 언덕·골짜기는 남는다."""
+    from scipy.ndimage import gaussian_filter, grey_opening
+    return gaussian_filter(grey_opening(z, size=OPEN_CELLS), SMOOTH_CELLS)
+
+
+def inner_datum() -> tuple[float, float]:
+    """안쪽 지형의 (기준 높이 m, 격자 간격 m). 안쪽은 손질한 높이에서 가장 낮은 곳을 0으로 둔다(odor_model_v1.terrain)."""
+    g = np.load(DEM_GRID)
+    return float(debump(g["z"].astype(float)).min()), float(g["res"])
+
+
+def near_grid(datum: float, fine: float) -> np.ndarray:
+    """둘레 지형 격자(상대 높이 m). 안쪽과 같은 간격(fine)에서 돌기를 깎은 뒤 NEAR_STEP 점만 뽑는다."""
+    k = NEAR_STEP / fine
+    if abs(k - round(k)) > 1e-9:
+        raise SystemExit(f"NEAR_STEP({NEAR_STEP})이 안쪽 격자 간격({fine})의 배수가 아니에요")
+    return debump(dem_grid(HALF, fine).astype(float))[::round(k), ::round(k)] - datum
+
+
 def main() -> None:
     for p in DEMS:
         if not p.exists():
             raise SystemExit(f"땅 높이 파일이 없어요: {p.relative_to(ROOT)}")
     blds = buildings()
-    near, far = dem_grid(HALF, NEAR_STEP), dem_grid(FAR_L / 2, FAR_STEP)
-    buf = bytearray(b"OUTR") + struct.pack("<I", 1)
+    datum, fine = inner_datum()
+    near, far = near_grid(datum, fine), dem_grid(FAR_L / 2, FAR_STEP) - datum
+    buf = bytearray(b"OUTR") + struct.pack("<I", VERSION)
     for grid, step, half in ((near, NEAR_STEP, HALF), (far, FAR_STEP, FAR_L / 2)):
-        buf += struct.pack("<Hff", grid.shape[0], step, half) + np.round(grid).astype("<i2").tobytes()
+        buf += struct.pack("<Hff", grid.shape[0], step, half) + np.round(grid * H_UNIT).astype("<i2").tobytes()
     buf += struct.pack("<I", len(blds))
     for h, ring in blds:
         buf += struct.pack("<HH", min(65535, round(h * 10)), len(ring))
@@ -170,7 +199,7 @@ def main() -> None:
     parks = outer_parks()
     PARKS_OUT.write_text(json.dumps(parks, ensure_ascii=False))
     print(f"저장: {PARKS_OUT.relative_to(ROOT)} (산단 {len(parks)}곳: {', '.join(p[0] for p in parks)})")
-    print(f"  둘레 땅 높이 {near.min():.0f}~{near.max():.0f}m, 바깥 산 가장 높은 곳 {far.max():.0f}m")
+    print(f"  기준 높이 {datum:.1f}m 를 뺀 상대 높이: 둘레 {near.min():.0f}~{near.max():.0f}m, 바깥 산 가장 높은 곳 {far.max():.0f}m")
 
 
 if __name__ == "__main__":

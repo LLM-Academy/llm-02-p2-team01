@@ -197,6 +197,13 @@
   table.grades { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
   table.grades th, table.grades td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; font-weight: 400; }
   table.grades th { background: var(--chip); color: var(--sub); }
+  /* 용도지역 막대: 냄새 단계 색(노랑~자주)과 겹치지 않게 파랑·회색·초록으로 */
+  .lubar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--chip); }
+  .lubar i { display: block; height: 100%; }
+  .lulist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 12px; }
+  .lulist li { display: flex; align-items: center; gap: 6px; }
+  .lulist li i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .lulist b { font-variant-numeric: tabular-nums; }
   .rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; margin-right: 6px; }
   .hbars { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin-top: 8px; }
   .hbars i { flex: 1; border-radius: 4px 4px 0 0; min-height: 6px; }
@@ -443,9 +450,11 @@ function renderSituation() {
 }
 const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 계산한 악취 농도(1·3·10·15 OU 기준)로 나눈 1~5단계(예측)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요.</span></div>`;
 
-/* ── 시간별 예보 ── */
+/* ── 시간별 예보: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
+const HORIZONS = [1, 3, 6];
 function renderHourly() {
-  const b = base(), cur = b.cols[b.i], after = b.cols.slice(b.i + 1), fut = S.horizon ? after.slice(0, S.horizon) : after, zs = zonesShown();
+  if (!HORIZONS.includes(S.horizon)) S.horizon = 6;
+  const b = base(), cur = b.cols[b.i], after = b.cols.slice(b.i + 1), fut = after.slice(0, S.horizon), zs = zonesShown();
   $("title").textContent = "악취 예보 전망";
   $("sub").textContent = fut.length ? `예보 구간 ${bare(fut[0].full)} ~ ${bare(fut.at(-1).full)} (앞으로 ${fut.length}시간)` : "그 뒤 자료가 없어요";
   if (!fut.length) { $("kpis").innerHTML = ""; $("mainCard").innerHTML = `<div class="empty">기준 시각 뒤의 자료가 없어요.</div>`; M = { cols: b.cols, idx: b.i, live: b.live }; return; }
@@ -467,7 +476,7 @@ function renderHourly() {
   const ks = [...new Set(fut.map((_, k) => k).filter(k => k % step === 0).concat(pk))].sort((a, b) => a - b);
   if (S.hSel == null || S.hSel >= fut.length) S.hSel = pk;
   const watch = per.filter(p => p.peak >= WATCH || p.now >= WATCH), rest = per.filter(p => !watch.includes(p)), rows = S.all ? per : watch;
-  const hz = [[6, "6시간"], [12, "12시간"], [0, "전체"]].map(([v, w]) => `<button data-hz="${v}" aria-pressed="${S.horizon === v}">${w}</button>`).join("");
+  const hz = HORIZONS.map(v => [v, `${v}시간`]).map(([v, w]) => `<button data-hz="${v}" aria-pressed="${S.horizon === v}">${w}</button>`).join("");
   $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계 (앞으로 ${fut.length}시간) ${TAG.pred}</h2><span class="r"><div class="seg small">${hz}</div>${guSeg()}</span></div>` +
     `<p class="note" style="margin:-4px 0 10px">시각 이름을 누르면 지도가 그 시각으로 바뀌어요. 지금 지도: ${bare(fut[S.hSel].full)}${step > 1 ? ` · ${step}시간 간격으로 보여 줘요` : ""}</p>` +
@@ -574,6 +583,16 @@ function suspectMap(z, t, cands, parks = []) {
     `<text x="${+X(p.x) + 10 * u + lw / 2}" y="${Y(p.y)}" dy="${4 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="700" fill="#fff">기준 · ${z.name} 가운데</text>`;
   return `<svg class="smap" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${z.name}에서 바람이 불어온 쪽 의심 구역">${g}</svg>`;
 }
+// 용도지역: 산단 지정면적을 공업·주거·상업·녹지·기타로 나눈 막대(국토교통부 표, scripts/export_park_info.py)
+const LU_C = ["#1d5a78", "#5f8fb0", "#9aa9b8", "#6f9a72", "#d5dbe1"];
+function luHtml(lu) {
+  const h = `<h4>용도지역 ${lu ? `<span class="note">· 지정면적 약 ${Math.round(lu.total / 1e4).toLocaleString()}만 ㎡</span>` : ""}</h4>`;
+  if (!lu || !lu.total) return h + `<div class="empty">자료 없음(국토교통부 표가 대구 단지만 담고 있어요)</div>`;
+  const parts = PK.meta.zones.map((n, i) => ({ n: n.replace("지역", ""), v: lu.area[i], pct: lu.area[i] / lu.total * 100, c: LU_C[i] })).filter(x => x.v > 0);
+  const pct = x => (x.pct >= 1 ? `${x.pct.toFixed(1)}%` : "1% 미만");
+  return h + `<div class="lubar" role="img" aria-label="${escH("용도지역 비율: " + parts.map(x => `${x.n} ${pct(x)}`).join(", "))}">${parts.map(x => `<i style="width:${x.pct}%;background:${x.c}"></i>`).join("")}</div>` +
+    `<ul class="lulist">${parts.map(x => `<li><i style="background:${x.c}" aria-hidden="true"></i>${x.n} <b>${pct(x)}</b><span class="note">${x.v >= 1e4 ? `${(x.v / 1e4).toFixed(1)}만 ㎡` : `${x.v.toLocaleString()} ㎡`}</span></li>`).join("")}</ul>`;
+}
 // 바람 위쪽 산업단지 칸: 부채꼴과 겹치는 산단을 고르면 공개 자료 집계를 보여 준다(원인 확정 아님, 회사 이름 없음)
 function parkCard(parks) {
   const head = `<div class="cardhead"><h2>바람 위쪽 산업단지</h2><span class="r note">공개 자료</span></div>`;
@@ -594,7 +613,7 @@ function parkCard(parks) {
     (e && e.total ? `<div class="bars">${e.industry.map(([n, v]) => `<div class="barrow"><span>${escH(n)}</span><div class="track"><div class="fill" style="width:${Math.round(v / top * 100)}%"></div></div><span>${v}곳</span></div>`).join("")}</div>` +
       `<table class="grades" aria-label="대기배출시설 종별 사업장 수"><thead><tr>${PK.meta.grades.map(g => `<th scope="col">${g}</th>`).join("")}</tr></thead><tbody><tr>${e.grade.map(n => `<td>${n}곳</td>`).join("")}</tr></tbody></table>`
       : `<div class="empty">${e ? "이 산단 안에 등록된 대기배출시설이 없어요." : "자료 없음(대구시 자료라 대구 밖 산단은 담지 않았어요)"}</div>`) +
-    `<h4>용도지역 · 토지이용계획</h4><div class="empty">자료 연결 전이에요. 토지이음·브이월드 자료를 받으면 산단 안 용도지역 비율과 토지이용계획표를 보여 줄 수 있어요.</div>` +
+    luHtml(info.landuse) +
     `<p class="note" style="margin:10px 0 0;line-height:1.6">출처: ${PK.meta.sources.map(x => `${escH(x.label)}(${escH(x.asof)})`).join(" · ")}. ` +
     `생산품 낱말은 등록 공장의 생산품 글을 나눠 센 것이라 업종 분류와 다를 수 있어요. 종별은 연간 대기오염물질 발생량 기준이에요(1종 80톤 이상 ~ 5종 2톤 미만).</p></section>`;
 }

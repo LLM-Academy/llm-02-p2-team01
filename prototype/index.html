@@ -639,11 +639,11 @@ const OUTER = await (async () => {
   try {
     const r = await fetch("data/outer.bin" + SUMGIL_V); if (!r.ok) return null;
     const buf = await r.arrayBuffer(), dv = new DataView(buf);
-    if (dv.getUint32(0, true) !== 0x5254554f) return null;  // "OUTR"
+    if (dv.getUint32(0, true) !== 0x5254554f || dv.getUint32(4, true) !== 2) return null;  // "OUTR", 판 2(높이 0.1m 단위, 안쪽 지형과 같은 상대 높이)
     let o = 8;
     const grid = () => {
       const n = dv.getUint16(o, true), step = dv.getFloat32(o + 2, true), half = dv.getFloat32(o + 6, true);
-      const h = new Int16Array(buf.slice(o + 10, o + 10 + n * n * 2)); o += 10 + n * n * 2;
+      const h = Float32Array.from(new Int16Array(buf.slice(o + 10, o + 10 + n * n * 2)), v => v / 10); o += 10 + n * n * 2;  // m
       return { n, step, half, h };
     };
     const near = grid(), far = grid();
@@ -712,6 +712,22 @@ const edgeCells = (r, c) => Math.min(r, c, NY - 1 - r, NX - 1 - c);
 const rampOf = (h, d) => { let t = Math.min(1, d / EDGE_RAMP); t = t * t * (3 - 2 * t); return BASE_H + (h - BASE_H) * t; };
 // 둘레 땅 높이(OUTER)가 있으면 둘레도 실제 높이로 세우므로 가장자리를 낮추지 않는다(둘레 산과 그대로 이어진다)
 const terr = OUTER ? terr0.slice() : terr0.map((h, i) => rampOf(h, edgeCells(Math.floor(i / NX), i % NX) * RES));
+// 둘레 지형 격자(OUTER.near, 100m 칸)에서 계산 범위 안에 드는 점은 안쪽 지형(40m 칸)보다 CTX_UNDER m 낮게 맞춘다.
+// 범위 안의 땅은 안쪽 지형이 맡고, 둘레 지형은 그 밑에 숨어야 한다. 성긴 격자가 자세한 지형 위로 솟으면 낮은 건물·기차를 덮는다.
+// 점마다 둘레 한 칸 안(±step)의 안쪽 지형 가운데 가장 낮은 값을 쓰면, 그 점들을 이은 면은 어디서나 안쪽 지형보다 낮다.
+const CTX_UNDER = 1;
+const inBox = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+if (OUTER) {
+  const N = OUTER.near, sx = W / (NX - 1), sy = H / (NY - 1), cl = (v, n) => Math.max(0, Math.min(n - 1, v));
+  for (let r = 0; r < N.n; r++) for (let c = 0; c < N.n; c++) {
+    const x = -N.half + c * N.step, y = N.half - r * N.step;
+    if (!inBox(x, y)) continue;
+    let lo = Infinity;
+    for (let gr = cl(Math.floor((y - N.step - Y0) / sy), NY); gr <= cl(Math.ceil((y + N.step - Y0) / sy), NY); gr++)
+      for (let gc = cl(Math.floor((x - N.step - X0) / sx), NX); gc <= cl(Math.ceil((x + N.step - X0) / sx), NX); gc++) lo = Math.min(lo, terr[gr * NX + gc]);
+    N.h[r * N.n + c] = lo - CTX_UNDER;
+  }
+}
 function cellOf(x, y) {
   const c = Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / RES)));
   const r = Math.min(NY - 1, Math.max(0, Math.floor((y - Y0) / RES)));
@@ -1062,23 +1078,52 @@ document.getElementById("baseSrc").insertAdjacentHTML("beforeend",
   + (OUTER ? "지도 둘레의 이웃 동 건물(공개 데이터, 국토교통부 GIS건물통합정보·브이월드)과 산 높이(Copernicus DEM GLO-30)는 보여 주기만 해요. 냄새 계산에는 쓰지 않아요. "
     + "둘레 건물 높이는 층수 × 3.3m로 어림했고, 층수가 없으면 2층으로 잡았어요(가정).<br>" : "")
   + "비·눈은 기상청 단기예보의 강수 형태·1시간 강수량(지금 칸은 서구 관측소 실측 강수량)대로 내려요. 강수량이 많을수록 빗줄기가 굵고 빨리 떨어져요.<br>");
-// 둘레 대구 평면 지도(scripts/export_context.py 가 만든 context.webp, 한 변 CONTEXT_L, 가장자리는 점점 투명).
-// 3D 범위 밑에도 깔려 있지만 지형에 가려 보이지 않는다. 끌거나 멀리 봐도 화면이 비어 보이지 않게 하려는 배경이다.
-const CONTEXT_L = 28000;
-const ctxMat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, color: 0xf8f8f8 });
-// 둘레 땅 높이(OUTER.near)가 있으면 바닥 그림을 그 높이로 세운다(산이 산 모양으로 솟는다). 3D 범위 안은 지형(terrainMesh)이 덮는다
+// 둘레 대구 지도(scripts/export_context.py 가 만든 context.webp, 한 변 CONTEXT_L, 가장자리 3km 는 점점 투명).
+// 끌거나 멀리 봐도 화면이 비어 보이지 않게 하는 계산 범위 밖의 땅이다.
+// · 둘레 땅 높이(OUTER.near)가 있으면: 그 높이대로 세운 '둘레 지형'이다. 불투명하고 깊이를 남기는 진짜 땅 한 겹이라 둘레 건물이 그 위에 선다.
+//   그림의 투명한 가장자리는 바깥 땅 색(FAR_RGB)으로 채워 칠한다(반투명으로 두면 그 밑의 바깥 산이 비쳐 땅이 두 겹으로 보인다).
+//   계산 범위 안은 안쪽 지형(terrainMesh)이 맡으므로 그물에서 뺀다. 다만 안쪽 지형은 가장자리 EDGE_FADE 띠에서 점점 투명해져 둘레 그림과 섞이므로,
+//   그 띠에는 안쪽 지형과 똑같은 모양의 그물에 둘레 그림을 입힌 한 겹(ctxBand)을 받친다. 모양이 같아 어느 각도에서 봐도 땅이 한 겹으로 보인다.
+//   (둘레 지형을 범위 안까지 깔고 높이만 내리면 그 띠에서 아래층 땅이 따로 비쳐 보인다.)
+// · 높이가 없으면(?noouter 등): 전처럼 평지 높이에 깐 반투명 평면 한 장이고, 3D 범위 밑에도 깔려 띠에서 비쳐 보인다.
+const CONTEXT_L = 28000, FAR_RGB = "rgb(185, 218, 167)";  // FAR_RGB: 둘레 지도 가장자리 3km 의 평균 색(바깥 땅 색)
+const ctxMat = new THREE.MeshLambertMaterial({ transparent: !OUTER, depthWrite: !!OUTER, color: 0xf8f8f8 });
 const ctxSeg = OUTER ? OUTER.near.n - 1 : 1;
 const ctxPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L, ctxSeg, ctxSeg).rotateX(-Math.PI / 2), ctxMat);
 ctxPlane.position.y = BASE_H * EXAG - 0.5;
+const CTX_LAP = 300;  // 둘레 지형을 계산 범위 안으로 이만큼(m) 겹쳐 둔다(안쪽 지형 밑이라 보이지 않는다). 낮은 각도에서 경계 틈으로 밑이 비치지 않게 한다
+let ctxBand = null;
 if (OUTER) {
-  const p = ctxPlane.geometry.attributes.position;
-  for (let i = 0; i < p.count; i++) p.setY(i, (gridH(OUTER.near, p.getX(i), -p.getZ(i)) - BASE_H) * EXAG);
-  ctxPlane.geometry.computeVertexNormals();
-} ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
+  const N = OUTER.near, geo = ctxPlane.geometry, p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, (N.h[i] - BASE_H) * EXAG);  // 그물 꼭짓점 차례 = 격자 차례(북쪽 줄부터, 서쪽부터)
+  geo.computeVertexNormals();
+  const deep = i => { const x = p.getX(i), y = -p.getZ(i); return x >= X0 + CTX_LAP && x <= X1 - CTX_LAP && y >= Y0 + CTX_LAP && y <= Y1 - CTX_LAP; };
+  const src = geo.index.array, keep = [];
+  for (let k = 0; k < src.length; k += 3) if (!(deep(src[k]) && deep(src[k + 1]) && deep(src[k + 2]))) keep.push(src[k], src[k + 1], src[k + 2]);  // 범위 깊숙한 곳은 뺀다
+  geo.setIndex(keep);
+  // 바깥 땅 색을 밑에 깔고 그림을 얹은 색으로 칠한다(불투명)
+  const far = new THREE.Color(FAR_RGB);
+  ctxMat.onBeforeCompile = sh => {
+    sh.uniforms.uFar = { value: far };
+    sh.fragmentShader = "uniform vec3 uFar;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+      "#ifdef USE_MAP\n vec4 sampledDiffuseColor = texture2D( map, vMapUv );\n diffuseColor.rgb *= mix( uFar, sampledDiffuseColor.rgb, sampledDiffuseColor.a );\n#endif");
+  };
+  // 띠 받침: 안쪽 지형 그물(g)의 꼭짓점을 그대로 쓰고, 투명해지는 띠의 세모만 골라 둘레 그림 좌표(uv)를 입힌다
+  const tp = g.attributes.position, ta = g.attributes.color, ti = g.index.array, bi = [], uv = new Float32Array(tp.count * 2);
+  for (let i = 0; i < tp.count; i++) { uv[i * 2] = (tp.getX(i) + CONTEXT_L / 2) / CONTEXT_L; uv[i * 2 + 1] = (-tp.getZ(i) + CONTEXT_L / 2) / CONTEXT_L; }
+  for (let k = 0; k < ti.length; k += 3) if (ta.getW(ti[k]) < 1 || ta.getW(ti[k + 1]) < 1 || ta.getW(ti[k + 2]) < 1) bi.push(ti[k], ti[k + 1], ti[k + 2]);
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute("position", tp); bg.setAttribute("normal", g.attributes.normal); bg.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); bg.setIndex(bi);
+  // 안쪽 지형과 같은 자리라, 깊이에서 늘 지형 뒤가 되도록 조금 민다(뒤로 미는 것이라 건물을 덮지 않는다)
+  ctxBand = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ color: ctxMat.color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
+  ctxBand.renderOrder = -1; ctxBand.receiveShadow = true; ctxBand.visible = false; scene.add(ctxBand);
+}
+ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
 scene.add(ctxPlane);
 new THREE.TextureLoader().load("data/context.webp", t => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   ctxMat.map = t; ctxMat.needsUpdate = true; ctxPlane.visible = true;
+  if (ctxBand) { ctxBand.material.map = t; ctxBand.material.needsUpdate = true; ctxBand.visible = true; }
   // 그림이 오기 전에 동을 골랐으면(?dong= 으로 열 때 등) setDim 이 둘레 지도 위 막(ctxDim)을 꺼 둔 채라 지금 켠다.
   // 그림은 이 페이지 스크립트가 다 돈 뒤에 오므로 아래에서 만드는 ctxDim·dimMesh 를 써도 된다.
   ctxDim.visible = dimMesh.visible;
@@ -1088,11 +1133,11 @@ new THREE.TextureLoader().load("data/context.webp", t => {
 // 점점 투명해지는 둘레 지도 끝이 이 땅에 자연스럽게 섞인다. 먼 곳은 안개(scene.fog)가 하늘 아래쪽 색으로 덮는다.
 // 동을 골라 바깥을 어둡게 할 때는 ctxDim 막이 이 땅까지 함께 덮는다.
 const FAR_L = VIEW * 100;  // 한 변 800km. 카메라가 그리는 거리(VIEW * 50)보다 넓다
-const farMat = new THREE.MeshLambertMaterial({ color: new THREE.Color("rgb(185, 218, 167)").multiply(ctxMat.color), depthWrite: false });
+const farMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(FAR_RGB).multiply(ctxMat.color), depthWrite: false });
 const farGround = new THREE.Mesh(new THREE.PlaneGeometry(FAR_L, FAR_L).rotateX(-Math.PI / 2), farMat);
 farGround.position.y = ctxPlane.position.y - 2; farGround.renderOrder = -1.2; scene.add(farGround);  // 둘레 지도(-1)보다 먼저, 그 아래에 그린다
 // 바깥 산(OUTER.far, 80km 네모): 둘레 지도 밖의 실제 산(팔공산·비슬산 쪽)을 지평선까지 세운다. 색은 바깥 땅과 같고 빛으로 산 모양이 드러난다.
-// 둘레 지도가 불투명한 안쪽(가장자리 FADE 3km 안쪽)은 둘레 지도 아래로 숨기고, 맨 바깥 8km 는 바깥 땅 높이로 서서히 낮춰 끝이 끊겨 보이지 않게 한다.
+// 둘레 지형(28km 네모) 안에서는 그 아래로 내려 숨기고(둘레 지형이 불투명해 가린다), 맨 바깥 8km 는 바깥 땅 높이로 서서히 낮춰 끝이 끊겨 보이지 않게 한다.
 let farRelief = null;
 if (OUTER) {
   const F = OUTER.far, g = new THREE.PlaneGeometry(F.half * 2, F.half * 2, F.n - 1, F.n - 1).rotateX(-Math.PI / 2), p = g.attributes.position;
@@ -1100,9 +1145,9 @@ if (OUTER) {
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i), y = -p.getZ(i), m = Math.max(Math.abs(x), Math.abs(y));
     let h = F.h[i];
-    // 둘레 지도(ctxPlane) 네모 안에서는 그 아래로 SINK m 넉넉히 내려 두 면이 번갈아 보이며 깜빡이지 않게 한다.
-    // (전에는 3 만 내려 멀리서 볼 때 깜빡였다. 둘레 지도를 앞으로 당기는 polygonOffset 은 비스듬히 볼 때 건물 밑동을 덮어 쓰지 않는다)
-    // 네모 밖 800m 는 둘레 지도 가장자리 높이에 이어지게 천천히 올린다
+    // 둘레 지형(ctxPlane) 네모 안에서는 그 아래로 SINK m 넉넉히 내려 두 면이 번갈아 보이며 깜빡이지 않게 한다.
+    // (전에는 3 만 내려 멀리서 볼 때 깜빡였다. 둘레 지형을 앞으로 당기는 polygonOffset 은 비스듬히 볼 때 건물 밑동을 덮어 쓰지 않는다)
+    // 네모 밖 800m 는 둘레 지형 가장자리 높이에 이어지게 천천히 올린다
     const SINK = 60, edge = CONTEXT_L / 2;
     if (m < hide) h = Math.min(h, BASE_H) - 150;
     else h = Math.min(h, m < edge ? gridH(OUTER.near, x, y) : h) - SINK * (1 - ease((m - edge) / 800));
@@ -1768,7 +1813,8 @@ D.zones.forEach(z => {
 const DIM = 0.45, DIM_BLD = 0.62;  // 막의 짙기, 동 밖 건물 색에 곱하는 값
 const dimCv = document.createElement("canvas"); dimCv.width = 2048; dimCv.height = Math.round(2048 * H / W);  // 계산 범위 전체를 덮는 그림
 const dimTex = new THREE.CanvasTexture(dimCv);
-const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3.5); }
+const DIM_IN = 3.5;  // 안쪽 막을 지형에서 띄우는 높이(m)
+const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + DIM_IN); }
 const dimMesh = new THREE.Mesh(dimGeo, new THREE.MeshBasicMaterial({ map: dimTex, transparent: true, depthWrite: false }));
 dimMesh.renderOrder = 2.5; dimMesh.visible = false; scene.add(dimMesh);
 // 다리는 이 막보다 높이 떠 있는 곳이 많아 막에 덮이지 않는다. 그래서 다리 모양 그대로 같은 막을 한 겹 입힌다(같은 그림 dimTex 를 지도 좌표로 입혀 짙기와 경계가 땅과 같다).
@@ -1783,16 +1829,44 @@ if (bridgeGeo) {
   bridgeVeil.renderOrder = 2.5; bridgeVeil.visible = false; scene.add(bridgeVeil);
   Object.assign(dimMesh.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });  // 스텐실 값은 바꾸지 않고 비교만 한다
 }
-// 둘레 평면 지도와 그 바깥 땅 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(계산 범위 네모)는 구멍으로 비워 두어 dimMesh 와 경계가 딱 맞물린다.
-// 막은 바깥 땅 끝(FAR_L)까지 한 장이라, 둘레 지도 끝에서 밝기가 달라지지 않는다.
+// 둘레 지도와 그 바깥 땅 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(계산 범위 네모)는 비워 두어 dimMesh 와 경계가 딱 맞물린다.
+// · 둘레 지형이 있으면 막도 두 장이다. 둘레 지형(28km 네모)에는 같은 그물로 그 굴곡을 그대로 따르는 막을, 그 바깥 땅 끝(FAR_L)까지는 평평한 막을 깐다.
+//   (평평한 막 한 장으로는 솟은 둘레 지형에 가려 산과 언덕이 어두워지지 않는다.)
+//   굴곡 막은 둘레 지형보다 DIM_LIFT m 위에 깔고, 계산 범위 안으로 겹친 곳(CTX_LAP)은 덮지 않는다(거기는 dimMesh 가 덮는다).
+// · 없으면 전처럼 평평한 막 한 장이 계산 범위 밖 전부를 덮는다.
 const ctxDim = (() => {
+  const grp = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ opacity: DIM, transparent: true, depthWrite: false });
+  mat.color.setRGB(18 / 255, 22 / 255, 30 / 255);  // dimMesh 그림(dimCv)과 같은 값. 그 그림은 색 변환 없이 쓰이므로 여기도 변환 없이 넣는다
   const sq = (h, P) => (P.moveTo(-h, -h), P.lineTo(h, -h), P.lineTo(h, h), P.lineTo(-h, h), P.closePath(), P);
-  const shape = sq(FAR_L / 2, new THREE.Shape());
-  const P = new THREE.Path(); P.moveTo(X0, Y0); P.lineTo(X1, Y0); P.lineTo(X1, Y1); P.lineTo(X0, Y1); P.closePath(); shape.holes.push(P);
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ opacity: DIM, transparent: true, depthWrite: false }));
-  m.material.color.setRGB(18 / 255, 22 / 255, 30 / 255);  // dimMesh 그림(dimCv)과 같은 값. 그 그림은 색 변환 없이 쓰이므로 여기도 변환 없이 넣는다
-  m.position.y = ctxPlane.position.y + 1; m.renderOrder = -0.5; m.visible = false; scene.add(m);
-  return m;
+  const shape = sq(FAR_L / 2, new THREE.Shape()), hole = new THREE.Path();
+  if (ctxBand) sq(CONTEXT_L / 2, hole);
+  else { hole.moveTo(X0, Y0); hole.lineTo(X1, Y0); hole.lineTo(X1, Y1); hole.lineTo(X0, Y1); hole.closePath(); }
+  shape.holes.push(hole);
+  const flat = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), mat);
+  flat.position.y = ctxPlane.position.y + 1; flat.renderOrder = -0.5; grp.add(flat);
+  if (ctxBand) {
+    // 둘레 지형의 계산 범위 밖 세모만 쓴다(경계가 격자 선과 맞아 세모는 범위 안 아니면 밖이다). 꼭짓점은 따로 베껴 경계 위 점만 높인다:
+    // 경계에서 안쪽 막(dimMesh, 지형 + DIM_IN m)의 끝 높이에 맞춰야 두 막 사이에 세로 틈이 없다.
+    // 틈이 있으면 낮게 볼 때 그 사이로 막이 안 덮인 땅이 한 줄 밝게(안에서 밖을 보면 두 번 덮여 어둡게) 보인다.
+    const DIM_LIFT = 0.5, m2 = mat.clone(), y0 = ctxPlane.position.y + DIM_LIFT;
+    Object.assign(m2, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });  // 바로 밑 둘레 지형과 깊이가 겹쳐 깜빡이지 않게
+    const pos = ctxPlane.geometry.attributes.position.clone(), src = ctxPlane.geometry.index.array, out = [];
+    const sx = W / (NX - 1), sy = H / (NY - 1);
+    const terrAt = (x, y) => {  // 안쪽 지형 그물의 높이(m), 양선형 보간
+      const fc = Math.min(NX - 1.001, Math.max(0, (x - X0) / sx)), fr = Math.min(NY - 1.001, Math.max(0, (y - Y0) / sy)), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r;
+      return (terr[r * NX + c] * (1 - u) + terr[r * NX + c + 1] * u) * (1 - v) + (terr[(r + 1) * NX + c] * (1 - u) + terr[(r + 1) * NX + c + 1] * u) * v;
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = -pos.getZ(i);
+      if (inBox(x, y) && (x === X0 || x === X1 || y === Y0 || y === Y1)) pos.setY(i, terrAt(x, y) * EXAG + DIM_IN - y0);
+    }
+    for (let k = 0; k < src.length; k += 3) if (![src[k], src[k + 1], src[k + 2]].every(i => inBox(pos.getX(i), -pos.getZ(i)))) out.push(src[k], src[k + 1], src[k + 2]);
+    const dg = new THREE.BufferGeometry(); dg.setAttribute("position", pos); dg.setIndex(out);
+    const draped = new THREE.Mesh(dg, m2);
+    draped.position.y = y0; draped.renderOrder = -0.5; grp.add(draped);
+  }
+  grp.visible = false; scene.add(grp);
+  return grp;
 })();
 const inZoneCache = {};  // 동마다: 건물이 그 동 안에 있는지(1/0)
 let dimKey = null;

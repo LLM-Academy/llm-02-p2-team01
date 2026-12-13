@@ -22,11 +22,11 @@ HTML = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
 
 def read_bin():
     b = BIN.read_bytes()
-    assert b[:4] == b"OUTR"
+    assert b[:4] == b"OUTR" and struct.unpack_from("<I", b, 4)[0] == E.VERSION
     o, grids = 8, []
     for _ in range(2):
         n, step, half = struct.unpack_from("<Hff", b, o)
-        grids.append((n, step, half, np.frombuffer(b, "<i2", n * n, o + 10)))
+        grids.append((n, step, half, np.frombuffer(b, "<i2", n * n, o + 10) / E.H_UNIT))  # 상대 높이 m
         o += 10 + n * n * 2
     nb, = struct.unpack_from("<I", b, o); o += 4
     blds = []
@@ -79,6 +79,33 @@ class OuterFile(unittest.TestCase):
         self.assertEqual((h2, n2), (E.FAR_L / 2, int(E.FAR_L / E.FAR_STEP) + 1))
         self.assertGreater(g1.max(), 300)   # 둘레에 산(앞산 등)이 있다
         self.assertGreater(g2.max(), 1000)  # 바깥에 1,000m 넘는 산(팔공산·비슬산 쪽)이 있다
+
+    @unittest.skipUnless(E.DEM_GRID.exists(), "dem_grid.npz 가 없어요")
+    def test_near_ground_is_on_the_same_datum_as_the_inner_terrain(self):
+        # 둘레 땅 높이는 안쪽 지형(odor_model_v1.terrain)과 같은 기준(가장 낮은 곳 0)·같은 돌기 깎기여야 한다.
+        # 해발 높이를 그대로 쓰면 둘레 땅이 안쪽 지형보다 14m쯤 높아 낮은 건물·기차를 덮는다.
+        g = np.load(E.DEM_GRID)
+        z = E.debump(g["z"].astype(float)); z -= z.min()
+        res, (X0, Y0, X1, Y1) = float(g["res"]), G.box()
+        n, step, half, near = self.grids[0]
+        near, d = near.reshape(n, n), []
+        for r in range(0, n, 3):
+            for c in range(0, n, 3):
+                x, y = -half + c * step, half - r * step
+                if X0 + 200 <= x <= X1 - 200 and Y0 + 200 <= y <= Y1 - 200:
+                    d.append(near[r, c] - z[int(round((y - Y0) / res)), int(round((x - X0) / res))])  # z 는 남쪽 줄부터
+        self.assertGreater(len(d), 1000)
+        self.assertLess(np.median(np.abs(d)), 2)
+        self.assertLess(abs(np.mean(d)), 1)
+
+
+class Debump(unittest.TestCase):
+    def test_narrow_bumps_go_and_wide_hills_stay(self):
+        z = np.zeros((60, 60)); z[30, 30] = 40           # 건물 한 채 크기의 돌기
+        self.assertLess(E.debump(z).max(), 1)
+        yy, xx = np.mgrid[:60, :60]
+        hill = 100 * np.exp(-((xx - 30) ** 2 + (yy - 30) ** 2) / (2 * 12 ** 2))  # 넓은 언덕
+        self.assertGreater(E.debump(hill).max(), 90)
 
 
 class MapUsesOuter(unittest.TestCase):
@@ -143,6 +170,38 @@ class NoFlicker(unittest.TestCase):
         # 둘레 지도를 앞으로 당기면(polygonOffset) 비스듬히 볼 때 건물 밑동을 덮는다. 바깥 산을 아래로 내려서 막는다
         self.assertNotIn("polygonOffset", HTML[HTML.index("const ctxMat"):HTML.index("const ctxPlane")])
         self.assertIn("const SINK = 60", HTML)
+
+
+
+class OneGround(unittest.TestCase):
+    """둘레 땅은 한 겹이다: 반투명 바닥을 범위 안에 깔거나(건물을 덮는다) 아래로 내리면(가장자리에서 두 겹으로 비친다) 안 된다."""
+
+    def test_page_reads_relative_heights_in_metres(self):
+        self.assertIn("dv.getUint32(4, true) !== 2", HTML)                 # 옛 판(해발 높이)은 쓰지 않는다
+        self.assertIn("Float32Array.from(new Int16Array(", HTML)
+        self.assertIn("v => v / 10", HTML)
+        self.assertEqual((E.VERSION, E.H_UNIT), (2, 10))
+
+    def test_outer_ground_stays_under_the_inner_terrain_inside_the_range(self):
+        self.assertIn("const CTX_UNDER = 1", HTML)
+        self.assertIn("N.h[r * N.n + c] = lo - CTX_UNDER", HTML)
+        self.assertNotIn("CTX_SINK", HTML)
+
+    def test_outer_ground_is_opaque_and_cut_out_of_the_range(self):
+        self.assertIn("transparent: !OUTER, depthWrite: !!OUTER", HTML)      # 둘레 지형은 불투명한 땅 한 겹
+        body = HTML[HTML.index("const ctxPlane ="):HTML.index("scene.add(ctxPlane)")]
+        self.assertIn("geo.setIndex(keep)", body)                            # 범위 안쪽 세모는 뺀다
+        self.assertIn("mix( uFar, sampledDiffuseColor.rgb, sampledDiffuseColor.a )", body)  # 그림의 투명한 가장자리는 바깥 땅 색으로
+
+    def test_fade_band_is_backed_by_the_same_terrain_shape(self):
+        body = HTML[HTML.index("const ctxPlane ="):HTML.index("scene.add(ctxPlane)")]
+        self.assertIn('bg.setAttribute("position", tp)', body)              # 안쪽 지형 그물의 꼭짓점을 그대로 쓴다
+        self.assertIn("polygonOffsetFactor: 1", body)                        # 뒤로만 민다(앞으로 당기면 건물 밑동을 덮는다)
+
+    def test_dim_film_follows_the_outer_ground(self):
+        body = HTML[HTML.index("const ctxDim = (() => {"):HTML.index("const inZoneCache")]
+        self.assertIn("sq(CONTEXT_L / 2, hole)", body)                       # 평평한 막은 둘레 지형 밖만
+        self.assertIn("terrAt(x, y) * EXAG + DIM_IN - y0", body)             # 경계에서 안쪽 막과 높이를 맞춘다
 
 if __name__ == "__main__":
     unittest.main()

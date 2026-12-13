@@ -50,6 +50,22 @@ class BuildTest(unittest.TestCase):
         self.assertIsNone(data["서대구산단"]["factories"])  # 자료가 없으면 화면이 '자료 없음'
 
 
+class LanduseTest(unittest.TestCase):
+    def test_matches_names_with_suffix_and_skips_others(self):
+        rows = [["서대구산업단지[재생사업지구]", 100.0, 80.0, 5.0, 0.0, 15.0, 0.0], ["성서1차일반산업단지[재생사업지구]", 10.0, 10.0, 0, 0, 0, 0],
+                ["성서3차일반산업단지", 20.0, 20.0, 0, 0, 0, 0], ["대구국가산업단지", 50.0, 50.0, 0, 0, 0, 0]]
+        lu = P.landuse_stats(rows)
+        self.assertEqual(lu["서대구"], {"total": 100, "area": [80, 5, 0, 15, 0]})
+        self.assertEqual(set(lu), {"서대구", "성서1", "성서3"})  # 우리 지도에 없는 단지는 뺀다
+
+    def test_file_has_our_parks_and_areas_add_up(self):
+        lu = P.landuse_stats(P.read_landuse())
+        self.assertEqual(set(lu), set(P.LANDUSE_NAMES))
+        for v in lu.values():
+            self.assertAlmostEqual(sum(v["area"]), v["total"], delta=2)
+        self.assertIsNone(DATA["parks"]["왜관3산단"]["landuse"])
+
+
 class ParksFileTest(unittest.TestCase):
     def test_names_match_map_parks(self):
         d = (ROOT / "prototype" / "data" / "data.js").read_text(encoding="utf-8")
@@ -57,9 +73,9 @@ class ParksFileTest(unittest.TestCase):
         self.assertEqual(set(DATA["parks"]), names)
 
     def test_every_park_has_sources_and_numbers_only(self):
-        self.assertEqual(len(DATA["meta"]["sources"]), 3)
+        self.assertEqual(len(DATA["meta"]["sources"]), 4)
         for p in DATA["parks"].values():
-            self.assertEqual(set(p), {"official", "type", "factories", "emitters"})
+            self.assertEqual(set(p), {"official", "type", "factories", "emitters", "landuse"})
 
     def test_no_company_names(self):
         raw = P.FACTORIES.read_bytes()
