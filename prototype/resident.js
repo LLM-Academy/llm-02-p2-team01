@@ -321,7 +321,7 @@ function renderCompare() {
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
       </div>${rows.length ? "" : `<p class="empty">${at()}에 냄새 짙은 동네는 없어요. 체크를 풀면 모든 동네를 볼 수 있어요.</p>`}
-      <p class="tfoot">흐린 칸은 지난 시간, 테두리 칸이 기준 시각이에요. 어디서 오나는 바람과 거리로 본 구역 단위 추정이에요. 줄을 누르면 동네 상세로 가요.</p></div>`;
+      <p class="tfoot">줄을 누르면 동네 상세로 가요.</p></div>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
   bindStep(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
