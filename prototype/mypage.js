@@ -6,16 +6,17 @@
 // 포인트 규칙의 숫자는 BM 최종본(research/1211/1211_BM모델_최종본.md 14절)의 가정값이다.
 const MP_EARN = [
   ["📅", "출석 도장", "하루 한 번", "10P"],
-  ["🔥", "7일 연속 출석", "7일마다", "+20P"],
-  ["🏆", "30일 개근", "한 달 빠짐없이", "+120P"],
-  ["✅", "예보에 반영된 제보", "하루 2번 · 한 달 450P까지", "50·100P"],
+  ["🔥", "7일 연속 출석 보너스", "하루도 빠짐없이 7일 출석하면", "+20P"],
+  ["🏆", "30일 개근 보너스", "하루도 빠짐없이 30일 출석하면", "+120P"],
+  ["✅", "그날 처음 반영된 제보", "내 제보가 예보에 반영되면", "50P"],
+  ["✅", "그날 두 번째 반영된 제보", "하루 2건까지 · 한 달 450P까지", "100P"],
 ];
 const MP_RULES = [
-  "<b>이웃 3명</b>의 제보가 모여 예보에 반영되면 포인트를 줘요. 혼자 제보하면 받을 수 없어요.",
-  "같은 계정은 한 명으로 세요. 30분 안에 같은 동·같은 냄새를 다시 보내면 세지 않아요.",
+  "<b>이웃 3명</b>의 제보가 예보에 반영되면 포인트를 줘요.<br>혼자 제보하면 받을 수 없어요.",
+  "같은 계정은 한 명으로 세요.<br>30분 안에 같은 냄새를 다시 보내면 세지 않아요.",
   "거짓 제보로 확인되면 포인트가 취소돼요.",
-  "적립한 날부터 1년 뒤 사라져요. 30일 전에 알려 드려요.",
-  "1,000P부터 쿠폰으로 바꿔요. 현금으로는 바꿀 수 없어요.",
+  "적립한 날부터 1년 뒤 사라져요.<br>사라지기 30일 전에 알려 드려요.",
+  "1,000P부터 쿠폰으로 바꿔요.<br>현금으로는 바꿀 수 없어요.",
   "다른 사람에게 넘길 수 없고, 탈퇴하면 사라져요.",
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
@@ -99,8 +100,8 @@ function mpHistList(pt) {
     <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전에 알려 드려요.</p>`;
 }
 function mpEarn() {
-  return `<ul class="mpearn">${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
-    <div class="mprules-box">
+  return `<ul class="mpearn"${MP.rules ? " hidden" : ""}>${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
+    <div class="mprules-box${MP.rules ? " open" : ""}">
       <h3>꼭 알아 두세요</h3>
       <ul class="mprl">${MP_RULES.slice(0, MP.rules ? MP_RULES.length : 1).map(t => `<li>${t}</li>`).join("")}</ul>
       <button class="mpmore" data-mprules aria-expanded="${MP.rules}">${MP.rules ? "접기 ▴" : "포인트 규칙 더 보기 ▾"}</button>
