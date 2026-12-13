@@ -597,7 +597,8 @@ const md = iso => `${+iso.slice(5, 7)}월 ${+iso.slice(8)}일`;
 const repSpan = rep => { const r = (rep.stats || {}).range; return r ? (r.start === r.end ? md(r.start) : `${md(r.start)} ~ ${md(r.end)}`) : `${mdh(rep.period_start)} ~ ${mdh(rep.period_end)}`; };
 const repNotes = (rep, view) => [
   "단계는 계산한 악취 농도(OU)를 기준으로 한 예측 단계(1~5)이며, 실제와 다를 수 있습니다.",
-  "집계 숫자와 문장은 모두 코드가 계산했습니다.",
+  ...(aiPart(rep) ? ["'종합 의견'을 뺀 집계 숫자와 문장은 모두 코드가 계산했습니다.", "'종합 의견'은 AI가 앞 절들의 내용을 서로 이어 정리한 글이며, 숫자를 쓰지 않습니다."]
+    : ["집계 숫자와 문장은 모두 코드가 계산했습니다."]),
   ...((r => !r ? [] : r.status ? ["제보 건수는 숨길에 접수된 것이며, 주민이 스스로 취소한 제보는 제외했습니다. 제보 내용과 위치는 싣지 않습니다."]
     : ["제보 건수는 숨길에 접수된 것이며, 거짓으로 의심되어 걸러 낸 제보와 취소한 제보는 제외했습니다. 제보 내용과 위치는 싣지 않습니다."])(repStats(rep).reps)),
   ...(view && view.focus ? ["의심 후보와 배출원 비율은 원인을 확정한 것이 아니며, 점검 판단을 위한 참고 자료입니다."] : []),
@@ -640,7 +641,8 @@ function repParts(rep, view) {
     x.next.length ? `향후 24시간 3단계 이상 예측: ${x.next.map(r => `${r.n}(최고 ${r.max_risk}단계, 4단계 이상 ${r.high_hours}시간)`).join(", ")}입니다.` : "향후 24시간 동안 3단계 이상이 예측되는 동은 없습니다."])];
   const sus = view && view.focus ? susPts(view) : [];
   if (outlook.length || sus.length) out.push({ h: "현재 상황·전망 및 의심 구역 참고", pts: [...outlook, ...sus] });
-  if (x.reps) out.push(repsPart(x.reps));  // 분석 의견(AI 글) 절은 두지 않는다. 숫자는 모두 코드가 계산한다
+  if (x.reps) out.push(repsPart(x.reps));
+  const ai = aiPart(rep); if (ai) out.push(ai);  // 종합 의견(AI 글)은 앞 절들을 이어 읽는 글이라 맨 끝에 둔다. 숫자는 모두 코드가 계산한다
   return out;
 }
 // 숨길에 접수된 제보의 처리 결과. status·reasons 는 서버가 주면 쓴다(backend/report.py, 이하영 님께 요청).
@@ -666,6 +668,12 @@ function repsPart(r) {
     `냄새 종류: ${Object.entries(r.smells || {}).sort((a, b) => b[1] - a[1]).map(([n, v]) => `${n} ${v}건`).join(", ")}입니다.`];
   return { h, pts, html: `<h4>동별 접수·반영 건수 (건)</h4>` + numList(r.rows.map(z => ({ n: z.n, text: `접수 ${z.count}건 · 반영 ${z.applied || 0}건` }))) };
 }
+// 종합 의견(AI 작성, backend/report.py 의 write): 기간 예측·앞으로 전망(주간은 지난주 비교)·접수 제보를 이어 읽는 2~3문장이며 숫자를 쓰지 않는다.
+// content.links 에 글이 있을 때만 절을 둔다. 예전 리포트의 '분석 의견'(summary·changes·now, 숫자를 옮겨 쓴 글)은 싣지 않는다(2026-12-13 확인)
+function aiPart(rep) {
+  const l = ((rep && rep.content) || {}).links, pts = Array.isArray(l) ? l.filter(t => typeof t === "string" && t.trim()).map(t => t.trim()) : [];
+  return pts.length ? { h: "종합 의견", ai: true, pts } : null;
+}
 // 리포트 글에서 단위가 붙은 숫자(날짜는 빼고)를 찾아 숫자 올라가기 효과를 붙인다
 const NUM_RE = /(\d+(?:\.\d+)?)(?=\s?(?:건|시간|곳|개|단계|%|km|명))/g;
 const cnt = html => html.replace(NUM_RE, '<span class="cnt" data-n="$1">$1</span>');
@@ -681,13 +689,13 @@ function repHtml(rep, view) {
       kpi("숨길 접수 제보", "", x.reps ? `${x.reps.total}건` : "자료 없음", x.reps && x.reps.total ? `예보 반영 ${repCounts(x.reps).applied}건` : "") +
       (x.wk ? kpi("지난주 대비", TAG.pred, x.prev == null ? "자료 없음" : signed(x.tot - x.prev), x.prev == null ? "" : `지난주 ${x.prev}시간`)
             : kpi("향후 24시간 3단계 이상", TAG.pred, x.next ? `${x.next.length}곳` : "해당 없음", x.next ? "작성 시점 기준" : "오늘을 포함한 기간만 표시")) + `</div>` +
-    repParts(rep, view).map((s, i) => { const ul = `<ul class="pts">${s.pts.map((t, j) => `<li>${j ? cnt(escH(t)) : `<mark class="hl on">${cnt(escH(t))}</mark>`}</li>`).join("")}</ul>`;  // 절의 첫 줄이 결론이다
-      return `<div class="sec"><h3>${num(i)}${s.h}</h3>` + (s.image ? `<div class="sumrow"><figure><img src="${s.image}" alt="작성 시점의 냄새 흐름 지도"><figcaption>작성 시점의 냄새 흐름 (${mdhm(rep.created_at)}, 예측)</figcaption></figure>${ul}</div>` : ul) + (s.html || "") + `</div>`; }).join("") +
+    repParts(rep, view).map((s, i) => { const ul = `<ul class="pts">${s.pts.map((t, j) => `<li>${s.ai ? escH(t) : j ? cnt(escH(t)) : `<mark class="hl on">${cnt(escH(t))}</mark>`}</li>`).join("")}</ul>`;  // 절의 첫 줄이 결론이다. AI 글은 결론 표시·숫자 효과 없이 그대로 쓴다
+      return `<div class="sec"><h3>${num(i)}${s.h}${s.ai ? ` ${AI_TAG}` : ""}</h3>` + (s.image ? `<div class="sumrow"><figure><img src="${s.image}" alt="작성 시점의 냄새 흐름 지도"><figcaption>작성 시점의 냄새 흐름 (${mdhm(rep.created_at)}, 예측)</figcaption></figure>${ul}</div>` : ul) + (s.html || "") + `</div>`; }).join("") +
     `<div class="docfoot">${repNotes(rep, view).map(t => `※ ${escH(t)}`).join("<br>")}</div></section>`;
 }
 function repText(rep, view) {
   return [repTitle(rep), `대상 기간: ${repSpan(rep)} / 작성: ${mdhm(rep.created_at)}`, `대상 지역: ${areaText(rep)}`, "",
-    ...repParts(rep, view).flatMap((s, i) => [`${i + 1}. ${s.h}`, ...s.pts.map(t => `  - ${t}`), ""]),
+    ...repParts(rep, view).flatMap((s, i) => [`${i + 1}. ${s.h}${s.ai ? " (AI 작성)" : ""}`, ...s.pts.map(t => `  - ${t}`), ""]),
     ...repNotes(rep, view).map(t => `※ ${t}`)].join("\n");
 }
 
@@ -744,6 +752,7 @@ function emptyDoc(wk) {
     ["악취 예측 현황", "일자별 최고 예측 단계, 동별·시간대별 4단계 이상 예측 시간"],
     ["현재 상황·전망 및 의심 구역 참고", wk ? "작성 시점의 3단계 이상 동과 앞으로 24시간 전망" : "작성 시점의 3단계 이상 동, 앞으로 24시간 전망, 의심 후보(점검 판단을 위한 참고)"],
     ["숨길에 접수된 악취 제보 현황", "접수·반영 건수와 반영하지 않은 이유. 제보 내용과 위치는 담지 않아요"],
+    ["종합 의견 (AI 작성)", (wk ? "이번 주 예측·지난주 비교·접수 제보" : "기간 예측·앞으로 전망·접수 제보") + "를 이어 읽은 2~3문장. 숫자는 쓰지 않아요"],
   ];
   const head = wk ? `첫 주간 리포트는 ${weeklyLabel(nextWeekly())}에 만들어질 예정이에요` : "아직 작성한 현황 리포트가 없어요";
   const lead = wk ? "매주 월요일 9시에 지난 7일의 예측을 정리해 주간 목록에 자동으로 올려요. 따로 누를 것은 없어요."
