@@ -4,7 +4,7 @@
 결과: prototype/data/nearby.js   window.SUMGIL_NEARBY = { meta, dongs: [{id, name, gu, labelAt, cells}] }
 
 냄새가 바람을 타고 달서구·중구 쪽으로도 퍼져서, 그쪽 동 이름과 확산 단계를 지도에 함께 보여 주려는 것이다.
-이 동들은 예보·제보·코치 대상이 아니다. 단계는 화면이 확산 계산 격자(data.js, 40m)에서 직접 구한다:
+이 동들은 예보 보기만 한다(서버 예보는 scripts/rezone_backend_refs.py add_nearby, 제보·코치·알림 대상은 아니다). 단계는 확산 계산 격자(data.js, 40m)에서 구한다:
 cells 는 그 격자에서 동 안에 드는 칸 번호를 [시작, 개수, 시작, 개수, ...]로 묶은 것이다(행 우선, r * n + c).
 확산 계산(odor_model_v1.py)과 따로 둔 까닭: 이름표만 더할 때 확산을 다시 계산하지 않으려는 것이다.
 

@@ -5,6 +5,7 @@
 
 - forecast_model.json : zones(id, park_km, xy, pts) · zone_levels · zone_sources 만 바꾼다. 나무(trees) · edges · features 는 그대로.
                         xy·pts(동 가운데와 둘레 200m 점)는 서버가 센서 냄새를 바람 따라 옮길 때 쓴다(backend/forecast.py carry).
+                        이웃 동(prototype/data/nearby.js, 예보 보기만 하는 동)도 zones · zone_levels 에 더한다(add_nearby).
 - sensor_ref.json     : nodes 의 zone_id 만 바꾼다. 기준값(cuts)은 그대로.
                         새로 동 안에 든 센서는 기준값이 없어 넣지 않고 알려만 준다(넣으려면 export_sensor_ref.py 를 다시 돌린다).
 
@@ -18,6 +19,8 @@
 """
 import csv
 import json
+
+import numpy as np
 import sys
 from pathlib import Path
 
@@ -55,13 +58,53 @@ def zone_row(z: dict, park) -> dict:
     return {"id": z["id"], "park_km": round(g.distance(park) / 1000, 3), "xy": [round(c.x), round(c.y)], "pts": [[round(c.x), round(c.y)], *edge]}
 
 
-def rezone_model(model: dict, data: dict) -> dict:
+def load_nearby() -> list[dict]:
+    """이웃 동(예보 대상 밖, 예보 보기만): [{id, name, gu, labelAt, cells}]. 자료가 없으면 []."""
+    p = ROOT / "prototype" / "data" / "nearby.js"
+    if not p.exists():
+        return []
+    s = p.read_text(encoding="utf-8")
+    return json.loads(s[s.index("{"):s.rindex("}") + 1])["dongs"]
+
+
+def cells_of(runs: list[int]) -> np.ndarray:
+    """[시작, 개수, ...] → 칸 번호(r * n + c)."""
+    return np.concatenate([np.arange(a, a + k) for a, k in zip(runs[::2], runs[1::2])]) if runs else np.array([], int)
+
+
+def unrle(s: str, n: int) -> np.ndarray:
+    out = []
+    for part in s.split(","):
+        out += [int(part[0])] * int(part[1:], 36)
+    return np.array(out, np.uint8)
+
+
+def add_nearby(zones: list[dict], levels: dict, data: dict, park, nearby: list[dict]) -> None:
+    """이웃 동을 모델의 zones · zone_levels 에 더한다. 단계는 예보 동과 같게 동 안 칸의 95번째 백분위수다(odor_model_v1.py).
+    계산 범위(8km) 안에 든 칸만 쓴다. 둘레 점(pts)은 칸 가운데를 고르게 40개까지 뽑는다(센서 냄새 옮기기용)."""
+    have = {z["id"] for z in zones}
+    rows = [(d, cells_of(d["cells"])) for d in nearby if d["id"] not in have and d["cells"]]
+    if not rows:
+        return
+    n, res, L = data["meta"]["n"], data["meta"]["res"], data["meta"]["L"]
+    for d, idx in rows:
+        xs, ys = (idx % n + 0.5) * res - L / 2, (idx // n + 0.5) * res - L / 2
+        cx, cy = round(float(xs.mean())), round(float(ys.mean()))
+        pick = idx[:: max(1, len(idx) // 40)]
+        pts = [[round(float((i % n + 0.5) * res - L / 2)), round(float((i // n + 0.5) * res - L / 2))] for i in pick]
+        km = min(Point(float(x), float(y)).distance(park) for x, y in zip(xs[::10], ys[::10])) / 1000
+        zones.append({"id": d["id"], "park_km": round(km, 3), "xy": [cx, cy], "pts": [[cx, cy], *pts], "nearby": True})
+    for k in levels:
+        f = unrle(data["frames"][k], n)
+        levels[k] = {**levels[k], **{d["id"]: int(np.percentile(f[idx], 95)) for d, idx in rows}}
+
+
+def rezone_model(model: dict, data: dict, nearby: list[dict] | None = None) -> dict:
     park = Polygon(data["park"])
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
-    return {**model,
-            "zones": [zone_row(z, park) for z in data["zones"]],
-            "zone_levels": {k: data["zoneLevels"][k] for k in keys},
-            "zone_sources": {k: data["zoneSources"][k] for k in keys}}
+    zones, levels = [zone_row(z, park) for z in data["zones"]], {k: dict(data["zoneLevels"][k]) for k in keys}
+    add_nearby(zones, levels, data, park, load_nearby() if nearby is None else nearby)
+    return {**model, "zones": zones, "zone_levels": levels, "zone_sources": {k: data["zoneSources"][k] for k in keys}}
 
 
 def rezone_sensors(ref: dict, data: dict, nodes_csv: Path) -> tuple[dict, list[str], list[str]]:

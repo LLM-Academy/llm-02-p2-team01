@@ -88,7 +88,7 @@ def hour_of(ts: str) -> datetime:
 
 def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: datetime, end: datetime) -> dict:
     """기간 안의 예측(동별·날짜별·시각별)과 동별 제보 건수. 예보를 만들지 않은 날은 max_risk=None(자료 없음)이다."""
-    cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc}  # 동 하나 × 1시간 = 칸 하나
+    cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc if f["zone_id"] in zones}  # 동 하나 × 1시간 = 칸 하나. 이웃 동(예보 보기만)은 뺀다
     per, clock = {}, [0] * 24
     days = {d: {"date": d.isoformat(), "max_risk": None, "high_hours": 0}
             for d in (start.date() + timedelta(days=i) for i in range((end - timedelta(microseconds=1)).date().toordinal() - start.date().toordinal() + 1))}
@@ -233,8 +233,9 @@ def write(kind: str, stats: dict) -> dict | None:
 def make_report(kind: str, now: datetime, span: Range | None = None, scope: dict | None = None, by: str | None = None) -> dict:
     """scope: 고른 범위(scope_of). 없으면 전체. by: 작성한 담당자(현황 리포트만, 지울 때 확인한다)."""
     db = get_db()
+    # 구청 리포트는 서비스 동(서구·북구 하단)만. 지난 기록을 위해 옛 법정동(active=false)은 남기고 이웃 동(service=false)은 뺀다
     only = scope["zones"] if scope else None
-    zones = {z["id"]: z["name"] for z in db.table("zones").select("id,name").execute().data if not only or z["id"] in only}
+    zones = {z["id"]: z["name"] for z in db.table("zones").select("id,name").eq("service", True).execute().data if not only or z["id"] in only}
     if kind == "weekly":
         start, end = now - timedelta(days=7), now
         stats = {"this_week": load_period(db, zones, start, end), "last_week": load_period(db, zones, start - timedelta(days=7), start)}
@@ -267,7 +268,7 @@ def create_report(body: Range | None = None, authorization: str | None = Header(
     now = datetime.now(KST)
     span = body or Range(start=now.date() - timedelta(days=6), end=now.date())
     db = get_db()
-    scope = scope_of(span.gu, span.zones, db.table("zones").select("id,name,gu").eq("active", True).order("id").execute().data)  # 옛 법정동 줄은 빼고
+    scope = scope_of(span.gu, span.zones, db.table("zones").select("id,name,gu").eq("active", True).eq("service", True).order("id").execute().data)  # 옛 법정동·이웃 동 줄은 빼고
     want = ({"start": span.start.isoformat(), "end": span.end.isoformat()}, scope)
     recent = (db.table("district_reports").select("*").eq("kind", "current")
               .gte("created_at", (now - timedelta(minutes=1)).isoformat()).order("created_at", desc=True).execute().data)
