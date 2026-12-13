@@ -251,6 +251,22 @@ function miniMap(grp, sel, bare = false) {
     <div class="legend">거의 없음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}매우 짙음<span style="margin-left:auto">예측</span></div>`}`;
 }
 const legendHtml = () => `<div class="legend">옅음${[1, 2, 3, 4, 5].map(v => `<i style="background:${F[v]}"></i>`).join("")}짙음</div>`;
+// 단계 뜻: 범례 옆 글자 단추를 누르면 아래로 다섯 단계와 할 일(ACT)이 펼쳐진다
+const lvHelpHtml = () => `<button class="text-btn lvhelp" data-lvhelp aria-expanded="false" aria-controls="lvPop">단계 뜻 보기</button>
+  <div class="lvpop" id="lvPop" role="dialog" aria-label="냄새 단계 뜻" hidden><p class="lvh">냄새 단계 뜻</p><p class="lvs">숨길이 계산한 예측 단계예요. 단계마다 할 일을 알려 드려요.</p>
+  <ul>${[1, 2, 3, 4, 5].map(v => `<li><i style="background:${F[v]}"></i><b style="color:${T[v]}">${v} ${WORD[v]}</b><span>${ACT[v]}</span></li>`).join("")}</ul></div>`;
+function lvHelpSet(on) {
+  const b = document.querySelector("[data-lvhelp]"), pop = $("lvPop"); if (!b || !pop) return;
+  pop.hidden = !on; b.setAttribute("aria-expanded", on);
+}
+function bindLvHelp(el) {
+  const b = el.querySelector("[data-lvhelp]"), pop = el.querySelector("#lvPop"); if (!b) return;
+  b.onclick = e => { e.stopPropagation(); lvHelpSet(pop.hidden); };
+  pop.onclick = e => e.stopPropagation();
+}
+// 바깥을 누르거나 Esc 를 누르면 닫는다(한 번만 건다)
+document.addEventListener("click", () => lvHelpSet(false));
+document.addEventListener("keydown", e => { if (e.key === "Escape" && $("lvPop") && !$("lvPop").hidden) { lvHelpSet(false); document.querySelector("[data-lvhelp]").focus(); } });
 function windCard() {
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   return `<div class="card"><h3>${at()} 바람과 퍼지는 방향 <span class="muted">${S.live ? "예보" : "실측"}</span></h3>
@@ -298,7 +314,7 @@ function renderCompare() {
           <g transform="rotate(${to} 26 26)"><path d="M26 12 L33 26 H28 V40 H24 V26 H19 Z" fill="var(--accent)"/></g></svg>
           <div><p class="big" style="margin:0;font-size:22px">${DIR[t.dir]}풍 초속 ${ws}m</p><p class="muted">냄새가 ${DIR[to]}쪽으로 퍼지는 바람이에요.${ws < 2 ? "<br>바람이 약해 냄새가 오래 머물 수 있어요." : ""}</p></div></div></div>
       <div class="card"><div class="mmrow"><div id="miniBox">${miniMap(grp, S.zone, true)}</div>
-        <div><p class="lbl3">${grpName(grp)} ${D.zones.filter(z => z.id.startsWith(grp)).length}곳 지도 <small>${at()}, 예측</small></p>${legendHtml()}<p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
+        <div><p class="lbl3">${grpName(grp)} ${D.zones.filter(z => z.id.startsWith(grp)).length}곳 지도 <small>${at()}, 예측</small></p><div class="lgrow">${legendHtml()}${lvHelpHtml()}</div><p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
     </div>
     <div class="card fbar">
       <div class="fg"><span>지역</span><div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${D.zones.filter(z => z.id.startsWith(p)).length}곳</button>`).join("")}</div></div>
@@ -321,7 +337,7 @@ function renderCompare() {
       </div>
       <p class="tfoot">줄을 누르면 동네 상세로 가요.</p></div>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
-  bindStep(el);
+  bindStep(el); bindLvHelp(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
   el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; render(); });
   el.querySelector("[data-3d]").onclick = to3d;
