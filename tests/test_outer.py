@@ -1,0 +1,207 @@
+"""지도 둘레(이웃 동 건물·산 높이) 테스트: scripts/export_outer.py, scripts/fetch_outer_buildings.py, prototype/index.html.
+
+실행: .venv/bin/python -m unittest discover -s tests
+outer.bin 이 없는 컴퓨터에서는 파일 검사만 건너뛴다.
+"""
+import struct
+import sys
+import unittest
+from pathlib import Path
+
+import numpy as np
+
+ROOT = Path(__file__).resolve().parents[1]
+sys.path.insert(0, str(ROOT / "scripts"))
+import export_outer as E  # noqa: E402
+import fetch_outer_buildings as F  # noqa: E402
+import geo_local as G  # noqa: E402
+
+BIN = ROOT / "prototype" / "data" / "outer.bin"
+HTML = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+
+
+def read_bin():
+    b = BIN.read_bytes()
+    assert b[:4] == b"OUTR" and struct.unpack_from("<I", b, 4)[0] == E.VERSION
+    o, grids = 8, []
+    for _ in range(2):
+        n, step, half = struct.unpack_from("<Hff", b, o)
+        grids.append((n, step, half, np.frombuffer(b, "<i2", n * n, o + 10) / E.H_UNIT))  # 상대 높이 m
+        o += 10 + n * n * 2
+    nb, = struct.unpack_from("<I", b, o); o += 4
+    blds = []
+    for _ in range(nb):
+        h, k = struct.unpack_from("<HH", b, o); o += 4
+        blds.append((h / 10, np.frombuffer(b, "<i2", 2 * k, o).reshape(-1, 2) / E.UNIT)); o += 4 * k
+    return grids, blds, o == len(b)
+
+
+class Heights(unittest.TestCase):
+    def test_height_from_field_then_floors_then_assumed(self):
+        self.assertEqual(E.height_of({"height": "24.5", "grnd_flr": "3"}), 24.5)
+        self.assertAlmostEqual(E.height_of({"height": "0", "grnd_flr": "5"}), 5 * 3.3)
+        self.assertAlmostEqual(E.height_of({"height": "", "grnd_flr": "0"}), 2 * 3.3)  # 층수도 없으면 2층(가정)
+        self.assertAlmostEqual(E.height_of({"height": "999", "grnd_flr": "2"}), 2 * 3.3)  # 잘못 적힌 높이는 쓰지 않는다
+
+
+class Cells(unittest.TestCase):
+    def test_cells_skip_the_calculation_range(self):
+        X0, Y0, X1, Y1 = G.box()
+        for x, y in F.cells(F.labelled_area()):
+            inside = X0 <= x and x + F.CELL <= X1 and Y0 <= y and y + F.CELL <= Y1
+            self.assertFalse(inside, (x, y))
+            self.assertTrue(-F.HALF <= x < F.HALF and -F.HALF <= y < F.HALF)
+
+
+@unittest.skipUnless(BIN.exists(), "outer.bin 이 없어 건너뛴다")
+class OuterFile(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.grids, cls.blds, cls.whole = read_bin()
+
+    def test_file_reads_to_the_end(self):
+        self.assertTrue(self.whole)
+        self.assertGreater(len(self.blds), 1000)
+
+    def test_buildings_are_outside_the_calculation_range_and_inside_the_square(self):
+        X0, Y0, X1, Y1 = G.box(E.EDGE_PAD_M)
+        for h, ring in self.blds[::50]:
+            cx, cy = ring.mean(0)
+            self.assertFalse(X0 < cx < X1 and Y0 < cy < Y1, (cx, cy))
+            self.assertTrue(abs(cx) < F.HALF + 100 and abs(cy) < F.HALF + 100)
+            self.assertGreaterEqual(len(ring), 3)
+            self.assertGreater(h, 0)
+
+    def test_ground_grids_cover_the_map_square_and_far_mountains(self):
+        (n1, s1, h1, g1), (n2, s2, h2, g2) = self.grids
+        self.assertEqual((h1, s1), (F.HALF, E.NEAR_STEP))
+        self.assertEqual(n1, int(2 * h1 / s1) + 1)
+        self.assertEqual((h2, n2), (E.FAR_L / 2, int(E.FAR_L / E.FAR_STEP) + 1))
+        self.assertGreater(g1.max(), 300)   # 둘레에 산(앞산 등)이 있다
+        self.assertGreater(g2.max(), 1000)  # 바깥에 1,000m 넘는 산(팔공산·비슬산 쪽)이 있다
+
+    @unittest.skipUnless(E.DEM_GRID.exists(), "dem_grid.npz 가 없어요")
+    def test_near_ground_is_on_the_same_datum_as_the_inner_terrain(self):
+        # 둘레 땅 높이는 안쪽 지형(odor_model_v1.terrain)과 같은 기준(가장 낮은 곳 0)·같은 돌기 깎기여야 한다.
+        # 해발 높이를 그대로 쓰면 둘레 땅이 안쪽 지형보다 14m쯤 높아 낮은 건물·기차를 덮는다.
+        g = np.load(E.DEM_GRID)
+        z = E.debump(g["z"].astype(float)); z -= z.min()
+        res, (X0, Y0, X1, Y1) = float(g["res"]), G.box()
+        n, step, half, near = self.grids[0]
+        near, d = near.reshape(n, n), []
+        for r in range(0, n, 3):
+            for c in range(0, n, 3):
+                x, y = -half + c * step, half - r * step
+                if X0 + 200 <= x <= X1 - 200 and Y0 + 200 <= y <= Y1 - 200:
+                    d.append(near[r, c] - z[int(round((y - Y0) / res)), int(round((x - X0) / res))])  # z 는 남쪽 줄부터
+        self.assertGreater(len(d), 1000)
+        self.assertLess(np.median(np.abs(d)), 2)
+        self.assertLess(abs(np.mean(d)), 1)
+
+
+class Debump(unittest.TestCase):
+    def test_narrow_bumps_go_and_wide_hills_stay(self):
+        z = np.zeros((60, 60)); z[30, 30] = 40           # 건물 한 채 크기의 돌기
+        self.assertLess(E.debump(z).max(), 1)
+        yy, xx = np.mgrid[:60, :60]
+        hill = 100 * np.exp(-((xx - 30) ** 2 + (yy - 30) ** 2) / (2 * 12 ** 2))  # 넓은 언덕
+        self.assertGreater(E.debump(hill).max(), 90)
+
+
+class MapUsesOuter(unittest.TestCase):
+    def test_map_loads_outer_file_and_falls_back_without_it(self):
+        self.assertIn('fetch("data/outer.bin"', HTML)
+        self.assertIn("const terr = OUTER ? terr0.slice() :", HTML)  # 둘레가 없으면 전처럼 가장자리를 낮춘다
+        self.assertIn("controls.maxPolarAngle = OUTER ? 1.45 : 1.32", HTML)
+
+    def test_outer_is_not_used_for_odor(self):
+        # 둘레 건물에는 냄새 단계 색을 칠하지 않는다(냄새 계산 밖)
+        body = HTML[HTML.index("function loadOuterBuildings()"):HTML.index("function dimOuter(")]
+        self.assertNotIn("lvColor", body)
+        self.assertNotIn("paintBuilding", body)
+
+    def test_sources_are_shown(self):
+        self.assertIn("Copernicus DEM GLO-30", HTML)
+        self.assertIn("국토교통부 GIS건물통합정보", HTML)
+
+
+
+class IndustrialParks(unittest.TestCase):
+    """산단: 모든 산단에 기호, 산단 안 건물은 한 색."""
+
+    def test_park_names(self):
+        self.assertEqual(E.park_name("서대구", "일반산업단지"), "서대구산단")
+        self.assertEqual(E.park_name("성서4", "일반산업단지"), "성서4차산단")
+        self.assertEqual(E.park_name("대구검단", "일반산업단지"), "검단산단")
+        self.assertEqual(E.park_name("옥포", "농공단지"), "옥포농공단지")
+        self.assertEqual(E.park_name("대구이시아폴리스", "일반산업단지"), "이시아폴리스")
+
+    def test_outer_parks_are_outside_the_calculation_range(self):
+        path = ROOT / "prototype" / "data" / "outer_parks.json"
+        if not path.exists():
+            self.skipTest("outer_parks.json 없음")
+        import json
+        X0, Y0, X1, Y1 = G.box()
+        for name, x, y in json.loads(path.read_text(encoding="utf-8")):
+            self.assertFalse(X0 <= x <= X1 and Y0 <= y <= Y1, name)
+            self.assertTrue(abs(x) < E.HALF and abs(y) < E.HALF, name)
+
+    def test_every_park_gets_a_pin(self):
+        # 배출원이 아니거나 서비스 지역 밖인 산단도 기호를 놓는다(이름만 있는 글자 표시로 두지 않는다)
+        self.assertNotIn("if (pk.dye || pk.src) addPin(", HTML)
+        self.assertIn('fetch("data/outer_parks.json"', HTML)
+        self.assertIn('dataset.g = "park"', HTML)
+
+    def test_buildings_inside_parks_share_one_color(self):
+        self.assertIn("const IN_PARK =", HTML)
+        self.assertIn("park ? BASE.factory :", HTML)
+        self.assertIn("hot = !park &&", HTML)  # 산단 안 건물에는 냄새 단계 물을 들이지 않는다
+
+
+class NoFlicker(unittest.TestCase):
+    def test_hidden_particles_go_far_away(self):
+        # 쓰지 않는 냄새 입자를 땅 밑 가까이 두면 둘레 바닥 너머로 비쳐 화면을 따라다니는 것처럼 보였다
+        self.assertNotIn("= -9999", HTML)
+        self.assertIn("const HIDE_Y = -1e7", HTML)
+
+    def test_near_plane_follows_camera_distance(self):
+        self.assertIn("function fitNear()", HTML)
+        self.assertIn("controls.update(); fitNear();", HTML)
+        # 둘레 지도를 앞으로 당기면(polygonOffset) 비스듬히 볼 때 건물 밑동을 덮는다. 바깥 산을 아래로 내려서 막는다
+        self.assertNotIn("polygonOffset", HTML[HTML.index("const ctxMat"):HTML.index("const ctxPlane")])
+        self.assertIn("const SINK = 60", HTML)
+
+
+
+class OneGround(unittest.TestCase):
+    """둘레 땅은 한 겹이다: 반투명 바닥을 범위 안에 깔거나(건물을 덮는다) 아래로 내리면(가장자리에서 두 겹으로 비친다) 안 된다."""
+
+    def test_page_reads_relative_heights_in_metres(self):
+        self.assertIn("dv.getUint32(4, true) !== 2", HTML)                 # 옛 판(해발 높이)은 쓰지 않는다
+        self.assertIn("Float32Array.from(new Int16Array(", HTML)
+        self.assertIn("v => v / 10", HTML)
+        self.assertEqual((E.VERSION, E.H_UNIT), (2, 10))
+
+    def test_outer_ground_stays_under_the_inner_terrain_inside_the_range(self):
+        self.assertIn("const CTX_UNDER = 1", HTML)
+        self.assertIn("N.h[r * N.n + c] = lo - CTX_UNDER", HTML)
+        self.assertNotIn("CTX_SINK", HTML)
+
+    def test_outer_ground_is_opaque_and_cut_out_of_the_range(self):
+        self.assertIn("transparent: !OUTER, depthWrite: !!OUTER", HTML)      # 둘레 지형은 불투명한 땅 한 겹
+        body = HTML[HTML.index("const ctxPlane ="):HTML.index("scene.add(ctxPlane)")]
+        self.assertIn("geo.setIndex(keep)", body)                            # 범위 안쪽 세모는 뺀다
+        self.assertIn("mix( uFar, sampledDiffuseColor.rgb, sampledDiffuseColor.a )", body)  # 그림의 투명한 가장자리는 바깥 땅 색으로
+
+    def test_fade_band_is_backed_by_the_same_terrain_shape(self):
+        body = HTML[HTML.index("const ctxPlane ="):HTML.index("scene.add(ctxPlane)")]
+        self.assertIn('bg.setAttribute("position", tp)', body)              # 안쪽 지형 그물의 꼭짓점을 그대로 쓴다
+        self.assertIn("polygonOffsetFactor: 1", body)                        # 뒤로만 민다(앞으로 당기면 건물 밑동을 덮는다)
+
+    def test_dim_film_follows_the_outer_ground(self):
+        body = HTML[HTML.index("const ctxDim = (() => {"):HTML.index("const inZoneCache")]
+        self.assertIn("sq(CONTEXT_L / 2, hole)", body)                       # 평평한 막은 둘레 지형 밖만
+        self.assertIn("terrAt(x, y) * EXAG + DIM_IN - y0", body)             # 경계에서 안쪽 막과 높이를 맞춘다
+
+if __name__ == "__main__":
+    unittest.main()

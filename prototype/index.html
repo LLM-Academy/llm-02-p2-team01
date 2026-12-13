@@ -610,6 +610,7 @@
 <script>document.write('<script src="data/nearby.js' + SUMGIL_V + '"><\/script>');</script>
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
+<script src="/usermenu.js"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -620,6 +621,7 @@
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { createWater } from "/waterflow.js";
+import { createWeather, precipOf, precipText } from "/weather.js";
 
 const D = window.SUMGIL_DATA;
 // 계산 격자: 서 끝 X0, 남 끝 Y0(지도 좌표 m), 열 NX × 행 NY, 칸 RES(m). 행 0 이 남쪽이고 칸 번호 = 행 × NX + 열이다.
@@ -628,6 +630,30 @@ const RES = D.meta.res, EXAG = 1.3;
 const [X0, Y0, NX, NY] = D.meta.nx ? [D.meta.x0, D.meta.y0, D.meta.nx, D.meta.ny] : [-D.meta.L / 2, -D.meta.L / 2, D.meta.n, D.meta.n];
 const W = NX * RES, H = NY * RES, X1 = X0 + W, Y1 = Y0 + H, CX = X0 + W / 2, CY = Y0 + H / 2;
 const VIEW = 8000;  // 카메라 거리·안개·그림자 범위를 정하는 기준 길이(m). 처음 계산 범위의 한 변이라 그동안 맞춘 보기 거리를 그대로 쓴다
+// 둘레(계산 범위 밖): 땅 높이 두 격자(near 28km 네모, far 80km 네모)와 이름표 동 건물(scripts/export_outer.py, outer.bin).
+// 보여 주기만 하고 냄새 계산·예보에는 쓰지 않는다. 파일이 없으면 null 이고, 둘레는 전처럼 평평한 바닥 그림으로 둔다.
+const OUTER = await (async () => {
+  if (new URLSearchParams(location.search).has("noouter")) return null;  // 둘레 없이 보기(비교·확인용)
+  try {
+    const r = await fetch("data/outer.bin" + SUMGIL_V); if (!r.ok) return null;
+    const buf = await r.arrayBuffer(), dv = new DataView(buf);
+    if (dv.getUint32(0, true) !== 0x5254554f || dv.getUint32(4, true) !== 2) return null;  // "OUTR", 판 2(높이 0.1m 단위, 안쪽 지형과 같은 상대 높이)
+    let o = 8;
+    const grid = () => {
+      const n = dv.getUint16(o, true), step = dv.getFloat32(o + 2, true), half = dv.getFloat32(o + 6, true);
+      const h = Float32Array.from(new Int16Array(buf.slice(o + 10, o + 10 + n * n * 2)), v => v / 10); o += 10 + n * n * 2;  // m
+      return { n, step, half, h };
+    };
+    const near = grid(), far = grid();
+    return { near, far, dv, bld: o };
+  } catch { return null; }
+})();
+// 격자 땅 높이(m), 양선형 보간. x 동, y 북(지도 좌표 m). 격자 밖은 가장자리 값
+const gridH = (G, x, y) => {
+  const fc = Math.min(G.n - 1.001, Math.max(0, (x + G.half) / G.step)), fr = Math.min(G.n - 1.001, Math.max(0, (G.half - y) / G.step));
+  const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, at = (rr, cc) => G.h[rr * G.n + cc];
+  return (at(r, c) * (1 - u) + at(r, c + 1) * u) * (1 - v) + (at(r + 1, c) * (1 - u) + at(r + 1, c + 1) * u) * v;
+};
 const LEVELS = [
   { w: "냄새 거의 없음", a: "평소처럼 창문을 열고 환기하셔도 좋아요.", c: "--l1" },
   { w: "냄새 거의 없음", a: "평소처럼 창문을 열고 환기하셔도 좋아요.", c: "--l1" },
@@ -682,7 +708,24 @@ const BASE_H = [...terr0].sort((a, b) => a - b)[Math.floor(terr0.length * 0.25)]
 // 가장자리까지 칸 수. r = 남쪽부터 센 행, c = 서쪽부터 센 열
 const edgeCells = (r, c) => Math.min(r, c, NY - 1 - r, NX - 1 - c);
 const rampOf = (h, d) => { let t = Math.min(1, d / EDGE_RAMP); t = t * t * (3 - 2 * t); return BASE_H + (h - BASE_H) * t; };
-const terr = terr0.map((h, i) => rampOf(h, edgeCells(Math.floor(i / NX), i % NX) * RES));
+// 둘레 땅 높이(OUTER)가 있으면 둘레도 실제 높이로 세우므로 가장자리를 낮추지 않는다(둘레 산과 그대로 이어진다)
+const terr = OUTER ? terr0.slice() : terr0.map((h, i) => rampOf(h, edgeCells(Math.floor(i / NX), i % NX) * RES));
+// 둘레 지형 격자(OUTER.near, 100m 칸)에서 계산 범위 안에 드는 점은 안쪽 지형(40m 칸)보다 CTX_UNDER m 낮게 맞춘다.
+// 범위 안의 땅은 안쪽 지형이 맡고, 둘레 지형은 그 밑에 숨어야 한다. 성긴 격자가 자세한 지형 위로 솟으면 낮은 건물·기차를 덮는다.
+// 점마다 둘레 한 칸 안(±step)의 안쪽 지형 가운데 가장 낮은 값을 쓰면, 그 점들을 이은 면은 어디서나 안쪽 지형보다 낮다.
+const CTX_UNDER = 1;
+const inBox = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
+if (OUTER) {
+  const N = OUTER.near, sx = W / (NX - 1), sy = H / (NY - 1), cl = (v, n) => Math.max(0, Math.min(n - 1, v));
+  for (let r = 0; r < N.n; r++) for (let c = 0; c < N.n; c++) {
+    const x = -N.half + c * N.step, y = N.half - r * N.step;
+    if (!inBox(x, y)) continue;
+    let lo = Infinity;
+    for (let gr = cl(Math.floor((y - N.step - Y0) / sy), NY); gr <= cl(Math.ceil((y + N.step - Y0) / sy), NY); gr++)
+      for (let gc = cl(Math.floor((x - N.step - X0) / sx), NX); gc <= cl(Math.ceil((x + N.step - X0) / sx), NX); gc++) lo = Math.min(lo, terr[gr * NX + gc]);
+    N.h[r * N.n + c] = lo - CTX_UNDER;
+  }
+}
 function cellOf(x, y) {
   const c = Math.min(NX - 1, Math.max(0, Math.floor((x - X0) / RES)));
   const r = Math.min(NY - 1, Math.max(0, Math.floor((y - Y0) / RES)));
@@ -690,6 +733,8 @@ function cellOf(x, y) {
 }
 const cellX = i => X0 + (i % NX + 0.5) * RES, cellY = i => Y0 + (Math.floor(i / NX) + 0.5) * RES;  // 칸 가운데 자리(지도 좌표 m)
 const zAt = (x, y) => terr[cellOf(x, y)] * EXAG;
+// 땅 높이(화면 y): 계산 범위 안은 지형, 밖은 둘레 땅 높이 격자(없으면 가장자리 지형 값). 범위 밖 이름표·기호를 땅 위에 놓는다
+const groundY = (x, y) => !OUTER || (x >= X0 && x <= X1 && y >= Y0 && y <= Y1) ? zAt(x, y) : gridH(OUTER.near, x, y) * EXAG;
 let REPLAY = !!D.meta.replay;
 let NOW = 0, wantCenter = true, shownIdx = -1;  // NOW: 시간표에서 '지금' 칸의 자리(그 앞은 지난 시간). 지난 기록·끼워 넣은 지도는 0
 const VIS = 19;  // 한 번에 보이는 막대 수: 지난 9 + 지금 + 앞으로 9
@@ -705,7 +750,9 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true 
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 const scene = new THREE.Scene();
-scene.fog = new THREE.Fog(0xe6edf1, VIEW * 1.8, VIEW * 3.4);
+// 안개: 둘레 산이 있으면 더 멀리까지 보이게 한다(지평선의 산이 안개에 묻히지 않게)
+const FOG_NEAR = OUTER ? VIEW * 2.2 : VIEW * 1.8, FOG_FAR = OUTER ? VIEW * 6.5 : VIEW * 3.4;
+scene.fog = new THREE.Fog(0xe6edf1, FOG_NEAR, FOG_FAR);
 const camera = new THREE.PerspectiveCamera(45, 1, 10, VIEW * 50);  // 멀리 400km 까지 그려 땅이 지평선까지 이어지게 한다
 camera.position.set(VIEW * 0.3, VIEW * 0.55, VIEW * 0.7);
 const controls = new OrbitControls(camera, canvas);
@@ -715,7 +762,8 @@ controls.target.set(0, 0, 0);
 controls.mouseButtons = { LEFT: THREE.MOUSE.PAN, MIDDLE: THREE.MOUSE.ROTATE, RIGHT: THREE.MOUSE.ROTATE };
 controls.touches = { ONE: THREE.TOUCH.PAN, TWO: THREE.TOUCH.DOLLY_ROTATE };
 controls.screenSpacePanning = false;  // 화면이 기울어도 땅 위를 따라 움직인다
-controls.enableDamping = true; controls.maxPolarAngle = 1.32; controls.minDistance = 300; controls.maxDistance = VIEW * 2.1;
+// 둘레 산이 있으면 지평선 가까이(약 83°)까지 눕혀 둘레 산을 볼 수 있게 한다
+controls.enableDamping = true; controls.maxPolarAngle = OUTER ? 1.45 : 1.32; controls.minDistance = 300; controls.maxDistance = VIEW * 2.1;
 const hemi = new THREE.HemisphereLight(0xffffff, 0xe4e0d8, 1.6); scene.add(hemi);
 const sun = new THREE.DirectionalLight(0xffffff, 1.4); sun.position.set(-1200, 2200, 900); scene.add(sun); scene.add(sun.target);
 // 그림자: 해는 보고 있는 시각의 대구 하늘 위치(방위·높이)에 둔다. 그림자 범위는 보고 있는 곳 둘레만 잡아 가까이 볼수록 또렷하게 한다.
@@ -770,7 +818,7 @@ function paintSky() {
   const key = `linear-gradient(${skyTop} ${at(SKY_UP)}%, ${skyBottom} ${at(0)}%)`;
   if (key !== skyKey) stage.style.background = skyKey = key;
 }
-function applySky(h, month, sky, pty) {
+function applySky(h, month, sky, pty, row = {}) {
   const [top, bottom, gray, hi, si] = SKY[skyPhase(h, month)];
   const cloud = pty ? 0.85 : sky === 4 ? 0.65 : sky === 3 ? 0.35 : 0;  // 날씨가 흐릴수록 회색을 더 섞는다
   const mix = c => "#" + new THREE.Color(c).lerp(new THREE.Color(gray), cloud).getHexString();
@@ -778,7 +826,16 @@ function applySky(h, month, sky, pty) {
   scene.fog.color.set(skyBottom);
   hemi.intensity = hi; sun.intensity = si * (1 - 0.35 * cloud);
   shade.material.opacity = 0.28 * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
+  const { rain, snow } = precipOf(row);  // 시간당 비(mm)·눈(cm): 지금 칸은 관측소 실측, 앞으로 칸은 기상청 예보 강수량
+  weather.set({ pty, sky, phase: skyPhase(h, month), rain, snow });  // 비·눈·구름(weather.js). 값이 없으면 아무것도 내리지 않는다
 }
+// 날씨 연출: 보고 있는 시각의 기상청 단기예보(강수 형태·하늘 상태)대로 비·눈을 내리고 구름을 띄운다. 움직임 줄이기를 켠 기기에서는 멈춘 모습으로 보여 준다
+const weather = createWeather(THREE, { scene, camera, controls, renderer, mobile: innerWidth < 820, reduced: matchMedia("(prefers-reduced-motion: reduce)").matches });
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_WX = o => weather.set({ ...weather.state, ...o });  // 내 컴퓨터에서만: 눈·소나기 모습 확인용
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_CAM = (r, phi, az, tx = controls.target.x, tz = controls.target.z) => {  // 내 컴퓨터에서만: 카메라 거리(m)·기울기·방위(라디안)
+  camAnim = null; autoFit = false; controls.target.set(tx, controls.target.y, tz);
+  camera.position.set(tx + r * Math.sin(phi) * Math.sin(az), controls.target.y + r * Math.cos(phi), tz + r * Math.sin(phi) * Math.cos(az)); controls.update();
+};
 
 // 지형
 // 강: 실제 지리 모드면 금호강 근사선에서 70m 안쪽, 아니면 가상 riverY 북쪽
@@ -1015,17 +1072,56 @@ const terrainMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ vertexColo
 terrainMesh.receiveShadow = true; terrainMesh.castShadow = true;  // 산 그림자도 진다
 document.getElementById("baseSrc").insertAdjacentHTML("beforeend",
   "서쪽 다사읍(달성군)과 북쪽 둘레도 같은 확산 계산으로 냄새 단계를 칠해요. 동네 예보(시간표)는 서구와 북구 아래쪽 동에만 있어요. "
-  + "다사읍은 법정리 경계로 나눠 리 이름을 적었어요(공개 데이터, 브이월드).<br>");
-// 둘레 대구 평면 지도(scripts/export_context.py 가 만든 context.webp, 한 변 CONTEXT_L, 가장자리는 점점 투명).
-// 3D 범위 밑에도 깔려 있지만 지형에 가려 보이지 않는다. 끌거나 멀리 봐도 화면이 비어 보이지 않게 하려는 배경이다.
-const CONTEXT_L = 28000;
-const ctxMat = new THREE.MeshLambertMaterial({ transparent: true, depthWrite: false, color: 0xf8f8f8 });
-const ctxPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L).rotateX(-Math.PI / 2), ctxMat);
-ctxPlane.position.y = BASE_H * EXAG - 0.5; ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
+  + "다사읍은 법정리 경계로 나눠 리 이름을 적었어요(공개 데이터, 브이월드).<br>"
+  + (OUTER ? "지도 둘레의 이웃 동 건물(공개 데이터, 국토교통부 GIS건물통합정보·브이월드)과 산 높이(Copernicus DEM GLO-30)는 보여 주기만 해요. 냄새 계산에는 쓰지 않아요. "
+    + "둘레 건물 높이는 층수 × 3.3m로 어림했고, 층수가 없으면 2층으로 잡았어요(가정).<br>" : "")
+  + "비·눈은 기상청 단기예보의 강수 형태·1시간 강수량(지금 칸은 서구 관측소 실측 강수량)대로 내려요. 강수량이 많을수록 빗줄기가 굵고 빨리 떨어져요.<br>");
+// 둘레 대구 지도(scripts/export_context.py 가 만든 context.webp, 한 변 CONTEXT_L, 가장자리 3km 는 점점 투명).
+// 끌거나 멀리 봐도 화면이 비어 보이지 않게 하는 계산 범위 밖의 땅이다.
+// · 둘레 땅 높이(OUTER.near)가 있으면: 그 높이대로 세운 '둘레 지형'이다. 불투명하고 깊이를 남기는 진짜 땅 한 겹이라 둘레 건물이 그 위에 선다.
+//   그림의 투명한 가장자리는 바깥 땅 색(FAR_RGB)으로 채워 칠한다(반투명으로 두면 그 밑의 바깥 산이 비쳐 땅이 두 겹으로 보인다).
+//   계산 범위 안은 안쪽 지형(terrainMesh)이 맡으므로 그물에서 뺀다. 다만 안쪽 지형은 가장자리 EDGE_FADE 띠에서 점점 투명해져 둘레 그림과 섞이므로,
+//   그 띠에는 안쪽 지형과 똑같은 모양의 그물에 둘레 그림을 입힌 한 겹(ctxBand)을 받친다. 모양이 같아 어느 각도에서 봐도 땅이 한 겹으로 보인다.
+//   (둘레 지형을 범위 안까지 깔고 높이만 내리면 그 띠에서 아래층 땅이 따로 비쳐 보인다.)
+// · 높이가 없으면(?noouter 등): 전처럼 평지 높이에 깐 반투명 평면 한 장이고, 3D 범위 밑에도 깔려 띠에서 비쳐 보인다.
+const CONTEXT_L = 28000, FAR_RGB = "rgb(185, 218, 167)";  // FAR_RGB: 둘레 지도 가장자리 3km 의 평균 색(바깥 땅 색)
+const ctxMat = new THREE.MeshLambertMaterial({ transparent: !OUTER, depthWrite: !!OUTER, color: 0xf8f8f8 });
+const ctxSeg = OUTER ? OUTER.near.n - 1 : 1;
+const ctxPlane = new THREE.Mesh(new THREE.PlaneGeometry(CONTEXT_L, CONTEXT_L, ctxSeg, ctxSeg).rotateX(-Math.PI / 2), ctxMat);
+ctxPlane.position.y = BASE_H * EXAG - 0.5;
+const CTX_LAP = 300;  // 둘레 지형을 계산 범위 안으로 이만큼(m) 겹쳐 둔다(안쪽 지형 밑이라 보이지 않는다). 낮은 각도에서 경계 틈으로 밑이 비치지 않게 한다
+let ctxBand = null;
+if (OUTER) {
+  const N = OUTER.near, geo = ctxPlane.geometry, p = geo.attributes.position;
+  for (let i = 0; i < p.count; i++) p.setY(i, (N.h[i] - BASE_H) * EXAG);  // 그물 꼭짓점 차례 = 격자 차례(북쪽 줄부터, 서쪽부터)
+  geo.computeVertexNormals();
+  const deep = i => { const x = p.getX(i), y = -p.getZ(i); return x >= X0 + CTX_LAP && x <= X1 - CTX_LAP && y >= Y0 + CTX_LAP && y <= Y1 - CTX_LAP; };
+  const src = geo.index.array, keep = [];
+  for (let k = 0; k < src.length; k += 3) if (!(deep(src[k]) && deep(src[k + 1]) && deep(src[k + 2]))) keep.push(src[k], src[k + 1], src[k + 2]);  // 범위 깊숙한 곳은 뺀다
+  geo.setIndex(keep);
+  // 바깥 땅 색을 밑에 깔고 그림을 얹은 색으로 칠한다(불투명)
+  const far = new THREE.Color(FAR_RGB);
+  ctxMat.onBeforeCompile = sh => {
+    sh.uniforms.uFar = { value: far };
+    sh.fragmentShader = "uniform vec3 uFar;\n" + sh.fragmentShader.replace("#include <map_fragment>",
+      "#ifdef USE_MAP\n vec4 sampledDiffuseColor = texture2D( map, vMapUv );\n diffuseColor.rgb *= mix( uFar, sampledDiffuseColor.rgb, sampledDiffuseColor.a );\n#endif");
+  };
+  // 띠 받침: 안쪽 지형 그물(g)의 꼭짓점을 그대로 쓰고, 투명해지는 띠의 세모만 골라 둘레 그림 좌표(uv)를 입힌다
+  const tp = g.attributes.position, ta = g.attributes.color, ti = g.index.array, bi = [], uv = new Float32Array(tp.count * 2);
+  for (let i = 0; i < tp.count; i++) { uv[i * 2] = (tp.getX(i) + CONTEXT_L / 2) / CONTEXT_L; uv[i * 2 + 1] = (-tp.getZ(i) + CONTEXT_L / 2) / CONTEXT_L; }
+  for (let k = 0; k < ti.length; k += 3) if (ta.getW(ti[k]) < 1 || ta.getW(ti[k + 1]) < 1 || ta.getW(ti[k + 2]) < 1) bi.push(ti[k], ti[k + 1], ti[k + 2]);
+  const bg = new THREE.BufferGeometry();
+  bg.setAttribute("position", tp); bg.setAttribute("normal", g.attributes.normal); bg.setAttribute("uv", new THREE.BufferAttribute(uv, 2)); bg.setIndex(bi);
+  // 안쪽 지형과 같은 자리라, 깊이에서 늘 지형 뒤가 되도록 조금 민다(뒤로 미는 것이라 건물을 덮지 않는다)
+  ctxBand = new THREE.Mesh(bg, new THREE.MeshLambertMaterial({ color: ctxMat.color, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 2 }));
+  ctxBand.renderOrder = -1; ctxBand.receiveShadow = true; ctxBand.visible = false; scene.add(ctxBand);
+}
+ctxPlane.renderOrder = -1; ctxPlane.receiveShadow = true; ctxPlane.visible = false;
 scene.add(ctxPlane);
 new THREE.TextureLoader().load("data/context.webp", t => {
   t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = renderer.capabilities.getMaxAnisotropy();
   ctxMat.map = t; ctxMat.needsUpdate = true; ctxPlane.visible = true;
+  if (ctxBand) { ctxBand.material.map = t; ctxBand.material.needsUpdate = true; ctxBand.visible = true; }
   // 그림이 오기 전에 동을 골랐으면(?dong= 으로 열 때 등) setDim 이 둘레 지도 위 막(ctxDim)을 꺼 둔 채라 지금 켠다.
   // 그림은 이 페이지 스크립트가 다 돈 뒤에 오므로 아래에서 만드는 ctxDim·dimMesh 를 써도 된다.
   ctxDim.visible = dimMesh.visible;
@@ -1035,9 +1131,31 @@ new THREE.TextureLoader().load("data/context.webp", t => {
 // 점점 투명해지는 둘레 지도 끝이 이 땅에 자연스럽게 섞인다. 먼 곳은 안개(scene.fog)가 하늘 아래쪽 색으로 덮는다.
 // 동을 골라 바깥을 어둡게 할 때는 ctxDim 막이 이 땅까지 함께 덮는다.
 const FAR_L = VIEW * 100;  // 한 변 800km. 카메라가 그리는 거리(VIEW * 50)보다 넓다
-const farMat = new THREE.MeshLambertMaterial({ color: new THREE.Color("rgb(185, 218, 167)").multiply(ctxMat.color), depthWrite: false });
+const farMat = new THREE.MeshLambertMaterial({ color: new THREE.Color(FAR_RGB).multiply(ctxMat.color), depthWrite: false });
 const farGround = new THREE.Mesh(new THREE.PlaneGeometry(FAR_L, FAR_L).rotateX(-Math.PI / 2), farMat);
 farGround.position.y = ctxPlane.position.y - 2; farGround.renderOrder = -1.2; scene.add(farGround);  // 둘레 지도(-1)보다 먼저, 그 아래에 그린다
+// 바깥 산(OUTER.far, 80km 네모): 둘레 지도 밖의 실제 산(팔공산·비슬산 쪽)을 지평선까지 세운다. 색은 바깥 땅과 같고 빛으로 산 모양이 드러난다.
+// 둘레 지형(28km 네모) 안에서는 그 아래로 내려 숨기고(둘레 지형이 불투명해 가린다), 맨 바깥 8km 는 바깥 땅 높이로 서서히 낮춰 끝이 끊겨 보이지 않게 한다.
+let farRelief = null;
+if (OUTER) {
+  const F = OUTER.far, g = new THREE.PlaneGeometry(F.half * 2, F.half * 2, F.n - 1, F.n - 1).rotateX(-Math.PI / 2), p = g.attributes.position;
+  const hide = CONTEXT_L / 2 - 3000, ease = t => { t = Math.min(1, Math.max(0, t)); return t * t * (3 - 2 * t); };
+  for (let i = 0; i < p.count; i++) {
+    const x = p.getX(i), y = -p.getZ(i), m = Math.max(Math.abs(x), Math.abs(y));
+    let h = F.h[i];
+    // 둘레 지형(ctxPlane) 네모 안에서는 그 아래로 SINK m 넉넉히 내려 두 면이 번갈아 보이며 깜빡이지 않게 한다.
+    // (전에는 3 만 내려 멀리서 볼 때 깜빡였다. 둘레 지형을 앞으로 당기는 polygonOffset 은 비스듬히 볼 때 건물 밑동을 덮어 쓰지 않는다)
+    // 네모 밖 800m 는 둘레 지형 가장자리 높이에 이어지게 천천히 올린다
+    const SINK = 60, edge = CONTEXT_L / 2;
+    if (m < hide) h = Math.min(h, BASE_H) - 150;
+    else h = Math.min(h, m < edge ? gridH(OUTER.near, x, y) : h) - SINK * (1 - ease((m - edge) / 800));
+    h = BASE_H + (h - BASE_H) * ease((F.half - m) / 8000);
+    p.setY(i, (h - BASE_H) * EXAG - 3);
+  }
+  g.computeVertexNormals();
+  farRelief = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: farMat.color.clone() }));
+  farRelief.position.y = ctxPlane.position.y; farRelief.renderOrder = -1.1; scene.add(farRelief);
+}
 scene.add(terrainMesh);
 // 물결: 강·하천은 물길을 따라 흐르고 호수는 제자리에서 일렁인다(waterflow.js). 방향과 빠르기는 가정이다
 const waterFx = createWater(THREE, { geometry: g, box: [X0, Y0, X1, Y1], water: D.water, river: D.river });
@@ -1262,6 +1380,11 @@ const ALPHA = [0, 60, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 �
 
 // 건물
 const bl = D.buildings;
+// 건물마다 산업단지 공식 경계(data.js parks) 안인지(1/0). 산단 안 건물을 한 색으로 칠하는 데 쓴다
+const IN_PARK = (() => {
+  const parks = (D.parks || []).map(pk => { const xs = pk.poly.map(q => q[0]), ys = pk.poly.map(q => q[1]); return { poly: pk.poly, b: [Math.min(...xs), Math.min(...ys), Math.max(...xs), Math.max(...ys)] }; });
+  return Uint8Array.from(bl, ([x, y]) => (parks.some(({ poly, b }) => x >= b[0] && x <= b[2] && y >= b[1] && y <= b[3] && inRing(x, y, poly)) ? 1 : 0));
+})();
 const box = new THREE.BoxGeometry(1, 1, 1); box.translate(0, 0.5, 0);
 const bMesh = new THREE.InstancedMesh(box, new THREE.MeshLambertMaterial(), bl.length);
 const BASE = { factory: new THREE.Color(0x6c7480), house: new THREE.Color(0xf2eee6), apartment: new THREE.Color(0xfbfaf7) };
@@ -1342,6 +1465,42 @@ async function loadFootprints() {
   fMesh = new THREE.Mesh(fg, new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: true, side: THREE.DoubleSide }));
   fMesh.castShadow = fMesh.receiveShadow = true; scene.add(fMesh); bMesh.visible = false;
   update(); refreshDetail();
+}
+// 둘레 이름표 동의 건물(OUTER, scripts/export_outer.py): 바닥 모양을 높이만큼 밀어 올린 한 덩어리. 냄새 계산 밖이라 냄새 단계 색은 칠하지 않는다.
+// 높이는 원자료 높이, 없으면 층수 × 3.3m, 층수도 없으면 2층(가정). 땅 높이는 둘레 땅 높이 격자에서 읽는다. 좁은 화면과 끼워 넣은 작은 지도에서는 세우지 않는다.
+let outerMesh = null;
+const OUTER_COL = new THREE.Color(0xeeebe5);
+function loadOuterBuildings() {
+  if (!OUTER || Math.max(innerWidth, IS_EMBED ? screen.width : 0) < 820) return;
+  const dv = OUTER.dv, U = 2, NB = dv.getUint32(OUTER.bld, true);
+  let o = OUTER.bld + 4, nv = 0, ni = 0;
+  for (let i = 0; i < NB; i++) { const n = dv.getUint16(o + 2, true); o += 4 + n * 4; nv += n * 3; if (n >= 3) ni += n * 6 + (n - 2) * 3; }
+  const P = new Float32Array(nv * 3), I = new Uint32Array(ni);
+  let v = 0, q = 0; o = OUTER.bld + 4;
+  for (let i = 0; i < NB; i++) {
+    const h = dv.getUint16(o, true) / 10, n = dv.getUint16(o + 2, true); o += 4;
+    const ring = [];
+    let sx = 0, sy = 0;
+    for (let j = 0; j < n; j++) { const x = dv.getInt16(o + j * 4, true) / U, y = dv.getInt16(o + j * 4 + 2, true) / U; ring.push(new THREE.Vector2(x, y)); sx += x; sy += y; }
+    o += n * 4;
+    const z = (gridH(OUTER.near, sx / n, sy / n) - BASE_H) * EXAG + ctxPlane.position.y, y0 = z - 6, y1 = z + h * 1.4, top = v + n * 2;
+    ring.forEach((pt, j) => { P.set([pt.x, y0, -pt.y, pt.x, y1, -pt.y], (v + j * 2) * 3); P.set([pt.x, y1, -pt.y], (top + j) * 3); });
+    if (n >= 3) {
+      for (let j = 0; j < n; j++) { const a = v + j * 2, b = v + ((j + 1) % n) * 2; I.set([a, b, a + 1, b, b + 1, a + 1], q); q += 6; }
+      for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) { I.set([top + t[0], top + t[1], top + t[2]], q); q += 3; }
+    }
+    v += n * 3;
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+  g.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
+  outerMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: OUTER_COL.clone(), flatShading: true, side: THREE.DoubleSide }));
+  outerMesh.matrixAutoUpdate = false; scene.add(outerMesh);  // 그림자는 받지도 지지도 않는다(5만 동이라 그림자 계산이 무겁다)
+}
+// 동을 골라 바깥을 어둡게 할 때 둘레 건물과 바깥 산도 함께 어둡게(바닥 막 ctxDim 은 평평해서 솟은 것을 덮지 못한다)
+function dimOuter(on) {
+  if (outerMesh) outerMesh.material.color.copy(OUTER_COL).multiplyScalar(on ? DIM_BLD : 1);
+  if (farRelief) farRelief.material.color.copy(farMat.color).multiplyScalar(on ? DIM_BLD : 1);
 }
 function paintBuilding(i, c, rc) {  // i번째 건물 색 바꾸기(상자든 바닥 모양이든). c 벽, rc 지붕
   if (!fMesh) return bMesh.setColorAt(i, c);
@@ -1652,7 +1811,8 @@ D.zones.forEach(z => {
 const DIM = 0.45, DIM_BLD = 0.62;  // 막의 짙기, 동 밖 건물 색에 곱하는 값
 const dimCv = document.createElement("canvas"); dimCv.width = 2048; dimCv.height = Math.round(2048 * H / W);  // 계산 범위 전체를 덮는 그림
 const dimTex = new THREE.CanvasTexture(dimCv);
-const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3.5); }
+const DIM_IN = 3.5;  // 안쪽 막을 지형에서 띄우는 높이(m)
+const dimGeo = g.clone(); { const q = dimGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + DIM_IN); }
 const dimMesh = new THREE.Mesh(dimGeo, new THREE.MeshBasicMaterial({ map: dimTex, transparent: true, depthWrite: false }));
 dimMesh.renderOrder = 2.5; dimMesh.visible = false; scene.add(dimMesh);
 // 다리는 이 막보다 높이 떠 있는 곳이 많아 막에 덮이지 않는다. 그래서 다리 모양 그대로 같은 막을 한 겹 입힌다(같은 그림 dimTex 를 지도 좌표로 입혀 짙기와 경계가 땅과 같다).
@@ -1667,16 +1827,44 @@ if (bridgeGeo) {
   bridgeVeil.renderOrder = 2.5; bridgeVeil.visible = false; scene.add(bridgeVeil);
   Object.assign(dimMesh.material, { stencilWrite: true, stencilRef: 1, stencilFunc: THREE.NotEqualStencilFunc });  // 스텐실 값은 바꾸지 않고 비교만 한다
 }
-// 둘레 평면 지도와 그 바깥 땅 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(계산 범위 네모)는 구멍으로 비워 두어 dimMesh 와 경계가 딱 맞물린다.
-// 막은 바깥 땅 끝(FAR_L)까지 한 장이라, 둘레 지도 끝에서 밝기가 달라지지 않는다.
+// 둘레 지도와 그 바깥 땅 위에도 같은 색·같은 짙기의 막을 깐다. 3D 범위(계산 범위 네모)는 비워 두어 dimMesh 와 경계가 딱 맞물린다.
+// · 둘레 지형이 있으면 막도 두 장이다. 둘레 지형(28km 네모)에는 같은 그물로 그 굴곡을 그대로 따르는 막을, 그 바깥 땅 끝(FAR_L)까지는 평평한 막을 깐다.
+//   (평평한 막 한 장으로는 솟은 둘레 지형에 가려 산과 언덕이 어두워지지 않는다.)
+//   굴곡 막은 둘레 지형보다 DIM_LIFT m 위에 깔고, 계산 범위 안으로 겹친 곳(CTX_LAP)은 덮지 않는다(거기는 dimMesh 가 덮는다).
+// · 없으면 전처럼 평평한 막 한 장이 계산 범위 밖 전부를 덮는다.
 const ctxDim = (() => {
+  const grp = new THREE.Group(), mat = new THREE.MeshBasicMaterial({ opacity: DIM, transparent: true, depthWrite: false });
+  mat.color.setRGB(18 / 255, 22 / 255, 30 / 255);  // dimMesh 그림(dimCv)과 같은 값. 그 그림은 색 변환 없이 쓰이므로 여기도 변환 없이 넣는다
   const sq = (h, P) => (P.moveTo(-h, -h), P.lineTo(h, -h), P.lineTo(h, h), P.lineTo(-h, h), P.closePath(), P);
-  const shape = sq(FAR_L / 2, new THREE.Shape());
-  const P = new THREE.Path(); P.moveTo(X0, Y0); P.lineTo(X1, Y0); P.lineTo(X1, Y1); P.lineTo(X0, Y1); P.closePath(); shape.holes.push(P);
-  const m = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), new THREE.MeshBasicMaterial({ opacity: DIM, transparent: true, depthWrite: false }));
-  m.material.color.setRGB(18 / 255, 22 / 255, 30 / 255);  // dimMesh 그림(dimCv)과 같은 값. 그 그림은 색 변환 없이 쓰이므로 여기도 변환 없이 넣는다
-  m.position.y = ctxPlane.position.y + 1; m.renderOrder = -0.5; m.visible = false; scene.add(m);
-  return m;
+  const shape = sq(FAR_L / 2, new THREE.Shape()), hole = new THREE.Path();
+  if (ctxBand) sq(CONTEXT_L / 2, hole);
+  else { hole.moveTo(X0, Y0); hole.lineTo(X1, Y0); hole.lineTo(X1, Y1); hole.lineTo(X0, Y1); hole.closePath(); }
+  shape.holes.push(hole);
+  const flat = new THREE.Mesh(new THREE.ShapeGeometry(shape).rotateX(-Math.PI / 2), mat);
+  flat.position.y = ctxPlane.position.y + 1; flat.renderOrder = -0.5; grp.add(flat);
+  if (ctxBand) {
+    // 둘레 지형의 계산 범위 밖 세모만 쓴다(경계가 격자 선과 맞아 세모는 범위 안 아니면 밖이다). 꼭짓점은 따로 베껴 경계 위 점만 높인다:
+    // 경계에서 안쪽 막(dimMesh, 지형 + DIM_IN m)의 끝 높이에 맞춰야 두 막 사이에 세로 틈이 없다.
+    // 틈이 있으면 낮게 볼 때 그 사이로 막이 안 덮인 땅이 한 줄 밝게(안에서 밖을 보면 두 번 덮여 어둡게) 보인다.
+    const DIM_LIFT = 0.5, m2 = mat.clone(), y0 = ctxPlane.position.y + DIM_LIFT;
+    Object.assign(m2, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });  // 바로 밑 둘레 지형과 깊이가 겹쳐 깜빡이지 않게
+    const pos = ctxPlane.geometry.attributes.position.clone(), src = ctxPlane.geometry.index.array, out = [];
+    const sx = W / (NX - 1), sy = H / (NY - 1);
+    const terrAt = (x, y) => {  // 안쪽 지형 그물의 높이(m), 양선형 보간
+      const fc = Math.min(NX - 1.001, Math.max(0, (x - X0) / sx)), fr = Math.min(NY - 1.001, Math.max(0, (y - Y0) / sy)), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r;
+      return (terr[r * NX + c] * (1 - u) + terr[r * NX + c + 1] * u) * (1 - v) + (terr[(r + 1) * NX + c] * (1 - u) + terr[(r + 1) * NX + c + 1] * u) * v;
+    };
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i), y = -pos.getZ(i);
+      if (inBox(x, y) && (x === X0 || x === X1 || y === Y0 || y === Y1)) pos.setY(i, terrAt(x, y) * EXAG + DIM_IN - y0);
+    }
+    for (let k = 0; k < src.length; k += 3) if (![src[k], src[k + 1], src[k + 2]].every(i => inBox(pos.getX(i), -pos.getZ(i)))) out.push(src[k], src[k + 1], src[k + 2]);
+    const dg = new THREE.BufferGeometry(); dg.setAttribute("position", pos); dg.setIndex(out);
+    const draped = new THREE.Mesh(dg, m2);
+    draped.position.y = y0; draped.renderOrder = -0.5; grp.add(draped);
+  }
+  grp.visible = false; scene.add(grp);
+  return grp;
 })();
 const inZoneCache = {};  // 동마다: 건물이 그 동 안에 있는지(1/0)
 let dimKey = null;
@@ -1684,18 +1872,21 @@ function setDim(id) {  // id: 밝게 둘 동(null 이면 걷는다)
   if (dimKey === id) return;
   dimKey = id;
   const z = id && D.zones.find(q => q.id === id), ring = z && (z.poly || (([x0, y0, x1, y1]) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]])(z.rect));  // 이웃 동은 경계 모양이 없어 덮지 않는다
-  if (!ring) { dimMesh.visible = ctxDim.visible = false; if (bridgeVeil) bridgeVeil.visible = false; dimKey = null; return; }
+  if (!ring) { dimMesh.visible = ctxDim.visible = false; if (bridgeVeil) bridgeVeil.visible = false; dimKey = null; dimOuter(false); return; }
   const c = dimCv.getContext("2d"), cw = dimCv.width, ch = dimCv.height, k = cw / W, X = x => (x - X0) * k, Y = y => (Y1 - y) * k;
   c.globalCompositeOperation = "source-over"; c.clearRect(0, 0, cw, ch); c.fillStyle = `rgba(18,22,30,${DIM})`; c.fillRect(0, 0, cw, ch);
   c.globalCompositeOperation = "destination-out"; c.fillStyle = "#000"; c.beginPath();
   [ring, ...(z.holes || []), ...(z.more || [])].forEach(r => { r.forEach(([x, y], i) => i ? c.lineTo(X(x), Y(y)) : c.moveTo(X(x), Y(y))); c.closePath(); });
   c.fill("evenodd");
-  dimTex.needsUpdate = true; dimMesh.visible = true; ctxDim.visible = ctxPlane.visible;
+  dimTex.needsUpdate = true; dimMesh.visible = true; ctxDim.visible = ctxPlane.visible; dimOuter(true);
   if (bridgeVeil) bridgeVeil.visible = true;
   if (!inZoneCache[id]) inZoneCache[id] = Uint8Array.from(bl, ([x, y]) => (z.poly ? inZone(z, x, y) : inRing(x, y, ring)) ? 1 : 0);
 }
 
 // 냄새 안개 입자
+// 쓰지 않는 입자는 카메라가 그리는 거리(VIEW * 50)보다 훨씬 아래(HIDE_Y)로 보내 아예 그려지지 않게 한다.
+// (전에는 땅 아래 10km 에 두었는데, 둘레 바닥 그림은 깊이를 남기지 않아 그 너머로 비쳐 보였고, 멀어서 지도를 끌어도 거의 안 움직여 화면을 따라다니는 것처럼 보였다)
+const HIDE_Y = -1e7;
 const NP = 4000;
 const pGeo = new THREE.BufferGeometry();
 const pPos = new Float32Array(NP * 3), pCol = new Float32Array(NP * 3), pLife = new Float32Array(NP);
@@ -1715,7 +1906,7 @@ function buildCdf(f) {
   cdfCells = cells; cdf = acc;
 }
 function spawn(i) {
-  if (!cdf.length) { pPos[i * 3 + 1] = -9999; pLife[i] = 99; return; }
+  if (!cdf.length) { pPos[i * 3 + 1] = HIDE_Y; pLife[i] = 99; return; }
   const r = Math.random() * cdf[cdf.length - 1];
   let lo = 0, hi = cdf.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (cdf[m] < r) lo = m + 1; else hi = m; }
@@ -1796,7 +1987,7 @@ function setRise(list) {
   rGeo.attributes.position.needsUpdate = true; rGeo.attributes.aS.needsUpdate = true;
 }
 function spawnRise(i, mid) {
-  if (!riseAcc.length || i >= riseN) { rPos[i * 3 + 1] = -9999; rLife[i] = 99; rAge[i] = 0; rT[i] = 0; return; }
+  if (!riseAcc.length || i >= riseN) { rPos[i * 3 + 1] = HIDE_Y; rLife[i] = 99; rAge[i] = 0; rT[i] = 0; return; }
   const r = Math.random() * riseAcc[riseAcc.length - 1];
   let lo = 0, hi = riseAcc.length - 1;
   while (lo < hi) { const m = (lo + hi) >> 1; if (riseAcc[m] < r) lo = m + 1; else hi = m; }
@@ -1826,7 +2017,7 @@ const labels = [];
 function addLabel(html, x, y, h, cls, onClick) {
   const el = document.createElement("div"); el.className = cls; el.innerHTML = html; stage.appendChild(el);
   if (onClick) el.addEventListener("click", onClick);
-  labels.push({ el, v: new THREE.Vector3(x, zAt(x, y) + h, -y), pin: /^pin/.test(cls) }); return el;
+  labels.push({ el, v: new THREE.Vector3(x, groundY(x, y) + h, -y), pin: /^pin/.test(cls) }); return el;
 }
 const zoneLabel = {};
 D.zones.forEach(z => {
@@ -1869,8 +2060,8 @@ if (D.parks && D.parks.length) {
       new THREE.LineBasicMaterial({ color: pk.dye ? 0x6b6f76 : 0x9aa0a8, transparent: true, opacity: pk.dye ? 0.7 : 0.45 })));
     if (!named.has(pk.name)) {
       named.add(pk.name);
-      if (pk.dye || pk.src) addPin(pk.dye ? "dye" : "industry", pk.name, pk.labelAt[0], pk.labelAt[1], 40).dataset.g = pk.dye ? "dye" : "industry";  // 배출원으로 넣은 산단만 기호
-      else addLabel(pk.name, pk.labelAt[0], pk.labelAt[1], 30, "plabel");
+      // 산단은 모두 기호를 놓는다(배출원으로 넣지 않은 산단도). 배출원 산단만 '냄새가 나올 수 있는 곳' 종류(dye·industry)로 묶는다
+      addPin(pk.dye ? "dye" : "industry", pk.name, pk.labelAt[0], pk.labelAt[1], 40).dataset.g = pk.dye ? "dye" : pk.src ? "industry" : "park";
     }
   });
 } else if (D.park) {
@@ -1879,6 +2070,11 @@ if (D.parks && D.parks.length) {
   const pp = D.park.map(([x, y]) => new THREE.Vector3(x, zAt(x, y) + 3, -y));
   scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pp), new THREE.LineBasicMaterial({ color: 0x6b6f76, transparent: true, opacity: 0.6 })));
 } else addLabel("염색산단 (산업 구역)", -450, 900, 70, "plabel");
+// 계산 범위 밖 산단(scripts/export_outer.py, outer_parks.json): 서비스 지역 밖이어도 산단 기호를 놓는다. 냄새 계산에는 넣지 않은 곳이다
+fetch("data/outer_parks.json" + SUMGIL_V).then(r => (r.ok ? r.json() : [])).then(list => {
+  const have = new Set((D.parks || []).map(pk => pk.name));
+  list.forEach(([name, x, y]) => { if (!have.has(name)) { have.add(name); addPin("industry", name, x, y, 40).dataset.g = "park"; } });
+}).catch(() => {});
 {
   // 산단 밖 시설 기호: 시설마다 하나. 이름 없이 종류만(누르면 종류가 뜬다).
   (D.facilities || []).forEach(({ group, x, y }) => { addPin(group, GLABEL[group] || "", x, y, 45).dataset.g = group; });
@@ -2270,8 +2466,9 @@ function update() {
   setDim(state.focus ? state.zone : null);
   const lit = state.focus && dimKey ? inZoneCache[dimKey] : null;  // 고른 동 안 건물만 밝게
   bl.forEach(([x, y, , , , k], i) => {
-    const l = shown[cellOf(x, y)], hot = k !== "factory" && l >= 3, tint = hot ? new THREE.Color(lvColor(l)) : null, amt = 0.25 + 0.12 * (l - 3);
-    const c = (k !== "factory" && fMesh && bWall && bWall[i] || BASE[k]).clone();  // 산업단지 안 건물은 전처럼 짙은 회색
+    // 산업단지 경계 안 건물은 종류·용도·냄새 단계와 상관없이 모두 같은 짙은 회색(얼룩지지 않게)
+    const park = IN_PARK[i] === 1, l = shown[cellOf(x, y)], hot = !park && k !== "factory" && l >= 3, tint = hot ? new THREE.Color(lvColor(l)) : null, amt = 0.25 + 0.12 * (l - 3);
+    const c = (park ? BASE.factory : k !== "factory" && fMesh && bWall && bWall[i] || BASE[k]).clone();
     if (hot) c.lerp(tint, amt);
     if (lit && !lit[i]) c.multiplyScalar(DIM_BLD);
     paintBuilding(i, c, c);  // 지붕은 따로 칠하지 않고 벽과 같은 색
@@ -2332,10 +2529,10 @@ function update() {
     const kst = new Date(Date.now() + 9 * 3600e3), md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
     const nowView = cur.kind === "obs";
     const hh = nowView ? kst.getUTCHours() + kst.getUTCMinutes() / 60 : cur.hour, mo = md && !nowView ? +md[1] - 1 : kst.getUTCMonth(), dd = md && !nowView ? +md[2] : kst.getUTCDate();
-    applySky(hh, mo, cur.sky, cur.pty);
+    applySky(hh, mo, cur.sky, cur.pty, cur);
     setSun(Math.round(mo * 30.44 + dd), hh);
   }
-  const wx = cur.pty ? PTY_WORD[cur.pty] : SKY_WORD[cur.sky];
+  const wx = [cur.pty ? PTY_WORD[cur.pty] : SKY_WORD[cur.sky], precipText(cur)].filter(Boolean).join(" · ");  // 예: 비 · 약한 비 1시간 2mm(예보)
   renderWx(cur, dir, sp, ws, pe, wx);
   document.getElementById("modeTag").innerHTML = `<b>${hourLabel(state.idx)}</b> ${modeWord(state.idx)}`;
   renderSchedule();
@@ -2799,7 +2996,7 @@ function fitZones() {
   for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
   controls.target.copy(c); fits(hi); fitR = hi;
   controls.maxDistance = Math.max(controls.maxDistance, hi * 1.15);
-  scene.fog.near = Math.max(VIEW * 1.8, hi * 1.3); scene.fog.far = Math.max(VIEW * 3.4, hi * 2.5);
+  scene.fog.near = Math.max(FOG_NEAR, hi * 1.3); scene.fog.far = Math.max(FOG_FAR, hi * 2.5);
 }
 new ResizeObserver(resize).observe(stage);
 [["sideClose", "sideOpen", true], ["sideOpen", "sideClose", false]].forEach(([id, other, off]) => document.getElementById(id).addEventListener("click", () => {
@@ -2980,11 +3177,17 @@ controls.addEventListener("change", () => {
 // 지도 위의 선(동 구획, 서구 경계, 산업단지 둘레, 하천 줄기)은 모두 보이지 않게 둔다. 면(물·공원·산단 바닥 색)과 이름은 그대로다.
 scene.traverse(o => { if (o.isLine) o.visible = false; });
 
+// 카메라 앞 가까운 면(near)을 카메라 거리에 맞춘다. 멀리 볼 때도 near 가 10m 면 깊이 정밀도가 모자라
+// 둘레 땅·바깥 산·물·덮개처럼 붙어 있는 면이 번갈아 보이며 깜빡인다(축소할 때 반짝이던 것). 가까이 볼 때는 전처럼 10m.
+function fitNear() {
+  const want = THREE.MathUtils.clamp(camera.position.distanceTo(controls.target) * 0.04, 10, 1500);
+  if (Math.abs(want - camera.near) > camera.near * 0.1) { camera.near = want; camera.updateProjectionMatrix(); }
+}
 let last = performance.now();
 function loop(now) {
   const raw = (now - last) / 1000, dt = Math.min(0.05, raw); last = now;
   const moving = !!camAnim;
-  stepCamera(now); controls.update(); stepParticles(dt); stepRise(dt); stepTrains(now); stepRailTrains(now); placeSun(); paintSky(); if (waterFx) waterFx.tick(dt, hemi.intensity / 1.6); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
+  stepCamera(now); controls.update(); fitNear(); stepParticles(dt); stepRise(dt); stepTrains(now); stepRailTrains(now); placeSun(); paintSky(); weather.tick(dt, wind); if (waterFx) waterFx.tick(dt, hemi.intensity / 1.6); renderer.render(scene, camera); placeLabels(); stepBuddy(Math.min(0.1, raw));
   if (moving && !camAnim) { renderCompass(); refreshDetail(); }
   if (pin.visible) {  // 가까이 볼 때는 핀과 이름표를 작게(멀리서는 전처럼 크게)
     const sc = Math.min(2.2, Math.max(0.5, camera.position.distanceTo(controls.target) / 1200));
@@ -3139,10 +3342,12 @@ function renderActs() {
 function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
+  const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
   el.innerHTML = ACC.logged
-    ? `<button class="nav" data-a="mine">제보 내역${ACC.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-a="alerts">알림 설정</button><button class="nav" data-a="logout">로그아웃</button>`
+    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료가 생기면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
+  if (ACC.logged) SUMGIL_MENU.bind(el, { logout });
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
     : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
 }
@@ -3414,7 +3619,8 @@ liveReady.then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
 Promise.all([liveReady, loadAgent(), accountReady]).then(unboot);
 setInterval(() => { loadAgent(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
-loadFootprints();
+loadFootprints(); loadOuterBuildings();
+if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_OUT = (b = true, f = true) => { if (outerMesh) outerMesh.visible = b; if (farRelief) farRelief.visible = f; return [!!outerMesh, !!farRelief]; };  // 내 컴퓨터에서만: 둘레 확인용
 
 loadPlaces();
 resize();  // 우리 집을 저장해 둔 사람은 집 근처가 바로 보이고, 아니면 동 구역 전체가 보이게 맞춰진다(fitZones)

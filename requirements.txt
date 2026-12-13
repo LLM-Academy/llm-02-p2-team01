@@ -10,6 +10,8 @@ pywebpush==2.5.0
 # data / API
 numpy==2.5.5
 pandas==3.1.2
+openpyxl==3.1.5  # 엑셀(.xlsx) 읽기: scripts/export_park_info.py, scripts/build_industry_points.py
+xlrd==2.0.1  # 옛 엑셀(.xls) 읽기: scripts/export_park_info.py(산업단지 용도지역 표)
 requests==2.34.2
 python-dotenv==1.2.4
 tzdata==2026.6

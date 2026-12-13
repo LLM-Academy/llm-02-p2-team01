@@ -33,6 +33,44 @@ class Weather(unittest.TestCase):
         self.assertEqual((out[1]["kind"], out[1]["sky"]), ("fcst", 3))
 
 
+class RainAmount(unittest.TestCase):
+    """비·눈의 양: 예보 1시간 강수량(PCP)·신적설(SNO)과 관측소 실측 강수량(RN-15m·RN-60m)."""
+    AWS = "\n".join([
+        "#START7777",
+        "# YYMMDDHHMI   STN    WD1    WS1    WDS    WSS   WD10   WS10     TA     RE RN-15m RN-60m RN-12H RN-DAY     HM     PA     PS     TD",
+        "202612131855   846   35.2    2.6   19.3    3.0   36.6    2.7    6.8  -99.9    0.5    0.5    1.5    1.5   92.2 1013.4 1022.8    5.6",
+        "202612131856   846   32.2    2.6   16.9    2.9   36.2    2.7    6.8  -99.9  -99.9  -99.9    1.5    1.5   92.1 1013.4 1022.8    5.6",
+        "#7777END"])
+
+    def test_forecast_amount_words_become_numbers(self):
+        cases = {"강수없음": 0, "적설없음": 0, "0": 0, "1mm 미만": 0.5, "1cm 미만": 0.5, "0.5": 0.5, "1.2": 1.2, "3.0mm": 3,
+                 "30.0~50.0mm": 40, "50.0mm 이상": 50, "5.0cm 이상": 5}
+        for text, want in cases.items():
+            self.assertEqual(S.amount(text), want, text)
+        self.assertIsNone(S.amount("자료 없음"))
+
+    def test_forecast_rows_carry_rain_and_snow_amount(self):
+        rows = S.parse_fcst([item("VEC", 90), item("WSD", 2.1), item("PTY", 1), item("PCP", "1mm 미만"), item("SNO", "적설없음")])
+        self.assertEqual((rows[0]["pcp"], rows[0]["sno"]), (0.5, 0))
+        rows = S.parse_fcst([item("VEC", 90), item("WSD", 2.1), item("PCP", "알 수 없음")])
+        self.assertNotIn("pcp", rows[0])  # 읽을 수 없으면 넣지 않는다(지어내지 않는다)
+
+    def test_observed_rain_is_read_and_missing_values_left_out(self):
+        last = S.parse_aws(self.AWS)  # 마지막 줄은 비 값이 비어 있다
+        self.assertEqual(last["tm"].minute, 56)
+        self.assertNotIn("rn", last)
+        first = S.parse_aws(self.AWS.replace(self.AWS.splitlines()[3] + "\n", ""))
+        self.assertEqual((first["rn15"], first["rn"]), (0.5, 0.5))
+
+    def test_now_row_uses_observed_rain_not_forecast_amount(self):
+        now = datetime(2026, 12, 9, 14, 20, tzinfo=S.KST)
+        fc = {"base": now - timedelta(hours=1), "rows": [{"tm": now + timedelta(minutes=40), "wd": 90.0, "ws": 2.0, "sky": 4, "pty": 1, "pcp": 3.0}]}
+        out = S.build(now, {"tm": now - timedelta(minutes=5), "wd": 100.0, "ws": 1.8, "rn": 0.5, "rn15": 0.0}, fc)["timeline"]
+        self.assertEqual((out[0]["rn"], out[0]["rn15"]), (0.5, 0.0))
+        self.assertNotIn("pcp", out[0])
+        self.assertEqual(out[1]["pcp"], 3.0)
+
+
 class Latest(unittest.TestCase):
     def test_obs_and_forecast_are_fetched_at_the_same_time(self):
         import time

@@ -106,7 +106,9 @@ class IntroFlyTest(unittest.TestCase):
         """그 각도가 손으로 기울일 수 있는 한계 안이다. 넘으면 카메라가 한계에서 멈춰 하늘 비율이 달라진다."""
         import math
         sky, fov = self.num(r"INTRO_SKY = ([\d.]+)"), self.num(r"new THREE\.PerspectiveCamera\(([\d.]+),")
-        limit = self.num(r"controls\.maxPolarAngle = ([\d.]+)")
+        # 둘레 산 자료가 있으면 더 눕힐 수 있다(OUTER ? 둘레 : 기본). 둘 가운데 작은 한계 안이어야 한다
+        m = re.search(r"controls\.maxPolarAngle = (?:OUTER \? ([\d.]+) : )?([\d.]+)", HTML)
+        limit = min(float(v) for v in m.groups() if v)
         phi = math.pi / 2 - math.atan((1 - 2 * sky) * math.tan(math.radians(fov / 2)))
         self.assertLessEqual(phi, limit)
         self.assertIn("Math.min(controls.maxPolarAngle,", HTML)
