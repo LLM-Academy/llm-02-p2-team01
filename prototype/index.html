@@ -639,7 +639,7 @@ const OUTER = await (async () => {
   try {
     const r = await fetch("data/outer.bin" + SUMGIL_V); if (!r.ok) return null;
     const buf = await r.arrayBuffer(), dv = new DataView(buf);
-    if (dv.getUint32(0, true) !== 0x5254554f || dv.getUint32(4, true) !== 2) return null;  // "OUTR", 판 2(높이 0.1m 단위, 안쪽 지형과 같은 상대 높이)
+    if (dv.getUint32(0, true) !== 0x5254554f || dv.getUint32(4, true) !== 3) return null;  // "OUTR", 판 3(높이 0.1m 단위, 안쪽 지형과 같은 상대 높이, 산단 안 건물 표시)
     let o = 8;
     const grid = () => {
       const n = dv.getUint16(o, true), step = dv.getFloat32(o + 2, true), half = dv.getFloat32(o + 6, true);
@@ -1480,13 +1480,15 @@ async function loadFootprints() {
 // 만들 때도 보고 있는 곳에서 가까운 칸부터 OUTER_SLICE_MS 씩 끊어 만들어 화면이 멈추지 않는다.
 let outerMesh = null;  // 칸 덩어리들을 담는 묶음(THREE.Group)
 const OUTER_COL = new THREE.Color(0xeeebe5), OUTER_TILE = 2000, OUTER_SLICE_MS = 8;
-const outerMat = new THREE.MeshLambertMaterial({ color: OUTER_COL.clone(), flatShading: true, side: THREE.DoubleSide });
+// 색은 꼭짓점마다 둔다: 산단(공식 경계) 안 건물은 안쪽 산단 건물과 같은 진한 회색(OUTER_PARK), 나머지는 흰색(재질 색 그대로). 재질 색을 곱하므로 어둡게 할 때 함께 어두워진다
+const outerMat = new THREE.MeshLambertMaterial({ color: OUTER_COL.clone(), flatShading: true, side: THREE.DoubleSide, vertexColors: true });
+const OUTER_BIT = 0x8000, OUTER_PARK = new THREE.Color(0x6c7480).multiply(new THREE.Color(1 / OUTER_COL.r, 1 / OUTER_COL.g, 1 / OUTER_COL.b));  // 재질 색을 곱한 뒤 0x6c7480 이 되게
 function loadOuterBuildings() {
   if (!OUTER || Math.max(innerWidth, IS_EMBED ? screen.width : 0) < 820) return;
   const dv = OUTER.dv, U = 2, NB = dv.getUint32(OUTER.bld, true), tiles = new Map();
   let o = OUTER.bld + 4;
   for (let i = 0; i < NB; i++) {  // 건물을 첫 꼭짓점 자리로 칸에 나눈다
-    const n = dv.getUint16(o + 2, true), kx = n ? Math.floor(dv.getInt16(o + 4, true) / U / OUTER_TILE) : 0, ky = n ? Math.floor(dv.getInt16(o + 6, true) / U / OUTER_TILE) : 0;
+    const n = dv.getUint16(o + 2, true) & (OUTER_BIT - 1), kx = n ? Math.floor(dv.getInt16(o + 4, true) / U / OUTER_TILE) : 0, ky = n ? Math.floor(dv.getInt16(o + 6, true) / U / OUTER_TILE) : 0;
     let t = tiles.get(kx + "," + ky);
     if (!t) tiles.set(kx + "," + ky, t = { at: [], nv: 0, ni: 0, x: (kx + 0.5) * OUTER_TILE, y: (ky + 0.5) * OUTER_TILE });
     t.at.push(o); t.nv += n * 3; if (n >= 3) t.ni += n * 6 + (n - 2) * 3;
@@ -1494,10 +1496,11 @@ function loadOuterBuildings() {
   }
   outerMesh = new THREE.Group(); outerMesh.matrixAutoUpdate = false; scene.add(outerMesh);
   const build = t => {
-    const P = new Float32Array(t.nv * 3), I = new Uint32Array(t.ni);
+    const P = new Float32Array(t.nv * 3), C = new Float32Array(t.nv * 3).fill(1), I = new Uint32Array(t.ni);
     let v = 0, q = 0;
     for (let o of t.at) {
-      const h = dv.getUint16(o, true) / 10, n = dv.getUint16(o + 2, true); o += 4;
+      const h = dv.getUint16(o, true) / 10, nn = dv.getUint16(o + 2, true), n = nn & (OUTER_BIT - 1); o += 4;
+      if (nn & OUTER_BIT) for (let j = v * 3; j < (v + n * 3) * 3; j += 3) { C[j] = OUTER_PARK.r; C[j + 1] = OUTER_PARK.g; C[j + 2] = OUTER_PARK.b; }
       const ring = [];
       let sx = 0, sy = 0;
       for (let j = 0; j < n; j++) { const x = dv.getInt16(o + j * 4, true) / U, y = dv.getInt16(o + j * 4 + 2, true) / U; ring.push(new THREE.Vector2(x, y)); sx += x; sy += y; }
@@ -1511,6 +1514,7 @@ function loadOuterBuildings() {
     }
     const g = new THREE.BufferGeometry();
     g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+    g.setAttribute("color", new THREE.BufferAttribute(C, 3));
     g.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
     const m = new THREE.Mesh(g, outerMat);
     m.matrixAutoUpdate = false; m.castShadow = m.receiveShadow = true; outerMesh.add(m);  // 그림자는 안쪽 건물과 같게. 그림자 범위에 드는 칸만 계산된다
