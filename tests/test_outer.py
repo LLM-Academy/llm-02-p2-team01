@@ -222,5 +222,89 @@ class OneGround(unittest.TestCase):
         self.assertIn("sq(CONTEXT_L / 2, hole)", body)                       # 평평한 막은 둘레 지형 밖만
         self.assertIn("terrAt(x, y) * EXAG + DIM_IN - y0", body)             # 경계에서 안쪽 막과 높이를 맞춘다
 
+class OdorFadesAtRangeEdge(unittest.TestCase):
+    """냄새 색은 계산 범위 끝에서 뚝 잘리지 않게 옅어진다. 그림만 바꾸고 단계·계산은 그대로다."""
+
+    def test_fade_is_applied_only_to_the_painted_alpha(self):
+        body = HTML[HTML.index("function paintOdor("):HTML.index("function zoneOf(")]
+        self.assertIn("const E = odorEdgeFade();", body)
+        self.assertIn("texData[j + 3] = A * E[i];", body)             # 투명도에만 곱한다
+        self.assertNotIn("E[i]", HTML[HTML.index("function fitModel("):HTML.index("function mapFrame(")])  # 단계 숫자는 건드리지 않는다
+
+    def test_service_dongs_keep_their_color(self):
+        # 범위 동쪽 끝에 걸친 서비스 동(고성동·침산1·3동)의 색이 지워지면 안 된다
+        body = HTML[HTML.index("function odorEdgeFade()"):HTML.index("function paintOdor(")]
+        self.assertIn("D.zones.forEach(z => zoneCells(z).forEach(c => { keep[c] = 1; }));", body)
+        self.assertIn("(1 - (1 - sm(Math.min(1, d / ODOR_FADE))) * (1 - k)) * sm(Math.min(1, d / ODOR_RIM))", body)
+        self.assertIn("const ODOR_FADE = 800, ODOR_RIM = 120;", HTML)
+
+    def test_fade_formula(self):
+        # 화면 식을 그대로 옮긴 것: 서비스 동 안(k=1)은 맨 끝 120m 만, 그 밖(k=0)은 800m 에 걸쳐 옅어진다
+        sm = lambda v: v * v * (3 - 2 * v)
+        f = lambda d, k: (1 - (1 - sm(min(1, d / 800))) * (1 - k)) * sm(min(1, d / 120))
+        self.assertEqual(f(200, 1), 1)
+        self.assertLess(f(20, 1), 0.1)
+        self.assertEqual(f(800, 0), 1)
+        self.assertAlmostEqual(f(400, 0), 0.5)
+        self.assertLess(f(100, 0), 0.05)
+
+    def test_particles_and_buildings_follow_the_fade(self):
+        self.assertIn("s += W8[f[i]] * E[i]", HTML)
+        self.assertIn("* odorEdge[cellOf(x, y)]", HTML)
+
+    def test_the_fade_is_explained_to_residents(self):
+        self.assertEqual(HTML.count("그 끝으로 갈수록 색을 옅게 칠해요(단계는 그대로예요)"), 2)
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class Shadows(unittest.TestCase):
+    """그림자 범위(해 방향으로 돌아간 네모)가 지도 위에 보이지 않고, 둘레 건물도 안쪽 건물처럼 그림자가 있다."""
+
+    def test_low_sun_does_not_cast_hill_shadows(self):
+        # 해가 낮을 때 산 그림자를 그리면 그림자 범위 안만 산 그늘에 들어, 어두운 마름모가 지도를 따라다닌다
+        self.assertIn("HILL_SHADOW_EL = 20 * Math.PI / 180", HTML)
+        self.assertIn("terrainMesh.castShadow = sunEl >= HILL_SHADOW_EL;", HTML)
+
+    def test_shadow_direction_keeps_a_minimum_sun_height(self):
+        self.assertIn("SHADOW_MIN_EL = 12 * Math.PI / 180", HTML)
+        self.assertIn("const e = Math.max(el, SHADOW_MIN_EL); sunEl = el;", HTML)
+        self.assertNotIn("Math.max(el, 4 * Math.PI / 180)", HTML)
+
+    def test_outer_buildings_cast_and_receive_shadows(self):
+        self.assertIn("m.castShadow = m.receiveShadow = true; outerMesh.add(m);", HTML)
+
+    def test_no_debug_hook_left(self):
+        self.assertNotIn("__TMP", HTML)
+
+
+class NoBuildingsInMidRiver(unittest.TestCase):
+    """강 한가운데(물가에서 WATER_IN_M 넘게 안쪽)에 놓인 둘레 건물은 뺀다. 물가 건물은 남긴다."""
+
+    def test_rule(self):
+        self.assertEqual(E.WATER_IN_M, 20.0)
+        self.assertTrue(E.RIVERS.exists())
+
+    def test_missing_river_file_removes_nothing(self):
+        self.assertIsNone(E.deep_water(ROOT / "data" / "raw" / "boundary" / "no_such_file.json"))
+
+    def test_deep_water_keeps_the_bank(self):
+        import json
+        import shapely.geometry as sg
+        from shapely.ops import unary_union
+        fs = json.loads(E.RIVERS.read_text(encoding="utf-8"))["features"]
+        water = unary_union([G.geom_to_local(sg.shape(f["geometry"])).buffer(0) for f in fs])
+        wet = E.deep_water()
+        edge = water.exterior if water.geom_type == "Polygon" else max(water.geoms, key=lambda g: g.area).exterior
+        on_bank = edge.interpolate(0.5, normalized=True)
+        self.assertFalse(wet.contains(on_bank))
+        self.assertTrue(wet.contains(sg.Point(-6120, -5603)))  # 낙동강 한가운데에 놓여 있던 건물 자리
+
+    def test_outer_file_has_no_building_in_mid_river(self):
+        import shapely.geometry as sg
+        wet = E.deep_water(inset=E.WATER_IN_M + 5)  # 파일은 0.5m 칸으로 반올림해 대표 점이 조금 달라, 5m 여유를 둔다
+        _, blds, _ = read_bin()
+        deep = [r for _, r in blds if wet.contains(sg.Polygon(r).representative_point())]
+        self.assertEqual(len(deep), 0)
