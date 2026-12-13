@@ -630,7 +630,7 @@ const RES = D.meta.res, EXAG = 1.3;
 const [X0, Y0, NX, NY] = D.meta.nx ? [D.meta.x0, D.meta.y0, D.meta.nx, D.meta.ny] : [-D.meta.L / 2, -D.meta.L / 2, D.meta.n, D.meta.n];
 const W = NX * RES, H = NY * RES, X1 = X0 + W, Y1 = Y0 + H, CX = X0 + W / 2, CY = Y0 + H / 2;
 const VIEW = 8000;  // 카메라 거리·안개·그림자 범위를 정하는 기준 길이(m). 처음 계산 범위의 한 변이라 그동안 맞춘 보기 거리를 그대로 쓴다
-// 둘레(계산 범위 밖): 땅 높이 두 격자(near 28km 네모, far 80km 네모)와 이름표 동 건물(scripts/export_outer.py, outer.bin).
+// 둘레(계산 범위 밖): 땅 높이 두 격자(near 28km 네모, far 80km 네모)와 둘레 건물(scripts/export_outer.py, outer.bin).
 // 보여 주기만 하고 냄새 계산·예보에는 쓰지 않는다. 파일이 없으면 null 이고, 둘레는 전처럼 평평한 바닥 그림으로 둔다.
 const OUTER = await (async () => {
   if (new URLSearchParams(location.search).has("noouter")) return null;  // 둘레 없이 보기(비교·확인용)
@@ -1466,40 +1466,58 @@ async function loadFootprints() {
   fMesh.castShadow = fMesh.receiveShadow = true; scene.add(fMesh); bMesh.visible = false;
   update(); refreshDetail();
 }
-// 둘레 이름표 동의 건물(OUTER, scripts/export_outer.py): 바닥 모양을 높이만큼 밀어 올린 한 덩어리. 냄새 계산 밖이라 냄새 단계 색은 칠하지 않는다.
+// 둘레 건물(OUTER, scripts/export_outer.py): 계산 범위 밖 28km 네모 안 전부. 바닥 모양을 높이만큼 밀어 올린다. 냄새 계산 밖이라 냄새 단계 색은 칠하지 않는다.
 // 높이는 원자료 높이, 없으면 층수 × 3.3m, 층수도 없으면 2층(가정). 땅 높이는 둘레 땅 높이 격자에서 읽는다. 좁은 화면과 끼워 넣은 작은 지도에서는 세우지 않는다.
-let outerMesh = null;
-const OUTER_COL = new THREE.Color(0xeeebe5);
+// 17만 동이라 한 덩어리로 두지 않고 OUTER_TILE m 칸마다 한 덩어리로 나눈다: 화면에 안 드는 칸은 그리지 않고(칸마다 시야 밖 거르기),
+// 만들 때도 보고 있는 곳에서 가까운 칸부터 OUTER_SLICE_MS 씩 끊어 만들어 화면이 멈추지 않는다.
+let outerMesh = null;  // 칸 덩어리들을 담는 묶음(THREE.Group)
+const OUTER_COL = new THREE.Color(0xeeebe5), OUTER_TILE = 2000, OUTER_SLICE_MS = 8;
+const outerMat = new THREE.MeshLambertMaterial({ color: OUTER_COL.clone(), flatShading: true, side: THREE.DoubleSide });
 function loadOuterBuildings() {
   if (!OUTER || Math.max(innerWidth, IS_EMBED ? screen.width : 0) < 820) return;
-  const dv = OUTER.dv, U = 2, NB = dv.getUint32(OUTER.bld, true);
-  let o = OUTER.bld + 4, nv = 0, ni = 0;
-  for (let i = 0; i < NB; i++) { const n = dv.getUint16(o + 2, true); o += 4 + n * 4; nv += n * 3; if (n >= 3) ni += n * 6 + (n - 2) * 3; }
-  const P = new Float32Array(nv * 3), I = new Uint32Array(ni);
-  let v = 0, q = 0; o = OUTER.bld + 4;
-  for (let i = 0; i < NB; i++) {
-    const h = dv.getUint16(o, true) / 10, n = dv.getUint16(o + 2, true); o += 4;
-    const ring = [];
-    let sx = 0, sy = 0;
-    for (let j = 0; j < n; j++) { const x = dv.getInt16(o + j * 4, true) / U, y = dv.getInt16(o + j * 4 + 2, true) / U; ring.push(new THREE.Vector2(x, y)); sx += x; sy += y; }
-    o += n * 4;
-    const z = (gridH(OUTER.near, sx / n, sy / n) - BASE_H) * EXAG + ctxPlane.position.y, y0 = z - 6, y1 = z + h * 1.4, top = v + n * 2;
-    ring.forEach((pt, j) => { P.set([pt.x, y0, -pt.y, pt.x, y1, -pt.y], (v + j * 2) * 3); P.set([pt.x, y1, -pt.y], (top + j) * 3); });
-    if (n >= 3) {
-      for (let j = 0; j < n; j++) { const a = v + j * 2, b = v + ((j + 1) % n) * 2; I.set([a, b, a + 1, b, b + 1, a + 1], q); q += 6; }
-      for (const t of THREE.ShapeUtils.triangulateShape(ring, [])) { I.set([top + t[0], top + t[1], top + t[2]], q); q += 3; }
-    }
-    v += n * 3;
+  const dv = OUTER.dv, U = 2, NB = dv.getUint32(OUTER.bld, true), tiles = new Map();
+  let o = OUTER.bld + 4;
+  for (let i = 0; i < NB; i++) {  // 건물을 첫 꼭짓점 자리로 칸에 나눈다
+    const n = dv.getUint16(o + 2, true), kx = n ? Math.floor(dv.getInt16(o + 4, true) / U / OUTER_TILE) : 0, ky = n ? Math.floor(dv.getInt16(o + 6, true) / U / OUTER_TILE) : 0;
+    let t = tiles.get(kx + "," + ky);
+    if (!t) tiles.set(kx + "," + ky, t = { at: [], nv: 0, ni: 0, x: (kx + 0.5) * OUTER_TILE, y: (ky + 0.5) * OUTER_TILE });
+    t.at.push(o); t.nv += n * 3; if (n >= 3) t.ni += n * 6 + (n - 2) * 3;
+    o += 4 + n * 4;
   }
-  const g = new THREE.BufferGeometry();
-  g.setAttribute("position", new THREE.BufferAttribute(P, 3));
-  g.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
-  outerMesh = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: OUTER_COL.clone(), flatShading: true, side: THREE.DoubleSide }));
-  outerMesh.matrixAutoUpdate = false; scene.add(outerMesh);  // 그림자는 받지도 지지도 않는다(5만 동이라 그림자 계산이 무겁다)
+  outerMesh = new THREE.Group(); outerMesh.matrixAutoUpdate = false; scene.add(outerMesh);
+  const build = t => {
+    const P = new Float32Array(t.nv * 3), I = new Uint32Array(t.ni);
+    let v = 0, q = 0;
+    for (let o of t.at) {
+      const h = dv.getUint16(o, true) / 10, n = dv.getUint16(o + 2, true); o += 4;
+      const ring = [];
+      let sx = 0, sy = 0;
+      for (let j = 0; j < n; j++) { const x = dv.getInt16(o + j * 4, true) / U, y = dv.getInt16(o + j * 4 + 2, true) / U; ring.push(new THREE.Vector2(x, y)); sx += x; sy += y; }
+      const z = (gridH(OUTER.near, sx / n, sy / n) - BASE_H) * EXAG + ctxPlane.position.y, y0 = z - 6, y1 = z + h * 1.4, top = v + n * 2;
+      ring.forEach((pt, j) => { P.set([pt.x, y0, -pt.y, pt.x, y1, -pt.y], (v + j * 2) * 3); P.set([pt.x, y1, -pt.y], (top + j) * 3); });
+      if (n >= 3) {
+        for (let j = 0; j < n; j++) { const a = v + j * 2, b = v + ((j + 1) % n) * 2; I.set([a, b, a + 1, b, b + 1, a + 1], q); q += 6; }
+        for (const tri of THREE.ShapeUtils.triangulateShape(ring, [])) { I.set([top + tri[0], top + tri[1], top + tri[2]], q); q += 3; }
+      }
+      v += n * 3;
+    }
+    const g = new THREE.BufferGeometry();
+    g.setAttribute("position", new THREE.BufferAttribute(P, 3));
+    g.setIndex(new THREE.BufferAttribute(I.subarray(0, q), 1));
+    const m = new THREE.Mesh(g, outerMat);
+    m.matrixAutoUpdate = false; outerMesh.add(m);  // 그림자는 받지도 지지도 않는다(17만 동이라 그림자 계산이 무겁다)
+  };
+  const far = t => Math.hypot(t.x - controls.target.x, t.y + controls.target.z);
+  const todo = [...tiles.values()].sort((a, b) => far(a) - far(b));
+  (function step() {
+    const t0 = performance.now(), budget = document.hidden ? Infinity : OUTER_SLICE_MS;  // 가려진 탭은 타이머가 느려 끊어 만들면 오래 걸린다. 한 번에 만든다
+    while (todo.length && performance.now() - t0 < budget) build(todo.shift());
+    if (todo.length) setTimeout(step, 0); else outerMesh.userData.ready = true;
+  })();
 }
 // 동을 골라 바깥을 어둡게 할 때 둘레 건물과 바깥 산도 함께 어둡게(바닥 막 ctxDim 은 평평해서 솟은 것을 덮지 못한다)
 function dimOuter(on) {
-  if (outerMesh) outerMesh.material.color.copy(OUTER_COL).multiplyScalar(on ? DIM_BLD : 1);
+  outerMat.color.copy(OUTER_COL).multiplyScalar(on ? DIM_BLD : 1);
   if (farRelief) farRelief.material.color.copy(farMat.color).multiplyScalar(on ? DIM_BLD : 1);
 }
 function paintBuilding(i, c, rc) {  // i번째 건물 색 바꾸기(상자든 바닥 모양이든). c 벽, rc 지붕
