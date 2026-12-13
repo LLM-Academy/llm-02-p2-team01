@@ -20,19 +20,33 @@ def signed_area(pts):
     return sum(x0 * y1 - x1 * y0 for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1])) / 2
 
 
+def unshift(r):
+    """파일 좌표(UNIT 칸, 범위 가운데 ORIGIN 을 뺀 값) → 지도 좌표 UNIT 칸"""
+    ox, oy = round(B.ORIGIN[0] * B.UNIT), round(B.ORIGIN[1] * B.UNIT)
+    return sorted((x + ox, y + oy) for x, y in r)
+
+
 class Ring(unittest.TestCase):
     def test_ring_is_counterclockwise_in_quarter_metres_without_closing_point(self):
         clockwise = Polygon([(0, 0), (0, 10), (20, 10), (20, 0)])
         r = B.ring(clockwise)
         self.assertEqual(len(r), 4)
-        self.assertEqual(sorted(r), [(0, 0), (0, 40), (80, 0), (80, 40)])
+        self.assertEqual(unshift(r), [(0, 0), (0, 40), (80, 0), (80, 40)])
         self.assertGreater(signed_area(r), 0)
 
     def test_courtyard_is_filled_and_largest_piece_wins(self):
         donut = Polygon([(0, 0), (30, 0), (30, 30), (0, 30)], [[(10, 10), (20, 10), (20, 20), (10, 20)]])
         small = Polygon([(100, 100), (104, 100), (104, 104), (100, 104)])
         r = B.ring(MultiPolygon([small, donut]))
-        self.assertEqual(sorted(r), [(0, 0), (0, 120), (120, 0), (120, 120)])
+        self.assertEqual(unshift(r), [(0, 0), (0, 120), (120, 0), (120, 120)])
+
+    def test_corners_of_the_range_fit_int16(self):
+        """넓힌 범위(가로 16km)의 네 모서리 건물도 int16(±32,767) 안에 적힌다. 가운데를 빼지 않으면 서쪽 끝이 넘친다"""
+        x0, y0, x1, y1 = B.G.box()
+        for cx, cy in [(x0 + 5, y0 + 5), (x1 - 5, y1 - 5), (x0 + 5, y1 - 5), (x1 - 5, y0 + 5)]:
+            r = B.ring(Polygon([(cx - 4, cy - 4), (cx + 4, cy - 4), (cx + 4, cy + 4), (cx - 4, cy + 4)]))
+            self.assertTrue(all(-32767 <= v <= 32767 for xy in r for v in xy), (cx, cy))
+            self.assertEqual(min(unshift(r)), (round((cx - 4) * B.UNIT), round((cy - 4) * B.UNIT)))
 
     def test_tiny_bumps_are_straightened(self):
         bumpy = Polygon([(0, 0), (10, 0.2), (20, 0), (20, 10), (0, 10)])

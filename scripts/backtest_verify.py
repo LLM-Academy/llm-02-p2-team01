@@ -53,17 +53,17 @@ def main() -> None:
     weather = T.load_weather()
     rng = np.random.default_rng(0)
     ref = verify.load_ref()
-    n, res, L = data["meta"]["n"], data["meta"]["res"], data["meta"]["L"]
+    grid = T.grid_of(data["meta"])
     from shapely.geometry import Point, Polygon
     park = Polygon(data["park"])
-    frames = {T.frame_key(d, s, p): T.unrle(data["frames"][T.frame_key(d, s, p)], n) for d in T.DIRS for s in T.SPEEDS for p in ("day", "night")}
+    frames = {T.frame_key(d, s, p): T.unrle(data["frames"][T.frame_key(d, s, p)], grid[2], grid[3]) for d in T.DIRS for s in T.SPEEDS for p in ("day", "night")}
     nodes = {}
     with open(ROOT / "data" / "raw" / "odor_sensor" / "nodes.csv", encoding="utf-8") as f:
         for r in csv.DictReader(f):
             x, y = G.to_local(float(r["lon"]), float(r["lat"]))
-            ix, iy = int((x + L / 2) / res), int((y + L / 2) / res)
-            if r["node"] in ref["nodes"] and 1 <= ix < n - 1 and 1 <= iy < n - 1:
-                nodes[r["node"]] = {"ix": ix, "iy": iy, "park_km": Point(x, y).distance(park) / 1000, "zone": ref["nodes"][r["node"]]["zone_id"]}
+            cell = T.cell_of(x, y, grid)
+            if r["node"] in ref["nodes"] and cell:
+                nodes[r["node"]] = {"ix": cell[0], "iy": cell[1], "park_km": Point(x, y).distance(park) / 1000, "zone": ref["nodes"][r["node"]]["zone_id"]}
     X, y, meta = [], [], []
     cut_tm = max(w["tm"] for w in wind) - timedelta(days=7 * a.weeks)
     for w in wind:

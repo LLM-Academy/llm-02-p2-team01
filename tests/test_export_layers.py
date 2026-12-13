@@ -220,13 +220,13 @@ class BridgeData(unittest.TestCase):
         bridges = self.data.get("bridges")
         self.assertTrue(bridges, "다리 자료가 없다. scripts/export_layers.py 를 다시 실행한다")
         self.assertEqual(self.data["meta"]["bridges"], len(bridges))
-        half = E.G.L / 2
+        x0, y0, x1, y1 = E.G.box()
         for b in bridges:
             self.assertTrue(1 <= b[0] <= 100)  # 도로중심선의 폭(m)
             self.assertTrue(0 <= b[1] <= E.BRIDGE_PAIR_M)
             pts = list(zip(b[2::2], b[3::2]))
             self.assertGreaterEqual(len(pts), 2)
-            self.assertTrue(all(abs(x) <= half and abs(y) <= half for x, y in pts))
+            self.assertTrue(all(x0 <= x <= x1 and y0 <= y <= y1 for x, y in pts))
             self.assertGreaterEqual(LineString(pts).length, E.BRIDGE_MIN_M - 2)
 
     def test_label_says_bridge_shape_is_an_assumption(self):

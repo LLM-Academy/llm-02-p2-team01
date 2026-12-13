@@ -81,7 +81,7 @@ def home_out(row: dict | None, zones: list[dict]) -> dict | None:
 
 def all_zones() -> list[dict]:
     """지금 예보 동(행정동)만. 옛 법정동 줄은 지난 기록 때문에 남아 있다(active = false)."""
-    return get_db().table("zones").select("id, name, gu").eq("active", True).execute().data
+    return get_db().table("zones").select("id, name, gu").eq("active", True).eq("service", True).execute().data  # 우리 집 동은 서비스 동만
 
 
 @router.get("/config")

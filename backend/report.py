@@ -3,6 +3,9 @@
 - 주간 리포트: 매주 월요일 9시(Vercel 예약 실행, /api/cron/weekly-report). 지난 7일과 그 전 7일 비교.
 - 현황 리포트: 구청 화면의 "리포트 작성" 버튼(POST /api/officer/reports). 담당자가 고른 기간(최대 31일)의 예측과 제보 건수.
   기간이 오늘까지면 앞으로 24시간 예측과 작성할 때의 지도 그림도 넣는다.
+  범위는 구 하나(gu) 또는 동 여러 개(zones)로 고르고, 둘 다 비우면 전체(서구·북구 하단)다. 고른 범위는 stats.scope 에 남긴다.
+- 현황 리포트는 작성한 담당자만 지울 수 있다(DELETE /api/officer/reports/{id}). 작성자는 stats.by 에 남기고 화면에는 보내지 않는다.
+  주간 리포트와 작성자 기록이 없는 예전 리포트는 지울 수 없다.
 - 숫자는 모두 코드가 낸다(stats). LLM이 실패하면 글(content) 없이 집계표만 저장한다.
 - LLM 글은 '종합 의견'(content.links): 동마다 기간 예측·앞으로 전망·접수 제보를 이어 읽는 2~3문장이다. 숫자는 쓰지 않는다.
 - 주민 제보는 건수, 처리 결과(status), 반영하지 않은 이유의 종류(reason_code)만 넣는다. 내용, 계정, 위치, 자유 글 이유는 넣지 않는다.
@@ -11,6 +14,7 @@
 import os
 import re
 from datetime import date, datetime, time, timedelta
+from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field, model_validator
@@ -30,6 +34,8 @@ MAX_DAYS = 31  # 한 리포트에 담는 가장 긴 기간
 class Range(BaseModel):
     start: date
     end: date
+    gu: Literal["서구", "북구"] | None = None  # 구 하나를 통째로 담을 때(북구는 하단 일부만 예보한다)
+    zones: list[str] | None = Field(None, max_length=60)  # 동을 골라 담을 때 동 번호. gu·zones 를 모두 비우면 전체
     image: str | None = Field(None, max_length=300_000, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$")  # 작성할 때의 지도 그림
 
     @model_validator(mode="after")
@@ -40,7 +46,40 @@ class Range(BaseModel):
             raise ValueError(f"기간은 {MAX_DAYS}일까지 고를 수 있어요.")
         if self.end > datetime.now(KST).date():
             raise ValueError("오늘까지의 날짜만 고를 수 있어요.")
+        if self.gu and self.zones:
+            raise ValueError("구와 동 가운데 하나만 골라 주세요.")
         return self
+
+
+GU_NAME = {"서구": "서구", "북구": "북구 하단"}  # 화면과 같은 구 이름(북구는 하단 일부만 예보한다)
+ALL_AREA = "서구·북구 하단"
+
+
+def scope_of(gu: str | None, ids: list[str] | None, rows: list[dict]) -> dict | None:
+    """고른 구 또는 동 번호 → 리포트 범위 {"zones": [...], "label": "...", ("gu": "...")}. 아무것도 안 골랐거나 전체를 고르면 None(전체).
+    rows 는 지금 예보하는 동(zones 표의 active)이다. 한 구의 동을 모두 고르면 구로 본다. 모르는 동 번호가 있으면 400."""
+    if gu:
+        return {"gu": gu, "zones": [r["id"] for r in rows if r["gu"] == gu], "label": GU_NAME[gu]}
+    if not ids:
+        return None
+    known = {r["id"] for r in rows}
+    if set(ids) - known:
+        raise HTTPException(400, "고른 동 가운데 예보하지 않는 동이 있어요. 화면을 새로 고친 뒤 다시 골라 주세요.")
+    picked = [r for r in rows if r["id"] in set(ids)]  # 동 표 순서대로
+    if len(picked) == len(rows):
+        return None
+    for gu, name in GU_NAME.items():
+        if {r["id"] for r in picked} == {r["id"] for r in rows if r["gu"] == gu}:
+            return {"gu": gu, "zones": [r["id"] for r in picked], "label": name}
+    names = [r["name"] for r in picked]
+    return {"zones": [r["id"] for r in picked], "label": " · ".join(names) if len(names) <= 3 else f"{names[0]} 외 {len(names) - 1}곳"}
+
+
+def shown(row: dict, oid: str) -> dict:
+    """화면에 보낼 리포트 한 건: 작성자 번호는 빼고, 지금 담당자가 직접 작성한 현황 리포트인지(mine)만 알려 준다."""
+    stats = dict(row.get("stats") or {})
+    by = stats.pop("by", None)
+    return {**row, "stats": stats, "mine": row.get("kind") == "current" and by is not None and by == oid}
 
 
 def hour_of(ts: str) -> datetime:
@@ -49,7 +88,7 @@ def hour_of(ts: str) -> datetime:
 
 def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: datetime, end: datetime) -> dict:
     """기간 안의 예측(동별·날짜별·시각별)과 동별 제보 건수. 예보를 만들지 않은 날은 max_risk=None(자료 없음)이다."""
-    cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc}  # 동 하나 × 1시간 = 칸 하나
+    cells = {(f["zone_id"], hour_of(f["target_at"])): f["risk"] for f in fc if f["zone_id"] in zones}  # 동 하나 × 1시간 = 칸 하나. 이웃 동(예보 보기만)은 뺀다
     per, clock = {}, [0] * 24
     days = {d: {"date": d.isoformat(), "max_risk": None, "high_hours": 0}
             for d in (start.date() + timedelta(days=i) for i in range((end - timedelta(microseconds=1)).date().toordinal() - start.date().toordinal() + 1))}
@@ -81,13 +120,15 @@ def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: dateti
             "reports": {"total": len(reports), "zones": by_zone, "smells": smells, "status": status, "reasons": reasons}}
 
 
-def load_period(db, zones: dict, start: datetime, end: datetime) -> dict:
-    """제보는 주민이 스스로 취소한 것만 뺀다(AI가 걸러 낸 것도 센다). 동, 냄새, 처리 상태, 이유 종류만 읽는다."""
-    fc = pages(db.table("latest_forecasts").select("zone_id,target_at,risk").gte("target_at", start.isoformat())
-               .lt("target_at", end.isoformat()).order("target_at").order("zone_id"))
-    reps = pages(db.table("reports").select("zone_id,smell,status,reason_code").gte("occurred_at", start.isoformat()).lt("occurred_at", end.isoformat())
-                 .eq("is_virtual", False).neq("status", "canceled").order("id"))
-    return period_stats(fc, reps, zones, start, end)
+def load_period(db, zones: dict, start: datetime, end: datetime, only: list[str] | None = None) -> dict:
+    """제보는 주민이 스스로 취소한 것만 뺀다(AI가 걸러 낸 것도 센다). 동, 냄새, 처리 상태, 이유 종류만 읽는다.
+    only: 범위를 고른 현황 리포트면 그 동 번호들만 읽는다."""
+    fc = db.table("latest_forecasts").select("zone_id,target_at,risk").gte("target_at", start.isoformat()).lt("target_at", end.isoformat())
+    reps = (db.table("reports").select("zone_id,smell,status,reason_code").gte("occurred_at", start.isoformat()).lt("occurred_at", end.isoformat())
+            .eq("is_virtual", False).neq("status", "canceled"))
+    if only:
+        fc, reps = fc.in_("zone_id", only), reps.in_("zone_id", only)
+    return period_stats(pages(fc.order("target_at").order("zone_id")), pages(reps.order("id")), zones, start, end)
 
 
 def next_day(db, zones: dict, now: datetime) -> dict:
@@ -110,7 +151,7 @@ def now_levels(db, zones: dict, now: datetime) -> dict:
     """지금 시간대의 3단계(보통) 이상인 동과 예측 단계."""
     fc = (db.table("latest_forecasts").select("zone_id,risk").gt("target_at", (now - timedelta(hours=1)).isoformat())
           .lte("target_at", now.isoformat()).order("target_at").execute().data)
-    cur = {zones.get(f["zone_id"], f["zone_id"]): f["risk"] for f in fc}
+    cur = {zones[f["zone_id"]]: f["risk"] for f in fc if f["zone_id"] in zones}  # 범위 밖의 동은 뺀다
     return {n: r for n, r in cur.items() if r >= 3}
 
 
@@ -171,7 +212,8 @@ def write(kind: str, stats: dict) -> dict | None:
     table = next(iter(data.values()), {})
     if not table:
         return None
-    task = ("구청 환경 담당자가 읽을 서구·북구 하단 악취 " + ("주간 보고서" if kind == "weekly" else "현황 보고서") +
+    area = (stats.get("scope") or {}).get("label") or ALL_AREA
+    task = (f"구청 환경 담당자가 읽을 {area} 악취 " + ("주간 보고서" if kind == "weekly" else "현황 보고서") +
             "의 '종합 의견'을 쓴다. 다른 절이 이미 숫자를 다 적었으니, 너는 여러 절의 사실을 이어서 읽어 주는 일만 한다. "
             "문장마다 두 가지 이상의 사실을 잇는다: 대상 기간 예측, 앞으로의 전망(또는 지난주와의 비교), 접수된 제보 가운데 둘 이상. "
             "연결표의 '짝'을 근거로 쓰고, 연결표에 없는 동이나 사실을 만들지 않는다. "
@@ -188,9 +230,12 @@ def write(kind: str, stats: dict) -> dict | None:
     return {"links": [x.strip() for x in a["links"]]} if a else None
 
 
-def make_report(kind: str, now: datetime, span: Range | None = None) -> dict:
+def make_report(kind: str, now: datetime, span: Range | None = None, scope: dict | None = None, by: str | None = None) -> dict:
+    """scope: 고른 범위(scope_of). 없으면 전체. by: 작성한 담당자(현황 리포트만, 지울 때 확인한다)."""
     db = get_db()
-    zones = {z["id"]: z["name"] for z in db.table("zones").select("id,name").execute().data}
+    # 구청 리포트는 서비스 동(서구·북구 하단)만. 지난 기록을 위해 옛 법정동(active=false)은 남기고 이웃 동(service=false)은 뺀다
+    only = scope["zones"] if scope else None
+    zones = {z["id"]: z["name"] for z in db.table("zones").select("id,name").eq("service", True).execute().data if not only or z["id"] in only}
     if kind == "weekly":
         start, end = now - timedelta(days=7), now
         stats = {"this_week": load_period(db, zones, start, end), "last_week": load_period(db, zones, start - timedelta(days=7), start)}
@@ -200,7 +245,9 @@ def make_report(kind: str, now: datetime, span: Range | None = None) -> dict:
         today = span.end == now.date()
         if today:
             ensure_forecast()  # 예보가 1시간보다 오래됐으면 새로 만든다
-        stats = {"range": {"start": span.start.isoformat(), "end": span.end.isoformat()}, "period": load_period(db, zones, start, end)}
+        stats = {"range": {"start": span.start.isoformat(), "end": span.end.isoformat()}, "period": load_period(db, zones, start, end, only)}
+        if scope:
+            stats["scope"] = scope
         if today:
             stats["now"] = now_levels(db, zones, now)
             stats["next_24_hours"] = next_day(db, zones, now)
@@ -208,25 +255,46 @@ def make_report(kind: str, now: datetime, span: Range | None = None) -> dict:
            "content": write(kind, stats), "has_virtual": False}
     if span and span.image and "next_24_hours" in stats:
         stats["image"] = span.image  # LLM 에는 주지 않는다
+    if by:
+        stats["by"] = by  # 작성자. 화면에는 보내지 않는다(shown)
     return db.table("district_reports").insert({**row, "stats": stats}).execute().data[0]
 
 
 @router.post("/officer/reports")
 def create_report(body: Range | None = None, authorization: str | None = Header(None)):
-    """'리포트 작성' 버튼. 기간을 주지 않으면 오늘까지 7일이다. 1분 안에 같은 기간을 다시 누르면 방금 만든 것을 준다."""
-    current_officer_id(authorization)
+    """'리포트 작성' 버튼. 기간을 주지 않으면 오늘까지 7일, 범위(구 또는 동)를 주지 않으면 전체다.
+    1분 안에 같은 담당자가 같은 기간·범위를 다시 누르면 방금 만든 것을 준다."""
+    oid = current_officer_id(authorization)
     now = datetime.now(KST)
     span = body or Range(start=now.date() - timedelta(days=6), end=now.date())
-    recent = (get_db().table("district_reports").select("*").eq("kind", "current")
+    db = get_db()
+    scope = scope_of(span.gu, span.zones, db.table("zones").select("id,name,gu").eq("active", True).eq("service", True).order("id").execute().data)  # 옛 법정동·이웃 동 줄은 빼고
+    want = ({"start": span.start.isoformat(), "end": span.end.isoformat()}, scope)
+    recent = (db.table("district_reports").select("*").eq("kind", "current")
               .gte("created_at", (now - timedelta(minutes=1)).isoformat()).order("created_at", desc=True).execute().data)
-    same = [r for r in recent if r["stats"].get("range") == {"start": span.start.isoformat(), "end": span.end.isoformat()}]
-    return same[0] if same else make_report("current", now, span)
+    same = [r for r in recent if (r["stats"].get("range"), r["stats"].get("scope")) == want and r["stats"].get("by") == oid]
+    return shown(same[0] if same else make_report("current", now, span, scope, oid), oid)
 
 
 @router.get("/officer/reports")
 def list_reports(authorization: str | None = Header(None)):
-    current_officer_id(authorization)
-    return get_db().table("district_reports").select("*").order("created_at", desc=True).limit(20).execute().data
+    oid = current_officer_id(authorization)
+    rows = get_db().table("district_reports").select("*").order("created_at", desc=True).limit(20).execute().data
+    return [shown(r, oid) for r in rows]
+
+
+@router.delete("/officer/reports/{rid}")
+def delete_report(rid: int, authorization: str | None = Header(None)):
+    """리포트 삭제 버튼. 직접 작성한 현황 리포트만 지운다. 리포트 목록은 담당자 모두가 같이 보므로 모두의 화면에서 사라지고, 되돌릴 수 없다."""
+    oid = current_officer_id(authorization)
+    db = get_db()
+    rows = db.table("district_reports").select("id,kind,stats").eq("id", rid).execute().data
+    if not rows:
+        raise HTTPException(404, "리포트를 찾지 못했어요. 이미 지웠을 수 있어요.")
+    if rows[0]["kind"] != "current" or (rows[0]["stats"] or {}).get("by") != oid:
+        raise HTTPException(403, "직접 작성한 현황 리포트만 지울 수 있어요.")
+    db.table("district_reports").delete().eq("id", rid).eq("kind", "current").execute()
+    return {"ok": True, "id": rid}
 
 
 @router.get("/cron/weekly-report")

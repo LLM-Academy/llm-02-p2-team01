@@ -1,12 +1,12 @@
 """공공시설(관공서·공공기관·도서관·문화·체육·복지 시설) 이름과 자리 — 3D 지도의 장소 찾기에 넣을 공개 자료를 받는다.
 
 실행: .venv/bin/python scripts/fetch_public_places.py          (받은 뒤 scripts/export_places.py 를 돌리면 화면 자료에 들어간다)
-      .venv/bin/python scripts/fetch_public_places.py dasa     지도만 넓힌 칸(geo_local.MAP_TILES)
-결과: data/raw/public_places/vworld_places.json   원자료(공공시설 후보만, 받은 날짜 포함)
+      .venv/bin/python scripts/fetch_public_places.py north    넓힌 원자료 칸(geo_local.RAW_PARTS 의 dasa·north)
+결과: data/raw/public_places/vworld_places.json   원자료(공공시설 후보만, 받은 날짜 포함). 처음 범위(main 칸)
       data/raw/map_tiles/<칸>/vworld_places.json   칸 이름을 주었을 때
 필요: .env 의 VWORLD_KEY
 
-- 자료: 브이월드 검색 API(type=place, 국토교통부). 3D 범위(scripts/geo_local.py) 안에서 낱말(KEYWORDS)마다 한 번씩 찾고 결과를 저장해 둔다.
+- 자료: 브이월드 검색 API(type=place, 국토교통부). 원자료 칸(scripts/geo_local.py) 안에서 낱말(KEYWORDS)마다 한 번씩 찾고 결과를 저장해 둔다.
 - 검색 API 는 낱말이 있어야 찾으므로, 공공시설 이름에 들어가는 낱말을 넓게 넣고 분류(category)로 다시 거른다.
 - 원자료에는 분류가 공공시설 후보(CANDIDATE)인 것만 남긴다. 가게·학원 같은 사업장 장소는 저장소에 두지 않는다.
 - 위치를 알리면 안 되는 보호 시설(쉼터 등, export_places.SHELTER_NAME)은 원자료에도 남기지 않는다.
@@ -83,11 +83,11 @@ def main() -> None:
     key = os.getenv("VWORLD_KEY")
     if not key:
         raise SystemExit(".env 에 VWORLD_KEY 가 없습니다.")
-    tile = sys.argv[1] if len(sys.argv) > 1 else None
-    if tile and tile not in G.MAP_TILES:
-        raise SystemExit(f"칸 이름은 {', '.join(G.MAP_TILES)} 가운데 하나예요.")
-    bbox = G.tile_bbox_lonlat(tile, 0) if tile else G.bbox_lonlat(0)
-    out = ROOT / "data" / "raw" / "map_tiles" / tile / "vworld_places.json" if tile else RAW
+    part = sys.argv[1] if len(sys.argv) > 1 else "main"
+    if part not in G.RAW_PARTS:
+        raise SystemExit(f"칸 이름은 {', '.join(G.RAW_PARTS)} 가운데 하나예요.")
+    bbox = G.part_bbox_lonlat(part, 0)
+    out = RAW if part == "main" else G.part_dir(part) / "vworld_places.json"
     found, hits = {}, {}
     for q in KEYWORDS:
         got = [s for s in map(slim, search(key, q, bbox)) if s and s["id"] and s["title"]]

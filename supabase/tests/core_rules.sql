@@ -22,7 +22,8 @@ declare
   a public.reports;
   b public.reports;
 begin
-  assert (select count(*) from public.zones where active) = 22, '예보 동은 행정동 22곳';
+  assert (select count(*) from public.zones where active and service) = 22, '예보 동은 행정동 22곳';
+  assert (select count(*) from public.zones where active and not service) = 27, '이웃 동 27곳은 예보 보기만';
   assert (select count(*) from public.zones where not active) = 21, '옛 법정동 21줄은 지난 기록 때문에 남김';
   select people into base from public.count_reporters(z);
 

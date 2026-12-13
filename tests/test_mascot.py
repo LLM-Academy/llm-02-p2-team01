@@ -90,6 +90,14 @@ class FlowAndPlan(unittest.TestCase):
         grid[4] = 4  # 둘째 줄 첫 칸: 첫째 줄 끝 칸(3)과 붙어 있지 않다
         self.assertEqual(run_js(f"m.flowNear({grid}, 4, 3)"), 0)
 
+    def test_flow_near_on_a_wide_grid(self):
+        # 가로 5칸 × 세로 2줄(계산 범위가 직사각형이 된 뒤의 격자 모양). 줄 수는 격자 길이에서 구한다
+        grid = [0] * 10
+        grid[1 * 5 + 4] = 2  # 둘째 줄 끝 칸
+        self.assertEqual(run_js(f"m.flowNear({grid}, 5, 3)"), 2)   # 첫째 줄 넷째 칸과 대각선으로 붙어 있다
+        self.assertEqual(run_js(f"m.flowNear({grid}, 5, 0)"), 0)
+        self.assertEqual(run_js(f"m.flowNear({grid}, 5, 5)"), 0)   # 둘째 줄 첫 칸: 끝 칸과 줄을 넘어 이어지지 않는다
+
     def test_plan_order_and_lengths_follow_the_guide(self):
         for scene, act in (("A", "thank"), ("B", "wave"), ("C", "blow")):
             steps = run_js(f"m.plan({{ scene: {json.dumps(scene)}, act: {json.dumps(act)} }})")
@@ -173,6 +181,18 @@ class Files(unittest.TestCase):
     def test_pose_images_are_transparent_and_same_size(self):
         sizes = {n: self.webp_size(ROOT / "brand" / "mascot" / f"{n}.webp") for n in POSES}
         self.assertEqual(len(set(sizes.values())), 1, sizes)
+
+    def test_module_ratio_matches_pose_images(self):
+        # 그림을 바꾸면 mascot.js 의 가로/세로 비율도 같이 바꿔야 캐릭터가 찌그러지거나 작아지지 않는다
+        w, h = self.webp_size(ROOT / "brand" / "mascot" / "idle.webp")
+        m = re.search(r"const RATIO = (\d+) / (\d+);", MASCOT.read_text(encoding="utf-8"))
+        self.assertEqual((int(m.group(1)), int(m.group(2))), (w, h))
+
+    def test_map_does_not_use_the_old_character_image(self):
+        # 3D 지도(첫 화면과 캐릭터 연출)는 탐정 마스코트만 쓴다. 옛 캐릭터 그림(brand/character.png)을 가리키지 않는다
+        for path in (MASCOT, ROOT / "prototype" / "index.html"):
+            self.assertNotIn("/brand/character.png", path.read_text(encoding="utf-8"), path.name)
+        self.assertTrue((ROOT / "brand" / "mascot" / "detective-intro.png").exists())  # 불러오는 중 그림 · 그림을 못 받을 때 쓰는 그림
 
     def test_module_keeps_report_place_on_screen(self):
         # 제보 자리 좌표를 저장하거나 밖으로 보내지 않는다

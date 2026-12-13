@@ -109,7 +109,7 @@ def unquant(q: np.ndarray) -> np.ndarray:
 
 
 def quant_sites(ou: np.ndarray, want: np.ndarray) -> list:
-    """배출원별 OU(자리 수, NO, NO) → 자리별 q. 눈금 때문에 합의 단계가 data.js 단계(want)와 달라지는 칸(기준값에 딱 걸린 칸)은
+    """배출원별 OU(자리 수, ONY, ONX) → 자리별 q. 눈금 때문에 합의 단계가 data.js 단계(want)와 달라지는 칸(기준값에 딱 걸린 칸)은
     그 칸에서 가장 큰 배출원의 q 를 한 눈금씩 옮겨 같게 맞춘다(값 차이 0.04% 이내)."""
     q = np.stack([quant(a) for a in ou])
     big = ou.reshape(len(ou), -1).argmax(0)
@@ -123,7 +123,7 @@ def quant_sites(ou: np.ndarray, want: np.ndarray) -> list:
 
 
 def enc(q: np.ndarray) -> str:
-    """q(NO*NO) → [건너뛸 칸, 이어진 칸, 값…] uint16 → base64."""
+    """q(ONY*ONX) → [건너뛸 칸, 이어진 칸, 값…] uint16 → base64."""
     toks, p = [], 0
     nz = np.flatnonzero(q)
     i = 0
@@ -191,32 +191,31 @@ def main():
     # data.js 와 같은지: 자리별 합 → 단계가 저장된 단계와 같아야 한다
     txt = (ROOT / "prototype" / "data" / "data.js").read_text(encoding="utf-8")
     D = json.loads(txt[txt.index("{"):txt.rindex("}") + 1])
-    NO = M.NO
+    NC = M.ONX * M.ONY  # 화면 격자 칸 수
     bad = 0
     for k, cg in raw_g.items():
-        bad += int((levels(cg.sum(0) * ou_per).ravel() != unrle(D["frames"][k], NO * NO)).sum())
-    print(f"data.js 와 다른 칸: {bad} / {len(raw_g) * NO * NO}")
+        bad += int((levels(cg.sum(0) * ou_per).ravel() != unrle(D["frames"][k], NC)).sum())
+    print(f"data.js 와 다른 칸: {bad} / {len(raw_g) * NC}")
     if bad:
         raise SystemExit("다시 계산한 결과가 data.js 와 다르다. data.js 를 만든 뒤 입력 자료나 모델이 바뀌었는지 확인할 것.")
 
     # 동 칸 번호(255 = 동 밖)
-    zx = (np.arange(NO) + 0.5) * M.OUT_RES - M.L / 2
-    ZX, ZY = np.meshgrid(zx, zx)
-    zgrid = np.full(NO * NO, 255, np.uint8)
+    ZX, ZY = np.meshgrid(*M.G.grid(M.OUT_RES))
+    zgrid = np.full(NC, 255, np.uint8)
     for i, z in enumerate(M.ZONES):
         m = M.zone_mask(z, ZX, ZY).ravel()
         assert not (m & (zgrid != 255)).any(), "동 경계가 겹친다"
         zgrid[m] = i
 
     # 저장할 값으로 되돌렸을 때도 동 단계가 data.js 와 같은지
-    fields = {k: [enc(q) for q in quant_sites(c * ou_per, unrle(D["frames"][k + "_b1_t1"], NO * NO))] for k, c in per.items()}
+    fields = {k: [enc(q) for q in quant_sites(c * ou_per, unrle(D["frames"][k + "_b1_t1"], NC))] for k, c in per.items()}
     zbad = cbad = 0
     for k, encs in fields.items():
-        lv = levels(sum(dec(e, NO * NO) for e in encs))
-        cbad += int((lv != unrle(D["frames"][k + "_b1_t1"], NO * NO)).sum())
+        lv = levels(sum(dec(e, NC) for e in encs))
+        cbad += int((lv != unrle(D["frames"][k + "_b1_t1"], NC)).sum())
         for i, z in enumerate(M.ZONES):
             zbad += int(int(np.percentile(lv[zgrid == i], 95)) != D["zoneLevels"][k + "_b1_t1"][z["id"]])
-    print(f"저장 값으로 다시 낸 단계가 data.js 와 다른 곳: 칸 {cbad} / {len(fields) * NO * NO}, 동 {zbad} / {len(fields) * len(M.ZONES)}")
+    print(f"저장 값으로 다시 낸 단계가 data.js 와 다른 곳: 칸 {cbad} / {len(fields) * NC}, 동 {zbad} / {len(fields) * len(M.ZONES)}")
     if zbad or cbad:
         raise SystemExit("저장 눈금이 거칠다")
 
@@ -241,15 +240,15 @@ def main():
     zone_lv = lambda ou: [int(np.percentile(levels(ou)[zgrid == i], 95)) for i in range(len(M.ZONES))]
     same = total = off2 = 0
     for k, encs in fields.items():
-        ous = [dec(e, NO * NO) for e in encs]
+        ous = [dec(e, NC) for e in encs]
         base = zone_lv(sum(ous))
-        K = dec(kernels[k], NO * NO).reshape(NO, NO)
+        K = dec(kernels[k], NC).reshape(M.ONY, M.ONX)
         for j, st in enumerate(site):
             if st["kind"] != "point":
                 continue
             dc, dr = math.floor((st["x"] - ksrc[k][0]) / M.OUT_RES + 0.5), math.floor((st["y"] - ksrc[k][1]) / M.OUT_RES + 0.5)
-            add = np.zeros((NO, NO))
-            r0, r1, c0, c1 = max(0, dr), min(NO, NO + dr), max(0, dc), min(NO, NO + dc)
+            add = np.zeros((M.ONY, M.ONX))
+            r0, r1, c0, c1 = max(0, dr), min(M.ONY, M.ONY + dr), max(0, dc), min(M.ONX, M.ONX + dc)
             add[r0:r1, c0:c1] = st["weight"] * K[r0 - dr:r1 - dr, c0 - dc:c1 - dc]
             got = zone_lv(sum(o for i, o in enumerate(ous) if i != j) + add.ravel())
             same += sum(g == b for g, b in zip(got, base)); off2 += sum(abs(g - b) > 1 for g, b in zip(got, base)); total += len(base)
@@ -266,7 +265,7 @@ def main():
     out = {
         "meta": {
             "generated": time.strftime("%Y-%m-%d %H:%M"), "from": "scripts/build_sim_fields.py",
-            "dataGenerated": D["meta"]["generated"], "n": NO, "L": M.L, "res": M.OUT_RES,
+            "dataGenerated": D["meta"]["generated"], "x0": M.X0, "y0": M.Y0, "nx": M.ONX, "ny": M.ONY, "res": M.OUT_RES,
             "cut": CUT, "lmin": LMIN, "scale": SCALE, "ouFloor": M.OU_FLOOR, "ouEdges": M.OU_EDGES,
             "dyeOerKm3": round(M.DYE_OER * 60 / 1e3),  # 세기 1 = 염색산단 악취배출총량(천 OU·m³/분, 실측)
             "condition": "건물·지형 효과 켬(b1_t1), 밤 배출 낮과 같음 — 예보·3D 지도와 같은 조건",
