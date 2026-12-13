@@ -406,7 +406,7 @@ function renderDetail() {
       <div class="axis num" style="grid-template-columns:repeat(${n},1fr)">${S.timeline.map((_, k) => `<span>${k === x.ni ? "<b style='color:var(--ink)'>지금</b>" : k % 2 === 0 ? hourOf(k) + "시" : ""}</span>`).join("")}</div>
       <div class="bands" style="grid-template-columns:repeat(${n},1fr)">${bands}</div></div>
     <div class="r2">
-      <div class="card"><p class="lbl3">이렇게 하세요${me ? ` <button class="text-btn" data-fam style="padding:0">우리 가족 시간표</button>` : ""}</p>
+      <div class="card"><p class="lbl3">이렇게 하세요</p>
         <dl class="todo">${todo.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>
       <div class="card"><p class="lbl3">어디서 오나 <small>${hourOf(S.idx)}시, 구역 단위 추정</small></p>
         ${x.l >= 2 && x.srcs.length ? `<ul class="src-list">${x.srcs.slice(0, 3).map(([g, v]) => `<li><span>${g}</span><i style="width:${v}%"></i><b class="num">${v}%</b></li>`).join("")}</ul>`
@@ -434,7 +434,6 @@ function renderDetail() {
     if (!S.fac) syncMap(true);
   });
   placeMap();
-  const fam = el.querySelector("[data-fam]"); if (fam) fam.onclick = () => gotoView("home");
 }
 
 /* ---------- 악취 제보 ---------- */
