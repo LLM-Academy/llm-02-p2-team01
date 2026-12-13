@@ -45,7 +45,7 @@ function loadCount(zid) {
 let R = null;
 
 const $ = id => document.getElementById(id);
-const zoneName = id => D.zones.find(z => z.id === id).name;
+const zoneName = id => (D.zones.find(z => z.id === id) || {}).name || SUMGIL_PROGRESS.OLD_ZONES[id] || "알 수 없는 동";  // 옛 법정동 번호: progress.js
 const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
   + (reflectedAt(zid, i) ? 1 : 0));

@@ -86,6 +86,12 @@
 
   const stamp = t => { const k = new Date(t + 9 * 3600e3), p = n => String(n).padStart(2, "0"); return `${p(k.getUTCMonth() + 1)}/${p(k.getUTCDate())} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`; };
 
-  window.SUMGIL_PROGRESS = { STEPS, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
+  // 2026-12-13 동을 법정동에서 행정동으로 바꿨다. 그 전 제보는 옛 법정동 번호를 그대로 가리켜서(서버가 옮기지 않는다) 이름만 따로 둔다
+  const OLD_ZONES = { 27170101: "내당동", 27170102: "비산동", 27170103: "평리동", 27170104: "상리동", 27170105: "중리동", 27170106: "이현동",
+    27170107: "원대동1가", 27170108: "원대동2가", 27170109: "원대동3가", 27230103: "고성동1가", 27230104: "고성동2가", 27230105: "고성동3가",
+    27230106: "침산동", 27230107: "노원동1가", 27230108: "노원동2가", 27230109: "노원동3가", 27230117: "노곡동", 27230127: "매천동",
+    27230128: "팔달동", 27230129: "금호동", 27230130: "사수동" };
+
+  window.SUMGIL_PROGRESS = { STEPS, OLD_ZONES, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
     adminReports, handle, usage, mine, cancel, news, markSeen, stamp };
 })();
