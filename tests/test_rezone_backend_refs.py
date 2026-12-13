@@ -89,3 +89,27 @@ class RezoneSensorsTest(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ZoneRowTest(unittest.TestCase):
+    def test_points_cover_every_piece(self):
+        """서버가 바람 따라 냄새를 옮길 때 쓰는 둘레 점이 떨어진 덩어리에도 찍힌다."""
+        from shapely.geometry import Polygon
+        row = R.zone_row(ZONES[0], Polygon(DATA["park"]))
+        self.assertEqual(row["pts"][0], row["xy"])
+        self.assertTrue(any(x >= 2000 for x, _ in row["pts"][1:]))   # 강 건너 덩어리(x 2000~2300)
+        self.assertTrue(any(x <= 1000 for x, _ in row["pts"][1:]))
+        self.assertIn("pts", R.rezone_model({"zones": []}, DATA)["zones"][0])  # 동 번호만 바꿔도 점이 사라지지 않는다
+
+
+class RezoneHomesTest(unittest.TestCase):
+    def test_only_split_zones_with_coordinates(self):
+        from scripts import rezone_homes as H
+        zones = [(z["id"], R.zone_geom(z)) for z in ZONES]
+        lon, lat = G.to_lonlat(100, 100)
+        rows = [{"id": "a", "home_zone_id": "27170103", "home_lat": lat, "home_lon": lon},      # 평리동(나뉨) → 좌표로
+                {"id": "b", "home_zone_id": "27170103", "home_lat": None, "home_lon": None},    # 좌표 없음 → 그대로
+                {"id": "c", "home_zone_id": "27170675", "home_lat": lat, "home_lon": lon}]      # 이미 새 동 → 그대로
+        self.assertEqual(H.plan(rows, zones), [("a", "27170103", "27170610")])
+        far = G.to_lonlat(-5000, -5000)
+        self.assertEqual(H.plan([{**rows[0], "home_lon": far[0], "home_lat": far[1]}], zones), [("a", "27170103", None)])  # 예보 밖

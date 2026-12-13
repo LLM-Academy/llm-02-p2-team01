@@ -30,4 +30,4 @@ def pages(query) -> list[dict]:
 
 
 if __name__ == "__main__":
-    print(f"연결됨: 동네 {len(get_db().table('zones').select('id').execute().data)}곳 (21곳이면 정상)")
+    print(f"연결됨: 동네 {len(get_db().table('zones').select('id').eq('active', True).execute().data)}곳 (22곳이면 정상, 배포 전에는 active 칸이 없어 오류)")

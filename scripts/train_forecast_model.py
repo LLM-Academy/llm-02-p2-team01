@@ -200,13 +200,8 @@ def main() -> None:
           " · ".join(f"센서 {h}시간 전 {auc[f'sensor_{h}h']:.3f}" for h in (1, 3, 6, 12)) + f" / 확산 단계만 {auc_diff:.3f} (0.5 = 찍기)")
 
     model = lgb.LGBMClassifier(**params).fit(X, y)  # 시험이 끝나면 전체 자료로 다시 학습해 저장한다
-    def zone_row(z):
-        poly = Polygon(json.loads(z["poly"]) if isinstance(z["poly"], str) else z["poly"])
-        c = poly.centroid  # 동 가운데와 둘레 점들(지도 좌표 m). 서버가 바람 따라 냄새가 그 동에 닿는지 볼 때 쓴다(backend/forecast.py carry)
-        ring = poly.exterior  # 둘레를 200m 마다 찍는다(연기가 꼭짓점 사이를 지나가도 닿게)
-        edge = [[round(p.x), round(p.y)] for p in (ring.interpolate(d) for d in np.arange(0, ring.length, 200))]
-        return {"id": z["id"], "park_km": round(poly.distance(park) / 1000, 3), "xy": [round(c.x), round(c.y)], "pts": [[round(c.x), round(c.y)], *edge]}
-    zones = [zone_row(z) for z in data["zones"]]
+    from scripts.rezone_backend_refs import zone_row  # 여러 덩어리 동(관문동·비산7동)까지 읽는다. 동 번호만 바꾸는 도구와 같은 식
+    zones = [zone_row(z, park) for z in data["zones"]]
     shares = np.bincount(np.digitize(model.predict_proba(X)[:, 1], EDGES), minlength=5) / len(X)
     print("단계별 비율(학습 자료, 센서 입력 포함): " + " · ".join(f"{i + 1}단계 {v:.1%}" for i, v in enumerate(shares)))
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]

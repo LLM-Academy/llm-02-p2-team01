@@ -37,16 +37,15 @@ def current_user_id(authorization: str | None) -> str:
 
 
 def zone_of(structure: dict, zones: list[dict]) -> dict | None:
-    """브이월드 주소 구조에서 동을 찾는다. 지번은 법정동 코드, 도로명은 구·동 이름으로 찾는다."""
-    code = (structure.get("level4LC") or "")[:8]
-    for z in zones:
-        if z["id"] == code or (z["gu"] == structure.get("level2") and z["name"] in (structure.get("level3"), structure.get("level4L"))):
-            return z
-    return None
+    """브이월드 주소 구조에서 동을 찾는다. 예보 동은 행정동이라 행정동 코드(level4AC, 10자리)의 앞 8자리로 찾는다.
+    도로명·지번 둘 다 이 값을 준다. 지도의 동 경계는 근사라서 집의 동은 좌표가 아니라 이 공식 코드로 정한다."""
+    code = (structure.get("level4AC") or "")[:8]
+    return next((z for z in zones if z["id"] == code), None)
 
 
-def household_key(refined: str, detail: str) -> str:
-    """같은 집이면 같은 값. 주소를 되돌릴 수 없게 서버 비밀값으로 HMAC 한다."""
+def household_key(refined: str, detail: str = "") -> str:
+    """같은 주소면 같은 값(동·호는 받지 않아 같은 건물은 같은 값). 주소를 되돌릴 수 없게 서버 비밀값으로 HMAC 한다.
+    detail 은 이미 저장된 값과 같게 나오도록 빈 글자로 남겨 둔다."""
     text = re.sub(r"\s+", "", f"{refined}|{detail}").lower()
     return hmac.new(os.environ["HOUSEHOLD_SECRET"].encode(), text.encode(), hashlib.sha256).hexdigest()
 
@@ -68,8 +67,7 @@ def geocode(address: str) -> dict | None:
 
 
 class Home(BaseModel):
-    address: str = Field(min_length=4, max_length=200)  # 도로명이나 지번 주소
-    detail: str = Field(default="", max_length=50)       # 동·호. 같은 집 확인에만 쓴다
+    address: str = Field(min_length=4, max_length=200)  # 도로명이나 지번 주소. 동·호·층은 받지 않는다(개인정보)
 
 
 def home_out(row: dict | None, zones: list[dict]) -> dict | None:
@@ -82,7 +80,8 @@ def home_out(row: dict | None, zones: list[dict]) -> dict | None:
 
 
 def all_zones() -> list[dict]:
-    return get_db().table("zones").select("id, name, gu").execute().data
+    """지금 예보 동(행정동)만. 옛 법정동 줄은 지난 기록 때문에 남아 있다(active = false)."""
+    return get_db().table("zones").select("id, name, gu").eq("active", True).execute().data
 
 
 @router.get("/config")
@@ -120,7 +119,7 @@ def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
         raise HTTPException(422, "숨길은 지금 대구 서구와 북구 하단만 지원해요.")
     point = res["result"]["point"]
     return {"home_zone_id": z.get("id"), "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
-            "household_key": household_key(res["refined"]["text"], body.detail)}
+            "household_key": household_key(res["refined"]["text"])}
 
 
 def home_locked_until(changed_at: str | None, now: datetime) -> datetime | None:
@@ -179,9 +178,15 @@ def search_vworld(q: str, kind: str, category: str) -> tuple:
                  for i in (res.get("result") or {}).get("items", []))
 
 
-def in_service(road: str, parcel: str, zones: list[dict]) -> bool:
+# 예보 동(행정동)에 든 법정동 이름. 주소 글자에는 법정동 이름이 나온다. 서구는 모든 법정동이 예보 동에 든다
+SERVICE_LEGAL = {"서구": None, "북구": ("고성동", "침산동", "노원동", "노곡동", "매천동", "팔달동", "금호동", "사수동")}
+
+
+def in_service(road: str, parcel: str) -> bool:
+    """검색 결과에 붙이는 안내용 표시. 집 동은 가입할 때 공식 행정동 코드(zone_of)로 다시 정한다.
+    shortcut: 침산동 가운데 예보 밖인 침산2동 주소도 '안'으로 보인다. 가입할 때 zone_of 가 걸러 낸다."""
     text = f"{road} {parcel}"
-    return any(f"대구광역시 {z['gu']}" in text and z["name"] in text for z in zones)
+    return any(f"대구광역시 {gu}" in text and (names is None or any(n in text for n in names)) for gu, names in SERVICE_LEGAL.items())
 
 
 def search_order(q: str) -> list[tuple[str, str]]:
@@ -194,7 +199,6 @@ def search_order(q: str) -> list[tuple[str, str]]:
 @router.post("/address/search")
 def address_search(body: AddressQuery):
     q = re.sub(r"\s+", " ", body.q).strip()
-    zones = all_zones()
     out, seen = [], set()
     for kind, category in search_order(q):
         for road, parcel, title, lat, lon in search_vworld(q, kind, category):
@@ -203,13 +207,21 @@ def address_search(body: AddressQuery):
                 continue
             seen.add(full)
             out.append({"address": full, "road": short_addr(road) if road else "", "parcel": short_addr(parcel),
-                        "name": title or "", "in_service": in_service(road, parcel, zones), "lat": lat, "lon": lon})
+                        "name": title or "", "in_service": in_service(road, parcel), "lat": lat, "lon": lon})
         if len(out) >= 8:
             break
     return {"items": out[:8]}
 
 
 # ── 회원가입: 이메일 계정을 만들고 집 위치를 한 번에 저장한다 ──
+PW_RULE = "비밀번호는 영문과 숫자를 섞어 8자 이상, 띄어쓰기 없이 정해 주세요."
+
+
+def pw_ok(pw: str) -> bool:
+    """비밀번호 규칙(화면 login.html 의 pwProblem 과 같다): 8~72자, 영문·숫자 모두, 띄어쓰기 없음."""
+    return 8 <= len(pw) <= 72 and bool(re.search(r"[A-Za-z]", pw)) and bool(re.search(r"\d", pw)) and not re.search(r"\s", pw)
+
+
 class Signup(Home):
     email: str = Field(max_length=254)
     password: str = Field(min_length=8, max_length=72)
@@ -223,6 +235,8 @@ def signup(body: Signup):
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "이메일 주소를 다시 확인해 주세요.")
+    if not pw_ok(body.password):
+        raise HTTPException(422, PW_RULE)
     if not (body.agree_terms and body.agree_address):
         raise HTTPException(422, "필수 약관에 동의해 주세요.")
     row = home_row(body, all_zones(), outside_ok=True)  # 서비스 지역 밖 집도 받는다(그때는 동을 비우고 서구·북구 하단 예보를 본다)

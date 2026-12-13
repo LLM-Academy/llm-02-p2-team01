@@ -10,16 +10,17 @@ import sys
 from pathlib import Path
 
 import numpy as np
-from shapely.geometry import Point, Polygon
+from shapely.geometry import Point
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from scripts import geo_local as G  # noqa: E402
+from scripts.rezone_backend_refs import zone_geom  # noqa: E402  여러 덩어리 동까지 읽는다
 from scripts.train_forecast_model import TOP, load_data_js, load_values  # noqa: E402
 
 
 def main() -> None:
-    zones = [(z["id"], Polygon(z["poly"], z.get("holes") or [])) for z in load_data_js()["zones"] if z.get("poly")]
+    zones = [(z["id"], zone_geom(z)) for z in load_data_js()["zones"] if z.get("poly")]
     nodes = {}
     with open(ROOT / "data" / "raw" / "odor_sensor" / "nodes.csv", encoding="utf-8") as f:
         for r in csv.DictReader(f):
