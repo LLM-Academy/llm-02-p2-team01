@@ -47,10 +47,19 @@ class Heights(unittest.TestCase):
 class Cells(unittest.TestCase):
     def test_cells_skip_the_calculation_range(self):
         X0, Y0, X1, Y1 = G.box()
-        for x, y in F.cells(F.labelled_area()):
+        for x, y in F.cells():
             inside = X0 <= x and x + F.CELL <= X1 and Y0 <= y and y + F.CELL <= Y1
             self.assertFalse(inside, (x, y))
             self.assertTrue(-F.HALF <= x < F.HALF and -F.HALF <= y < F.HALF)
+
+    def test_cells_cover_the_whole_square_outside_the_range(self):
+        # 이름표 동만 받으면 그 밖의 동에서 건물이 뚝 끊겨 보인다. 28km 네모에서 계산 범위 안에 다 드는 칸만 빼고 모두 받는다
+        X0, Y0, X1, Y1 = G.box()
+        n = int(2 * F.HALF / F.CELL)
+        inside = sum(X0 <= -F.HALF + i * F.CELL and -F.HALF + (i + 1) * F.CELL <= X1 and Y0 <= -F.HALF + j * F.CELL and -F.HALF + (j + 1) * F.CELL <= Y1
+                     for i in range(n) for j in range(n))
+        self.assertEqual(len(F.cells()), n * n - inside)
+        self.assertLess(len(F.cells(F.labelled_area())), len(F.cells()))  # 도형을 주면 거기 닿는 칸만
 
 
 @unittest.skipUnless(BIN.exists(), "outer.bin 이 없어 건너뛴다")
@@ -61,13 +70,14 @@ class OuterFile(unittest.TestCase):
 
     def test_file_reads_to_the_end(self):
         self.assertTrue(self.whole)
-        self.assertGreater(len(self.blds), 1000)
+        self.assertGreater(len(self.blds), 100000)  # 28km 네모 전체(이름표 동만 넣던 때는 5만 동)
 
     def test_buildings_are_outside_the_calculation_range_and_inside_the_square(self):
         X0, Y0, X1, Y1 = G.box(E.EDGE_PAD_M)
         for h, ring in self.blds[::50]:
             cx, cy = ring.mean(0)
-            self.assertFalse(X0 < cx < X1 and Y0 < cy < Y1, (cx, cy))
+            # 걸러 낼 때는 건물 안의 한 점(representative_point)으로 보고 여기서는 꼭짓점 평균으로 보므로, 경계에 걸친 건물은 조금 어긋난다
+            self.assertFalse(X0 + 50 < cx < X1 - 50 and Y0 + 50 < cy < Y1 - 50, (cx, cy))
             self.assertTrue(abs(cx) < F.HALF + 100 and abs(cy) < F.HALF + 100)
             self.assertGreaterEqual(len(ring), 3)
             self.assertGreater(h, 0)
@@ -119,6 +129,15 @@ class MapUsesOuter(unittest.TestCase):
         body = HTML[HTML.index("function loadOuterBuildings()"):HTML.index("function dimOuter(")]
         self.assertNotIn("lvColor", body)
         self.assertNotIn("paintBuilding", body)
+
+    def test_outer_buildings_are_split_into_tiles(self):
+        # 17만 동을 한 덩어리로 두면 늘 전부 그린다. 칸으로 나눠 화면 밖 칸은 그리지 않고, 끊어 만들어 화면이 멈추지 않게 한다
+        body = HTML[HTML.index("function loadOuterBuildings()"):HTML.index("function dimOuter(")]
+        self.assertIn("OUTER_TILE", body)
+        self.assertIn("outerMesh = new THREE.Group()", body)
+        self.assertIn("new THREE.Mesh(g, outerMat)", body)           # 칸마다 한 덩어리, 재질은 하나를 같이 쓴다
+        self.assertIn("performance.now() - t0 < budget", body)
+        self.assertIn("outerMat.color.copy(OUTER_COL)", HTML)        # 동을 고르면 재질 색 하나만 어둡게
 
     def test_sources_are_shown(self):
         self.assertIn("Copernicus DEM GLO-30", HTML)
