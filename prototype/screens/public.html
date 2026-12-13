@@ -197,6 +197,13 @@
   table.grades { width: 100%; border-collapse: collapse; font-size: 12px; margin-top: 8px; }
   table.grades th, table.grades td { border: 1px solid var(--line); padding: 5px 6px; text-align: center; font-weight: 400; }
   table.grades th { background: var(--chip); color: var(--sub); }
+  /* 용도지역 막대: 냄새 단계 색(노랑~자주)과 겹치지 않게 파랑·회색·초록으로 */
+  .lubar { display: flex; height: 14px; border-radius: 7px; overflow: hidden; background: var(--chip); }
+  .lubar i { display: block; height: 100%; }
+  .lulist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 12px; font-size: 12px; }
+  .lulist li { display: flex; align-items: center; gap: 6px; }
+  .lulist li i { width: 10px; height: 10px; border-radius: 3px; flex: none; }
+  .lulist b { font-variant-numeric: tabular-nums; }
   .rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; margin-right: 6px; }
   .hbars { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin-top: 8px; }
   .hbars i { flex: 1; border-radius: 4px 4px 0 0; min-height: 6px; }
@@ -574,6 +581,16 @@ function suspectMap(z, t, cands, parks = []) {
     `<text x="${+X(p.x) + 10 * u + lw / 2}" y="${Y(p.y)}" dy="${4 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="700" fill="#fff">기준 · ${z.name} 가운데</text>`;
   return `<svg class="smap" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${z.name}에서 바람이 불어온 쪽 의심 구역">${g}</svg>`;
 }
+// 용도지역: 산단 지정면적을 공업·주거·상업·녹지·기타로 나눈 막대(국토교통부 표, scripts/export_park_info.py)
+const LU_C = ["#1d5a78", "#5f8fb0", "#9aa9b8", "#6f9a72", "#d5dbe1"];
+function luHtml(lu) {
+  const h = `<h4>용도지역 ${lu ? `<span class="note">· 지정면적 약 ${Math.round(lu.total / 1e4).toLocaleString()}만 ㎡</span>` : ""}</h4>`;
+  if (!lu || !lu.total) return h + `<div class="empty">자료 없음(국토교통부 표가 대구 단지만 담고 있어요)</div>`;
+  const parts = PK.meta.zones.map((n, i) => ({ n: n.replace("지역", ""), v: lu.area[i], pct: lu.area[i] / lu.total * 100, c: LU_C[i] })).filter(x => x.v > 0);
+  const pct = x => (x.pct >= 1 ? `${x.pct.toFixed(1)}%` : "1% 미만");
+  return h + `<div class="lubar" role="img" aria-label="${escH("용도지역 비율: " + parts.map(x => `${x.n} ${pct(x)}`).join(", "))}">${parts.map(x => `<i style="width:${x.pct}%;background:${x.c}"></i>`).join("")}</div>` +
+    `<ul class="lulist">${parts.map(x => `<li><i style="background:${x.c}" aria-hidden="true"></i>${x.n} <b>${pct(x)}</b><span class="note">${x.v >= 1e4 ? `${(x.v / 1e4).toFixed(1)}만 ㎡` : `${x.v.toLocaleString()} ㎡`}</span></li>`).join("")}</ul>`;
+}
 // 바람 위쪽 산업단지 칸: 부채꼴과 겹치는 산단을 고르면 공개 자료 집계를 보여 준다(원인 확정 아님, 회사 이름 없음)
 function parkCard(parks) {
   const head = `<div class="cardhead"><h2>바람 위쪽 산업단지</h2><span class="r note">공개 자료</span></div>`;
@@ -594,7 +611,7 @@ function parkCard(parks) {
     (e && e.total ? `<div class="bars">${e.industry.map(([n, v]) => `<div class="barrow"><span>${escH(n)}</span><div class="track"><div class="fill" style="width:${Math.round(v / top * 100)}%"></div></div><span>${v}곳</span></div>`).join("")}</div>` +
       `<table class="grades" aria-label="대기배출시설 종별 사업장 수"><thead><tr>${PK.meta.grades.map(g => `<th scope="col">${g}</th>`).join("")}</tr></thead><tbody><tr>${e.grade.map(n => `<td>${n}곳</td>`).join("")}</tr></tbody></table>`
       : `<div class="empty">${e ? "이 산단 안에 등록된 대기배출시설이 없어요." : "자료 없음(대구시 자료라 대구 밖 산단은 담지 않았어요)"}</div>`) +
-    `<h4>용도지역 · 토지이용계획</h4><div class="empty">자료 연결 전이에요. 토지이음·브이월드 자료를 받으면 산단 안 용도지역 비율과 토지이용계획표를 보여 줄 수 있어요.</div>` +
+    luHtml(info.landuse) +
     `<p class="note" style="margin:10px 0 0;line-height:1.6">출처: ${PK.meta.sources.map(x => `${escH(x.label)}(${escH(x.asof)})`).join(" · ")}. ` +
     `생산품 낱말은 등록 공장의 생산품 글을 나눠 센 것이라 업종 분류와 다를 수 있어요. 종별은 연간 대기오염물질 발생량 기준이에요(1종 80톤 이상 ~ 5종 2톤 미만).</p></section>`;
 }
