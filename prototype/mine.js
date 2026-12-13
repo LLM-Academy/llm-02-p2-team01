@@ -155,7 +155,7 @@ function renderMine() {
       </section>
       <section class="card mycard">
         <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택됨</span></h3>
-        <p class="muted">목록의 네모 칸이나 위 지도의 동을 눌러 넣을 기록을 골라요. 고른 기록의 시각·냄새 종류·세기와 그때 바람을 한 장으로 정리해 드려요. 구청에 직접 신고할 때 첨부해 주세요.</p>
+        <p class="muted">고른 기록의 시각·냄새·바람을 한 장으로 정리해요.<br>구청에 신고할 때 첨부해 주세요.</p>
         <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>${picked.length ? `선택 ${picked.length}건 · 신고 자료 만들기` : "기록을 골라 주세요"}</button>
         <p class="muted mycap">숨길이 대신 신고하지 않아요.</p>
       </section>
