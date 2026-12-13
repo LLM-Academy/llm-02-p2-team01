@@ -313,7 +313,7 @@ function renderCompare() {
         <td><span class="lvcell" style="color:${T[x.l]}"><i style="background:${F[x.l]}"></i>${x.l} ${WORD[x.l]}</span></td>
         <td class="trend" style="color:${tr[0]}">${tr[1]}</td>
         <td><span class="strip" aria-hidden="true">${x.lv.map((v, k) => `<i class="${k < x.ni ? "past" : ""} ${k === S.idx ? "at" : ""}" style="height:${v * 20}%;background:${F[v]}"></i>`).join("")}</span>
-          <div class="stripx" style="width:${n * 9 - 2}px" aria-hidden="true"><span style="left:3px;transform:none">${hourOf(0)}시</span><span style="left:${S.idx * 9 + 3}px">${hourOf(S.idx)}시</span><span style="right:0;transform:none">${hourOf(n - 1)}시</span></div></td>
+          <div class="stripx" style="width:${n * 9 - 2}px" aria-hidden="true"><span style="left:3px;transform:none">${hourOf(0)}시</span>${S.idx > 2 && S.idx < n - 3 ? `<span style="left:${S.idx * 9 + 3}px">${hourOf(S.idx)}시</span>` : ""}<span style="right:0;transform:none">${hourOf(n - 1)}시</span></div></td>
         <td class="when">${st ? `<b>${st}</b>` : `<span class="sub">없어요</span>`}</td>
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td><button class="bell" data-bell="${z.id}" aria-pressed="${on}" aria-label="${z.name} 알림 ${on ? "끄기" : "받기"}">${on ? "받는 중" : "받기"}</button></td>
