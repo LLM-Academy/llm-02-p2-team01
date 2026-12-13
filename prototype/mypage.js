@@ -46,7 +46,7 @@ function mpCalendar(days = [], streak = 0) {
     ...Array.from({ length: last }, (_, i) => {
       const d = i + 1, done = days.includes(d), ahead = d - today, run = streak + ahead;
       const gift = streak && ahead > 0 && run % 7 === 0 ? `<i>🎁 +${run % 30 === 0 ? 120 : 20}</i>` : "";
-      return d === today ? `<span class="today${done ? " ok" : ""}">${d}<i>오늘</i>${done ? `<em class="mpstamp${MP.stamp ? " new" : ""}" aria-label="오늘 출석">출석</em>` : ""}</span>` : `<span class="${done ? "ok" : gift ? "next" : ""}">${d}${gift}</span>`;
+      return d === today ? (done ? `<span class="today stamped"><b>${d}</b><em class="mpstamp${MP.stamp ? " new" : ""}" aria-label="오늘 출석">출석</em></span>` : `<span class="today">${d}<i>오늘</i></span>`) : `<span class="${done ? "ok" : gift ? "next" : ""}">${d}${gift}</span>`;
     })];
   while (cells.length % 7) cells.push('<span class="x"></span>');
   return { title: `${y}년 ${m + 1}월`, rows: cells.length / 7, count: days.length,
