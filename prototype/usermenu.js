@@ -39,12 +39,12 @@ window.SUMGIL_MENU = (() => {
   function html({ place = "", pts = null, streak = 0, news = false, here = "" } = {}) {
     const cur = k => here === k ? 'aria-current="page"' : "";
     return `<div class="um">
-      <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "내 포인트 · 마이페이지"}"><i class="um-coin" aria-hidden="true"></i>${P(pts)}</a>
+      <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "내 포인트 · 내 숨길"}"><i class="um-coin" aria-hidden="true"></i>${P(pts)}</a>
       <button class="um-me" type="button" aria-haspopup="menu" aria-expanded="${open}" aria-label="내 메뉴${news ? " · 새 소식 있음" : ""}" data-um="toggle">
         <span class="um-av">${USER}${news ? '<i class="um-dot" aria-hidden="true"></i>' : ""}</span>${CHEV}</button>
       <div class="um-pop" role="menu" ${open ? "" : "hidden"}>
         <div class="um-head"><div><b>${esc(place ? `${place} 우리 집` : "우리 집")}</b>${streak ? `<small>🔥 ${streak}일 연속 출석</small>` : ""}</div><span class="um-hp"><i class="um-coin" aria-hidden="true"></i>${P(pts)}</span></div>
-        <a class="um-item" role="menuitem" href="/screens/mypage.html" ${cur("mypage")}>마이페이지${ARROW}</a>
+        <a class="um-item" role="menuitem" href="/screens/mypage.html" ${cur("mypage")}>내 숨길${ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/myreports.html" ${cur("mine")}>제보 내역${news ? '<i title="진행 단계가 바뀐 제보가 있어요"></i>' : ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/alerts.html" ${cur("alerts")}>알림 설정${ARROW}</a>
         <div class="um-sep" role="separator"></div>

@@ -1,13 +1,14 @@
-// 마이페이지(screens/mypage.html). resident.js 보다 먼저 불러온다. S, HOME, sb, esc, zoneName, $ 는 resident.js 에 있다.
+// 내 숨길(screens/mypage.html, 예전 이름 마이페이지). resident.js 보다 먼저 불러온다. S, HOME, sb, esc, zoneName, $ 는 resident.js 에 있다.
 //
-// 오른쪽 위 "포인트 | 마이페이지" 단추로만 들어온다(탭줄에는 두지 않는다).
+// 오른쪽 위 포인트 칩과 내 메뉴(usermenu.js)로만 들어온다(탭줄에는 두지 않는다).
+// 출석은 "출석 도장 찍기" 단추로 한다(작업자 결정, 2026-12-13. BM 최종본의 "예보를 보면 출석"과 다르다).
 // 출석·포인트는 서버 기능이 아직 없어서 "준비 중"으로 보여 준다. 가상 숫자를 넣지 않는다.
 // 포인트 규칙의 숫자는 BM 최종본(research/1211/1211_BM모델_최종본.md 14절)의 가정값이다.
 const MP_EARN = [
-  ["📅", "우리 동네 예보 확인", "하루 10P"],
-  ["🔥", "7일 연속 출석", "+20P"],
-  ["🏆", "30일 개근", "+120P"],
-  ["✅", "예보에 반영된 제보", "50P · 100P"],
+  ["📅", "출석 도장", "하루 한 번", "10P"],
+  ["🔥", "7일 연속 출석", "7일마다", "+20P"],
+  ["🏆", "30일 개근", "한 달 빠짐없이", "+120P"],
+  ["✅", "예보에 반영된 제보", "하루 2번 · 한 달 450P까지", "50·100P"],
 ];
 const MP_RULES = [
   "<b>이웃 3명</b>의 제보가 모여 예보에 반영되면 포인트를 줘요. 혼자 제보하면 받을 수 없어요.",
@@ -19,7 +20,14 @@ const MP_RULES = [
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
 const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
-const MP = { user: null, alert: null, loading: false };
+// pts: 서버의 포인트·출석 자료. 아직 서버가 없어 null 이고, 그동안은 "준비 중"으로 그린다. 오면 아래 모양을 쓴다
+//   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스·제보로 나눈 값
+//     month: { report },                이번 달 제보 보상(한 달 450P 한도)
+//     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
+//     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
+const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", rules: false, stamp: false };
+const MP_COUPON = 1000, MP_MONTH_MAX = 450;
+const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
 // 이메일·가입 방법은 로그인 세션에서, 알림 단계는 알림 설정 서버(/api/me/alerts)에서 받는다
 function mpLoad() {
@@ -30,14 +38,18 @@ function mpLoad() {
     .catch(() => { MP.alert = "불러오지 못했어요"; renderMypage(); });
 }
 
-// 이번 달 달력(한국 시간). 출석 기록이 아직 없어 오늘만 표시한다
-function mpCalendar() {
+// 이번 달 달력(한국 시간). 출석한 날(days)을 칠하고, 연속 출석이 이어지면 받을 보너스 날을 금색으로 표시한다
+function mpCalendar(days = [], streak = 0) {
   const k = new Date(Date.now() + 9 * 3600e3), y = k.getUTCFullYear(), m = k.getUTCMonth(), today = k.getUTCDate();
-  const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), days = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
+  const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const cells = [...Array(first).fill('<span class="x"></span>'),
-    ...Array.from({ length: days }, (_, i) => i + 1 === today ? `<span class="today">${i + 1}<i>오늘</i></span>` : `<span>${i + 1}</span>`)];
+    ...Array.from({ length: last }, (_, i) => {
+      const d = i + 1, done = days.includes(d), ahead = d - today, run = streak + ahead;
+      const gift = streak && ahead > 0 && run % 7 === 0 ? `<i>🎁 +${run % 30 === 0 ? 120 : 20}</i>` : "";
+      return d === today ? `<span class="today${done ? " ok" : ""}">${d}<i>오늘</i>${done ? `<em class="mpstamp${MP.stamp ? " new" : ""}" aria-label="오늘 출석">출석</em>` : ""}</span>` : `<span class="${done ? "ok" : gift ? "next" : ""}">${d}${gift}</span>`;
+    })];
   while (cells.length % 7) cells.push('<span class="x"></span>');
-  return { title: `${y}년 ${m + 1}월`, rows: cells.length / 7,
+  return { title: `${y}년 ${m + 1}월`, rows: cells.length / 7, count: days.length,
     html: "일월화수목금토".split("").map(d => `<b>${d}</b>`).join("") + cells.join("") };
 }
 
@@ -48,57 +60,136 @@ function mpMonth() {
   return { n: rows.length, on: rows.filter(r => r.status === "applied").length };
 }
 
+const mpP = n => `${n.toLocaleString("ko-KR")}P`;
+const mpWhen = t => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${"일월화수목금토"[d.getUTCDay()]}) ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
+// 다음 보너스까지 남은 날과 그날(한국 시간)
+function mpNext(streak, every) {
+  const left = every - (streak % every || (streak ? every : 0)) || every, d = new Date(Date.now() + 9 * 3600e3 + left * 864e5);
+  return { left, date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}` };
+}
+
+function mpHero(pt, mon) {
+  const mine = `<div class="mpline"><span>이번 달 내 제보</span><b class="num">${S.mine ? `${mon.n}건 · 예보에 반영 ${mon.on}건` : "불러오는 중…"}</b></div>`;
+  if (!pt) return `<section class="mpcard mphero" aria-label="내 포인트">
+    <div class="mprow"><b>내 포인트</b><span class="mptag">준비 중</span></div>
+    <div class="mpbig">— <small>P</small></div>
+    <p class="mpsub">포인트는 준비하고 있어요. 시작하면 여기에서 모은 포인트와 쿠폰까지 남은 포인트를 볼 수 있어요.</p>
+    <div class="mpbar"><i style="width:0"></i></div>${mine}
+    <button class="mpbtn" disabled>1,000P부터 쿠폰으로 바꿀 수 있어요</button></section>`;
+  const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
+  return `<section class="mpcard mphero" aria-label="내 포인트">
+    <div class="mprow"><b>내 포인트</b><span class="mptag as">가정</span></div>
+    <div class="mprow" style="align-items:flex-end">
+      <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
+      <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
+    </div>
+    <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
+    <div class="mpsplit"><span>출석 <b class="num">${mpP(pt.att || 0)}</b></span><span>보너스 <b class="num">${mpP(pt.bonus || 0)}</b></span><span>제보 <b class="num">${mpP(pt.report || 0)}</b></span></div>
+    <div class="mpline"><span>이번 달 제보 보상</span><div class="mpbar sm"><i style="width:${Math.min(100, mr / MP_MONTH_MAX * 100)}%"></i></div><b class="num">${mr} / ${MP_MONTH_MAX}P</b></div>
+    ${mine}
+    <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰으로 바꿀 수 있어요" : "쿠폰으로 바꾸기"}</button></section>`;
+}
+
+function mpHistory(pt) {
+  if (!pt || !(pt.history || []).length) return `<section class="mpcard mpgrow" aria-label="포인트 내역"><h2>포인트 내역</h2>
+    <div class="mpempty"><span aria-hidden="true">🪙</span><b>아직 포인트 내역이 없어요</b><p class="muted">${pt ? "출석하거나 제보가 예보에 반영되면 여기에 쌓여요." : "포인트가 시작되면 출석과 반영된 제보로 받은 포인트가 여기에 쌓여요."}</p></div></section>`;
+  const tabs = [["all", "전체"], ["att", "출석"], ["report", "제보"], ["use", "사용"]];
+  const rows = pt.history.filter(h => MP.tab === "all" || MP_KIND[h.kind][1] === tabs.find(t => t[0] === MP.tab)[1]);
+  return `<section class="mpcard mpgrow" aria-label="포인트 내역"><h2>포인트 내역</h2>
+    <div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}</button>`).join("")}</div>
+    <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>
+    <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전에 알려 드려요.</p></section>`;
+}
+
+function mpAttend(pt) {
+  const cal = mpCalendar(pt ? pt.days || [] : [], pt ? pt.streak || 0 : 0);
+  const todayOk = pt && (pt.days || []).includes(new Date(Date.now() + 9 * 3600e3).getUTCDate());
+  const btn = !pt ? `<button class="mpcheck" disabled>출석은 준비 중이에요</button>`
+    : todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
+  const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
+    <p class="muted">${!pt ? "시작하면 출석한 날에 도장이 찍혀요." : todayOk ? "오늘 출석 도장을 찍었어요. 내일 또 만나요" : "하루 한 번 도장을 찍으면 10P를 받아요"}</p></div>${btn}</div>`;
+  const n7 = pt && mpNext(pt.streak || 0, 7), n30 = pt && mpNext(pt.streak || 0, 30);
+  return `<section class="mpcard mpcal" aria-label="출석 체크">
+    <h2>출석 체크 <small>${cal.title}</small></h2>${head}
+    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
+    ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">이번 달 ${cal.count}번 출석</span></div>
+    <div class="mpmiles"><div><b>🔥 7일 연속</b><span class="muted">${n7.left}일 더 · ${n7.date}</span><em>+20P</em></div><div><b>🏆 30일 개근</b><span class="muted">${n30.left}일 더 · ${n30.date}</span><em>+120P</em></div></div>` : ""}</section>`;
+}
+
+// 출석 도장. 서버가 생기면 여기서 출석 API를 부르고 받은 자료로 MP.pts 를 바꾼다.
+// 지금은 서버가 없어 포인트 자료(MP.pts)가 있을 때만(미리보기) 이 화면 안에서만 칠한다. 어디에도 저장하지 않는다
+function mpCheckIn() {
+  const pt = MP.pts; if (!pt) return;
+  const now = Date.now(), today = new Date(now + 9 * 3600e3).getUTCDate();
+  if ((pt.days || []).includes(today)) return;
+  pt.days = [...(pt.days || []), today]; pt.streak = (pt.streak || 0) + 1;
+  const add = [{ kind: "att", title: "출석 도장", at: now, p: 10 }];
+  if (pt.streak % 30 === 0) add.unshift({ kind: "bonus", title: "30일 개근 보너스", at: now, p: 120 });
+  else if (pt.streak % 7 === 0) add.unshift({ kind: "bonus", title: "7일 연속 출석 보너스", at: now, p: 20 });
+  add.forEach(h => { pt.total += h.p; if (h.kind === "att") pt.att = (pt.att || 0) + h.p; else pt.bonus = (pt.bonus || 0) + h.p; });
+  pt.history = [...add, ...(pt.history || [])];
+  MP.stamp = true; render(); MP.stamp = false;
+  toast(add.length > 1 ? `출석 완료! 보너스까지 +${add.reduce((a, h) => a + h.p, 0)}P` : "출석 완료! +10P");
+}
+
+// 회원 탈퇴 확인 창. 서버의 탈퇴 기능(DELETE /api/me)이 아직 없으면 안내만 한다
+function mpLeave() {
+  document.querySelector("dialog.mpleave")?.remove();
+  const d = document.createElement("dialog"); d.className = "mpleave";
+  d.innerHTML = `<h3>정말 탈퇴할까요?</h3>
+    <p class="muted">탈퇴하면 아래 내용이 모두 사라지고, 같은 이메일로 다시 가입해도 되살릴 수 없어요.</p>
+    <ul><li>🪙 모은 포인트와 바꾸지 않은 쿠폰</li><li>📅 출석 기록과 연속 출석 일수</li><li>🏠 우리 집 주소와 알림 설정</li><li>📝 제보 내역(내가 보낸 제보 목록)</li></ul>
+    <label class="mpagree"><input type="checkbox"> 위 내용을 확인했어요</label>
+    <div class="mpbtns"><button class="sub-btn" value="no">취소</button><button class="mpdanger" value="yes" disabled>탈퇴하기</button></div>`;
+  document.body.appendChild(d); d.showModal();
+  const ok = d.querySelector(".mpdanger");
+  d.querySelector("input").onchange = e => ok.disabled = !e.target.checked;
+  d.querySelector("[value=no]").onclick = () => d.close();
+  d.onclose = () => d.remove();
+  ok.onclick = async () => {
+    ok.disabled = true; ok.textContent = "처리하고 있어요…";
+    const r = await fetch("/api/me", { method: "DELETE", headers: { Authorization: `Bearer ${S.token}` } }).catch(() => null);
+    d.close();
+    if (r && r.ok) { toast("탈퇴했어요. 그동안 고마웠어요"); logout(); setTimeout(() => location.href = "/", 1200); }
+    else toast(r && (r.status === 404 || r.status === 405) ? "탈퇴 기능은 아직 준비 중이에요" : "탈퇴하지 못했어요. 잠시 뒤 다시 해 주세요");
+  };
+}
+
 function renderMypage() {
   const el = $("mp");
   if (!el) return;
   if (!S.logged) {
-    el.innerHTML = `<div class="card alcard alneed"><h1>마이페이지</h1>
-      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "마이페이지는 로그인해야 볼 수 있어요."}</p>
+    el.innerHTML = `<div class="card alcard alneed"><h1>내 숨길</h1>
+      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "내 숨길은 로그인해야 볼 수 있어요."}</p>
       ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
     return;
   }
   mpLoad();
-  const cal = mpCalendar(), mon = mpMonth(), u = MP.user;
+  const u = MP.user, pt = MP.pts, mon = mpMonth();
   const kakao = u && (u.app_metadata?.provider === "kakao" || (u.identities || []).some(i => i.provider === "kakao"));
-  el.innerHTML = `<div class="mpgrid">
-    <div class="mpcol">
-      <section class="mpcard mphero" aria-label="내 포인트">
-        <div class="mprow"><b>내 포인트</b><span class="mptag">준비 중</span></div>
-        <div class="mpbig">— <small>P</small></div>
-        <p class="mpsub">포인트는 준비하고 있어요. 시작하면 여기에서 모은 포인트와 쿠폰까지 남은 포인트를 볼 수 있어요.</p>
-        <div class="mpbar"><i style="width:0"></i></div>
-        <div class="mpline"><span>이번 달 내 제보</span><b class="num">${S.mine ? `${mon.n}건 · 예보에 반영 ${mon.on}건` : "불러오는 중…"}</b></div>
-        <button class="mpbtn" disabled>1,000P부터 쿠폰으로 바꿀 수 있어요</button>
-      </section>
-      <section class="mpcard mpgrow" aria-label="포인트 내역">
-        <h2>포인트 내역</h2>
-        <div class="mpempty"><span aria-hidden="true">🪙</span><b>아직 포인트 내역이 없어요</b><p class="muted">포인트가 시작되면 출석과 반영된 제보로 받은 포인트가 여기에 쌓여요.</p></div>
-      </section>
-    </div>
-    <section class="mpcard mpcal" aria-label="출석 체크">
-      <h2>출석 체크 <small>${cal.title}</small></h2>
-      <div class="mpstreak"><span aria-hidden="true">📅</span><div><b>출석 기록을 준비하고 있어요</b><p class="muted">시작하면 우리 동네 예보를 확인한 날이 여기에 칠해져요.</p></div></div>
-      <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-      <p class="mpnote">출석은 버튼이 아니라 <b>우리 동네 예보를 확인하면</b> 하루 한 번 자동으로 돼요. 하루라도 빠지면 연속 일수가 처음부터 다시 시작해요.</p>
+  el.innerHTML = `<div class="mpwrap">
+    <section class="mpme" aria-label="내 정보">
+      <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오 가입" : "이메일 가입") : ""}</small></div></div>
+      <div class="mpitem"><small>우리 집</small><b>${esc(HOME.addr || "")}</b><a href="/screens/account.html?edit">바꾸기</a></div>
+      <div class="mpitem"><small>알림</small><b>${MP.alert || "불러오는 중…"}</b><a href="/screens/alerts.html">설정</a></div>
+      <div class="mpacts"><button class="mplogout" data-act="logout">로그아웃</button><button class="mpout" data-mpleave>회원 탈퇴</button></div>
     </section>
-    <div class="mpcol">
-      <section class="mpcard mpgrow mprules" aria-label="포인트 규칙">
+    <div class="mpgrid">
+      <div class="mpcol">${mpHero(pt, mon)}${mpHistory(pt)}</div>
+      ${mpAttend(pt)}
+      <section class="mpcard mprules" aria-label="포인트 규칙">
         <h2>포인트 받는 법 <small>숫자는 가정</small></h2>
-        <ul class="mpearn">${MP_EARN.map(([i, t, p]) => `<li><span aria-hidden="true">${i}</span><b>${t}</b><em>${p}</em></li>`).join("")}</ul>
-        <p class="mpsmall">제보 포인트는 하루 2번, 한 달 450P까지 받아요.</p>
-        <h2 class="mph2">꼭 알아 두세요</h2>
-        <ul class="mprl">${MP_RULES.map(t => `<li>${t}</li>`).join("")}</ul>
-        <div class="mpfund">🏛️ 포인트는 서구청 예산으로 드릴 예정이에요 <span class="mptag as">가정</span><br><span class="muted">예산이 다 차면 새로 쌓이는 포인트는 멈추고, 이미 쌓인 포인트는 쓸 수 있어요.</span></div>
-      </section>
-      <section class="mpcard mpinfo" aria-label="내 정보">
-        <h2>내 정보</h2>
-        <dl>
-          <dt>계정</dt><dd>${u ? esc(u.email || "이메일 없음") : "불러오는 중…"}</dd><dd class="muted">${u ? (kakao ? "카카오 가입" : "이메일 가입") : ""}</dd>
-          <dt>우리 집</dt><dd>${esc(HOME.addr || "")}</dd><dd><a href="/screens/account.html?edit">바꾸기</a></dd>
-          <dt>알림</dt><dd>${MP.alert || "불러오는 중…"}</dd><dd><a href="/screens/alerts.html">설정</a></dd>
-        </dl>
-        <button class="mplogout" data-act="logout">로그아웃</button>
+        <ul class="mpearn">${MP_EARN.map(([i, t, d, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><div><b>${t}</b><small>${d}</small></div><em>${p}</em></li>`).join("")}</ul>
+        <div class="mprules-box">
+          <h2>꼭 알아 두세요</h2>
+          <ul class="mprl">${MP_RULES.slice(0, MP.rules ? MP_RULES.length : 1).map(t => `<li>${t}</li>`).join("")}</ul>
+          <button class="mpmore" data-mprules aria-expanded="${MP.rules}">${MP.rules ? "접기 ▴" : "포인트 규칙 더 보기 ▾"}</button>
+        </div>
       </section>
     </div>
   </div>`;
+  el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
+  el.querySelector("[data-mprules]").onclick = () => { MP.rules = !MP.rules; renderMypage(); };
+  el.querySelector("[data-mpcheck]")?.addEventListener("click", mpCheckIn);
+  el.querySelector("[data-mpleave]").onclick = mpLeave;
 }
