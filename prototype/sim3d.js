@@ -5,6 +5,8 @@
 // - 확산을 새로 계산하지 않는다. 시뮬레이션 화면이 계산한 칸 단계(평면 지도와 같은 값)를 받아 칠하기만 한다.
 // - 서버로 보내거나 기기에 저장하는 것이 없다. 배출원은 화면이 준 글자(종류·동 이름)만 쓴다.
 // - Three.js 는 첫 화면과 같은 0.160.0 이다(officer-sim.html 의 importmap).
+// - 바람이 거의 없는 시각(0.5m/s 미만)은 화면이 고인 색 그림과 피어오를 자리를 준다. 그 자리에서 첫 화면과 같은 모양의 연기 입자가
+//   피어오르고, 그 시각을 보는 동안만 움직인다(움직임 줄이기 설정이면 멈춘 모양).
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -65,6 +67,11 @@ const labelOrder = (zl, zb, area) => {
 };
 // 이름표가 앞서 놓은 이름표와 겹치면 한 줄씩 위아래로 비켜 본다(평면 지도와 같은 방법). 그래도 겹치면 숨긴다
 const SHIFT = [0, -1, 1, -2, 2];
+// 잔잔할 때 피어오르는 연기(첫 화면 index.html 과 같은 값): 자리 둘레 RISE_R(m)에서 솟고, 단계별 입자 크기·오르는 속도 배율 RISE_K,
+// 단계별로 입자가 나올 몫 W8, 자리 하나당 입자 RISE_PER 개(모두 NR 개까지)
+const RISE_R = 60, RISE_PER = 250, NR = 5000;
+const RISE_K = [0, 0, 0.6, 0.85, 1.1, 1.4];
+const W8 = [0, 0, 1, 3, 7, 12];
 // ---- 3D 도우미 끝 ----
 
 // host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), focus: 처음 보여 줄 네모, css: CSS 변수 읽기 }
@@ -86,10 +93,10 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   host.innerHTML = `<canvas role="img" aria-label="고른 시각의 냄새 확산 모양(3D, 가정). 동별 단계는 아래 표에 있어요"></canvas><div class="lab3"></div>` +
     `<p class="ov3"><span class="tag virt">가정</span> <span class="t"></span></p>` +
     `<svg class="cmp3" viewBox="-40 -40 80 80" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
-    `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g></svg>` +
+    `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text></svg>` +
     `<button type="button" class="home3">처음 보기</button><p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;
   const canvas = host.querySelector("canvas"), labLayer = host.querySelector(".lab3"), ovText = host.querySelector(".ov3 .t");
-  const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n");
+  const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n"), calmMark = host.querySelector(".cmp3 .calm");
 
   // ---- 장면
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });  // WebGL 이 없으면 여기서 오류가 나고, 화면이 평면으로 되돌린다
@@ -154,6 +161,70 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     m.position.set(s.x, zAt(s.x, s.y) - 2, -s.y); scene.add(m); return m;
   });
 
+  // ---- 잔잔할 때 피어오르는 연기(첫 화면 index.html 의 risePts 와 같은 모양): 자리 둘레(RISE_R)에서 단계 색 입자가 초속 12~20m × 배율로 올라
+  //      5~8초 뒤 사라지고, 오를수록 넓어지며 흐려지고 흰빛으로 바랜다(지도 크기에서 보이게 실제보다 높게 그린 것). 단계가 높을수록 굵고 높게 오른다
+  const spr = document.createElement("canvas"); spr.width = spr.height = 64;
+  { const s = spr.getContext("2d"), gr = s.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, "rgba(255,255,255,1)"); gr.addColorStop(1, "rgba(255,255,255,0)"); s.fillStyle = gr; s.fillRect(0, 0, 64, 64); }
+  const rGeo = new THREE.BufferGeometry(), rPos = new Float32Array(NR * 3), rCol = new Float32Array(NR * 3), rT = new Float32Array(NR), rS = new Float32Array(NR),
+    rLife = new Float32Array(NR), rAge = new Float32Array(NR), rVel = new Float32Array(NR);
+  rGeo.setAttribute("position", new THREE.BufferAttribute(rPos, 3)); rGeo.setAttribute("color", new THREE.BufferAttribute(rCol, 3));
+  rGeo.setAttribute("aT", new THREE.BufferAttribute(rT, 1)); rGeo.setAttribute("aS", new THREE.BufferAttribute(rS, 1));
+  const rMat = new THREE.ShaderMaterial({  // 입자마다 크기·투명도를 바꾸려고 PointsMaterial 대신 쓴다(첫 화면과 같은 식)
+    uniforms: { uScale: { value: 400 }, uMap: { value: new THREE.CanvasTexture(spr) } },
+    vertexShader: `attribute float aT; attribute float aS; varying vec3 vC; varying float vA;
+      uniform float uScale;
+      void main() { vC = mix(color, vec3(0.92), aT * 0.55); vA = smoothstep(0.0, 0.08, aT) * (1.0 - smoothstep(0.45, 1.0, aT)) * 0.35;
+        vec4 mv = modelViewMatrix * vec4(position, 1.0); gl_Position = projectionMatrix * mv;
+        gl_PointSize = mix(35.0, 190.0, aT) * aS * uScale / -mv.z; }`,
+    fragmentShader: `uniform sampler2D uMap; varying vec3 vC; varying float vA;
+      void main() { float a = texture2D(uMap, gl_PointCoord).a * vA; if (a < 0.01) discard; gl_FragColor = vec4(vC, a); }`,
+    vertexColors: true, transparent: true, depthWrite: false,
+  });
+  const risePts = new THREE.Points(rGeo, rMat);
+  risePts.renderOrder = 3; risePts.frustumCulled = false; risePts.visible = false; scene.add(risePts);
+  let riseCells = [], riseAcc = [], riseLv = [], riseN = 0, riseList = null, wind = { x: 0, y: 0 }, lastT = 0;
+  const cellX = c => X0 + (c % NX + 0.5) * RES, cellY = c => Y0 + (Math.floor(c / NX) + 0.5) * RES;
+  function cellsNear(px, py, R, fn) {  // 점에서 R(m) 안 칸마다 fn(칸)
+    const r0 = Math.floor((py - Y0) / RES), c0 = Math.floor((px - X0) / RES), k = Math.ceil(R / RES);
+    for (let r = r0 - k; r <= r0 + k; r++) for (let c = c0 - k; c <= c0 + k; c++) {
+      if (r < 0 || c < 0 || r >= NY || c >= NX) continue;
+      if (Math.hypot(X0 + (c + 0.5) * RES - px, Y0 + (r + 0.5) * RES - py) <= R) fn(r * NX + c);
+    }
+  }
+  function spawnRise(i, mid) {
+    if (!riseAcc.length || i >= riseN) { rPos[i * 3 + 1] = -9999; rLife[i] = 99; rAge[i] = 0; rT[i] = 0; return; }
+    const r = Math.random() * riseAcc[riseAcc.length - 1];
+    let lo = 0, hi = riseAcc.length - 1;
+    while (lo < hi) { const m = (lo + hi) >> 1; if (riseAcc[m] < r) lo = m + 1; else hi = m; }
+    const cell = riseCells[lo], x = cellX(cell) + (Math.random() - 0.5) * 8, y = cellY(cell) + (Math.random() - 0.5) * 8, l = riseLv[lo], k = RISE_K[l];
+    rS[i] = k; rLife[i] = 5 + Math.random() * 3; rVel[i] = (12 + Math.random() * 8) * k; rAge[i] = mid ? Math.random() * rLife[i] : 0;  // mid: 처음엔 오르는 중간부터 보이게
+    rT[i] = rAge[i] / rLife[i];
+    rPos[i * 3] = x; rPos[i * 3 + 1] = zAt(x, y) + 1 + rAge[i] * rVel[i]; rPos[i * 3 + 2] = -y;
+    rCol[i * 3] = LC[l].r; rCol[i * 3 + 1] = LC[l].g; rCol[i * 3 + 2] = LC[l].b;
+  }
+  const riseDirty = () => { for (const a of ["position", "color", "aT", "aS"]) rGeo.attributes[a].needsUpdate = true; };
+  // list = [[x, y, 단계]…](없거나 비었으면 연기를 숨긴다), ws·dir = 실제 풍속·풍향(입자가 아주 조금 휜다)
+  function setRise(list, ws, dir) {
+    riseCells = []; riseAcc = []; riseLv = []; let s = 0;
+    (list || []).forEach(([x, y, m]) => cellsNear(x, y, RISE_R, c => { s += W8[m] || 0; riseCells.push(c); riseAcc.push(s); riseLv.push(m); }));
+    riseN = s > 0 ? Math.min(NR, RISE_PER * list.length) : 0;
+    for (let i = 0; i < NR; i++) spawnRise(i, true);
+    riseDirty(); risePts.visible = riseN > 0; lastT = 0;
+    const to = (dir + 180) * Math.PI / 180; wind = { x: Math.sin(to) * (ws || 0), y: Math.cos(to) * (ws || 0) };
+  }
+  function stepRise(dt) {
+    for (let i = 0; i < riseN; i++) {
+      rAge[i] += dt;
+      if (rAge[i] >= rLife[i]) { spawnRise(i); continue; }
+      rT[i] = rAge[i] / rLife[i];
+      rPos[i * 3 + 1] += rVel[i] * dt;
+      const sway = 14 * rT[i];  // 오를수록 옆으로 흔들리며 퍼지고 바람에 조금 휜다
+      rPos[i * 3] += (wind.x * 8 * rT[i] + (Math.random() - 0.5) * sway) * dt;
+      rPos[i * 3 + 2] -= (wind.y * 8 * rT[i] + (Math.random() - 0.5) * sway) * dt;
+    }
+    riseDirty();
+  }
+
   // ---- 이름표: 동 이름과 단계, 바꾼 배출원·새 배출원 글자. 배출원 글자를 먼저 놓고(겹쳐도 보인다), 동 이름표는 labelOrder 순서로
   //      겹치지 않는 자리를 찾는다. 자리가 없는 동은 숨긴다(모든 동의 단계는 아래 동별 표에 있다)
   const Z = zones.map(z => {
@@ -213,6 +284,10 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       if (e >= 0.5) tint(fade.lv);
       if (u >= 1) { shown = fade.to; fade = null; } else busy = true;
     }
+    if (riseN && !reduce) {  // 잔잔한 시각을 보는 동안만 연기를 움직이며 계속 그린다
+      const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0; lastT = now;
+      stepRise(dt); busy = true;
+    }
     renderer.render(scene, camera); placeLabels(); turnCompass();
     if (busy) kick();
   }
@@ -233,6 +308,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     const w = host.clientWidth, h = host.clientHeight;
     if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+    rMat.uniforms.uScale.value = renderer.domElement.height / 2;  // 연기 입자 크기의 원근(첫 화면과 같은 식)
   }
   new ResizeObserver(() => { fit(); kick(); }).observe(host);
   // 처음 보기: 동과 배출원을 담은 네모(focus)를 남쪽에서 비스듬히 내려다본다
@@ -246,10 +322,13 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   host.querySelector(".home3").onclick = home;
   fit(); home();
 
-  // f = { lv: 칸 단계, mode: "after"|"before", zl: 보여 줄 동 단계(1~5), zb: 바꾸기 전 동 단계(바꾼 뒤를 볼 때), dir: 풍향,
+  // f = { lv: 칠할 칸 단계(평면 지도와 같은 그림), mode: "after"|"before", zl: 보여 줄 동 단계(1~5), zb: 바꾸기 전 동 단계(바꾼 뒤를 볼 때), dir: 풍향,
+  //       calm: 바람이 거의 없는 시각인가, rise: 피어오를 자리 [[x, y, 단계]…](잔잔할 때), ws: 실제 풍속,
   //       title: 위쪽 글자, siteOn: 배출원별 그 시각 배율(평면 지도와 같다), marks: [{ x, y, txt, cls }] }
   function show(f) {
     windDir = f.dir;
+    arr.setAttribute("display", f.calm ? "none" : "inline"); calmMark.setAttribute("display", f.calm ? "inline" : "none");  // 잔잔하면 화살표 대신 '잔잔'
+    if ((f.rise || null) !== riseList) { riseList = f.rise || null; setRise(riseList, f.ws, f.dir); }
     if (f.lv !== cur) {
       const to = PM(f.lv);
       if (!cur || reduce) { mixTo(bytes, to, to, 1); otex.needsUpdate = true; shown = to; fade = null; tint(f.lv); }
@@ -275,6 +354,6 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   return {
     show, home,
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
-    resume() { alive = true; fit(); kick(); },
+    resume() { alive = true; lastT = 0; fit(); kick(); },
   };
 }
