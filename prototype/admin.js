@@ -90,7 +90,7 @@ async function adminStart() {
 const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "반영 안 함", canceled: "취소된 제보" };
 const STCLS = { held: "hold", filtered: "filt", applied: "on" };
 const VERDICT = { ok: ["믿을 만함", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
-const STRENGTH = ["", "약함", "보통", "강함"];
+const STRENGTH = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 지도 예보와 같은 1~5단계
 const KST = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 const when = t => { if (!t) return "-"; const p = Object.fromEntries(KST.formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${+p.month}/${+p.day} ${p.hour}:${p.minute}`; };  // 한국 시간
 const smell = r => SMELL[r.smell] || r.smell;

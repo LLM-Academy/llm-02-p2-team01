@@ -43,8 +43,9 @@ def zone_of(structure: dict, zones: list[dict]) -> dict | None:
     return next((z for z in zones if z["id"] == code), None)
 
 
-def household_key(refined: str, detail: str) -> str:
-    """같은 집이면 같은 값. 주소를 되돌릴 수 없게 서버 비밀값으로 HMAC 한다."""
+def household_key(refined: str, detail: str = "") -> str:
+    """같은 주소면 같은 값(동·호는 받지 않아 같은 건물은 같은 값). 주소를 되돌릴 수 없게 서버 비밀값으로 HMAC 한다.
+    detail 은 이미 저장된 값과 같게 나오도록 빈 글자로 남겨 둔다."""
     text = re.sub(r"\s+", "", f"{refined}|{detail}").lower()
     return hmac.new(os.environ["HOUSEHOLD_SECRET"].encode(), text.encode(), hashlib.sha256).hexdigest()
 
@@ -66,8 +67,7 @@ def geocode(address: str) -> dict | None:
 
 
 class Home(BaseModel):
-    address: str = Field(min_length=4, max_length=200)  # 도로명이나 지번 주소
-    detail: str = Field(default="", max_length=50)       # 동·호. 같은 집 확인에만 쓴다
+    address: str = Field(min_length=4, max_length=200)  # 도로명이나 지번 주소. 동·호·층은 받지 않는다(개인정보)
 
 
 def home_out(row: dict | None, zones: list[dict]) -> dict | None:
@@ -81,7 +81,7 @@ def home_out(row: dict | None, zones: list[dict]) -> dict | None:
 
 def all_zones() -> list[dict]:
     """지금 예보 동(행정동)만. 옛 법정동 줄은 지난 기록 때문에 남아 있다(active = false)."""
-    return get_db().table("zones").select("id, name, gu").eq("active", True).execute().data
+    return get_db().table("zones").select("id, name, gu").eq("active", True).eq("service", True).execute().data  # 우리 집 동은 서비스 동만
 
 
 @router.get("/config")
@@ -119,7 +119,7 @@ def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
         raise HTTPException(422, "숨길은 지금 대구 서구와 북구 하단만 지원해요.")
     point = res["result"]["point"]
     return {"home_zone_id": z.get("id"), "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
-            "household_key": household_key(res["refined"]["text"], body.detail)}
+            "household_key": household_key(res["refined"]["text"])}
 
 
 def home_locked_until(changed_at: str | None, now: datetime) -> datetime | None:
@@ -214,6 +214,14 @@ def address_search(body: AddressQuery):
 
 
 # ── 회원가입: 이메일 계정을 만들고 집 위치를 한 번에 저장한다 ──
+PW_RULE = "비밀번호는 영문과 숫자를 섞어 8자 이상, 띄어쓰기 없이 정해 주세요."
+
+
+def pw_ok(pw: str) -> bool:
+    """비밀번호 규칙(화면 login.html 의 pwProblem 과 같다): 8~72자, 영문·숫자 모두, 띄어쓰기 없음."""
+    return 8 <= len(pw) <= 72 and bool(re.search(r"[A-Za-z]", pw)) and bool(re.search(r"\d", pw)) and not re.search(r"\s", pw)
+
+
 class Signup(Home):
     email: str = Field(max_length=254)
     password: str = Field(min_length=8, max_length=72)
@@ -227,6 +235,8 @@ def signup(body: Signup):
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "이메일 주소를 다시 확인해 주세요.")
+    if not pw_ok(body.password):
+        raise HTTPException(422, PW_RULE)
     if not (body.agree_terms and body.agree_address):
         raise HTTPException(422, "필수 약관에 동의해 주세요.")
     row = home_row(body, all_zones(), outside_ok=True)  # 서비스 지역 밖 집도 받는다(그때는 동을 비우고 서구·북구 하단 예보를 본다)

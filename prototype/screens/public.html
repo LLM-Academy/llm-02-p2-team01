@@ -6,19 +6,20 @@
 <title>숨길 · 서구청 환경관제</title>
 <link rel="stylesheet" href="/levels.css">
 <!--
-  숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성" 하나다.
+  숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성"과, 직접 작성한 현황 리포트의 "삭제"다(팀 결정 2026-12-13).
   - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/officer-sim.html)으로 간다. 결과는 저장하지 않는다(팀 승인 필요).
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간을 고른다).
+  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
 <style>
   :root {
-    --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #8b95a1; --line: #e4e8ec; --chip: #eef2f5;
-    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #c2410c; --down: #2f7d4f;
+    --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #66707d; --line: #e4e8ec; --chip: #eef2f5;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a;
+    /* 글자 색은 흰 바탕과 고른 줄 바탕(--accent-soft)에서 대비 4.5:1 이상(웹 접근성). --faint 는 흰 바탕 위 보조 글자에만 쓴다 */
     /* 냄새 단계 색(--l0~--l5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
@@ -26,6 +27,12 @@
     font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
   html.locked body { visibility: hidden; }  /* 담당자 확인 전에는 아무것도 보이지 않게 */
   button { font: inherit; color: inherit; cursor: pointer; }
+  /* 키보드로 옮겨 다닐 때 지금 자리가 보이게(웹 접근성). 마우스로 누를 때는 보이지 않는다 */
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #panel:focus { outline: none; }  /* 본문 바로가기로 온 자리. 누르는 곳이 아니라 테두리는 그리지 않는다 */
+  /* 본문 바로가기: 평소에는 숨기고, 키보드로 처음 들어오면 맨 위에 보인다 */
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 20; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 700; text-decoration: none; }
+  .skip:focus { top: 8px; }
 
   /* 맨 위 */
   .top { display: flex; align-items: center; gap: 12px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
@@ -46,7 +53,7 @@
   .bar { display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
   .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
   .seg button { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; color: var(--sub); }
-  .seg button[aria-pressed="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .seg.small button { padding: 4px 10px; font-size: 12px; }
   .tools { margin-left: auto; display: flex; gap: 8px; }
   .tool { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
@@ -56,6 +63,7 @@
   .btn:disabled { opacity: .5; cursor: default; }
 
   main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  #panel { display: grid; gap: 16px; min-width: 0; }  /* 탭 내용 칸. main 과 같은 간격 */
   .banner { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fdf3d3; border: 1px solid #f0dc9a; color: #6b5200; font-size: 13px; }
   .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
   h1 { font-size: 20px; margin: 0; }
@@ -87,8 +95,10 @@
   table.list th { text-align: left; color: var(--sub); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
   table.list td { padding: 10px; border-bottom: 1px solid var(--line); vertical-align: middle; }
   table.list td:first-child { font-weight: 700; white-space: nowrap; }
-  table.list td:first-child small { font-weight: 400; color: var(--faint); margin-left: 4px; }
+  table.list td:first-child small { font-weight: 400; color: var(--sub); margin-left: 4px; }
   table.list tr.row { cursor: pointer; }
+  /* 줄 고르기 단추: 마우스는 줄 어디를 눌러도 되고, 키보드는 이 단추로 고른다 */
+  .rowbtn { border: 0; background: none; padding: 0; color: inherit; font-weight: 700; text-align: left; border-radius: 4px; }
   table.list tr.row:hover td { background: #f7f9fa; }
   table.list tr.sel td { background: var(--accent-soft); }
   th button { border: 0; background: none; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; color: inherit; font-size: inherit; }
@@ -96,7 +106,7 @@
   th.cur button, th.cur { color: var(--accent); font-weight: 700; }
   td.peak, th.peak { background: #fff7ed; }
   table.hourly td, table.hourly th { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
-  .up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; } .dash { color: var(--faint); }
+  .up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; } .dash { color: var(--sub); }
   /* 예측 검증(시간별 예보 탭 아래) */
   .ver { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   .ver .vstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
@@ -160,7 +170,7 @@
   .sgrid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; align-items: start; }
   .scol { display: grid; gap: 16px; min-width: 0; }
   svg.smap { width: 100%; height: auto; max-height: 560px; display: block; }
-  svg.smap .zl { fill: var(--sub); font-weight: 600; }
+  svg.smap .zl { fill: #3b4652; font-weight: 600; }  /* 단계 색으로 옅게 칠한 동 위에서도 대비 4.5:1 이상 */
   svg.smap [data-cand] { cursor: pointer; }
   .rank { display: inline-grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; color: #fff; font-size: 11px; font-weight: 700; font-style: normal; margin-right: 6px; }
   .hbars { display: flex; align-items: flex-end; gap: 3px; height: 56px; margin-top: 8px; }
@@ -190,6 +200,32 @@
   .range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .range label { font-size: 12px; color: var(--sub); min-width: 0; }
   .range input { font: inherit; font-size: 12px; width: 100%; margin-top: 4px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
+  /* 현황 리포트 범위: 전체·구 단추와 동 골라 담기(여러 개). 동을 하나도 고르지 않으면 전체다 */
+  .rscope { margin-top: 12px; }
+  .rscope .rshead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-size: 12px; color: var(--sub); }
+  .rscope .rshead b { color: var(--ink); text-align: right; overflow-wrap: anywhere; }
+  .rscope .seg { display: flex; margin-top: 6px; }
+  .rscope .seg button { flex: 1; padding: 5px 6px; }
+  .rscope details { margin-top: 8px; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; }
+  .rscope summary { cursor: pointer; font-size: 12px; font-weight: 600; }
+  .rscope .hint { font-size: 12px; color: var(--sub); margin: 6px 0 0; line-height: 1.5; }
+  .rscope fieldset { border: 0; margin: 8px 0 0; padding: 0; min-width: 0; }
+  .rscope legend { font-size: 12px; color: var(--sub); padding: 0; margin-bottom: 2px; }
+  .rscope .zgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 0 8px; }
+  .rscope label { display: flex; align-items: center; gap: 6px; font-size: 12px; padding: 4px 0; cursor: pointer; min-width: 0; }
+  .rscope input[type="checkbox"] { accent-color: var(--accent); width: 16px; height: 16px; margin: 0; flex: none; }
+  /* 리포트 지우기: 되돌릴 수 없는 일이라 다른 단추와 색을 나누고, 확인 창을 거친다 */
+  .btn.danger { background: var(--panel); color: var(--up); box-shadow: inset 0 0 0 1px var(--up); }
+  .btn.danger.solid { background: var(--up); color: #fff; box-shadow: none; }
+  dialog.confirm { border: 0; border-radius: 14px; padding: 22px 24px; width: min(420px, calc(100vw - 32px)); box-shadow: 0 12px 40px rgba(0,0,0,.25); color: var(--ink); }
+  dialog.confirm::backdrop { background: rgba(27, 36, 48, .45); }
+  dialog.confirm h2 { font-size: 17px; margin: 0 0 8px; }
+  dialog.confirm p { margin: 0; line-height: 1.6; color: var(--sub); }
+  dialog.confirm .err { color: var(--up); margin-top: 10px; }
+  dialog.confirm .acts { display: flex; justify-content: flex-end; gap: 8px; margin-top: 18px; }
+  /* 알림 한 줄(예: 리포트를 지웠어요). 화면 읽기 프로그램도 읽도록 늘 두고, 글이 있을 때만 보인다 */
+  .toast { position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%); z-index: 30; background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 10px; font-size: 13px; font-weight: 600; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  .toast.on { opacity: 1; }
   .sumrow { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr); gap: 18px; align-items: start; }
   .sumrow figure { margin: 0; } .sumrow img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 8px; }
   .sumrow figcaption { font-size: 12px; color: var(--sub); margin-top: 6px; }
@@ -240,6 +276,7 @@
 </style>
 </head>
 <body>
+<a class="skip" href="#panel">본문 바로가기</a>
 <header class="top">
   <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
   <div class="right">
@@ -249,15 +286,16 @@
   </div>
 </header>
 <nav class="bar" aria-label="화면 고르기">
-  <div class="seg" id="tabs">
-    <button data-view="live">실시간 현황</button>
-    <button data-view="hourly">시간별 예보</button>
-    <button data-view="suspect">의심 구역</button>
-    <button data-view="weekly">리포트</button>
+  <div class="seg" id="tabs" role="tablist" aria-label="구청 화면 탭">
+    <button role="tab" id="tab-live" data-view="live" aria-controls="panel">실시간 현황</button>
+    <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel">시간별 예보</button>
+    <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel">의심 구역</button>
+    <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel">리포트</button>
   </div>
 </nav>
 <main>
   <p class="banner" id="banner" role="status" hidden></p>
+  <div id="panel" role="tabpanel" aria-labelledby="tab-live" tabindex="-1">
   <div class="titlerow"><h1 id="title"></h1><span class="sub" id="sub"></span></div>
   <div class="kpis" id="kpis"></div>
   <div class="grid" id="grid">
@@ -270,9 +308,18 @@
       <section class="card zonecard" id="zoneCard"></section>
     </aside>
   </div>
+  </div>
 </main>
 
 <div id="tip"></div>
+<!-- 리포트 지우기 확인 창. 직접 작성한 현황 리포트만 지울 수 있다(서버 backend/report.py 도 다시 확인한다) -->
+<dialog class="confirm" id="delDlg" aria-labelledby="delH" aria-describedby="delP">
+  <h2 id="delH">이 현황 리포트를 지울까요?</h2>
+  <p id="delP"></p>
+  <p class="err" id="delErr" role="alert" hidden></p>
+  <div class="acts"><button type="button" class="btn ghost" data-dlg="cancel" autofocus>취소</button><button type="button" class="btn danger solid" data-dlg="ok">지우기</button></div>
+</dialog>
+<p class="toast" id="toast" role="status" aria-live="polite"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 <script>
@@ -315,7 +362,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0 };
+const S = { view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
@@ -329,9 +376,9 @@ const guSeg = () => `<div class="seg small">${[["all", "전체"], ["서구", "�
 const kpi = (h, tag, b, s) => `<div class="kpi"><div class="h"><span>${h}</span>${tag}</div><b>${b}</b><span class="s">${s}</span></div>`;
 
 // 기준 시각의 동별 단계, 앞으로 NEAR시간 최고, 1시간 뒤
-function situation(b) {
+function situation(b, zs = zonesShown()) {
   const cur = b.cols[b.i], fut = b.cols.slice(b.i + 1, b.i + 1 + NEAR), nxt = b.cols[b.i + 1];
-  const rows = zonesShown().map(z => {
+  const rows = zs.map(z => {
     const ls = fut.map(c => lvOf(c.t, z.id)), peak = ls.length ? Math.max(...ls) : null;
     return { z, l: lvOf(cur.t, z.id), peak, peakAt: peak == null ? null : fut[ls.indexOf(peak)], next: nxt ? lvOf(nxt.t, z.id) : null };
   }).sort((a, b) => b.l - a.l || (b.peak || 0) - (a.peak || 0) || a.z.name.localeCompare(b.z.name));
@@ -356,9 +403,9 @@ function renderSituation() {
   const rows = S.all ? s.rows : watch;
   $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계 (${isNow ? "지금" : "그 시각"}) ${TAG.pred}</h2><span class="r">${guSeg()}</span></div>` +
-    `<div class="scroll"><table class="list"><thead><tr><th>동</th><th>${isNow ? "지금" : "그 시각"} 단계</th><th>앞으로 ${s.fut.length}시간 최고</th>` +
-    `<th>1시간 뒤</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td>${r.z.name}<small>${r.z.gu}</small></td><td>${chipW(r.l)}</td>` +
+    `<div class="scroll"><table class="list"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "지금" : "그 시각"} 단계</th><th scope="col">앞으로 ${s.fut.length}시간 최고</th>` +
+    `<th scope="col">1시간 뒤</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${r.z.id === S.zone}">${r.z.name}</button><small>${r.z.gu}</small></td><td>${chipW(r.l)}</td>` +
       `<td>${r.peak ? `${lvText(r.peak)} <span class="note">(${r.peakAt.head})</span>` : '<span class="dash">—</span>'}</td>` +
       `<td>${change(r.l, r.next)}</td></tr>`).join("")
       : `<tr><td colspan="4" class="note">모든 동이 냄새 거의 없음이에요.</td></tr>`) + `</tbody></table></div>` +
@@ -395,10 +442,10 @@ function renderHourly() {
   $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계 (앞으로 ${fut.length}시간) ${TAG.pred}</h2><span class="r"><div class="seg small">${hz}</div>${guSeg()}</span></div>` +
     `<p class="note" style="margin:-4px 0 10px">시각 이름을 누르면 지도가 그 시각으로 바뀌어요. 지금 지도: ${bare(fut[S.hSel].full)}${step > 1 ? ` · ${step}시간 간격으로 보여 줘요` : ""}</p>` +
-    `<div class="scroll"><table class="list hourly"><thead><tr><th>동</th><th>${cur.now ? "지금" : "기준"} (${cur.now ? cur.t.label.split(" ").pop() : cur.head})</th>` +
-    ks.map(k => `<th class="${k === pk ? "peak" : ""} ${k === S.hSel ? "cur" : ""}"><button data-h="${k}">${fut[k].head}${k === pk ? " (정점)" : ""}</button></th>`).join("") +
-    `<th>짙음 이상</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(p => `<tr class="row ${p.z.id === S.zone ? "sel" : ""}" data-z="${p.z.id}"><td>${p.z.name}<small>${p.z.gu}</small></td><td>${cellLv(p.now)}</td>` +
+    `<div class="scroll"><table class="list hourly"><thead><tr><th scope="col">동</th><th scope="col">${cur.now ? "지금" : "기준"} (${cur.now ? cur.t.label.split(" ").pop() : cur.head})</th>` +
+    ks.map(k => `<th scope="col" class="${k === pk ? "peak" : ""} ${k === S.hSel ? "cur" : ""}"><button data-h="${k}">${fut[k].head}${k === pk ? " (정점)" : ""}</button></th>`).join("") +
+    `<th scope="col">짙음 이상</th></tr></thead><tbody>` +
+    (rows.length ? rows.map(p => `<tr class="row ${p.z.id === S.zone ? "sel" : ""}" data-z="${p.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${p.z.id === S.zone}">${p.z.name}</button><small>${p.z.gu}</small></td><td>${cellLv(p.now)}</td>` +
       ks.map(k => `<td class="${k === pk ? "peak" : ""}">${cellLv(p.ls[k])}</td>`).join("") +
       `<td>${p.high ? `${p.high}시간` : '<span class="dash">없음</span>'}</td></tr>`).join("")
       : `<tr><td colspan="${ks.length + 3}" class="note">보통 이상으로 올라가는 동이 없어요.</td></tr>`) + `</tbody></table></div>` +
@@ -492,15 +539,15 @@ function renderSuspect() {
     suspectMap(z, t, cands) +
     `<p class="note" style="margin:8px 0 0">빨간 부채꼴은 ${z.name} 가운데에서 바람이 불어온 쪽 ±${WEDGE.half}°, ${WEDGE.reach / 1000}km 안이에요(가정값). 회색 점은 염색산단 등록 공장 위치, 동 색은 그 시각 예측 단계예요. 동을 누르면 그 동으로 바뀌어요.</p></section>` +
     `<div class="scol"><section class="card"><div class="cardhead"><h2>의심 후보 목록</h2><span class="r">${TAG.pred}</span></div>` +
-    (cands.length ? `<table class="list"><thead><tr><th>후보 · 종류</th><th>근거</th><th>이 동 냄새 몫</th></tr></thead><tbody>` +
-      cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}">${i + 1}</i>후보 ${LETTER[i]} · ${candName(x)}</td>` +
+    (cands.length ? `<table class="list"><thead><tr><th scope="col">후보 · 종류</th><th scope="col">근거</th><th scope="col">이 동 냄새 몫</th></tr></thead><tbody>` +
+      cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}" aria-hidden="true">${i + 1}</i><button type="button" class="rowbtn" aria-pressed="${i === S.cand}">후보 ${LETTER[i]} · ${candName(x)}</button></td>` +
         `<td style="white-space:nowrap">바람 위쪽 · ${(x.dist / 1000).toFixed(1)}km${x.group === "dye" ? ` · 공장 ${x.n}곳` : ""}</td><td style="white-space:nowrap">${GROUP[x.group].label} ${shareOf(x.group)}%</td></tr>`).join("") + `</tbody></table>`
       : `<div class="empty">바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안에 알려진 배출원이 없어요. 다른 산업단지처럼 위치를 점으로 알 수 없는 배출원일 수 있어요.</div>`) +
     `<p class="note" style="margin:8px 0 0">"이 동 냄새 몫"은 그 시각 이 동 냄새를 배출원 종류별로 나눈 예측 비율이에요.</p></section>` +
     (c ? `<section class="card"><div class="cardhead"><h2>의심 후보 ${LETTER[S.cand]} · ${candName(c)} 이력</h2><span class="r note">지난 기록</span></div>` +
       `<div class="note">인허가: 구청 자료 연결 전${c.group === "dye" ? ` · 이 묶음은 등록 공장 ${c.n}곳의 가운데 위치예요` : ""}</div>` +
       `<h3>시간별 의심 횟수 <span class="note">· ${D.meta.timelineTitle} 중 ${hits}시간</span></h3>` +
-      `<div class="hbars">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 바람 위쪽에 있었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
+      `<div class="hbars" role="img" aria-label="${escH(`${D.meta.timelineTitle} 동안 시간별 의심 여부 막대, 의심 ${hits}시간`)}">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 바람 위쪽에 있었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
       `<div class="hlabels"><span>${pastLabel(D.timeline[0])}</span><span>${pastLabel(D.timeline.at(-1))}</span></div>` +
       `<p class="note" style="margin:6px 0 0">색 막대는 이 후보가 ${z.name}의 바람 위쪽에 있고 ${z.name}이 보통(3단계) 이상이던 시간이에요.</p>` +
       `<h3 style="display:flex;justify-content:space-between">과거 점검 이력 <span class="note">구청 연계 확인 필요</span></h3>` +
@@ -518,13 +565,22 @@ const sumH = zs => Object.values(zs || {}).reduce((a, v) => a + v.high_hours, 0)
 const signed = n => n > 0 ? `+${n}시간` : n < 0 ? `−${-n}시간` : "변화 없음";
 const isoDay = (ms = Date.now()) => new Date(ms + 9 * 36e5).toISOString().slice(0, 10);  // 한국 날짜
 const AI_TAG = '<span class="tag pred">AI 작성</span>';
-const docBtns = () => `<span class="r noprint"><button class="btn ghost" data-act="copy">글 복사</button><button class="btn ghost" data-act="print">인쇄</button></span>`;
+const docBtns = rep => `<span class="r noprint"><button class="btn ghost" data-act="copy">글 복사</button><button class="btn ghost" data-act="print">인쇄</button>` +
+  (rep && (rep.mine || rep.local) ? `<button class="btn danger" data-act="del" data-rid="${escH(rep.id)}">삭제</button>` : "") + `</span>`;  // mine: 서버가 알려 준 "지금 담당자가 작성한 현황 리포트"
 
 // 리포트 에이전트에 연결되지 않아 서버에 저장되지 않은 현황 리포트는 이 탭(sessionStorage)에만 둔다. 탭을 닫으면 사라진다
 const LOCAL_KEY = "sumgil-public-reports-v2";
 const localReps = () => { try { return JSON.parse(sessionStorage.getItem(LOCAL_KEY)) || []; } catch { return []; } };
 const repList = () => [...localReps(), ...(REPORTS || [])];
-const repTitle = rep => (rep.content && rep.content.title) || (rep.kind === "weekly" ? `${weekLabel(rep)} 악취 주간 보고서` : "악취 현황 보고서");
+// 현황 리포트의 범위(stats.scope, 서버가 정한 구·동). 없으면 전체(서구·북구 하단)
+const scopeOf = rep => ((rep && rep.stats) || {}).scope || null;
+const areaText = rep => {
+  const sc = scopeOf(rep); if (!sc) return "대구 서구 · 북구 하단";
+  const ids = sc.zones || [], nm = ids.map(id => (D.zones.find(z => z.id === id) || {}).name).filter(Boolean);
+  if (sc.gu) return `대구 ${sc.label} (${ids.length}곳)`;
+  return nm.length && nm.length === ids.length ? `${nm.join(" · ")} (${nm.length}곳)` : sc.label;
+};
+const repTitle = rep => (rep.content && rep.content.title) || (rep.kind === "weekly" ? `${weekLabel(rep)} 악취 주간 보고서` : `${scopeOf(rep) ? scopeOf(rep).label + " " : ""}악취 현황 보고서`);
 
 // 저장된 리포트 한 건(주간·현황)의 집계를 꺼낸다. 숫자는 서버 코드가 계산한 값이다. 예전 리포트에 없는 집계(days·clock·reports)는 비어 있다
 function repStats(rep) {
@@ -616,9 +672,9 @@ const cnt = html => html.replace(NUM_RE, '<span class="cnt" data-n="$1">$1</span
 function repHtml(rep, view) {
   const x = repStats(rep), num = n => `${n + 1}. `;
   return `<section class="card doc" id="doc">` +
-    `<div class="dochead"><h2>${escH(repTitle(rep))}</h2>${TAG.pred}${docBtns()}</div>` +
-    `<table class="dmeta"><tbody><tr><th>대상 기간</th><td>${repSpan(rep)}</td><th>작성 일시</th><td>${mdhm(rep.created_at)}</td></tr>` +
-    `<tr><th>대상 지역</th><td>대구 서구 · 북구 하단</td><th>작성 방식</th><td>${x.wk ? "매주 월요일 9시 자동 작성" : "담당자 요청"}</td></tr></tbody></table>` +
+    `<div class="dochead"><h2>${escH(repTitle(rep))}</h2>${TAG.pred}${docBtns(rep)}</div>` +
+    `<table class="dmeta"><tbody><tr><th scope="row">대상 기간</th><td>${repSpan(rep)}</td><th scope="row">작성 일시</th><td>${mdhm(rep.created_at)}</td></tr>` +
+    `<tr><th scope="row">대상 지역</th><td>${escH(areaText(rep))}</td><th scope="row">작성 방식</th><td>${x.wk ? "매주 월요일 9시 자동 작성" : "담당자 요청"}</td></tr></tbody></table>` +
     `<div class="kpis">` +
       kpi("4단계 이상 예측 시간", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.tot}시간` : "자료 없음", "동별 시간의 합계") +
       kpi("4단계 이상 예측 동", TAG.pred, x.days && !x.none || !x.days && (rep.stats.this_week || rep.stats.last_7_days) ? `${x.rows.length}곳` : "자료 없음", x.rows.length ? escH(x.rows.slice(0, 3).map(r => r.n).join(" · ")) : "") +
@@ -630,7 +686,7 @@ function repHtml(rep, view) {
     `<div class="docfoot">${repNotes(rep, view).map(t => `※ ${escH(t)}`).join("<br>")}</div></section>`;
 }
 function repText(rep, view) {
-  return [repTitle(rep), `대상 기간: ${repSpan(rep)} / 작성: ${mdhm(rep.created_at)}`, "",
+  return [repTitle(rep), `대상 기간: ${repSpan(rep)} / 작성: ${mdhm(rep.created_at)}`, `대상 지역: ${areaText(rep)}`, "",
     ...repParts(rep, view).flatMap((s, i) => [`${i + 1}. ${s.h}`, ...s.pts.map(t => `  - ${t}`), ""]),
     ...repNotes(rep, view).map(t => `※ ${t}`)].join("\n");
 }
@@ -699,6 +755,26 @@ function emptyDoc(wk) {
     `<h3>리포트에 들어가는 내용</h3><ul class="pts">${items.map(([h, t]) => `<li><b>${h}</b> · ${t}</li>`).join("")}</ul>` +
     `<p class="note" style="margin:16px 0 0">${tail}</p></section>`;
 }
+// 현황 리포트 범위 고르기: 전체·서구·북구 하단 단추를 누르거나, 동을 여러 개 고른다. 동을 하나도 고르지 않으면 전체다
+const GU_W = { 서구: "서구", 북구: "북구 하단" };
+const guIds = gu => D.zones.filter(z => z.gu === gu).map(z => z.id);
+const rzAll = () => !S.rz.length || S.rz.length === D.zones.length;
+const rzGu = () => Object.keys(GU_W).find(g => { const ids = guIds(g); return ids.length === S.rz.length && ids.every(id => S.rz.includes(id)); }) || null;  // 고른 동이 한 구 전체면 그 구
+const rzLabel = () => {
+  if (rzAll()) return `전체 ${D.zones.length}곳`;
+  const g = rzGu(); if (g) return `${GU_W[g]} ${S.rz.length}곳`;
+  const nm = D.zones.filter(z => S.rz.includes(z.id)).map(z => z.name);
+  return nm.length <= 3 ? nm.join(" · ") : `${nm[0]} 외 ${nm.length - 1}곳`;
+};
+const rzBody = () => rzAll() ? {} : rzGu() ? { gu: rzGu() } : { zones: S.rz.slice() };  // 서버에 보낼 범위(backend/report.py Range)
+function scopePicker() {
+  const g = rzGu(), all = rzAll(), custom = !all && !g;
+  return `<div class="rscope" role="group" aria-labelledby="rsLbl"><div class="rshead"><span id="rsLbl">범위</span><b>${escH(rzLabel())}</b></div>` +
+    `<div class="seg small">${[["all", "전체"], ...Object.entries(GU_W)].map(([k, w]) => `<button type="button" data-rgu="${k}" aria-pressed="${k === "all" ? all : g === k}">${w}</button>`).join("")}</div>` +
+    `<details id="rzBox"${S.rzOpen ? " open" : ""}><summary>동 골라 담기${custom ? ` · ${S.rz.length}곳 골랐어요` : ""}</summary><p class="hint">동을 하나도 고르지 않으면 전체예요.</p>` +
+    Object.entries(GU_W).map(([gu, w]) => `<fieldset><legend>${w}</legend><div class="zgrid">${D.zones.filter(z => z.gu === gu).map(z =>
+      `<label><input type="checkbox" data-rz="${z.id}"${S.rz.includes(z.id) ? " checked" : ""}>${escH(z.name)}</label>`).join("")}</div></fieldset>`).join("") + `</details></div>`;
+}
 function renderWeekly() {
   const b = base(), wk = S.rkind === "weekly";
   $("title").textContent = "리포트";
@@ -710,12 +786,12 @@ function renderWeekly() {
   const sel = making ? null : list.find(r => String(r.id) === String(S.rep)) || list[0];
   if (!making) S.rep = sel ? sel.id : null;
   const mine = sel && CUR && !CUR.busy && CUR.d && CUR.rep && String(CUR.rep.id) === String(sel.id);  // 방금 만든 리포트는 지금 화면의 집계까지 보여 준다
-  const item = (r, i) => `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}"><span>${wk ? weekLabel(r) : mdhm(r.created_at)}${!wk && (r.stats || {}).range ? `<br><small>${repSpan(r)}</small>` : ""}</span><small>${i === 0 && !busy ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`;
+  const item = (r, i) => `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}"><span>${wk ? weekLabel(r) : mdhm(r.created_at)}${!wk && (r.stats || {}).range ? `<br><small>${repSpan(r)}${scopeOf(r) ? ` · ${escH(scopeOf(r).label)}` : ""}</small>` : ""}</span><small>${i === 0 && !busy ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`;
   const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 고른 기간으로 바로 만들어요.";
   $("mainCard").innerHTML = `<div class="wgrid">` +
     `<aside class="card rlist"><div class="seg" style="display:flex">${[["current", "현황"], ["weekly", "주간"]].map(([k, w]) =>
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
-      (wk ? "" : `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
+      (wk ? "" : `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}${scopePicker()}<button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${mdhm(CUR.at)}</span><small>작성 중</small></button>` : "") +
       (list.length ? list.map(item).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>` +
     (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
@@ -747,7 +823,9 @@ function syncMap() {
 }
 
 function render() {
-  document.querySelectorAll("[data-view]").forEach(b => b.setAttribute("aria-pressed", b.dataset.view === S.view));
+  // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
+  document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
   const usesLive = ["live", "hourly"].includes(S.view) || S.view === "suspect";
   $("banner").hidden = !(usesLive && !live);
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
@@ -776,8 +854,8 @@ async function officerApi(path, method = "GET", body = null) {
   } catch { return null; }
 }
 // 리포트에 쓸 지금 바람과 의심 구역을 모은다(작성 시점에 고정). 단계와 시간은 서버 집계를 쓴다
-function curData() {
-  const b = base(), s = situation(b), focus = s.rows[0] && s.rows[0].l >= WATCH ? s.rows[0] : null;
+function curData(ids = []) {
+  const b = base(), s = situation(b, ids.length ? D.zones.filter(z => ids.includes(z.id)) : D.zones), focus = s.rows[0] && s.rows[0].l >= WATCH ? s.rows[0] : null;  // 의심 구역은 리포트 범위 안에서 가장 짙은 동 기준
   return { live: b.live, basis: b.live && s.cur.now ? s.cur.t.label : bare(s.cur.full), wind: windText(s.cur.t), focus,
     cands: focus ? upwind(s.cur.t, centerOf(focus.z)) : [], src: focus ? sourcesOf(s.cur.t, focus.z.id).slice(0, 3) : [] };
 }
@@ -803,29 +881,40 @@ async function makeReport() {
   if (CUR && CUR.busy || rangeErr()) return;
   logUse("make");   // 관리자 화면이 구청의 리포트 이용 횟수를 센다
   const from = S.from, to = S.to, today = to === isoDay();
+  const body = rzBody(), ids = rzAll() ? [] : S.rz.slice(), lsc = rzAll() ? null : { ...(rzGu() ? { gu: rzGu() } : {}), zones: ids, label: rzGu() ? GU_W[rzGu()] : rzLabel() };  // 누른 때의 범위(작성 중에 바꿔도 그대로)
   CUR = { busy: true, step: 0, at: Date.now(), d: null, rep: null }; S.rkind = "current"; S.rep = "making"; render();  // 목록은 그대로 두고 오른쪽에 작성 과정을 보여 준다
   const image = today ? await snapMap() : null;
-  CUR.d = today ? curData() : null; CUR.step = 1; render();
-  const api = officerApi("/api/officer/reports", "POST", { start: from, end: to, ...(image ? { image } : {}) });
+  CUR.d = today ? curData(ids) : null; CUR.step = 1; render();
+  const api = officerApi("/api/officer/reports", "POST", { start: from, end: to, ...body, ...(image ? { image } : {}) });
   const two = setTimeout(() => { if (CUR.busy) { CUR.step = 2; render(); } }, 4000);
   CUR.rep = await api; clearTimeout(two); CUR.busy = false;
   if (CUR.rep) REPORTS = [CUR.rep, ...(REPORTS || []).filter(r => String(r.id) !== String(CUR.rep.id))];  // 다시 불러오지 않고 목록에 바로 넣는다
   if (!CUR.rep) {  // 서버에 저장되지 않았으면 이 탭에 보관해 리포트 탭의 "현황"에서 다시 볼 수 있게 한다
     const id = "local" + CUR.at, at = new Date(CUR.at).toISOString();
-    const rep = { id, kind: "current", created_at: at, stats: { range: { start: from, end: to }, image }, content: null };
-    try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ ...rep, stats: { range: rep.stats.range }, local: true, html: repHtml(rep, CUR.d), text: repText(rep, CUR.d) }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
+    const sc = lsc ? { scope: lsc } : {}, rep = { id, kind: "current", local: true, created_at: at, stats: { range: { start: from, end: to }, ...sc, image }, content: null };
+    try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ ...rep, stats: { range: rep.stats.range, ...sc }, html: repHtml(rep, CUR.d), text: repText(rep, CUR.d) }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
     S.rep = id;
   } else S.rep = CUR.rep.id;
   S.rkind = "current";  // 방금 만든 것이 골라진 채로 보이게
   CUR.fresh = S.rep;     // 이 리포트를 처음 보여 줄 때만 쓰기 효과를 낸다
   render();
 };
+// 화면을 다시 그리면 누른 단추가 새로 만들어져 키보드 자리를 잃는다. 다시 그린 뒤 같은 단추로 초점을 돌려놓는다
+const focusSel = el => {
+  if (!el || !el.dataset) return null;
+  const row = el.classList.contains("rowbtn") && el.closest("[data-z],[data-cand]");
+  if (row) return row.dataset.z ? `tr[data-z="${row.dataset.z}"] .rowbtn` : `tr[data-cand="${row.dataset.cand}"] .rowbtn`;
+  for (const a of ["view", "gu", "hz", "h", "rep", "rkind"]) if (el.dataset[a] != null) return `[data-${a}="${el.dataset[a]}"]`;
+  return el.id ? `#${el.id}` : null;
+};
+const refocus = sel => { const t = sel && document.querySelector(sel); if (t && t !== document.activeElement) t.focus({ preventScroll: true }); };
+
 document.addEventListener("click", async e => {
   const el = e.target.closest("[data-act],[data-rep],[data-rkind]"); if (!el) return;
   const a = el.dataset.act;
   if (a === "make") makeReport();
-  else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); }
-  else if (el.dataset.rep) { S.rep = el.dataset.rep; render(); }
+  else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); refocus(focusSel(el)); }
+  else if (el.dataset.rep) { S.rep = el.dataset.rep; render(); refocus(focusSel(el)); }
   else if (a === "print") print();
   else if (a === "copy" && DOC) {
     logUse("copy");
@@ -845,11 +934,72 @@ document.addEventListener("click", e => {
   else if (d.cand != null) S.cand = +d.cand;
   else if (el.id === "more") S.all = !S.all;
   else if (d.z) { S.zone = d.z; S.cand = 0; }
-  render();
+  const keep = focusSel(document.activeElement);
+  render(); refocus(keep);
+});
+
+// 현황 리포트 범위: 구 단추는 그 구의 동을 모두 담고(전체는 비운다), 동 칸은 하나씩 넣고 뺀다
+document.addEventListener("click", e => {
+  const el = e.target.closest("[data-rgu]"); if (!el) return;
+  S.rz = el.dataset.rgu === "all" ? [] : guIds(el.dataset.rgu);
+  render(); refocus(`[data-rgu="${el.dataset.rgu}"]`);
+});
+document.addEventListener("change", e => {
+  const id = e.target.dataset && e.target.dataset.rz; if (!id) return;
+  const on = new Set(S.rz); if (e.target.checked) on.add(id); else on.delete(id);
+  S.rz = D.zones.filter(z => on.has(z.id)).map(z => z.id);  // 동 표 순서대로
+  S.rzOpen = true; render(); refocus(`[data-rz="${id}"]`);
+});
+document.addEventListener("toggle", e => { if (e.target.id === "rzBox") S.rzOpen = e.target.open; }, true);  // 동 목록을 펼친 채로 다시 그린다
+
+/* ── 리포트 지우기: 직접 작성한 현황 리포트만(서버가 다시 확인한다). 목록은 담당자 모두가 같이 봐서 모두의 화면에서 사라지고, 되돌릴 수 없다 ── */
+let DEL = null;  // 지우려는 리포트 번호
+const toast = t => { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.classList.remove("on"); el.textContent = ""; }, 3000); };
+const dlgBtns = on => $("delDlg").querySelectorAll("button").forEach(b => (b.disabled = !on));
+function askDelete(rid) {
+  DEL = rid;
+  $("delP").textContent = String(rid).startsWith("local") ? "이 탭에만 보관된 리포트예요. 지우면 되돌릴 수 없어요."
+    : "리포트 목록은 구청 담당자 모두가 같이 봐요. 지우면 모든 담당자 화면에서 사라지고 되돌릴 수 없어요.";
+  $("delErr").hidden = true; dlgBtns(true);
+  $("delDlg").showModal();  // 처음에는 「취소」에 초점이 간다
+}
+async function doDelete() {
+  const rid = DEL, ok = $("delDlg").querySelector('[data-dlg="ok"]');
+  dlgBtns(false); ok.textContent = "지우는 중…";
+  let done = false;
+  if (String(rid).startsWith("local")) { try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify(localReps().filter(r => String(r.id) !== String(rid)))); done = true; } catch { /* 지우지 못함 */ } }
+  else done = !!(await officerApi(`/api/officer/reports/${encodeURIComponent(rid)}`, "DELETE"));
+  ok.textContent = "지우기";
+  if (!done) { $("delErr").textContent = "지우지 못했어요. 잠시 뒤 다시 해 주세요."; $("delErr").hidden = false; dlgBtns(true); return; }
+  REPORTS = (REPORTS || []).filter(r => String(r.id) !== String(rid));
+  if (CUR && CUR.rep && String(CUR.rep.id) === String(rid)) CUR = null;
+  if (String(S.rep) === String(rid)) S.rep = null;
+  DEL = null; $("delDlg").close(); render(); toast("리포트를 지웠어요.");
+  const next = $("mainCard").querySelector(".rlist [data-rep]") || $("mainCard").querySelector('[data-act="make"]');
+  if (next) next.focus({ preventScroll: true });
+}
+document.addEventListener("click", e => {
+  const del = e.target.closest('[data-act="del"]'); if (del) return askDelete(del.dataset.rid);
+  const b = e.target.closest("[data-dlg]"); if (!b) return;
+  if (b.dataset.dlg === "ok") doDelete(); else $("delDlg").close();
+});
+$("delDlg").addEventListener("close", () => {  // 취소하거나 Esc 로 닫으면 「삭제」 단추로 돌아간다
+  if (DEL == null) return;
+  const back = document.querySelector(`[data-act="del"][data-rid="${CSS.escape(String(DEL))}"]`); DEL = null;
+  if (back) back.focus();
+});
+
+// 탭에서 ←→·Home·End 로 옮기면 그 탭을 바로 연다(WAI-ARIA 탭 방식)
+$("tabs").addEventListener("keydown", e => {
+  const tabs = [...$("tabs").querySelectorAll("[role=tab]")], i = tabs.indexOf(document.activeElement);
+  const j = { ArrowRight: i + 1, ArrowLeft: i - 1, Home: 0, End: tabs.length - 1 }[e.key];
+  if (i < 0 || j == null) return;
+  e.preventDefault();
+  const t = tabs[(j + tabs.length) % tabs.length]; t.focus(); t.click();
 });
 
 // 지도가 준비됐다고 알리면 보던 시점을 다시 보낸다
-document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { S[e.target.id === "rFrom" ? "from" : "to"] = e.target.value; render(); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); } });
+document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { const id = e.target.id; S[id === "rFrom" ? "from" : "to"] = e.target.value; render(); refocus(`#${id}`); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); refocus("#zoneSel"); } });
 
 // 그림의 시간대에 마우스를 올리면 설명
 const tip = $("tip");
@@ -896,7 +1046,7 @@ function verifyHtml(v) {
     `</div>` +
     `<p class="note">등급 <span class="grade ${GRADE_CLS[grade] || ""}">${escH(grade)}</span> 구분력이 0.65 이상이면서 '그대로 예측'보다 적중률이 같거나 높으면 좋음, 0.55 이상이면 보통, 그 밖은 나쁨이에요. ` +
       `채점 칸이 30칸보다 적거나 냄새 의심이 5칸보다 적으면 판단 보류예요.${ps ? " '그대로 예측'은 예보를 낸 시각에 냄새 의심이었으면 계속 그렇다고 보는 단순한 기준이에요." : ""}</p>` +
-    (rows.length ? `<h4 style="margin:14px 0 6px;font-size:13px">조건별로 보면</h4><div class="scroll"><table class="list"><thead><tr><th>조건</th><th>채점 칸</th><th>냄새 예보 비율</th><th>센서 냄새 의심 비율</th><th>차이</th></tr></thead><tbody>` +
+    (rows.length ? `<h4 style="margin:14px 0 6px;font-size:13px">조건별로 보면</h4><div class="scroll"><table class="list"><thead><tr><th scope="col">조건</th><th scope="col">채점 칸</th><th scope="col">냄새 예보 비율</th><th scope="col">센서 냄새 의심 비율</th><th scope="col">차이</th></tr></thead><tbody>` +
       rows.map(([k, g]) => `<tr><td>${escH(gName(k))}</td><td>${g.n.toLocaleString("ko-KR")}칸</td><td>${pct(g.pred_rate)}</td><td>${pct(g.obs_rate)}</td><td>${diff(g.bias)}</td></tr>`).join("") +
       `</tbody></table></div><p class="note">차이가 ±5%p를 넘으면 많이·적게 예보한 것으로 봐요. 채점 칸이 20칸보다 적은 조건은 빼요.</p>` : "") +
     foot;

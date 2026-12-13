@@ -14,9 +14,8 @@
   const LABEL = { wait: "모이는 중", few: "표시만", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "지도에 반영", off: "반영 안 함", canceled: "취소한 제보" };
   const USES = { make: "리포트 작성", copy: "글 복사", weekly: "주간 리포트 열람" };
   const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
-  // 세기 이름은 지도 예보 5단계와 같다. 고른 단계는 score 에 2배로 들어 있고(resident.js), 예전 제보는 score 가 없거나 1~10 막대 값이다
+  // 세기(strength)는 지도 예보와 같은 1~5단계다
   const POWER = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];
-  const levelOf = (strength, score) => score ? Math.min(5, Math.ceil(score / 2)) : [0, 2, 3, 4][strength] || 0;
   const RANK = { held: 0, filtered: 1, pending: 2, dismissed: 3, applied: 4, canceled: 5 };  // 묶음 상태: 관리자가 먼저 볼 것이 앞
   const ms = t => (t ? new Date(t).getTime() : null);
   const read = k => { try { return JSON.parse(localStorage.getItem(k) || "null"); } catch { return null; } };
@@ -27,7 +26,7 @@
     const d0 = r.report_details, d = (Array.isArray(d0) ? d0[0] : d0) || {};
     return { id: r.id, key: `r${r.id}`, zone: r.zone_id, odd: r.smell === "other",
       kind: r.smell === "other" && d.other_smell ? `기타(${d.other_smell})` : SMELL[r.smell] || r.smell,
-      power: POWER[levelOf(r.strength, d.score)] || "", level: levelOf(r.strength, d.score), strength: r.strength, at: ms(r.occurred_at), created: ms(r.created_at), lv: r.forecast_risk,
+      power: POWER[r.strength] || "", level: r.strength || 0, strength: r.strength, at: ms(r.occurred_at), created: ms(r.created_at), lv: r.forecast_risk,
       status: r.status, handledBy: r.handled_by, handledAt: ms(r.handled_at), note: r.handle_note || "",
       reason: r.ai_reason || "", verdict: r.ai_verdict, facts: r.ai_facts || null, wind: r.wind || (r.ai_facts && r.ai_facts.wind) || "",
       place: d.place, score: d.score, memo: d.memo || "" };

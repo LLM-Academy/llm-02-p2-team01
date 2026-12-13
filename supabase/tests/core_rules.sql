@@ -22,13 +22,16 @@ declare
   a public.reports;
   b public.reports;
 begin
-  assert (select count(*) from public.zones where active) = 22, '예보 동은 행정동 22곳';
+  assert (select count(*) from public.zones where active and service) = 22, '예보 동은 행정동 22곳';
+  assert (select count(*) from public.zones where active and not service) = 27, '이웃 동 27곳은 예보 보기만';
   assert (select count(*) from public.zones where not active) = 21, '옛 법정동 21줄은 지난 기록 때문에 남김';
   select people into base from public.count_reporters(z);
 
   a := public.submit_report(u1, z, 'ironing', 1::smallint, true);
   b := public.submit_report(u1, z, 'ironing', 3::smallint, true);
   assert a.id = b.id and b.strength = 3, '같은 동·같은 냄새는 세기만 바뀜';
+  b := public.submit_report(u1, z, 'ironing', 5::smallint, true);
+  assert b.strength = 5, '세기는 지도 예보와 같은 1~5단계';
 
   b := public.submit_report(u1, z, 'sewage', 2::smallint, true);
   assert a.id <> b.id, '다른 냄새는 따로 저장';

@@ -200,11 +200,13 @@ def main() -> None:
           " · ".join(f"센서 {h}시간 전 {auc[f'sensor_{h}h']:.3f}" for h in (1, 3, 6, 12)) + f" / 확산 단계만 {auc_diff:.3f} (0.5 = 찍기)")
 
     model = lgb.LGBMClassifier(**params).fit(X, y)  # 시험이 끝나면 전체 자료로 다시 학습해 저장한다
-    from scripts.rezone_backend_refs import zone_row  # 여러 덩어리 동(관문동·비산7동)까지 읽는다. 동 번호만 바꾸는 도구와 같은 식
+    from scripts.rezone_backend_refs import add_nearby, load_nearby, zone_row  # 여러 덩어리 동(관문동·비산7동)까지 읽는다. 동 번호만 바꾸는 도구와 같은 식
     zones = [zone_row(z, park) for z in data["zones"]]
     shares = np.bincount(np.digitize(model.predict_proba(X)[:, 1], EDGES), minlength=5) / len(X)
     print("단계별 비율(학습 자료, 센서 입력 포함): " + " · ".join(f"{i + 1}단계 {v:.1%}" for i, v in enumerate(shares)))
     keys = [frame_key(d, s, p) for d in DIRS for s in SPEEDS for p in ("day", "night")]
+    levels = {k: dict(data["zoneLevels"][k]) for k in keys}
+    add_nearby(zones, levels, data, park, load_nearby())  # 이웃 동(예보 보기만)도 확산 단계로 예보한다
     out = {
         "label": "학습 정답: 서구 악취 센서 20곳 간이 측정값(참고용, 출처: 대구광역시 서구청 대기정보시스템) · 바람: 기상청 846 · 확산: 숨길 확산 모델 v1(염색산단 배출 세기는 2024 악취 실태조사 값, 나머지 시설은 가정)",
         "trained": datetime.now().strftime("%Y-%m-%d %H:%M"),
@@ -214,7 +216,7 @@ def main() -> None:
         "features": FEATURES,
         "edges": EDGES,
         "zones": zones,
-        "zone_levels": {k: data["zoneLevels"][k] for k in keys},
+        "zone_levels": levels,
         "zone_sources": {k: data["zoneSources"][k] for k in keys},  # 동네 냄새의 배출원 종류별 비율(%)
         "groups": [g["label"] for g in data["meta"]["groups"]],  # 종류 이름만. 사업장 이름은 없다
         "trees": model.booster_.dump_model()["tree_info"],
