@@ -155,6 +155,11 @@ def now_levels(db, zones: dict, now: datetime) -> dict:
     return {n: r for n, r in cur.items() if r >= 3}
 
 
+# 연결표의 짝: AI 가 그대로 옮겨도 읽히도록 문장 조각으로 쓴다('높음 + 제보 있음' 같은 기호는 쓰지 않는다)
+PAIR = {"high_ahead": "대상 기간에 예측 단계가 높고, 앞으로도 높은 단계가 예측됨", "high_report": "대상 기간에 예측 단계가 높고, 접수된 제보가 있음",
+        "some_no_report": "대상 기간에 보통 이상 단계가 예측되었으나, 접수된 제보는 없음", "report_low": "접수된 제보가 있으나, 예측 단계는 낮음"}
+
+
 def link_rows(p: dict, nxt: dict | None = None, prev: dict | None = None) -> dict:
     """종합 의견의 연결표: 동마다 기간 예측·앞으로 24시간·접수 제보를 한 줄로 묶고, 코드가 짝 표시를 붙인다.
     nxt: 앞으로 24시간 3단계 이상 동(오늘이 든 현황 리포트만). prev: 지난주 기간 집계(주간 리포트만). 짝이 없는 동은 뺀다."""
@@ -175,13 +180,13 @@ def link_rows(p: dict, nxt: dict | None = None, prev: dict | None = None) -> dic
         row |= {"접수 제보 건수": cnt, "예보 반영 제보 건수": r["applied"]}
         pairs = []
         if hh and ahead >= HIGH:
-            pairs.append("기간 예측 높음 + 앞으로도 높음")
+            pairs.append(PAIR["high_ahead"])
         if hh and cnt:
-            pairs.append("예측 높음 + 제보 있음")
+            pairs.append(PAIR["high_report"])
         if (hh or mx >= 3 or ahead >= 3) and not cnt:
-            pairs.append("예측 있음 + 제보 없음")
+            pairs.append(PAIR["some_no_report"])
         if cnt and mx <= 2 and ahead < 3:
-            pairs.append("제보 있음 + 예측 낮음")
+            pairs.append(PAIR["report_low"])
         if prev is not None and hh != row["지난주 4단계 이상 예측 시간"]:
             pairs.append("지난주보다 4단계 이상 예측이 길어짐" if hh > row["지난주 4단계 이상 예측 시간"] else "지난주보다 4단계 이상 예측이 짧아짐")
         if pairs:
@@ -206,6 +211,11 @@ def no_numbers(text: str, names: list[str]) -> bool:
     return not re.search(r"\d", rest) and text_ok(text, set(re.findall(r"\d+", "".join(names))))  # 금지어·문체 검사는 원래 글로
 
 
+def natural(text: str, names: list[str]) -> bool:
+    """종합 의견 한 문장이 읽히는가: 동 이름이 들어 있고, 연결표 말투('+', '높음과', '연결되어')를 옮기지 않았다."""
+    return any(n in text for n in names) and not re.search(r"\+|높음과|낮음과|있음과|없음과|연결되어", text)
+
+
 def write(kind: str, stats: dict) -> dict | None:
     """종합 의견(AI 작성). 연결표가 비면 부르지 않는다. 답: {"links": ["문장", ...]}"""
     data = for_llm(stats)
@@ -217,6 +227,9 @@ def write(kind: str, stats: dict) -> dict | None:
             "의 '종합 의견'을 쓴다. 다른 절이 이미 숫자를 다 적었으니, 너는 여러 절의 사실을 이어서 읽어 주는 일만 한다. "
             "문장마다 두 가지 이상의 사실을 잇는다: 대상 기간 예측, 앞으로의 전망(또는 지난주와의 비교), 접수된 제보 가운데 둘 이상. "
             "연결표의 '짝'을 근거로 쓰고, 연결표에 없는 동이나 사실을 만들지 않는다. "
+            "문장마다 동 이름을 넣고, '대상 기간에 → 동 이름 → 이어 읽는 사실들(~며, ~고) → 그래서 필요한 일' 순서로 자연스럽게 쓴다. "
+            "예: '대상 기간에 평리1동은 예측 단계가 높으며 접수된 제보가 있어 현황 파악이 필요합니다.' "
+            "'짝' 글을 그대로 붙여 쓰거나, '높음과', '+', '연결되어 있어' 같은 표 말투를 쓰지 않는다. "
             "숫자를 쓰지 않는다. 동 이름과 '가장 길었다', '같은 방향을 가리킨다', '제보는 없다' 같은 관계 말만 쓴다. "
             "단계는 모두 예측이라 '발생했다'고 쓰지 않는다. 원인을 단정하지 않는다. "
             "외출 제한, 단속, 체계 강화 같은 조치를 요구하지 않고 '확인할 필요가 있습니다'까지만 쓴다. "
@@ -225,7 +238,7 @@ def write(kind: str, stats: dict) -> dict | None:
 
     def check(a):
         return (isinstance(a.get("links"), list) and 2 <= len(a["links"]) <= 3
-                and all(isinstance(x, str) and len(x) <= 200 and no_numbers(x, names) and formal(x) for x in a["links"]))
+                and all(isinstance(x, str) and len(x) <= 200 and no_numbers(x, names) and formal(x) and natural(x, names) for x in a["links"]))
     a = ask_json(task, data, check, REPORT_STYLE)
     return {"links": [x.strip() for x in a["links"]]} if a else None
 
