@@ -108,8 +108,6 @@ async function loadLive() {
   render(); syncMap();
 }
 
-// 오른쪽 위 마이페이지 단추. 포인트는 서버 기능이 아직 없어 "—"로 둔다(가상 숫자를 넣지 않는다). index.html 의 acct 도 같은 모양이다
-const MYPILL = here => `<a class="mypill" href="/screens/mypage.html" ${here ? 'aria-current="page"' : ""} title="포인트는 준비 중이에요"><i class="coin" aria-hidden="true"></i><span class="num">—P</span><span class="sep" aria-hidden="true"></span>마이페이지</a>`;
 function render() {
   placeMap();
   // 상단
@@ -117,10 +115,13 @@ function render() {
     <svg class="pin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
     ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
+  // 오른쪽 위 내 메뉴(usermenu.js): 포인트 칩 + 사람 아이콘 펼침 메뉴. 포인트는 서버 자료(mypage.js MP.pts)가 있을 때만 숫자를 보여 준다
+  const pts = typeof MP !== "undefined" && MP.pts;
   $("nav").innerHTML = S.logged
-    ? `<button class="nav" data-act="mine" ${S.view === "mine" || S.view === "doc" ? 'aria-current="page"' : ""}>제보 내역${S.view !== "mine" && S.news ? '<i class="navdot" title="진행 단계가 바뀐 제보가 있어요"></i>' : ""}</button><button class="nav" data-act="alerts" ${S.view === "alerts" ? 'aria-current="page"' : ""}>알림 설정</button>${MYPILL(S.view === "mypage")}`
+    ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
+  if (S.logged) SUMGIL_MENU.bind($("nav"), { logout });
 
   // 지도 위 안내 (3D 지도가 있는 화면만)
   if ($("note")) {

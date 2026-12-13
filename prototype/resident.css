@@ -894,12 +894,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .doctable td:nth-child(7)::before { content: "바람 출처"; }
 }
 
-/* 오른쪽 위 마이페이지 단추: 동전 + 포인트 | 마이페이지 */
-.mypill { display: inline-flex; align-items: center; gap: 8px; height: 38px; padding: 0 14px; border: 1px solid var(--rule); border-radius: 999px; background: var(--white); color: var(--ink); font-size: 15px; font-weight: 700; text-decoration: none; white-space: nowrap; }
-.mypill:hover, .mypill[aria-current="page"] { border-color: var(--accent); color: var(--accent); }
-.mypill .coin { width: 16px; height: 16px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe08a, #f2b632 60%, #d9961a); box-shadow: inset 0 0 0 1.5px #e0a52a; flex: none; }
-.mypill .sep { width: 1.5px; height: 14px; background: #c9873a; }
-
 /* 마이페이지 */
 body[data-view="mypage"] .body { grid-template-columns: 1fr 0; }
 body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padding: 16px clamp(20px, 2.4vw, 40px); overflow-y: auto; }
