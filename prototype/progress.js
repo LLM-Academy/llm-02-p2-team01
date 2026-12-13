@@ -11,7 +11,7 @@
   const SEEN = "sumgil-pg-seen-v3";     // 주민이 마지막으로 본 상태 { 제보키: 상태 }. 그 뒤로 바뀌면 "새 소식"
   // 반영하지 않을 때 관리자가 고르는 이유(주민에게 보인다). 직접 쓰지 않고 고르기만 해서 사업장 이름이 들어갈 일이 없다
   const NOTES = ["내용을 확인하기 어려웠어요", "예측·바람과 많이 달라 더 지켜볼게요", "냄새 종류를 알 수 없었어요", "같은 제보가 여러 번 들어왔어요"];
-  const LABEL = { wait: "모이는 중", few: "표시만", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "지도에 반영", off: "반영 안 함", canceled: "취소한 제보" };
+  const LABEL = { wait: "모이는 중", few: "3명 안 모임", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "지도에 반영", off: "반영 안 함", canceled: "취소한 제보" };
   const USES = { make: "리포트 작성", copy: "글 복사", weekly: "주간 리포트 열람" };
   const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
   // 세기(strength)는 지도 예보와 같은 1~5단계다
@@ -86,6 +86,12 @@
 
   const stamp = t => { const k = new Date(t + 9 * 3600e3), p = n => String(n).padStart(2, "0"); return `${p(k.getUTCMonth() + 1)}/${p(k.getUTCDate())} ${p(k.getUTCHours())}:${p(k.getUTCMinutes())}`; };
 
-  window.SUMGIL_PROGRESS = { STEPS, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
+  // 2026-12-13 동을 법정동에서 행정동으로 바꿨다. 그 전 제보는 옛 법정동 번호를 그대로 가리켜서(서버가 옮기지 않는다) 이름만 따로 둔다
+  const OLD_ZONES = { 27170101: "내당동", 27170102: "비산동", 27170103: "평리동", 27170104: "상리동", 27170105: "중리동", 27170106: "이현동",
+    27170107: "원대동1가", 27170108: "원대동2가", 27170109: "원대동3가", 27230103: "고성동1가", 27230104: "고성동2가", 27230105: "고성동3가",
+    27230106: "침산동", 27230107: "노원동1가", 27230108: "노원동2가", 27230109: "노원동3가", 27230117: "노곡동", 27230127: "매천동",
+    27230128: "팔달동", 27230129: "금호동", 27230130: "사수동" };
+
+  window.SUMGIL_PROGRESS = { STEPS, OLD_ZONES, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
     adminReports, handle, usage, mine, cancel, news, markSeen, stamp };
 })();
