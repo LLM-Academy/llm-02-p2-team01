@@ -182,6 +182,18 @@ class Files(unittest.TestCase):
         sizes = {n: self.webp_size(ROOT / "brand" / "mascot" / f"{n}.webp") for n in POSES}
         self.assertEqual(len(set(sizes.values())), 1, sizes)
 
+    def test_module_ratio_matches_pose_images(self):
+        # 그림을 바꾸면 mascot.js 의 가로/세로 비율도 같이 바꿔야 캐릭터가 찌그러지거나 작아지지 않는다
+        w, h = self.webp_size(ROOT / "brand" / "mascot" / "idle.webp")
+        m = re.search(r"const RATIO = (\d+) / (\d+);", MASCOT.read_text(encoding="utf-8"))
+        self.assertEqual((int(m.group(1)), int(m.group(2))), (w, h))
+
+    def test_map_does_not_use_the_old_character_image(self):
+        # 3D 지도(첫 화면과 캐릭터 연출)는 탐정 마스코트만 쓴다. 옛 캐릭터 그림(brand/character.png)을 가리키지 않는다
+        for path in (MASCOT, ROOT / "prototype" / "index.html"):
+            self.assertNotIn("/brand/character.png", path.read_text(encoding="utf-8"), path.name)
+        self.assertTrue((ROOT / "brand" / "mascot" / "detective-intro.png").exists())  # 불러오는 중 그림 · 그림을 못 받을 때 쓰는 그림
+
     def test_module_keeps_report_place_on_screen(self):
         # 제보 자리 좌표를 저장하거나 밖으로 보내지 않는다
         src = MASCOT.read_text(encoding="utf-8")
