@@ -49,7 +49,7 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const R = { f: "open", sel: new Set(), reason: "", busy: false, msg: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
+const R = { f: "open", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
 window.render = function () {
   const all = REPS.rows.filter(inView), grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
@@ -68,14 +68,17 @@ window.render = function () {
   // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다
   R.sel = new Set([...R.sel].filter(id => opens.some(r => r.id === id)));
   const canPick = list.some(r => OPEN.includes(r.status)), allOn = canPick && list.filter(r => OPEN.includes(r.status)).every(r => R.sel.has(r.id));
-  const restorable = [...R.sel].filter(id => ["held", "filtered"].includes((all.find(r => r.id === id) || {}).status)).length;
   $("bulk").hidden = !R.sel.size && !R.msg;
-  $("bulk").innerHTML = R.sel.size ? `<b>${R.sel.size}건 골랐어요</b>
-    <button class="btn ghost small" data-bulk="restore" ${R.busy || !restorable ? "disabled" : ""} title="보류·걸러 낸 제보만 되살려요">되살리기${restorable && restorable < R.sel.size ? ` ${restorable}건` : ""}</button>
-    <select class="days" id="bulkReason" aria-label="반영 안 함 이유"><option value="">반영 안 함 이유 고르기</option>${Object.entries(REASONS).map(([k, w]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${w}</option>`).join("")}</select>
-    <button class="btn ghost small" data-bulk="dismiss" ${R.busy || !R.reason ? "disabled" : ""}>반영 안 함</button>
-    <button class="btn ghost small" data-bulk="clear">선택 풀기</button><p class="msg ok" role="status">${esc(R.msg)}</p>`
-    : `<p class="msg ok" role="status">${esc(R.msg)}</p>`;
+  // 한꺼번에 처리: 처음에는 단추 두 개만. '반영 안 함'을 누르면 그때 이유를 고른다
+  const dis = R.busy ? "disabled" : "";
+  $("bulk").innerHTML = !R.sel.size ? `<p class="msg ok" role="status">${esc(R.msg)}</p>`
+    : R.step === "dismiss" ? `<b>${R.sel.size}건을 반영하지 않는 이유</b>
+      <select class="days" id="bulkReason" aria-label="반영 안 함 이유"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, w]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${w}</option>`).join("")}</select>
+      <button class="btn small" data-bulk="dismiss" ${R.busy || !R.reason ? "disabled" : ""}>반영 안 함</button>
+      <button class="linkbtn" data-bulk="back">취소</button>`
+    : `<b>${R.sel.size}건 골랐어요</b>
+      <button class="btn ghost small" data-bulk="ask" ${dis}>반영 안 함</button>
+      <button class="linkbtn r" data-bulk="clear">선택 풀기</button>`;
   $("rlist").innerHTML = list.length ? `<table><thead><tr><th class="ck">${canPick ? `<input type="checkbox" data-all ${allOn ? "checked" : ""} aria-label="처리할 제보 모두 고르기">` : ""}</th><th>동 · 냄새</th><th>주민이 느낀 세기</th><th>제보 당시 예보</th><th>접수</th><th>기다린 시간</th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x => {
       const o = OPEN.includes(x.status), w = waited(x);
       return `<tr class="pick ${R.sel.has(x.id) ? "sel" : ""}" data-go="${esc(x.id)}" tabindex="0" aria-label="${esc(zoneOf(x))} ${esc(smell(x))} 제보 자세히 보기">
@@ -86,13 +89,13 @@ window.render = function () {
     : `<p class="empty">${REPS.err ? esc(REPS.err) : R.f === "open" ? "처리할 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보가 없어요."}</p>`;
 };
 async function bulk(action) {
-  const ids = [...R.sel].filter(id => action !== "restore" || ["held", "filtered"].includes((REPS.rows.find(r => r.id === id) || {}).status));
+  const ids = [...R.sel];
   if (!ids.length || R.busy) return;
   R.busy = true; R.msg = "처리하고 있어요."; render();
   const r = await handleReports(ids, action, null, "", R.reason);
   R.busy = false;
-  R.msg = r.ok ? `${ids.length}건을 ${action === "restore" ? "되살렸어요" : "반영하지 않기로 했어요"}.` : (r.msg || "처리하지 못했어요. 목록을 다시 불러왔어요.");
-  if (r.ok) { R.sel.clear(); R.reason = ""; }
+  R.msg = r.ok ? `${ids.length}건을 반영하지 않기로 했어요.` : (r.msg || "처리하지 못했어요. 목록을 다시 불러왔어요.");
+  if (r.ok) { R.sel.clear(); R.reason = ""; R.step = ""; }
   redraw();
 }
 const openReport = id => { location.href = `/screens/admin-report.html?id=${encodeURIComponent(id)}`; };
@@ -110,7 +113,12 @@ document.addEventListener("click", e => {
   }
   if (e.target.closest("td.ck")) return;
   const bk = e.target.closest("[data-bulk]");
-  if (bk) { if (bk.dataset.bulk === "clear") { R.sel.clear(); R.msg = ""; return render(); } return bulk(bk.dataset.bulk); }
+  if (bk) {
+    const k = bk.dataset.bulk;
+    if (k === "clear") { R.sel.clear(); R.msg = ""; R.step = ""; return render(); }
+    if (k === "ask" || k === "back") { R.step = k === "ask" ? "dismiss" : ""; R.reason = ""; R.msg = ""; return render(); }
+    return bulk(k);
+  }
   const el = e.target.closest("[data-rf],[data-go],#reload"); if (!el) return;
   if (el.dataset.rf) { R.f = el.dataset.rf; R.msg = ""; return render(); }
   if (el.dataset.go) return openReport(el.dataset.go);

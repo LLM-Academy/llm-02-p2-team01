@@ -252,3 +252,6 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .sumrow .kpi.warn .h span::before { content: ""; display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: var(--bad); margin-right: 6px; vertical-align: 1px; }
 .sumrow .kpi.warn b { color: var(--bad); }
 @media (max-width: 1000px) { .sumhead { flex-direction: column; } .sumrow { grid-template-columns: 1fr 1fr; gap: 14px 0; } }
+
+/* 제보 관리 · 한꺼번에 처리 줄 */
+.bulk .linkbtn.r { margin-left: auto; color: var(--sub); }

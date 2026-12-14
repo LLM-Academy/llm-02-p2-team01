@@ -52,7 +52,7 @@ async function loadReports(days = REPS.days) {
   REPS = r.ok ? { at: Date.now(), rows: r.data.reports || [], need: r.data.need, days, err: "" } : { ...REPS, at: Date.now(), days, err: r.msg || "제보 목록을 불러오지 못했어요." };
   return REPS;
 }
-// action: apply(예보에 반영) · dismiss(반영 안 함, reason 필수) · restore(되살리기). { ok, status, msg }
+// action: apply(예보에 반영) · dismiss(반영 안 함, reason 필수) · restore(대기로 돌리기). { ok, status, msg }
 async function handleReports(ids, action, level, note, reason) {
   REPS.at = 0;
   return adminApi("/api/admin/reports/handle", { ids, action, ...(level ? { level } : {}), ...(note ? { note } : {}), ...(action === "dismiss" && reason ? { reason } : {}) });
