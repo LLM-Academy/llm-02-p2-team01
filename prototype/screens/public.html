@@ -7,7 +7,7 @@
 <link rel="stylesheet" href="/levels.css">
 <!--
   숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성"과, 직접 작성한 현황 리포트의 "삭제"다(팀 결정 2026-12-13).
-  - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/public/sim.html)으로 간다. 결과는 저장하지 않는다(팀 승인 필요).
+  - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/public-sim.html)으로 간다. 결과는 저장하지 않는다(팀 승인 필요).
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
@@ -337,7 +337,7 @@
 <a class="skip" href="#panel">본문 바로가기</a>
 <header class="top">
   <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
-  <!-- 화면 탭. 시뮬레이션은 다른 화면(public/sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
+  <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
       <button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 현황">실시간 현황</button>
@@ -345,7 +345,7 @@
       <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button>
       <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
     </div>
-    <a href="/screens/public/sim.html" aria-label="시뮬레이션">시뮬레이션</a>
+    <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션</a>
   </div></nav>
   <div class="right">
     <span class="tag" id="roTag">보기 전용</span><span class="tag pred">예측</span>
