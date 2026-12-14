@@ -104,7 +104,7 @@ button { cursor: pointer; }
 
 /* 화면마다(body data-view) 왼쪽(내용) / 오른쪽(지도) 비율만 바꾼다. 예보 화면만 3D 지도가 주인공이다 */
 /* 동네별 비교·동네 상세: 오른쪽 칸 없이 한 판. 요약 칸 → (거르기) → 표·시간표 */
-body[data-view="compare"] .body, body[data-view="detail"] .body { grid-template-columns: 1fr 0; }
+body[data-view="compare"] .body, body[data-view="detail"] .body { grid-template-columns: 1fr 0; grid-template-rows: minmax(0, 1fr); }  /* 줄 높이를 화면에 묶어 표가 칸 안에서 스크롤되게 한다 */
 body[data-view="compare"] .left, body[data-view="detail"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(24px, 5vw, 96px); }
 /* 양쪽 여백: 내용 폭을 1320px까지로 묶고 가운데에 둔다 */
 #cmp, #dt { gap: clamp(10px, 1.6vh, 14px); width: 100%; max-width: 1320px; margin: 0 auto; }
@@ -183,9 +183,13 @@ body[data-view="detail"] .mapwrap.placed { position: fixed; opacity: 1; pointer-
 .segc button { border: 0; background: none; border-radius: 7px; padding: 0 14px; height: 34px; font-size: 14px; font-weight: 600; color: var(--sub); }
 .segc button:hover { color: var(--ink); }
 .segc button[aria-pressed="true"] { background: var(--white); color: var(--accent); font-weight: 800; box-shadow: 0 1px 3px rgba(22,32,42,.12); }
-.chk { display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.chk input { width: 18px; height: 18px; accent-color: var(--accent); }
 .tcard { flex: 1; min-height: 0; padding: 0; overflow: hidden; display: flex; flex-direction: column; }
+.cmpchips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.cmpchips span { display: inline-flex; align-items: center; gap: 6px; padding: 5px 10px; border-radius: 99px; background: var(--paper); font-size: 13.5px; font-weight: 700; }
+.cmpchips i { width: 10px; height: 10px; border-radius: 3px; }
+.big .where { display: block; margin-top: 2px; font-size: 13px; font-weight: 600; color: var(--sub); }
+.tscroll { flex: 1; min-height: 0; overflow-y: auto; }
+.tscroll .cmp th { position: sticky; top: 0; z-index: 1; }
 .tcard .empty { padding: 28px 20px; color: var(--sub); }
 body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position: absolute; width: 1px; height: 1px; overflow: hidden; opacity: 0; pointer-events: none; }
 .right { display: flex; flex-direction: column; min-height: 0; }
@@ -193,6 +197,7 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .side { flex: 1; min-height: 0; background: var(--paper); padding: clamp(16px, 2.6vh, 28px) 22px; display: flex; flex-direction: column; gap: 14px; overflow: hidden; }
 .side[hidden] { display: none; }
 .card { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: 16px 18px; flex: none; }
+.card.tcard { flex: 1; }  /* 위 .card 의 flex: none 이 표 칸을 덮어 표가 줄지 않던 것을 막는다 */
 .card h3 { margin: 0 0 10px; font-size: 16px; display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
 .card h3 .muted { font-weight: 400; font-size: 13px; }
 .card p { margin: 0; font-size: 15px; line-height: 1.6; }
@@ -206,6 +211,15 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .mini text { font-size: 13px; font-weight: 800; fill: var(--ink); paint-order: stroke; stroke: #fff; stroke-width: 3px; pointer-events: none; font-family: inherit; }
 .legend { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); margin-top: 8px; }
 .legend i { width: 18px; height: 7px; display: block; }
+.lgrow { display: flex; align-items: center; gap: 10px; position: relative; } .lgrow .legend { margin-top: 0; white-space: nowrap; flex: none; } .lgrow .legend i { width: 14px; }
+.tfoot .srcnote { float: right; color: var(--faint); }
+.lvhelp { font-size: 13px; padding: 0; white-space: nowrap; }
+.lvpop { position: absolute; right: 0; top: calc(100% + 10px); z-index: 20; width: 584px; background: var(--white); border: 1px solid var(--rule); border-radius: 14px; box-shadow: 0 12px 32px rgba(22, 32, 42, .18); padding: 16px 18px; }
+.lvpop[hidden] { display: none; }
+.lvpop .lvh { margin: 0 0 4px; font-size: 16px; font-weight: 800; } .lvpop .lvs { margin: 0 0 10px; font-size: 13px; color: var(--faint); }
+.lvpop ul { list-style: none; margin: 0; padding: 0; }
+.lvpop li { display: grid; grid-template-columns: 14px 118px 1fr; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid #eef2f2; font-size: 14px; }
+.lvpop li i { width: 14px; height: 14px; border-radius: 4px; } .lvpop li b { white-space: nowrap; } .lvpop li span { color: #3a4650; }
 .go3d { width: 100%; margin-top: 12px; border: 1px solid var(--rule); background: var(--white); border-radius: 8px; min-height: 42px; font-size: 15px; font-weight: 700; color: var(--accent); }
 .go3d:hover { border-color: var(--accent); }
 .wind { display: grid; grid-template-columns: 52px 1fr; gap: 14px; align-items: center; }
@@ -260,9 +274,6 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .strip i.at { outline: 2px solid var(--ink); outline-offset: 1px; }
 .stripx { position: relative; height: 13px; font-size: 11px; color: var(--faint); }
 .stripx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
-.bell { border: 1px solid var(--rule); background: var(--white); border-radius: 8px; height: 32px; padding: 0 12px; font-size: 13px; font-weight: 700; color: var(--sub); }
-.bell:hover { border-color: var(--faint); }
-.bell[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .cmp .go { color: var(--faint); text-align: right; width: 24px; }
 .tfoot { padding: 9px 16px; font-size: 13px; color: var(--sub); border-top: 1px solid var(--rule); margin-top: auto; }
 
@@ -850,7 +861,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .otherrow:has(input) { grid-template-columns: minmax(0, 1fr); }
   /* 점검에서 잡힌 줄바꿈·넘침(360px) */
   .tstep { gap: 4px; } .tstep .lbl { display: none; } .tstep .cur { min-width: 4em; font-size: 16px; }
-  .tstep .sub-btn { padding: 0 10px; font-size: 13px; white-space: nowrap; }
   .fbar { padding: 10px 12px; gap: 10px; }
   .fbar .fg { width: 100%; } .fbar .fg > span { flex: none; width: 2.6em; }
   .segc { flex: 1; min-width: 0; } .segc button { flex: 1; padding: 0 6px; font-size: 13px; white-space: nowrap; }
@@ -879,7 +889,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .cmp td.when::before { content: "냄새 짙은 시간 "; color: var(--sub); }
   .cmp td:nth-child(6) { grid-area: 5 / 1; font-size: 13px; }
   .cmp td:nth-child(6)::before { content: "어디서 오나(추정) "; }
-  .cmp td:nth-child(7) { grid-area: 4 / 2 / 6 / 3; }
   .cmp td.go { display: none; }
 
   /* 신고 자료 표 → 제보마다 묶음: 왼쪽 항목 이름, 오른쪽 값 */

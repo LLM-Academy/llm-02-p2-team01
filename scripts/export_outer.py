@@ -1,11 +1,14 @@
-"""지도 둘레(계산 범위 밖) 화면 자료 — 이름표 동의 건물과 둘레 땅 높이(산).
+"""지도 둘레(계산 범위 밖) 화면 자료 — 둘레 건물과 둘레 땅 높이(산).
 
 실행: .venv/bin/python -I scripts/export_outer.py     (원자료는 scripts/fetch_outer_buildings.py 로 먼저 받는다)
 결과: prototype/data/outer.bin, prototype/data/outer_parks.json
 
 둘레는 보여 주기만 한다. 냄새 계산(확산 모델)·예보 동·건물 색(냄새 단계)에는 쓰지 않는다.
-- 건물: 이름표가 보이는 동(행정동 66곳, data/raw/boundary/admdong_bbox.json) 안, 계산 범위 밖, 28km 네모(둘레 바닥 그림과 같은 넓이) 안.
-  계산 범위 끝에서 EDGE_PAD_M 안의 건물은 안쪽 건물 자료(buildings.bin)에 이미 있어 뺀다.
+- 건물: 계산 범위 밖, 28km 네모(둘레 바닥 그림과 같은 넓이) 안 전부.
+  (처음에는 이름표가 보이는 동 66곳만 넣었다. 그 밖의 동에서 건물이 뚝 끊겨 보여 네모 전체로 넓혔다.)
+  계산 범위 네모에 걸친 건물은 네모 밖 부분만 넣는다. 안쪽 건물 자료(buildings.bin)는 네모 안 부분만 갖고 있어(export_buildings.footprints 가 네모로 자른다),
+  둘을 합치면 빈틈도 겹침도 없다. (전에는 무게중심이 네모에서 EDGE_PAD_M 안이면 통째로 뺐다. 그러면 네모 밖에만 있는 건물까지 빠져
+  범위 끝을 따라 건물이 없는 100m 띠가 생겼다.)
   지하 구조물은 bldg_filter.is_underground 로 뺀다(역 위치 조건은 둘레에 역 자료가 없어 쓰지 않는다).
   높이: 원자료 높이 칸(2~300m)이 있으면 그 값, 없으면 지상 층수 × 3.3m, 층수도 없으면 2층(가정, odor_model_v1 과 같다).
 - 땅 높이: Copernicus DEM GLO-30(N35·N36 두 장)에서 두 가지 격자를 뽑는다.
@@ -34,16 +37,16 @@ import sys
 from pathlib import Path
 
 import numpy as np
-import shapely
 import shapely.geometry as sg
 from shapely.geometry.polygon import orient
 from shapely.ops import unary_union
+from shapely.prepared import prep
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
-from bldg_filter import EDGE_PAD_M, is_underground  # noqa: E402
-from fetch_outer_buildings import HALF, OUT as CELLS, labelled_area  # noqa: E402
+from bldg_filter import is_underground  # noqa: E402
+from fetch_outer_buildings import HALF, OUT as CELLS  # noqa: E402
 
 OUT = ROOT / "prototype" / "data" / "outer.bin"
 PARKS_OUT = ROOT / "prototype" / "data" / "outer_parks.json"
@@ -54,10 +57,13 @@ DEMS = [ROOT / "data" / "raw" / "dem" / "copernicus" / f"Copernicus_DSM_COG_10_N
 UNIT = 2          # 1m 를 2칸으로(0.5m). 가운데에서 ±16,383m 까지 int16 에 들어간다(28km 네모는 ±14,000m)
 SIMPLIFY = 1.0    # m. 둘레는 멀리서 보므로 안쪽(0.6m)보다 조금 더 편다
 MIN_AREA = 8.0    # m², 안쪽 건물과 같은 값
+RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM). 지도에 그리는 강과 같은 자료
+WATER_IN_M = 20.0  # 강 면 안쪽으로 이만큼 넘게 들어간 건물은 뺀다. 물가는 강 면이 거칠어 실제 땅 위 건물이 걸리므로 남긴다
 FLOOR_M = 3.3     # 한 층 높이(가정)
 NO_FLOOR = 2      # 층수가 없을 때 층수(가정)
 NEAR_STEP = 100.0
-VERSION = 2       # 2: 높이를 0.1m 단위·안쪽 지형과 같은 상대 높이로(1 은 해발 m)
+VERSION = 3       # 3: 산단 안 건물 표시(꼭짓점 수의 맨 윗자리). 2: 높이를 0.1m 단위·안쪽 지형과 같은 상대 높이로(1 은 해발 m)
+PARK_BIT = 0x8000  # 건물의 꼭짓점 수(uint16)에 더하는 표시: 산업단지 공식 경계(damdan.json) 안 건물. 지도가 안쪽 산단 건물과 같은 색으로 칠한다
 H_UNIT = 10       # 높이 1m 를 10칸으로(0.1m)
 DEM_GRID = ROOT / "data" / "processed" / "dem_grid.npz"  # 안쪽 지형의 원자료 격자(dem_to_grid.py). 기준 높이(DATUM)와 격자 간격을 여기서 읽는다
 OPEN_CELLS, SMOOTH_CELLS = 5, 1.5  # odor_model_v1.terrain 의 돌기 깎기와 같은 값(열기 창 칸 수, 부드럽게 하는 폭 칸 수)
@@ -78,9 +84,42 @@ def height_of(p: dict) -> float:
     return (fl if fl > 0 else NO_FLOOR) * FLOOR_M
 
 
-def buildings() -> list[tuple[float, list[tuple[float, float]]]]:
-    area = shapely.prepared.prep(labelled_area())
-    bx0, by0, bx1, by1 = G.box(EDGE_PAD_M)
+def deep_water(rivers: Path = RIVERS, inset: float = WATER_IN_M):
+    """강 한가운데(물가에서 inset m 넘게 안쪽) 면. 자료가 없으면 None(아무것도 빼지 않는다).
+
+    건물 자료에는 강 한가운데에 놓인 작은 건물이 있다(받칠 다리·보가 지도에 없어 물 위에 뜬 상자로 보인다).
+    """
+    if not rivers.exists():
+        return None
+    ws = [G.geom_to_local(sg.shape(f["geometry"])).buffer(0) for f in json.loads(rivers.read_text(encoding="utf-8"))["features"]]
+    return prep(unary_union(ws).buffer(-inset))
+
+
+def park_areas():
+    """산업단지 공식 경계(브이월드 LT_C_DAMDAN, damdan.json) 면 목록. 자료가 없으면 빈 목록."""
+    if not DAMDAN.exists():
+        return []
+    gs = [G.geom_to_local(sg.shape(f["geometry"])).buffer(0) for f in json.loads(DAMDAN.read_text(encoding="utf-8"))["features"]]
+    return [(g.bounds, prep(g)) for g in gs if not g.is_empty]
+
+
+def outside_part(g, dom):
+    """건물 바닥 g 의 계산 범위 네모(dom) 밖 부분(가장 큰 조각). 네모 안에 다 들면 None."""
+    if not g.intersects(dom):
+        return g
+    rest = g.difference(dom)
+    if rest.is_empty:
+        return None
+    if rest.geom_type == "MultiPolygon":
+        rest = max(rest.geoms, key=lambda q: q.area)
+    return rest if rest.geom_type == "Polygon" else None
+
+
+def buildings() -> list[tuple[float, list[tuple[float, float]], bool]]:
+    """둘레 건물의 (높이 m, 바닥 꼭짓점, 산단 안인지)."""
+    dom = sg.box(*G.box())
+    wet = deep_water()
+    parks = park_areas()
     seen, out = set(), []
     for path in sorted(CELLS.glob("*.json")):
         for ft in json.loads(path.read_text(encoding="utf-8"))["features"]:
@@ -94,17 +133,21 @@ def buildings() -> list[tuple[float, list[tuple[float, float]]]]:
             if g.geom_type != "Polygon":
                 continue
             g = sg.Polygon(g.exterior).simplify(SIMPLIFY)
-            if not g.is_valid or g.area < MIN_AREA:
+            if not g.is_valid:
+                continue
+            g = outside_part(g, dom)  # 네모 안 부분은 안쪽 건물 자료가 맡는다
+            if g is None or g.area < MIN_AREA:
                 continue
             c = g.representative_point()
-            if bx0 <= c.x <= bx1 and by0 <= c.y <= by1:
-                continue  # 안쪽 건물 자료가 맡는다
-            if abs(c.x) >= HALF or abs(c.y) >= HALF or not area.contains(c):
+            if abs(c.x) >= HALF or abs(c.y) >= HALF:
                 continue
             if is_underground(ft["properties"], g.area, c.x, c.y, stations=()):
                 continue
+            if wet is not None and wet.contains(c):
+                continue  # 강 한가운데
             ring = list(orient(g).exterior.coords)[:-1]
-            out.append((height_of(ft["properties"]), ring))
+            in_park = any(b[0] <= c.x <= b[2] and b[1] <= c.y <= b[3] and p.contains(c) for b, p in parks)
+            out.append((height_of(ft["properties"]), ring, in_park))
     return out
 
 
@@ -191,11 +234,12 @@ def main() -> None:
     for grid, step, half in ((near, NEAR_STEP, HALF), (far, FAR_STEP, FAR_L / 2)):
         buf += struct.pack("<Hff", grid.shape[0], step, half) + np.round(grid * H_UNIT).astype("<i2").tobytes()
     buf += struct.pack("<I", len(blds))
-    for h, ring in blds:
-        buf += struct.pack("<HH", min(65535, round(h * 10)), len(ring))
+    for h, ring, in_park in blds:
+        assert len(ring) < PARK_BIT
+        buf += struct.pack("<HH", min(65535, round(h * 10)), len(ring) | (PARK_BIT if in_park else 0))
         buf += np.round(np.array(ring) * UNIT).astype("<i2").tobytes()
     OUT.write_bytes(bytes(buf))
-    print(f"저장: {OUT.relative_to(ROOT)} (건물 {len(blds):,}동, 땅 높이 {near.shape[0]}² + {far.shape[0]}², {OUT.stat().st_size / 1e6:.1f}MB)")
+    print(f"저장: {OUT.relative_to(ROOT)} (건물 {len(blds):,}동 중 산단 안 {sum(b[2] for b in blds):,}동, 땅 높이 {near.shape[0]}² + {far.shape[0]}², {OUT.stat().st_size / 1e6:.1f}MB)")
     parks = outer_parks()
     PARKS_OUT.write_text(json.dumps(parks, ensure_ascii=False))
     print(f"저장: {PARKS_OUT.relative_to(ROOT)} (산단 {len(parks)}곳: {', '.join(p[0] for p in parks)})")
