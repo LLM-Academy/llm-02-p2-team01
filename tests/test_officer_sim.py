@@ -179,8 +179,20 @@ class RulesTest(unittest.TestCase):
             self.assertNotIn(w, text)
 
     def test_linked_from_officer_screen_and_back(self):
-        self.assertIn('<a href="/screens/officer-sim.html">시뮬레이션</a>', PUBLIC)
-        self.assertIn('<a href="/screens/public.html">구청 화면으로</a>', SIM)
+        # 구청 화면과 시뮬레이션 화면은 헤더에 같은 탭 줄을 둔다. 시뮬레이션에서 다른 탭을 누르면 구청 화면의 그 탭으로 간다
+        self.assertIn('<a href="/screens/officer-sim.html" aria-label="시뮬레이션">', PUBLIC)
+        self.assertIn('<a href="/screens/officer-sim.html" aria-current="page" aria-label="시뮬레이션">', SIM)
+        for v in ("live", "hourly", "suspect", "weekly"):
+            self.assertIn(f'<a href="/screens/public.html?view={v}"', SIM)
+            self.assertIn(f'data-view="{v}"', PUBLIC)
+        self.assertIn('new URLSearchParams(location.search).get("view")', PUBLIC)
+
+    def test_tabs_sit_in_header_and_float_on_narrow_screens(self):
+        for page in (PUBLIC, SIM):
+            head = page[page.index('<header class="top">'):page.index("</header>")]
+            self.assertIn('<nav class="tabnav" aria-label="화면 고르기">', head)
+            self.assertIn("@media (max-width: 1024px)", page)
+            self.assertIn(".tabnav { position: fixed; right: 10px;", page)  # 좁은 화면: 오른쪽에 떠서 따라다닌다
 
 
 if __name__ == "__main__":
