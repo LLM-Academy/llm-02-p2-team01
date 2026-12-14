@@ -88,7 +88,7 @@ function mpHero(real, mon) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
   return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b><span class="mptag${real ? " as" : ""}">${real ? "가정" : "준비 중"}</span></div>
+    <div class="mprow"><b>내 포인트</b><span class="mptag${real ? " as" : ""}">${real ? (MP.preview ? "미리보기" : "가정") : "준비 중"}</span></div>
     <div class="mprow" style="align-items:flex-end">
       <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
       <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
@@ -144,28 +144,49 @@ function mpAttend(pt) {
   const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
     <p class="muted">${!pt ? "시작하면 출석한 날에 도장이 찍혀요." : todayOk ? "오늘 출석 도장을 찍었어요. 내일 또 만나요" : "하루 한 번 도장을 찍으면 10P를 받아요"}</p></div>${btn}</div>`;
   const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
-  const when = n => n.left ? `${n.left}일 남음 · ${n.date}` : "오늘 출석하면 받아요";
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
     <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-    ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">${MP.mon ? "이달" : "이번 달"} ${cal.count}번 출석</span></div>
-    <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;
+    ${pt ? `<div class="mpkey"><div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">${MP.mon ? "이달" : "이번 달"} ${cal.count}번 출석</span></div>
+    ${MP.mon ? "" : `<div class="mplegend"><span>🎁 7일 연속 +20P ${n7.left ? `· ${n7.date}` : "· 오늘"}</span><span>🏆 30일 개근 +120P ${n30.left ? `· ${n30.date}` : "· 오늘"}</span></div>`}</div>` : ""}</section>`;
 }
 
 // 출석 도장. 서버가 생기면 여기서 출석 API를 부르고 받은 자료로 MP.pts 를 바꾼다.
-// 지금은 서버가 없어 포인트 자료(MP.pts)가 있을 때만(미리보기) 이 화면 안에서만 칠한다. 어디에도 저장하지 않는다
+// 지금은 서버가 없어 "미리보기"(MP.preview)로 이 브라우저에만 저장한다(계정마다 따로). 날짜가 바뀌어도 쌓은 포인트는 남는다.
+// 서버 자료가 아니라 이 기기에서 고칠 수 있으므로 쿠폰 교환 등 실제 혜택에는 쓰지 않는다
+const MP_KEY = "sumgil-mp-preview-v1";
+const mpKst = t => new Date(t + 9 * 3600e3).toISOString().slice(0, 10);
+const mpStoreKey = () => `${MP_KEY}:${MP.user ? MP.user.id : "me"}`;
+// 저장한 출석 날짜(dates)와 내역(history)에서 화면용 포인트 자료를 다시 만든다. 연속 출석은 어제나 오늘까지 이어진 날 수다
+function mpBuild(st) {
+  const dates = [...new Set(st.dates || [])].sort(), history = st.history || [], now = Date.now(), cur = mpKst(now).slice(0, 7);
+  const pt = { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, streak: 0, days: [], months: {}, expiring: 0, history, dates };
+  history.forEach(h => { pt.total += h.p; if (h.kind === "att") pt.att += h.p; else if (h.kind === "bonus") pt.bonus += h.p; });
+  dates.forEach(d => { const m = d.slice(0, 7), n = Number(d.slice(8)); if (m === cur) pt.days.push(n); else (pt.months[m] = pt.months[m] || []).push(n); });
+  let t = dates.includes(mpKst(now)) ? now : now - 864e5;
+  while (dates.includes(mpKst(t))) { pt.streak++; t -= 864e5; }
+  return pt;
+}
+function mpRestore() {
+  if (MP.pts || !MP.user) return;
+  let st = null; try { st = JSON.parse(localStorage.getItem(mpStoreKey()) || "null"); } catch { /* 저장을 못 읽으면 빈 상태로 */ }
+  if (st && (st.dates || []).length) { MP.pts = mpBuild(st); MP.preview = true; }
+}
+function mpSave(pt) { try { localStorage.setItem(mpStoreKey(), JSON.stringify({ dates: pt.dates, history: pt.history })); } catch { /* 저장을 못 하면 이번 화면에서만 */ } }
 function mpCheckIn() {
-  const pt = MP.pts; if (!pt) { toast("출석은 아직 준비 중이에요. 시작하면 알려 드릴게요"); return; }
+  let pt = MP.pts;
+  if (!pt && !MP.user) { toast("계정을 확인하고 있어요. 잠시 뒤 다시 눌러 주세요"); return; }
+  if (!pt) { pt = MP.pts = mpBuild({}); MP.preview = true; }
   const now = Date.now(), today = new Date(now + 9 * 3600e3).getUTCDate();
   if ((pt.days || []).includes(today)) return;
-  pt.days = [...(pt.days || []), today]; pt.streak = (pt.streak || 0) + 1;
+  pt.days = [...(pt.days || []), today]; pt.streak = (pt.streak || 0) + 1; pt.dates = [...(pt.dates || []), mpKst(now)];
   const add = [{ kind: "att", title: "출석 도장", at: now, p: 10 }];
   if (pt.streak % 30 === 0) add.unshift({ kind: "bonus", title: "30일 개근 보너스", at: now, p: 120 });
   else if (pt.streak % 7 === 0) add.unshift({ kind: "bonus", title: "7일 연속 출석 보너스", at: now, p: 20 });
   add.forEach(h => { pt.total += h.p; if (h.kind === "att") pt.att = (pt.att || 0) + h.p; else pt.bonus = (pt.bonus || 0) + h.p; });
-  pt.history = [...add, ...(pt.history || [])];
+  pt.history = [...add, ...(pt.history || [])]; mpSave(pt);
   MP.stamp = true; render(); MP.stamp = false;
-  toast(add.length > 1 ? `출석 완료! 보너스까지 +${add.reduce((a, h) => a + h.p, 0)}P` : "출석 완료! +10P");
+  toast((add.length > 1 ? `출석 완료! 보너스까지 +${add.reduce((a, h) => a + h.p, 0)}P` : "출석 완료! +10P") + (MP.preview ? " (미리보기)" : ""));
 }
 
 // 회원 탈퇴 확인 창. 서버의 탈퇴 기능(DELETE /api/me)이 아직 없으면 안내만 한다
@@ -200,7 +221,7 @@ function renderMypage() {
       ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
     return;
   }
-  mpLoad();
+  mpLoad(); mpRestore();
   const u = MP.user, pt = MP.pts, mon = mpMonth();
   const kakao = u && (u.app_metadata?.provider === "kakao" || (u.identities || []).some(i => i.provider === "kakao"));
   el.innerHTML = `<div class="mpgrid">
