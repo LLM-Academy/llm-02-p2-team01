@@ -116,7 +116,9 @@ function render() {
     ${isHome() ? `우리 집 <small>${HOME.zone ? zoneName(S.zone) : HOME.name || "서비스 지역 밖"}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   // 오른쪽 위 내 메뉴(usermenu.js): 포인트 칩 + 사람 아이콘 펼침 메뉴. 포인트는 서버 자료(mypage.js MP.pts)가 있을 때만 숫자를 보여 준다
-  const pts = typeof MP !== "undefined" && MP.pts;
+  // 내 숨길 화면은 자기가 받은 자료(MP.pts)를, 다른 화면은 usermenu.js 가 받아 둔 자료를 쓴다
+  const pts = (typeof MP !== "undefined" && MP.pts) || SUMGIL_MENU.pts;
+  if (S.logged && S.token) SUMGIL_MENU.load(S.token, render);
   $("nav").innerHTML = S.logged
     ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
@@ -804,7 +806,7 @@ async function refreshMine() {
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
-  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget();
+  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget(); SUMGIL_MENU.clear();
   if (typeof AL !== "undefined") AL = null;  // 알림 설정(alerts.js)은 다음 계정이 새로 받는다
   setLogged(false);
 }
