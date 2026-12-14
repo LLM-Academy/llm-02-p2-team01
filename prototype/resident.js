@@ -421,7 +421,7 @@ function renderDetail() {
         <p class="fac-h">주변 시설 종류 <span class="src" style="font-weight:500">참고, 4km 안</span> <span style="font-weight:500;float:right">누르면 지도에 표시돼요</span></p>
         ${nf.length ? `<div class="fac-list">${nf.map(o => `<button class="fchip" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)}">${FAC_SHORT[o.g] || gLabel(o.g)}<small>${o.where}</small></button>`).join("")}</div>`
           : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}
-        <div class="repline">주민 제보 <span class="src">30분</span><span class="prog">${[0, 1, 2].map(k => `<i class="${k < Math.min(3, cnt) ? "on" : ""}"></i>`).join("")}</span><b>${Math.min(3, cnt)}/3명</b>${reflected || cnt >= 3 ? " 예보에 반영됐어요" : ""}</div></div>
+        <div class="repline">주민 제보 <span class="src">30분</span><b>${cnt}명</b>${reflected ? " · 예보에 반영됐어요" : ""}</div></div>
     </div>`;
   const el = $("dt");
   bindStep(el);
@@ -491,12 +491,12 @@ function renderReport() {
     : R.addr ? `<b>${esc(R.addr)}${R.addr.endsWith("…") ? "" : " 근처"}</b> <span class="muted">(${zoneName(R.zone)})</span>`
     : R.where === "gps" ? `<b>지금 있는 곳</b> <span class="muted">(${zoneName(R.zone)})</span>`
     : `<b>${zoneName(R.zone)}</b> <span class="muted">· 지도에서 고른 곳</span>`;
-  const n = people(R.zone || ""), mine = S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3), after = n + (mine ? 0 : 1);
+  const n = people(R.zone || "");
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
-    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b></span>
+    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}명</b></span>
        <span class="${prev ? "warn" : "muted"}">${dup ? "이미 예보에 반영된 제보라 바꿀 수 없어요"
          : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보는 취소돼요`
-         : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : ""}</span>`;
+         : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "숨길 AI가 믿을 만한 제보로 보면 바로 예보에 반영돼요"}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
   // '제보하기'를 누르면 확인 창에서 고른 내용을 한 문장으로 다시 보여 준다
@@ -669,7 +669,7 @@ async function submitReport() {
   let rec = null;
   try { S.mine = await SUMGIL_PROGRESS.mine(S.token); rec = S.mine.find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
   const before = j.before ?? lvl(R.zone, S.idx);
-  if (j.after != null && j.before != null && j.after > j.before) S.reflected = { zone: R.zone, from: S.idx };
+  if (j.after != null && j.before != null && j.after !== j.before) S.reflected = { zone: R.zone, from: S.idx };
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
   R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
@@ -682,22 +682,20 @@ const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" strok
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
-  // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·세기 1단계 제보를 사람 수에서 빼므로 그때는 1을 더한다.
-  // 실제 반영 여부와 결과는 제보 내역이 알려 준다
-  // 같은 동에 30분 안에 이미 세어진 내 다른 제보가 있으면 서버가 나를 벌써 1명으로 셌으니 더하지 않는다
-  const counted = (S.mine || []).some(m => m.zone === r.zone && (!x.rec || m.id !== x.rec.id) && ["pending", "applied"].includes(m.status) && m.level > 1 && Date.now() - m.at < 1800e3);
-  const mineIn = counted || (!x.held && !x.off && r.level > 1);
-  const n = Math.min(3, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
+  // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·걸러 낸 제보를 사람 수에서 빼므로 그때는 1을 더한다.
+  // 같은 동에 30분 안에 이미 세어진 내 다른 제보가 있으면 서버가 나를 벌써 1명으로 셌으니 더하지 않는다. 실제 결과는 제보 내역이 알려 준다
+  const counted = (S.mine || []).some(m => m.zone === r.zone && (!x.rec || m.id !== x.rec.id) && ["pending", "applied"].includes(m.status) && Date.now() - m.at < 1800e3);
+  const mineIn = counted || (!x.held && !x.off);
+  const n = Math.max(1, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
   // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
   const cnt = x.held ? "숨길이 확인 중이에요"
     : x.off ? "숨길이 확인했고 지도에는 반영하지 않았어요"
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
-    : x.count >= 3 ? "이미 예보에 반영된 동네예요"
-    : n >= 3 ? "결과는 제보 내역에 알려 드려요"
-    : `${3 - n}명 더 모이면 반영돼요`;
-  const fc = x.after > x.before
-    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 올렸어요</small>`
+    : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
+    : "숨길이 확인하고 있어요";
+  const fc = x.after !== x.before
+    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
     : lvBadge(lvNow);
   const ago = x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`;
   el.innerHTML = `
@@ -719,7 +717,7 @@ function renderDone() {
         <section class="dbox"><small>${zn}</small>
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
-              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
+              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명"><i class="on">${n}</i></div>
               <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에 알려 드려요</small>" : x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>

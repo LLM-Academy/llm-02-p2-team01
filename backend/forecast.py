@@ -119,6 +119,7 @@ def level_of(model: dict | None, diff_lv: int, x: list[float]) -> int:
     return bisect.bisect(model["edges"], predict_prob(model, x)) + 1
 
 
+PAST_H = 6        # 시간별 예보 그래프는 지금 앞뒤 6시간을 보여 준다. 지난 6시간은 그때 낸 예보(가장 늦게 낸 것)다
 CALM = 0.3        # m/s. 이보다 약하면 고요(보퍼트 풍력 0)라 냄새가 흘러가지 않고 그 자리에 머문다고 본다
 SENSOR_HIT = 3    # 센서 동이 이 단계 이상(10 OU, 냄새 의심)일 때만 바람 아래쪽으로 잇는다. 지도(prototype/index.html SENSOR_HIT)와 같다
 X0 = 250.0        # m. 냄새가 잡힌 센서 둘레의 기준 거리
@@ -134,20 +135,23 @@ def _sigma(x: float, night: bool) -> float:
 def carry(level: int, src: list[float], dst: list[float], wd: float, ws: float, night: bool) -> int:
     """센서(src, 단계 level)에서 냄새를 잡았을 때 바람 아래쪽 dst 의 단계. 지도의 '배출원 → 센서 → 바람 아래쪽' 줄기에서 센서 너머 부분과 같은 식이다.
     센서 자리 농도(그 단계의 아래 경계 OU)를 가우스 연기 모형으로 묽혀 같은 경계(1·10·15·20 OU)로 나눈다. 바람이 안 가는 쪽, 고요, SENSOR_HIT 아래, 2단계 아래면 0."""
+    got = level_of_ou(carry_ou(level, src, dst, wd, ws, night))
+    return got if got >= 2 else 0
+
+
+def carry_ou(level: int, src: list[float], dst: list[float], wd: float, ws: float, night: bool) -> float:
+    """carry 의 농도(OU). 잇지 않으면 0."""
     if ws < CALM or level < SENSOR_HIT:
-        return 0
+        return 0.0
     to = math.radians(wd + 180)  # 풍향은 불어오는 쪽, 냄새는 반대쪽으로 간다
     dx, dy = dst[0] - src[0], dst[1] - src[1]
     x, y = dx * math.sin(to) + dy * math.cos(to), -dx * math.cos(to) + dy * math.sin(to)
     if x <= 0:
-        return 0
+        return 0.0
     x = max(x, X0)  # 센서 바로 아래쪽(X0 안)은 센서 자리와 같은 단계
     sy = 0.04 * x / math.sqrt(1 + 0.0001 * x) if night else 0.08 * x / math.sqrt(1 + 0.0001 * x)
     ratio = _sigma(X0, night) / _sigma(x, night) * math.exp(-y * y / (2 * sy * sy))
-    if ratio < 1e-9:
-        return 0
-    got = level_of_ou(OU_EDGES[min(level, 5) - 2] * ratio)
-    return got if got >= 2 else 0
+    return 0.0 if ratio < 1e-9 else OU_EDGES[min(level, 5) - 2] * ratio
 
 
 def damp_ratio(level: int, ou_max: float) -> float:
@@ -166,6 +170,8 @@ def damp(hour: list[dict], model: dict, key: str, d: int, ws: float, own: frozen
         r = min((ratio.get(s, 1.0) for s in up.get(p["zone_id"], [])), default=1.0)
         if r < 1 and p["zone_id"] in zo:
             p["base_risk"] = min(p["base_risk"], max(1, level_of_ou(zo[p["zone_id"]][0] * r)))
+            if p.get("ou") is not None:
+                p["ou"] *= r
 
 
 def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[dict]:
@@ -185,7 +191,9 @@ def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[
             now_v = (math.log10(max(s[3], 1e-6)) if ou_model(model) else float(s[0])) if s else NAN
             x = features(d, z["park_km"], r["ws"], r["dir"], r["tm"], r.get("ta", NAN), r.get("hm", NAN), rain, r.get("sky", NAN),
                          now_v, max(0.0, (r["tm"] - s[1]).total_seconds() / 3600) if s else NAN)
-            out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model if z["id"] in own else None, d, x),
+            zo = model.get("zone_ou", {}).get(frame_key(r["dir"], r["speed"], r["period"]), {}).get(z["id"])
+            ou = 10 ** raw_score(model, x) if z["id"] in own and ou_model(model) else zo[0] if zo else None  # 센서 동은 학습 모델, 나머지는 동 확산 농도(95번째 백분위수)
+            out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model if z["id"] in own else None, d, x), "ou": ou,
                         "wind_dir": r["wd"], "wind_speed": r["ws"], "dir": r["dir"], "source": model.get("zone_sources", {}).get(
                             frame_key(r["dir"], r["speed"], r["period"]), {}).get(z["id"])})
         hour = out[start:]
@@ -194,10 +202,11 @@ def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[
             for p in hour:
                 if p is src:
                     continue
-                got = max((carry(src["base_risk"], a, b, r["wd"], r["ws"], r["period"] == "night")
-                           for a in starts.get(src["zone_id"], []) for b in pts.get(p["zone_id"], [])), default=0)
-                if got > p["base_risk"]:
-                    p["base_risk"] = min(5, got)
+                c = max((carry_ou(src["base_risk"], a, b, r["wd"], r["ws"], r["period"] == "night")
+                         for a in starts.get(src["zone_id"], []) for b in pts.get(p["zone_id"], [])), default=0.0)
+                got = level_of_ou(c) if c else 0
+                if got >= 2 and got > p["base_risk"]:
+                    p["base_risk"], p["ou"] = min(5, got), max(p.get("ou") or 0.0, c)
     return out
 
 
@@ -343,7 +352,7 @@ def refresh(now: datetime) -> None:
     preds = predict(rows, model, sensors)
     own = sensor_zones()
     db.table("forecasts").insert([{"zone_id": p["zone_id"], "target_at": p["target_at"].isoformat(), "issued_at": now.isoformat(),
-                                   "base_risk": p["base_risk"], "risk": p["base_risk"], "wind_dir": p["wind_dir"],
+                                   "base_risk": p["base_risk"], "risk": p["base_risk"], "ou": None if p.get("ou") is None else round(p["ou"], 3), "wind_dir": p["wind_dir"],
                                    "wind_speed": p["wind_speed"]} for p in preds]).execute()
     try:
         reapply(db, now)  # 30분 안의 제보는 새 예보에도 남긴다
@@ -409,13 +418,19 @@ def forecast():
     if not last or now - last >= REFRESH:
         refresh(now)
     db = get_db()
-    rows = (db.table("latest_forecasts").select("zone_id,target_at,risk,base_risk,adjusted_at,wind_dir,wind_speed,is_virtual")
-            .gte("target_at", (now - timedelta(hours=1)).isoformat()).order("target_at").execute().data)
+    cols = "zone_id,target_at,risk,base_risk,adjusted_at,wind_dir,wind_speed,is_virtual"
+    q = lambda c: (db.table("latest_forecasts").select(c).gte("target_at", (now - timedelta(hours=PAST_H + 1)).isoformat())  # noqa: E731
+                   .order("target_at").execute().data)
+    try:
+        rows = q(cols + ",ou")
+    except Exception:  # ou 칸 마이그레이션(20261214110000) 전 DB
+        rows = q(cols)
+    cut = (now - timedelta(hours=1)).isoformat()
     texts = {e["zone_id"]: e for e in db.table("explanations").select("zone_id,reason,action,why_changed").execute().data}
     model = load_model() or {}
-    zones = {}
-    for r in rows:
-        zones.setdefault(r["zone_id"], []).append(r)
+    zones, past = {}, {}
+    for r in rows:  # 지난 시간(그래프 왼쪽)은 hours 와 따로 담는다. hours 를 쓰는 다른 화면이 그대로 돌게
+        (zones if datetime.fromisoformat(r["target_at"]) >= datetime.fromisoformat(cut) else past).setdefault(r["zone_id"], []).append(r)
     return {"issued_at": (latest_issued() or now).isoformat(), "kind": "예측", "label": model.get("label", "확산 계산 단계(학습 모델 없음)"),
             "report_spots": spots(db, now),
-            "zones": [{"zone_id": zid, "sensor": zid in sensor_zones(), "sensor_xy": sensor_points().get(zid, []), "hours": hs, "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}
+            "zones": [{"zone_id": zid, "sensor": zid in sensor_zones(), "sensor_xy": sensor_points().get(zid, []), "hours": hs, "past": past.get(zid, []), "explanation": texts.get(zid), "by_agent": by_agent(texts.get(zid))} for zid, hs in zones.items()]}

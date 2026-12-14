@@ -3,12 +3,13 @@
 흐름: 주민 제보 → 제보 확인 에이전트(report_check.py)가 거짓 제보를 거른다 → 코드 규칙으로 자동 반영 → 남은 것은 관리자가 처리.
 - 제보 위치는 동과 약 100m로 줄인 좌표만 저장한다. 주소와 정확한 좌표는 저장하지 않는다. 지도에는 반영된 제보의 자리만 준다. 메모 등 내용(report_details)은 관리자만 본다.
 - 에이전트: ok → pending(사람 수에 넣음), suspect → filtered(걸러 냄), unsure 또는 답 없음 → held(보류).
-- 자동 반영(코드 규칙): 같은 동에서 냄새가 난 시각이 30분 안인 서로 다른 계정이 3명 이상이면
-  그 동 예보를 올리고 그 제보들을 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다.
-- 기준을 못 채운 제보(pending), 보류(held), 걸러 낸 제보(filtered)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
+  같은 계정이 30분 안에 다시 제보하면(냄새·동이 달라 따로 저장된 제보) 에이전트가 ok 여도 held 로 두고 관리자가 본다.
+- 자동 반영(코드 규칙, 작업자 결정 2026-12-14): 에이전트가 믿을 만하다고 본(ok) 제보는 한 명이어도 바로
+  그 동 예보를 올리고 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다. 반영은 처리한 때부터 2시간(AHEAD) 이어진다.
+- 보류(held), 걸러 낸 제보(filtered), 세기 1 제보(pending)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
 - 주민은 예보에 반영되기 전(OPEN)인 자기 제보를 취소할 수 있다(canceled). 지우지 않고 사람 수에서만 빠진다.
-- 반영 규칙은 가정이다: 세기는 지도 예보와 같은 1~5단계이고, 1(거의 없음)은 사람 수에 넣지 않는다.
-  사람마다 가장 센 세기의 중앙값 단계까지 지금 시간대부터 2시간 뒤까지 올린다. 예보를 내리지는 않는다.
+- 반영 규칙은 가정이다: 세기는 지도 예보와 같은 1~5단계다. 1(거의 없음)도 센다(예보는 짙은데 실제로 냄새가 안 나는 제보).
+  사람마다 가장 센 세기의 중앙값 단계로 지금 시간대부터 2시간 뒤까지 맞춘다. 예보보다 낮으면 내린다(작업자 결정 2026-12-14).
 """
 from datetime import datetime, timedelta
 from statistics import median_low
@@ -24,11 +25,11 @@ from backend.residents import current_user_id
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
-WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 3
-FAINT = 1  # 세기 1(거의 없음)은 저장만 하고 사람 수에 넣지 않는다. 세기는 예보와 같은 1~5단계라 올릴 단계 = 세기 (가정)
+WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 1  # NEED: 믿을 만한 제보 한 명이면 반영(작업자 결정 2026-12-14)
 OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."
+AGAIN = "같은 계정이 30분 안에 다시 제보해 숨길이 확인하고 있어요."
 
 
 class Report(BaseModel):
@@ -46,32 +47,30 @@ class Report(BaseModel):
 
 class Handle(BaseModel):
     ids: list[int] = Field(min_length=1, max_length=100)
-    action: Literal["apply", "dismiss", "restore"]  # restore: 걸러 냈거나 보류한 제보를 사람 수에 다시 넣는다
+    action: Literal["apply", "dismiss", "restore", "withdraw"]  # restore: 걸러 냈거나 보류한 제보를 사람 수에 다시 넣는다 · withdraw: 제보 반영 철회
     level: int | None = Field(None, ge=1, le=5)  # 반영할 단계. 비우면 제보 세기로 정한다
     note: str | None = Field(None, max_length=300)
     reason: Literal["below_need", "data_mismatch", "duplicate", "unrelated", "other"] | None = None  # 반영 안 함의 이유 종류(report_check.REASONS)
 
     @model_validator(mode="after")
     def need_reason(self):
-        if self.action == "dismiss" and not self.reason:
-            raise ValueError("반영하지 않는 이유의 종류를 골라 주세요.")
+        if self.action in ("dismiss", "withdraw") and not self.reason:
+            raise ValueError("제보를 거절하거나 반영을 철회하는 이유의 종류를 골라 주세요.")
         return self
 
 
 def people_by_zone(reports: list[dict]) -> dict[str, dict]:
-    """제보로 동마다 서로 다른 계정 수와 올릴 단계를 낸다. 세기 1(거의 없음)은 세지 않는다."""
+    """제보로 동마다 서로 다른 계정 수와 맞출 단계를 낸다. 세기는 예보와 같은 1~5단계라 맞출 단계 = 세기 (가정)."""
     zones: dict[str, dict] = {}
     for r in reports:
-        if r["strength"] <= FAINT:
-            continue
         z = zones.setdefault(r["zone_id"], {})
         z[r["user_id"]] = max(z.get(r["user_id"], 0), r["strength"])
     return {zid: {"people": len(p), "target": median_low(list(p.values()))} for zid, p in zones.items()}
 
 
-def raised(rows: list[dict], target: int) -> list[dict]:
-    """반영 구간의 예보 칸 가운데 올라가는 칸만 바꾼 값으로 돌려준다. 내리지 않는다."""
-    return [{**r, "risk": target} for r in rows if target > r["risk"]]
+def adjusted(rows: list[dict], target: int) -> list[dict]:
+    """반영 구간의 예보 칸 가운데 제보 단계와 다른 칸만 그 단계로 바꾼 값으로 돌려준다. 올리기도 내리기도 한다."""
+    return [{**r, "risk": target} for r in rows if target != r["risk"]]
 
 
 def recent(db, now: datetime, zone_id: str | None = None) -> dict[str, dict]:
@@ -89,12 +88,20 @@ def window_rows(db, zone_id: str, now: datetime) -> list[dict]:
 
 
 def apply(db, zone_id: str, target: int, now: datetime, rows: list[dict] | None = None) -> bool:
-    """예보를 올린다. 올릴 예보 칸이 하나도 없으면 False."""
+    """예보를 제보 단계로 맞춘다(올리거나 내린다). 예보 칸이 하나도 없으면 False."""
     rows = rows if rows is not None else window_rows(db, zone_id, now)
-    for r in raised(rows, target):
+    for r in adjusted(rows, target):
         (db.table("forecasts").update({"risk": r["risk"], "adjusted_at": now.isoformat()})
          .eq("zone_id", zone_id).eq("target_at", r["target_at"]).eq("issued_at", r["issued_at"]).execute())
     return bool(rows)
+
+
+def unraise(db, zone_id: str, now: datetime) -> None:
+    """제보로 바꾼 그 동 예보 칸(지금부터 2시간)을 제보 전 단계(base_risk)로 되돌린다. 남은 반영 제보는 reapply 가 다시 얹는다."""
+    for r in window_rows(db, zone_id, now):
+        if r["risk"] != r["base_risk"]:
+            (db.table("forecasts").update({"risk": r["base_risk"], "adjusted_at": None})
+             .eq("zone_id", zone_id).eq("target_at", r["target_at"]).eq("issued_at", r["issued_at"]).execute())
 
 
 def spots(db, now: datetime) -> dict[str, list]:
@@ -108,10 +115,12 @@ def spots(db, now: datetime) -> dict[str, list]:
 
 
 def reapply(db, now: datetime) -> None:
-    """예보를 새로 만든 뒤, 아직 30분 안에 있는 제보를 새 예보에도 반영한다."""
-    for zid, z in recent(db, now).items():
-        if z["people"] >= NEED:
-            apply(db, zid, z["target"], now)
+    """예보를 새로 만든 뒤, 처리한 지 2시간(AHEAD) 안의 반영된 제보를 새 예보에도 반영한다.
+    지도에 주는 제보 자리(spots)와 같은 기간이라 동 단계·'제보 반영' 표시·지도 색이 함께 오르고 내린다."""
+    rows = (db.table("reports").select("user_id,zone_id,strength").eq("status", "applied")
+            .gt("handled_at", (now - AHEAD).isoformat()).execute().data)
+    for zid, z in people_by_zone(rows).items():
+        apply(db, zid, z["target"], now)
 
 
 def auto_handle(db, zone_id: str, now: datetime, rows: list[dict]) -> dict:
@@ -128,6 +137,12 @@ def auto_handle(db, zone_id: str, now: datetime, rows: list[dict]) -> dict:
                                  "handled_at": now.isoformat(), "handle_note": note})
      .eq("zone_id", zone_id).eq("status", "pending").gt("occurred_at", (now - WINDOW).isoformat()).execute())
     return {**z, "status": status}
+
+
+def again(mine: list[dict], report_id: int, now: datetime) -> bool:
+    """같은 계정이 30분 안에 다른 제보(취소한 것 빼고)를 이미 냈는가."""
+    return any(r["id"] != report_id and r.get("status") != "canceled"
+               and datetime.fromisoformat(r["created_at"]) > now - WINDOW for r in mine)
 
 
 @router.post("/reports")
@@ -150,7 +165,7 @@ def submit(body: Report, authorization: str | None = Header(None)):
     if body.lat is not None and body.lon is not None:
         db.table("reports").update({"spot_lat": round(body.lat, 3), "spot_lon": round(body.lon, 3)}).eq("id", saved["id"]).execute()
     if saved["created_at"] == saved["updated_at"]:  # 새 제보만 확인한다(같은 냄새를 다시 누르면 세기만 바뀐다)
-        mine = (db.table("reports").select("zone_id,created_at").eq("user_id", uid)
+        mine = (db.table("reports").select("id,zone_id,created_at,status").eq("user_id", uid)
                 .gt("created_at", (now - timedelta(hours=24)).isoformat()).execute().data)
         at = now - timedelta(minutes=body.minutes_ago)  # 신고한 냄새가 난 시각의 자료로 본다
         row = rows[0] if rows else None
@@ -158,14 +173,17 @@ def submit(body: Report, authorization: str | None = Header(None)):
         sources = report_check.wind_sources(body.zone_id, row and row.get("wind_dir"), row and row.get("wind_speed"), at)
         f = report_check.facts(body, row, mine, now, sensor, sources)
         c = report_check.check(f)
+        if c["status"] == "pending" and again(mine, saved["id"], now):
+            c = {**c, "status": "held"}
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
-        db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
-                                    "ai_facts": evidence}).eq("id", saved["id"]).neq("status", "canceled").execute()  # 확인하는 사이 취소했으면 그대로 둔다
+        (db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
+                                     "ai_facts": evidence, **({"handle_note": AGAIN} if c["status"] == "held" and c["verdict"] == "ok" else {})})
+         .eq("id", saved["id"]).neq("status", "canceled").execute())  # 확인하는 사이 취소했으면 그대로 둔다
     z = auto_handle(db, body.zone_id, now, rows)
     reflected = z["status"] == "applied"
     return {"report": {k: saved[k] for k in ("smell", "strength", "forecast_risk", "occurred_at", "created_at", "updated_at")},
             "zone_id": body.zone_id, "people": z["people"], "need": NEED, "status": z["status"], "reflected": reflected,
-            "before": before, "after": max(before, z["target"]) if reflected and before else before}
+            "before": before, "after": z["target"] if reflected and before else before}
 
 
 @router.get("/reports/count")
@@ -215,12 +233,13 @@ def admin_list(status: Literal["open", "pending", "held", "filtered", "applied",
 
 @router.post("/admin/reports/handle")
 def admin_handle(body: Handle, authorization: str | None = Header(None)):
-    """숨길 관리자: 기다리는·보류된·걸러 낸 제보를 반영, 반영 안 함, 되살리기(사람 수에 다시 넣고 자동 처리)로 처리한다.
-    반영 안 함으로 둔 제보는 다시 반영하거나 되살릴 수 있다. note 는 주민의 내 제보 내역에 보인다."""
+    """숨길 관리자: 기다리는·보류된·걸러 낸 제보를 제보 반영, 제보 거절, 되살리기(사람 수에 다시 넣고 자동 처리)로 처리한다.
+    거절한 제보는 다시 반영하거나 되살릴 수 있다. 반영된 제보는 '제보 반영 철회'(withdraw)로 거절 상태로 바꾸고 그 동 예보를 되돌린다.
+    note 는 주민의 내 제보 내역에 보인다."""
     aid = current_admin_id(authorization)
     db, now = get_db(), datetime.now(wind.KST)
     reps = db.table("reports").select("id,zone_id,strength,status").in_("id", body.ids).execute().data
-    allowed = OPEN if body.action == "dismiss" else (*OPEN, "dismissed")  # 반영 안 함으로 둔 제보도 다시 반영하거나 되살릴 수 있다
+    allowed = {"dismiss": OPEN, "withdraw": ("applied",)}.get(body.action, (*OPEN, "dismissed"))  # 거절한 제보도 다시 반영하거나 되살릴 수 있다
     if len(reps) != len(set(body.ids)) or any(r["status"] not in allowed for r in reps):
         raise HTTPException(409, "이미 처리됐거나 없는 제보가 있어요. 목록을 새로 불러와 주세요.")
     zones = sorted({r["zone_id"] for r in reps})
@@ -231,11 +250,15 @@ def admin_handle(body: Handle, authorization: str | None = Header(None)):
             raise HTTPException(409, "지금 예보가 없는 동이 있어 반영할 수 없어요. 예보가 나온 뒤 다시 눌러 주세요.")
         for z in zones:
             apply(db, z, targets[z], now, rows[z])
-    status = {"apply": "applied", "dismiss": "dismissed", "restore": "pending"}[body.action]
+    status = {"apply": "applied", "dismiss": "dismissed", "restore": "pending", "withdraw": "dismissed"}[body.action]
     (db.table("reports").update({"status": status, "handled_by": None if status == "pending" else "admin", "admin_id": aid,
                                  "handled_at": now.isoformat(), "handle_note": (body.note or "").strip() or None,
-                                 "reason_code": body.reason if body.action == "dismiss" else None})  # 반영·되살리기면 걸러 낸 이유를 지운다
+                                 "reason_code": body.reason if body.action in ("dismiss", "withdraw") else None})  # 반영·되살리기면 걸러 낸 이유를 지운다
      .in_("id", body.ids).execute())
+    if body.action == "withdraw":  # 그 동 예보를 제보 전으로 되돌린 뒤, 아직 반영 중인 다른 제보는 다시 얹는다
+        for z in zones:
+            unraise(db, z, now)
+        reapply(db, now)
     if body.action == "restore":
         for z in zones:
             auto_handle(db, z, now, window_rows(db, z, now))

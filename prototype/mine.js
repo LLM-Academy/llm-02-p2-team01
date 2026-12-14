@@ -19,11 +19,11 @@ const MY_REFLECT_MS = 2 * 3600e3;   // 반영한 예보가 지도에 남아 있�
 const MY_CANCEL = ["pending", "held", "filtered"];   // 취소할 수 있는 상태(서버 규칙과 같다)
 
 /* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
-   3명이 모이면 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
+   AI가 믿을 만하다고 본 제보는 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
 // 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
 const MY_STEPS = PG.STEPS, myLabel = PG.label, myGet = r => PG.mineState(r);
 const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
-const myWait = st => st.state === "wait" ? `${PG.MIN}명을 기다려요` : "확인하고 있어요";
+const myWait = () => "확인하고 있어요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = myGet(r);
@@ -40,8 +40,8 @@ function myChip(r) {
 function myStatus(r) {
   const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
   const [t, say] = {
-    wait: ["사람을 모으고 있어요", `같은 동에서 30분 안에 ${PG.MIN}명이 제보하면 지도에 반영돼요.`],
-    few: ["지도에는 반영되지 않았어요", `30분 안에 같은 동에서 ${PG.MIN}명이 모이지 않았어요. 기록은 그대로 남아 있어요.`],
+    wait: ["확인하고 있어요", "숨길이 내용을 확인한 뒤 지도에 반영해요."],
+    few: ["지도에는 반영되지 않았어요", "기록은 그대로 남아 있어요."],
     hold: ["숨길이 내용을 확인하고 있어요", "확인이 끝나면 여기에서 알려 드려요."],
     on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
       : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
