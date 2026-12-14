@@ -430,7 +430,9 @@
 <script>
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
 var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에이전트 API를 부를 때 토큰을 꺼낸다
-(async () => {
+// 로그인 확인이 끝나면 풀리는 약속. 담당자 API(officerApi)는 이것을 기다린 뒤 부른다.
+// 주소로 리포트 탭을 바로 열면(?view=weekly, 시뮬레이션 화면의 탭 줄) 첫 그리기가 로그인 확인보다 먼저라 목록이 비어 보였다(2026-12-14)
+window.OFFICER_READY = (async () => {
   try {
     const c = await (await fetch("/api/config")).json();
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
@@ -1125,6 +1127,7 @@ var REPORTS = null, LOADING = false, DOC = null, XDOC = null, CUR = null;  // DO
 const escH = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 async function officerApi(path, method = "GET", body = null) {
   try {
+    await window.OFFICER_READY;  // 로그인 확인이 끝날 때까지 기다린다(위 OFFICER_READY)
     if (!OFFICER) return null;  // 내 컴퓨터 시험용 로그인에는 토큰이 없다
     const { data } = await OFFICER.auth.getSession();
     if (!data.session) return null;
@@ -1438,6 +1441,7 @@ async function loadFc() {
   render();
 }
 render();
+if (S.view === "weekly") logUse("weekly");  // 주소로 리포트 탭을 바로 열어도 탭을 누른 것처럼 센다(관리자 이용 현황)
 loadLive(); setInterval(loadLive, 600000);
 loadFc(); setInterval(loadFc, 600000);
 loadVer(); setInterval(loadVer, 1800000);
