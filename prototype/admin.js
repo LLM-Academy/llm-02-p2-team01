@@ -1,5 +1,5 @@
 // 숨길 관리자 화면(admin*.html) 공통: 관리자 확인, 위쪽 메뉴, 기다리는 보류 알림, 제보 목록과 처리(API), 작은 도구.
-// 화면마다 파일이 하나다: admin.html(주민 제보) · admin-usage.html(구청 리포트 이용) · admin-service.html(서비스 상태와 담당자 계정).
+// 화면마다 파일이 하나다: admin.html(제보 관리) · admin-usage.html(리포트 이용 현황) · admin-service.html(시스템 관리: 서비스 상태와 담당자 계정).
 // 각 화면은 window.render 를 만들고, 이 파일을 부른 뒤 adminStart() 를 한 번 부른다.
 // 관리자 계정(profiles.role = admin)으로 로그인해야 열린다. 로그인은 admin-login.html, 확인은 서버(/api/admin/me)가 한다.
 const $ = id => document.getElementById(id);
@@ -59,7 +59,7 @@ const REASONS = { below_need: "기준(같은 동 30분 안 3명)에 못 미침",
 // 보류한 제보(오래 기다린 것부터). days: 며칠 지났는지
 const holds = () => REPS.rows.filter(r => r.status === "held").map(r => ({ ...r, days: Math.floor((Date.now() - new Date(r.created_at)) / DAY) })).sort((a, b) => b.days - a.days);
 
-const PAGES = [["admin.html", "주민 제보"], ["admin-usage.html", "구청 리포트 이용"], ["admin-service.html", "운영 관리"]];
+const PAGES = [["admin.html", "제보 관리"], ["admin-usage.html", "리포트 이용 현황"], ["admin-service.html", "시스템 관리"]];
 function adminChrome() {
   const page = location.pathname.split("/").pop(), here = page.replace("admin-report.html", "admin.html"), h = holds(), late = h.filter(x => x.days >= 1);
   $("nav").innerHTML = PAGES.map(([f, w]) => `<a href="/screens/${f}" ${f === here ? 'aria-current="page"' : ""}>${w}${f === "admin.html" && h.length ? `<em title="보류한 제보">${h.length}</em>` : ""}</a>`).join("");
