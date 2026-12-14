@@ -560,9 +560,8 @@ function renderRpMap() {
   if ($("rpLegend")) $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계 예측";
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
-  if (note) note.innerHTML = done
-    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "아직 예보 그대로"}`
-    : "지도를 눌러 악취가 난 곳을 찍어 주세요.";
+  // 제보를 보낸 뒤에는 지도 위 문구를 숨긴다(사람 수와 결과는 왼쪽 완료 칸과 제보 내역이 알려 준다)
+  if (note) { note.hidden = !!done; if (!done) note.innerHTML = "지도를 눌러 악취가 난 곳을 찍어 주세요."; }
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
 function pin3d() {
