@@ -113,8 +113,12 @@
   .grid > .mapcard { grid-area: map; min-width: 0; }
   .grid > #mainCard { grid-area: main; min-width: 0; }
   .grid > .side { grid-area: side; }
-  .grid.mapfirst { grid-template-areas: "map map" "kpis kpis" "main side"; grid-template-rows: auto; }
-  .grid.mapfirst > .mapcard iframe { height: clamp(320px, 36vw, 460px); }  /* 넓게 쓸 때는 조금 더 높게 */
+  /* 넓은 화면의 지도 탭: 지도는 가로 3/4, 요약 칸은 오른쪽 1/4에 세로로 쌓는다(2026-12-14 이찬영 확인). 두 칸은 높이를 맞춘다.
+     아래 본문·동 설명 칸도 같은 3:1 줄을 쓴다. 좁은 화면(1100px 이하)은 지도 → 요약 칸(2칸씩) → 본문 순서 그대로 */
+  .grid.mapfirst { grid-template-columns: minmax(0, 3fr) minmax(0, 1fr); grid-template-areas: "map kpis" "main side"; grid-template-rows: auto; }
+  .grid.mapfirst > .mapcard { align-self: stretch; display: flex; flex-direction: column; }
+  .grid.mapfirst > .mapcard iframe { flex: 1; height: auto; min-height: clamp(320px, 34vw, 480px); }
+  .grid.mapfirst > .kpis { align-self: stretch; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
   .side { display: grid; gap: 16px; min-width: 0; }
   .card { padding: 16px 18px; }
   .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
@@ -352,7 +356,9 @@
   .steps li.on::before { content: "…"; color: var(--accent); }
   @media (max-width: 1100px) { .grid, .sgrid, .wgrid, .sumrow { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); }
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "main" "map" "side"; grid-template-rows: auto; }
-    .grid.mapfirst { grid-template-areas: "map" "kpis" "main" "side"; }
+    .grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "side"; }
+    .grid.mapfirst > .kpis { grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; }
+    .grid.mapfirst > .mapcard iframe { flex: none; height: clamp(320px, 36vw, 460px); min-height: 0; }
     .grid.full { grid-template-areas: "main"; } }
   @media print {
     .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
