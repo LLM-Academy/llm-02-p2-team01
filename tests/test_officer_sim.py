@@ -1,4 +1,4 @@
-"""구청 "배출 변경 시뮬레이션" 화면(prototype/screens/public/sim.html)과 그 자료(prototype/data/sim.js)의 약속을 본다.
+"""구청 "배출 변경 시뮬레이션" 화면(prototype/screens/public-sim.html)과 그 자료(prototype/data/sim.js)의 약속을 본다.
 
 - 바꾸기 전 계산이 예보(data.js)와 같다: 배출원별로 나눠 둔 농도를 다시 더하면 같은 단계가 나온다.
 - 배출량·조업 시간·새 배출원 계산이 배출량에 정비례한다(확산을 새로 계산하지 않는다).
@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SIM = (ROOT / "prototype" / "screens" / "public" / "sim.html").read_text(encoding="utf-8")
+SIM = (ROOT / "prototype" / "screens" / "public-sim.html").read_text(encoding="utf-8")
 PUBLIC = (ROOT / "prototype" / "screens" / "public.html").read_text(encoding="utf-8")
 DATA = ROOT / "prototype" / "data" / "data.js"
 SIMJS = ROOT / "prototype" / "data" / "sim.js"
@@ -180,8 +180,8 @@ class RulesTest(unittest.TestCase):
 
     def test_linked_from_officer_screen_and_back(self):
         # 구청 화면과 시뮬레이션 화면은 헤더에 같은 탭 줄을 둔다. 시뮬레이션에서 다른 탭을 누르면 구청 화면의 그 탭으로 간다
-        self.assertIn('<a href="/screens/public/sim.html" aria-label="시뮬레이션">', PUBLIC)
-        self.assertIn('<a href="/screens/public/sim.html" aria-current="page" aria-label="시뮬레이션">', SIM)
+        self.assertIn('<a href="/screens/public-sim.html" aria-label="시뮬레이션">', PUBLIC)
+        self.assertIn('<a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">', SIM)
         for v in ("live", "hourly", "suspect", "weekly"):
             self.assertIn(f'<a href="/screens/public.html?view={v}"', SIM)
             self.assertIn(f'data-view="{v}"', PUBLIC)
@@ -206,7 +206,7 @@ class RulesTest(unittest.TestCase):
 
     def test_big_and_small_menu_use_the_same_tab_names(self):
         # 넓은 화면의 탭 줄과 좁은 화면의 메뉴는 같은 단추라 이름이 같다(줄임 이름을 따로 두지 않는다)
-        names = ["실시간 현황", "시간별 예보", "의심 구역", "리포트", "시뮬레이션"]
+        names = ["실시간 악취 현황", "악취 예보 전망", "의심 구역", "리포트", "시뮬레이션"]
         for page in (PUBLIC, SIM):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
             self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', menu), names)
@@ -215,6 +215,13 @@ class RulesTest(unittest.TestCase):
             self.assertNotIn('class="ls"', menu)
             self.assertNotIn('class="lf"', menu)
 
+
+    def test_no_folder_named_public_in_prototype(self):
+        # 배포 서버(Vercel)는 public 이라는 이름의 폴더를 올리지 않아 그 안 화면이 404 가 됐다(2026-12-14, screens/public/sim.html).
+        # 딸린 화면은 폴더 대신 이름 앞에 붙인다(public-sim.html)
+        bad = [str(d.relative_to(ROOT)) for d in (ROOT / "prototype").rglob("public") if d.is_dir()]
+        self.assertEqual(bad, [])
+        self.assertTrue((ROOT / "prototype" / "screens" / "public-sim.html").exists())
 
 if __name__ == "__main__":
     unittest.main()

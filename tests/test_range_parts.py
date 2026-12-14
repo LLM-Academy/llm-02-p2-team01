@@ -177,7 +177,7 @@ class ScreenData(unittest.TestCase):
         for gone in ("tile_dasa", "SUMGIL_TILES", "NG * NG"):
             self.assertNotIn(gone, html)
         self.assertIsNone(re.search(r"(?<![\w.])L / 2", html))  # 정사각형 한 변(L)으로 하던 계산이 남지 않았다
-        sim = (ROOT / "prototype" / "screens" / "public" / "sim.html").read_text(encoding="utf-8")
+        sim = (ROOT / "prototype" / "screens" / "public-sim.html").read_text(encoding="utf-8")
         self.assertIn("S.meta.nx ? [S.meta.x0, S.meta.y0, S.meta.nx, S.meta.ny]", sim)
 
 
