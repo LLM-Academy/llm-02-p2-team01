@@ -136,9 +136,6 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .hsteps li.cur > i { border-color: var(--accent); color: var(--accent); } .hsteps li.cur b { color: var(--accent); }
 .hsteps small { font-size: 12px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .two2 { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start; }
-.kv2 { margin: 12px 0 0; display: grid; grid-template-columns: 1fr 1fr; gap: 10px 18px; }
-.kv2 div { display: grid; gap: 2px; min-width: 0; } .kv2 .w { grid-column: 1 / -1; }
-.kv2 dt { font-size: 12px; color: var(--sub); } .kv2 dd { margin: 0; font-size: 14px; font-weight: 600; overflow-wrap: anywhere; }
 .act { display: grid; gap: 10px; align-content: start; position: sticky; top: 16px; }
 .act label { display: grid; gap: 4px; font-size: 12px; color: var(--sub); }
 .act select, .act input { border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; background: #fff; min-width: 0; }
@@ -218,3 +215,15 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .act .btn.big { background: #1b4b5a; border-radius: 8px; padding: 13px; }
 .arest { margin: 0; font-size: 12px; color: var(--sub); } .linkbtn { border: 0; background: none; padding: 0; margin-right: 6px; color: var(--accent); font-weight: 700; font-size: 13px; text-decoration: underline; cursor: pointer; }
 .more { display: flex; justify-content: center; margin-top: 12px; }
+/* 제보 상세 · 제보 내용: 네 칸 + 아래 한 줄 */
+.rc h2 { padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.rc4 { margin: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; padding: 16px 0; border-bottom: 1px solid var(--line); }
+.rc4 div { display: grid; gap: 6px; align-content: start; min-width: 0; }
+.rc4 dt { font-size: 12px; color: var(--sub); } .rc4 dd { margin: 0; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
+.rc4 dd small { display: block; font-size: 12px; font-weight: 400; color: var(--sub); }
+.lvd { white-space: nowrap; } .lvd i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 7px; vertical-align: 0; }
+.rcmeta { margin: 0; padding-top: 14px; display: flex; flex-wrap: wrap; gap: 6px 26px; font-size: 13px; color: var(--sub); }
+.rcmeta b { color: var(--ink); margin-left: 6px; }
+.rcmemo { margin-top: 14px; background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
+.rcmemo span { display: block; font-size: 12px; color: var(--sub); margin-bottom: 2px; }
+@media (max-width: 1000px) { .rc4 { grid-template-columns: 1fr 1fr; } }
