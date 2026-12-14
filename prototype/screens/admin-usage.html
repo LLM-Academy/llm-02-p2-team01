@@ -27,10 +27,10 @@
   <p class="alert" id="alert" role="status" hidden></p>
   <section class="card brief">
     <div class="bhead"><div><h1>구청 리포트 이용</h1><span class="sub">리포트 작성 · 글 복사 · 주간 리포트 열람을 한 번씩 세요.</span></div>
-      <span class="last" id="last"></span></div>
+      <div class="bright"><div class="seg" id="period" role="group" aria-label="기간 고르기"></div><span class="last" id="last"></span></div></div>
     <div class="bcols">
       <div id="bsum"></div>
-      <div><div class="bh"><h2>주별 이용 횟수</h2><span class="sub">7일 단위</span></div><div class="vweeks" id="weeks"></div></div>
+      <div><div class="bh"><h2 id="wkTitle">주별 이용 횟수</h2><span class="sub" id="wkUnit">7일 단위</span></div><div class="vweeks" id="weeks"></div></div>
       <div id="bshare"></div>
     </div>
   </section>
@@ -45,39 +45,51 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-// 구청 담당자가 리포트를 쓴 기록(서버, 최근 4주). 로그인한 뒤에 불러온다
-let USAGE = [], USAGE_ERR = "";
-window.afterLogin = async () => {
-  try { USAGE = await PG.usage(await token()); USAGE_ERR = ""; } catch (e) { USAGE_ERR = e.message; }
-  window.render();
-};
+// 구청 담당자가 리포트를 쓴 기록(서버). 고른 기간과 그 전 같은 기간까지 받는다(서버는 최대 180일)
+// n: 막대 수, unit: 막대 하나의 날 수
+const PERIODS = { 7: { name: "최근 7일", n: 7, unit: 1 }, 28: { name: "최근 4주", n: 4, unit: 7 }, 90: { name: "최근 3개월", n: 3, unit: 30 }, 180: { name: "최근 6개월", n: 6, unit: 30 } };
+let USAGE = [], USAGE_ERR = "", DAYS = 28, LOADING = false;
+async function loadUsage() {
+  LOADING = true; window.render();
+  try { USAGE = await PG.usage(await token(), Math.min(DAYS * 2, 180)); USAGE_ERR = ""; } catch (e) { USAGE_ERR = e.message; }
+  LOADING = false; window.render();
+}
+window.afterLogin = loadUsage;
+$("period").onclick = e => { const b = e.target.closest("[data-d]"); if (!b || +b.dataset.d === DAYS) return; DAYS = +b.dataset.d; loadUsage(); };
 window.render = function () {
-  const all = USAGE, now = Date.now(), cnt = (list, f) => list.filter(f).length;
-  // 최근 4주: 0 = 이번 주(오늘까지 7일), 3 = 3주 전
-  const wk = [0, 1, 2, 3].map(i => all.filter(u => now - u.at >= i * 7 * DAY && now - u.at < (i + 1) * 7 * DAY));
-  const mo = wk.flat(), diff = wk[0].length - wk[1].length, max = Math.max(1, ...wk.map(w => w.length));
-  const pct = n => (mo.length ? Math.round(n / mo.length * 100) : 0);
-  $("last").innerHTML = all.length ? `마지막 이용 <b>${PG.stamp(all[0].at)} · ${esc(all[0].dept)}</b>` : "아직 기록이 없어요";
-  // 왼쪽: 최근 4주 합계와 세부 숫자
-  const type = t => cnt(mo, u => u.type === t);
-  $("bsum").innerHTML = `<span class="sub">최근 4주 합계</span><div class="big"><b>${mo.length}번</b><span>주 ${(mo.length / 4).toFixed(1)}번꼴</span></div>
-    <dl class="brows"><div><dt>최근 7일</dt><dd>${wk[0].length}번</dd></div>
-    <div><dt>그 전 7일 대비</dt><dd>${diff > 0 ? "+" + diff : diff}번</dd></div>
+  const P = PERIODS[DAYS], now = Date.now(), cnt = (list, f) => list.filter(f).length, age = u => now - u.at;
+  $("period").innerHTML = Object.entries(PERIODS).map(([d, p]) => `<button data-d="${d}" aria-pressed="${+d === DAYS}" ${LOADING ? "disabled" : ""}>${p.name.replace("최근 ", "")}</button>`).join("");
+  const all = USAGE.filter(u => age(u) < DAYS * DAY), prev = DAYS * 2 <= 180 ? USAGE.filter(u => age(u) >= DAYS * DAY && age(u) < DAYS * 2 * DAY) : null;
+  // 막대: 0 = 가장 최근 칸
+  // 하루 단위는 한국 날짜로 나눈다(0 = 오늘). 나머지는 지금부터 거꾸로 센 날 수
+  const kday = t => Math.floor((t + 9 * 3600e3) / DAY), slot = u => (P.unit === 1 ? kday(now) - kday(u.at) : Math.floor(age(u) / (P.unit * DAY)));
+  const bk = [...Array(P.n).keys()].map(i => all.filter(u => slot(u) === i));
+  const max = Math.max(1, ...bk.map(w => w.length)), pct = n => (all.length ? Math.round(n / all.length * 100) : 0), type = t => cnt(all, u => u.type === t);
+  $("last").innerHTML = USAGE.length ? `마지막 이용 <b>${PG.stamp(USAGE[0].at)} · ${esc(USAGE[0].dept)}</b>` : "아직 기록이 없어요";
+  // 왼쪽: 고른 기간 합계와 세부 숫자
+  const diff = prev ? all.length - prev.length : null, rate = P.unit === 1 ? `하루 ${(all.length / 7).toFixed(1)}번꼴` : `주 ${(all.length / (DAYS / 7)).toFixed(1)}번꼴`;
+  $("bsum").innerHTML = `<span class="sub">${P.name} 합계</span><div class="big"><b>${all.length}번</b><span>${rate}</span></div>
+    <dl class="brows">${DAYS > 7 ? `<div><dt>최근 7일</dt><dd>${cnt(all, u => age(u) < 7 * DAY)}번</dd></div>` : ""}
+    ${prev ? `<div><dt>그 전 ${P.name.replace("최근 ", "")} 대비</dt><dd>${diff > 0 ? "+" + diff : diff}번</dd></div>` : ""}
     <div><dt>현황 리포트 작성</dt><dd>${type("make")}번</dd></div>
     <div><dt>주간 리포트 열람</dt><dd>${type("weekly")}번</dd></div>
     <div><dt>글 복사</dt><dd>${type("copy")}번</dd></div></dl>`;
-  // 가운데: 7일 단위 막대. 0번인 주는 얇은 회색 줄
-  const lab = ["이번 주", "1주 전", "2주 전", "3주 전"];
-  $("weeks").innerHTML = [3, 2, 1, 0].map(i => `<div class="vw${i ? "" : " now"}${wk[i].length ? "" : " zero"}"><div class="col"><b>${wk[i].length}</b><i style="height:${wk[i].length / max * 100}%"></i></div><span>${lab[i]}</span></div>`).join("");
+  // 가운데: 기간에 맞춘 막대(7일은 하루, 4주는 7일, 3·6개월은 30일 단위). 0번인 칸은 얇은 회색 줄
+  $("wkTitle").textContent = P.unit === 1 ? "날마다 이용 횟수" : P.unit === 7 ? "주별 이용 횟수" : "달별 이용 횟수";
+  $("wkUnit").textContent = P.unit === 1 ? "하루 단위" : P.unit + "일 단위";
+  const day = i => { const d = new Date(now - i * DAY + 9 * 3600e3); return i ? `${d.getUTCMonth() + 1}/${d.getUTCDate()}` : "오늘"; };
+  const lab = i => (P.unit === 1 ? day(i) : P.unit === 7 ? (i ? `${i}주 전` : "이번 주") : (i ? `${i}달 전` : "최근 30일"));
+  $("weeks").style.gridTemplateColumns = `repeat(${P.n}, 1fr)`;
+  $("weeks").innerHTML = [...Array(P.n).keys()].reverse().map(i => `<div class="vw${i ? "" : " now"}${bk[i].length ? "" : " zero"}"><div class="col"><b>${bk[i].length}</b><i style="height:${bk[i].length / max * 100}%"></i></div><span>${lab(i)}</span></div>`).join("");
   // 오른쪽: 유형별 비중(많은 순)과 이용 부서
   const share = (w, n) => `<div class="sh"><div><span>${w}</span><span>${n}번 <small>(${pct(n)}%)</small></span></div><i><em style="width:${pct(n)}%"></em></i></div>`;
-  const depts = [...new Set(mo.map(u => u.dept))].map(d => [d, cnt(mo, u => u.dept === d)]).sort((a, b) => b[1] - a[1]);
-  $("bshare").innerHTML = `<div class="bh"><h2>유형별 비중</h2><span class="sub">최근 4주</span></div>
+  const depts = [...new Set(all.map(u => u.dept))].map(d => [d, cnt(all, u => u.dept === d)]).sort((a, b) => b[1] - a[1]);
+  $("bshare").innerHTML = `<div class="bh"><h2>유형별 비중</h2><span class="sub">${P.name}</span></div>
     ${Object.entries(PG.USES).map(([t, w]) => [w, type(t)]).sort((a, b) => b[1] - a[1]).map(([w, n]) => share(w, n)).join("")}
-    <div class="dept"><span class="sub">이용 부서</span>${depts.length ? depts.map(([d, n]) => `<div><b>${esc(d)}</b><span>${n}번 <small>(${pct(n)}%)</small></span></div>`).join("") : '<p class="sub">아직 기록이 없어요.</p>'}</div>`;
-  $("ulist").innerHTML = all.length ? `<table><thead><tr><th>언제</th><th>어디서</th><th>무엇을</th><th></th></tr></thead><tbody>${all.slice(0, 12).map(u =>
+    <div class="dept"><span class="sub">이용 부서</span>${depts.length ? depts.map(([d, n]) => `<div><b>${esc(d)}</b><span>${n}번 <small>(${pct(n)}%)</small></span></div>`).join("") : '<p class="sub">이 기간에는 기록이 없어요.</p>'}</div>`;
+  $("ulist").innerHTML = LOADING && !USAGE.length ? '<p class="empty">기록을 불러오고 있어요.</p>' : all.length ? `<table><thead><tr><th>언제</th><th>어디서</th><th>무엇을</th><th></th></tr></thead><tbody>${all.slice(0, 12).map(u =>
     `<tr><td>${PG.stamp(u.at)}</td><td>${esc(u.dept)}</td><td>${PG.USES[u.type]}</td><td class="act"></td></tr>`).join("")}</tbody></table>
-    <p class="note">최근 12건만 보여요. 전체 ${all.length}건.</p>` : `<p class="empty">${USAGE_ERR ? `기록을 불러오지 못했어요: ${esc(USAGE_ERR)}` : "아직 기록이 없어요. 구청 담당자가 리포트를 만들거나 복사하거나 주간 리포트를 열면 여기에 쌓여요."}</p>`;
+    <p class="note">최근 12건만 보여요. ${P.name} 전체 ${all.length}건.</p>` : `<p class="empty">${USAGE_ERR ? `기록을 불러오지 못했어요: ${esc(USAGE_ERR)}` : `${P.name}에는 기록이 없어요. 구청 담당자가 리포트를 만들거나 복사하거나 주간 리포트를 열면 여기에 쌓여요.`}</p>`;
 };
 adminStart();
 </script>

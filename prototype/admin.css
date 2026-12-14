@@ -166,7 +166,8 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 /* 구청 리포트 이용: 위쪽 세 칸 요약 */
 .brief { padding: 22px 26px; }
 .bhead { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; padding-bottom: 14px; border-bottom: 2px solid var(--ink); }
-.bhead h1 { font-size: 24px; margin-bottom: 4px; } .bhead .last { font-size: 13px; color: var(--sub); white-space: nowrap; } .bhead .last b { color: var(--ink); margin-left: 8px; }
+.bhead h1 { font-size: 24px; margin-bottom: 4px; } .bhead .last { font-size: 13px; color: var(--sub); white-space: nowrap; }
+.bright { display: grid; justify-items: end; gap: 8px; } .bhead .last b { color: var(--ink); margin-left: 8px; }
 .bcols { display: grid; grid-template-columns: 1fr 1.05fr 1fr; padding-top: 18px; }
 .bcols > div { padding: 0 28px; min-width: 0; } .bcols > div + div { border-left: 1px solid var(--line); }
 .bcols > div:first-child { padding-left: 0; } .bcols > div:last-child { padding-right: 0; }
@@ -180,6 +181,7 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .vw b { font-size: 14px; color: var(--ink); font-weight: 500; } .vw .col { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 6px; }
 .vw .col i { width: min(56px, 80%); border-radius: 8px 8px 0 0; background: #b9cdd8; }
 .vw.now .col i { background: var(--accent); } .vw.now span { color: var(--ink); font-weight: 700; }
+.vw > span { white-space: nowrap; font-size: 12px; }
 .vw.zero .col i { height: 5px !important; border-radius: 3px; background: var(--line); }
 .sh { margin-bottom: 12px; } .sh > div { display: flex; justify-content: space-between; font-size: 14px; margin-bottom: 6px; } .sh small { color: var(--sub); font-size: 13px; }
 .sh i { display: block; height: 10px; border-radius: 5px; background: var(--chip); overflow: hidden; } .sh em { display: block; height: 100%; border-radius: 5px; background: var(--accent); }
