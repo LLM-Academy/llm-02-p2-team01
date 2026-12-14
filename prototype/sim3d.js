@@ -1,10 +1,10 @@
-// 구청 「배출 변경 시뮬레이션」(screens/officer-sim.html)의 3D 보기. 그 화면에서 「3D」를 처음 누를 때 import("/sim3d.js")로 불러온다.
+// 구청 「배출 변경 시뮬레이션」(screens/public/sim.html)의 3D 보기. 그 화면에서 「3D」를 처음 누를 때 import("/sim3d.js")로 불러온다.
 // - 첫 화면 3D 지도(index.html)와 따로 만든 가벼운 3D다(2026-12-13 이찬영 결정: index.html 은 고치지 않는다).
 //   땅 높이(data.js terrain), 건물 상자(data.js buildings), 물·강·동 경계를 그린 바닥, 냄새 단계 색만 그린다.
 //   길·다리·건물 바닥 모양·안개 입자·그림자는 없다.
 // - 확산을 새로 계산하지 않는다. 시뮬레이션 화면이 계산한 칸 단계(평면 지도와 같은 값)를 받아 칠하기만 한다.
 // - 서버로 보내거나 기기에 저장하는 것이 없다. 배출원은 화면이 준 글자(종류·동 이름)만 쓴다.
-// - Three.js 는 첫 화면과 같은 0.160.0 이다(officer-sim.html 의 importmap).
+// - Three.js 는 첫 화면과 같은 0.160.0 이다(public/sim.html 의 importmap).
 // - 바람이 거의 없는 시각(0.5m/s 미만)은 화면이 고인 색 그림과 피어오를 자리를 준다. 그 자리에서 첫 화면과 같은 모양의 연기 입자가
 //   피어오르고, 그 시각을 보는 동안만 움직인다(움직임 줄이기 설정이면 멈춘 모양).
 import * as THREE from "three";
@@ -75,7 +75,7 @@ const W8 = [0, 0, 1, 3, 7, 12];
 // ---- 3D 도우미 끝 ----
 
 // host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), focus: 처음 보여 줄 네모, css: CSS 변수 읽기 }
-// 돌려주는 것: show(그림) · home() · pause() · resume(). show 에 넘기는 그림은 officer-sim.html frame3d() 가 만든다.
+// 돌려주는 것: show(그림) · home() · pause() · resume(). show 에 넘기는 그림은 public/sim.html frame3d() 가 만든다.
 export function createSim3D(host, { D, zones, sites, focus, css }) {
   const M = D.meta, RES = M.res;
   const [X0, Y0, NX, NY] = M.nx ? [M.x0, M.y0, M.nx, M.ny] : [-M.L / 2, -M.L / 2, M.n, M.n];
