@@ -59,7 +59,7 @@ window.render = function () {
   const restore = ["held", "filtered"].includes(cur.status) ? `<p class="arest"><button class="linkbtn" data-do="restore" ${dis}>대기로 돌리기</button> AI 판정을 지우고 자동 반영 기준으로 다시 봐요</p>` : "";
   const act = open ? `<section class="card act"><h2>이 제보 처리</h2>${tabs}
       ${R.tab === "apply" ? `${lvSel}
-      <p class="note">그 동 예보를 지금부터 2시간 올려요. (내리지는 않아요)</p>
+      <p class="note">그 동 예보를 지금부터 2시간 반영할 단계로 맞춰요. 예보보다 낮으면 내려요.</p>
       <button class="btn big" data-do="apply" ${dis}>제보 반영</button>`
       : `<label>제보 거절 이유 <select id="reason"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="처리한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
