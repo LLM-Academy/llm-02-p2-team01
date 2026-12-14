@@ -3353,11 +3353,25 @@ function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
 }
+const AGENT_KEEP = 10 * 60e3;  // 예보는 10분마다 다시 만든다(서버 refresh)
 async function loadAgent() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem("sumgil-forecast") || "null");
+    if (c && Date.now() - c.at < AGENT_KEEP) { useAgent(c.d); loadAgentNow(); return; }  // 먼저 그리고, 뒤에서 새로 받는다
+  } catch { /* 담아 둔 것이 없거나 깨졌으면 새로 받는다 */ }
+  await loadAgentNow();
+}
+async function loadAgentNow() {
   try {
     const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
     if (!r.ok) return;
     const d = await r.json();
+    try { sessionStorage.setItem("sumgil-forecast", JSON.stringify({ at: Date.now(), d })); } catch { /* 공간이 모자라면 담지 않는다 */ }
+    useAgent(d);
+  } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+}
+function useAgent(d) {
+  {
     fitCache = {};
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, xy: z.sensor_xy || [], ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
@@ -3366,7 +3380,7 @@ async function loadAgent() {
     SPOT_LL = rs;
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
     update(); sayMine();
-  } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+  }
 }
 // 생활 코치 말풍선: 시간표에서 지금 가장 중요한 한 가지만 고른다(창문을 닫을 때가 오면 그것, 아니면 지금 환기해도 되는지)
 const KST_D = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
@@ -3473,11 +3487,11 @@ function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
-  el.innerHTML = ACC.logged
+  el.innerHTML = ACC.logged || (ACC.session && !ACC.noConsent)  // session: 이 기기에 로그인 정보가 있어 서버 확인을 기다리는 중
     ? SUMGIL_MENU.html({ place: hz ? hz.name : "", news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료가 생기면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
-  if (ACC.logged) SUMGIL_MENU.bind(el, { logout });
+  if (ACC.logged || (ACC.session && !ACC.noConsent)) SUMGIL_MENU.bind(el, { logout });
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
     : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
 }
@@ -3498,23 +3512,23 @@ let sb = null;
 // 진짜 로그인: 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다. 서버나 키가 없으면 로그인 전 화면 그대로 둔다
 async function loadAccount(keepZone) {
   try {
-    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
-    await loadScript("/auth.js");
+    await Promise.all([loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"), loadScript("/auth.js")]);  // 둘은 서로 기다릴 필요가 없다
     sb = await window.sumgilAuth();
-    const { data } = await sb.auth.getSession();
+    const { data } = await sb.auth.getSession();  // 이 기기에 있는 로그인 정보라 서버를 기다리지 않는다
     if (!data.session) return;
+    ACC.session = true; renderAcct();  // 서버에서 우리 집을 받기 전에도 '로그인' 단추 대신 내 메뉴를 먼저 보여 준다
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
-    if (!r.ok) return;
+    if (!r.ok) { ACC.session = false; renderAcct(); return; }
     const me = await r.json(), { home } = me;
     if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
-    ACC.session = true; renderHome();
+    renderHome();
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
     const h = toLocal(home.lat, home.lon);
     if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
     else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
-    await loadCoach();
+    loadCoach();  // AI 생활 코치는 늦게 와도 된다. 기다리면 지도 가림막이 그만큼 늦게 걷힌다(오면 다시 그린다)
     if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.mine = rows; sayMine(); ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
   } catch { /* 로그인 전 화면 그대로 */ }
 }
@@ -3711,7 +3725,7 @@ if (PICK) addEventListener("message", async e => {
   });
   if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
   // 반영됨: 서버 예보를 다시 받아 둔다(반영된 동은 예보에서 읽는다). 후~ 부는 순간까지는 그 동을 반영 전으로 그린다
-  if (choice.scene === "C" && zone) { holdZone = zone; update(); loadAgent(); }
+  if (choice.scene === "C" && zone) { holdZone = zone; update(); loadAgentNow(); }
   buddy.play(x, y, choice);
   pin.visible = false; meLabel.hidden = true;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_BUDDY = buddy;  // 내 컴퓨터에서만: 확인용
@@ -3747,7 +3761,7 @@ setTimeout(unboot, 8000);  // 자료가 늦으면 8초 뒤에는 있는 것만�
 const liveReady = loadLive();
 liveReady.then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
 Promise.all([liveReady, loadAgent(), accountReady]).then(unboot);
-setInterval(() => { loadAgent(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
+setInterval(() => { loadAgentNow(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints(); loadOuterBuildings();
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_OUT = (b = true, f = true) => { if (outerMesh) outerMesh.visible = b; if (farRelief) farRelief.visible = f; return [!!outerMesh, !!farRelief]; };  // 내 컴퓨터에서만: 둘레 확인용
