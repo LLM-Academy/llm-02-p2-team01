@@ -46,6 +46,25 @@
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
   .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
+  /* 화면 탭: 헤더 안에 둔다. 좁은 화면(1024px 이하)에서는 오른쪽 위 세 줄 메뉴 단추가 되고(스크롤해도 따라다닌다), 누르면 탭 목록이 내려온다 */
+  .tabnav { margin-left: 20px; }
+  .tabnav .seg { display: flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
+  .tabnav .tabs { display: flex; gap: 2px; }
+  .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
+  .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
+  .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .menubtn { display: none; }
+  @media (max-width: 1024px) {
+    .top { padding-right: 68px; }  /* 메뉴 단추 자리 */
+    .tabnav { position: fixed; top: 6px; right: 12px; z-index: 30; margin: 0; will-change: transform; }
+    .menubtn { display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); box-shadow: 0 2px 8px rgba(27,36,48,.12); cursor: pointer; }
+    .menubtn:hover { background: var(--chip); }
+    .tabnav .seg { display: none; position: absolute; top: 46px; right: 0; min-width: 168px; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(27,36,48,.18); }
+    .tabnav.open .seg { display: flex; }
+    .tabnav .tabs { flex-direction: column; }
+    .tabnav .seg button, .tabnav .seg a { display: block; width: 100%; text-align: left; padding: 10px 12px; }
+    .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--chip); box-shadow: none; }
+  }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; vertical-align: middle; }
   .tag.virt { background: #fff4e5; color: #9a4a00; border: 1px solid #f3d3a6; }
   main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
@@ -142,9 +161,18 @@
 <body>
 <header class="top">
   <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
+  <!-- 화면 탭: 구청 화면(public.html)과 같은 줄. 다른 탭을 누르면 구청 화면의 그 탭으로 간다 -->
+  <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
+    <div class="tabs">
+      <a href="/screens/public.html?view=live" aria-label="실시간 현황">실시간 현황</a>
+      <a href="/screens/public.html?view=hourly" aria-label="시간별 예보">시간별 예보</a>
+      <a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a>
+      <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
+    </div>
+    <a href="/screens/officer-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션</a>
+  </div></nav>
   <div class="right">
     <span class="tag virt">가정 · 시뮬레이션</span>
-    <a href="/screens/public.html">구청 화면으로</a>
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
@@ -676,6 +704,36 @@ async function loadLive() {
 }
 renderSites(); renderAdds(); renderWind();
 loadLive();
+</script>
+<script>
+// 좁은 화면의 세 줄 메뉴: 누르면 탭 목록을 열고 닫는다. 탭을 고르거나, 바깥을 누르거나, Esc 를 누르면 닫는다
+(() => {
+  const nav = document.querySelector(".tabnav"), btn = document.getElementById("menuBtn");
+  const set = on => { nav.classList.toggle("open", on); btn.setAttribute("aria-expanded", on); };
+  btn.addEventListener("click", () => { const on = !nav.classList.contains("open"); set(on); if (on) (nav.querySelector('[aria-selected="true"],[aria-current="page"]') || nav.querySelector("#tabMenu button, #tabMenu a")).focus(); });
+  // 고른 뒤 닫히면 초점은 메뉴 단추로 돌린다(닫힌 목록 안에 초점이 남지 않게)
+  nav.addEventListener("click", e => { if (e.target.closest("#tabMenu button, #tabMenu a") && nav.classList.contains("open")) { set(false); setTimeout(() => btn.focus()); } });
+  document.addEventListener("click", e => { if (!nav.contains(e.target)) set(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); } });
+  // 스크롤 따라오기 모션: 좁은 화면에서 스크롤하면 단추가 스크롤 방향(스크롤바 손잡이가 가는 쪽)으로 끌려갔다가(아래 최대 80px, 위 최대 6px — 화면 밖으로 나가지 않게)
+  // 용수철처럼 약 1초에 걸쳐 제자리로 돌아온다. 돌아올 때 제자리를 6px쯤 살짝 지나쳤다가 멈춘다(통 튀는 느낌)
+  // 메뉴가 열려 있거나 '동작 줄이기' 설정이면 움직이지 않는다
+  const narrow = matchMedia("(max-width: 1024px)"), still = matchMedia("(prefers-reduced-motion: reduce)");
+  const K = 0.02, C = 0.17;  // 용수철 세기와 멈춤 힘(1/60초마다). 지나쳤다가 돌아오는 정도가 6px쯤 되게 맞춘 값
+  let lastY = scrollY, off = 0, vel = 0, raf = 0;
+  const step = () => {
+    vel += -K * off - C * vel; off += vel;
+    if (Math.abs(off) < 0.3 && Math.abs(vel) < 0.05) off = vel = 0;
+    nav.style.transform = off ? `translateY(${off.toFixed(1)}px)` : ""; raf = off ? requestAnimationFrame(step) : 0;
+  };
+  addEventListener("scroll", () => {
+    const dy = scrollY - lastY; lastY = scrollY;
+    if (!narrow.matches || still.matches || nav.classList.contains("open")) { off = vel = 0; nav.style.transform = ""; return; }
+    off = Math.max(-6, Math.min(80, off + dy * 0.6)); vel = 0;
+    if (!raf) raf = requestAnimationFrame(step);
+  }, { passive: true });
+  narrow.addEventListener("change", () => { off = vel = 0; nav.style.transform = ""; });
+})();
 </script>
 </body>
 </html>

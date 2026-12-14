@@ -12,8 +12,8 @@ const MP_EARN = [
   ["✅", "두 번째 제보 반영", "+100P"],
 ];
 const MP_RULES = [
-  "<b>이웃 3명</b>의 제보가 예보에 반영되면 포인트를 줘요.<br>혼자 제보하면 받을 수 없어요.",
-  "같은 계정은 한 명으로 세요.<br>30분 안에 같은 냄새를 다시 보내면 세지 않아요.",
+  "제보가 <b>예보에 반영</b>되면 포인트를 줘요.<br>숨길 AI가 믿을 만한 제보로 보면 바로 반영돼요.",
+  "30분 안에 같은 냄새를 다시 보내면 세지 않아요.<br>30분 안에 다시 제보하면 숨길이 확인해요.",
   "제보 보상은 하루 2건, 한 달 450P까지예요.",
   "거짓 제보로 확인되면 포인트가 취소돼요.",
   "적립한 날부터 1년 뒤 사라져요.<br>사라지기 30일 전에 알려 드려요.",
@@ -90,7 +90,7 @@ function mpHero(real, mon) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
   return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b><span class="mptag${real ? " as" : ""}">${real ? "가정" : "준비 중"}</span></div>
+    <div class="mprow"><b>내 포인트</b>${real ? "" : `<span class="mptag">준비 중</span>`}</div>
     <div class="mprow" style="align-items:flex-end">
       <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
       <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
@@ -145,13 +145,9 @@ function mpAttend(pt) {
   const btn = todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
   const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
     <p class="muted">${!pt ? "시작하면 출석한 날에 도장이 찍혀요." : todayOk ? "오늘 출석 도장을 찍었어요. 내일 또 만나요" : "하루 한 번 도장을 찍으면 10P를 받아요"}</p></div>${btn}</div>`;
-  const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
-  const when = n => n.left ? `${n.left}일 남음 · ${n.date}` : "오늘 출석하면 받아요";
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
-    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-    ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">${MP.mon ? "이달" : "이번 달"} ${cal.count}번 출석</span></div>
-    <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;
+    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div></section>`;
 }
 
 // 출석 도장: 서버(POST /api/me/attend)가 오늘(한국 시간) 출석을 남기고 바뀐 포인트 자료를 돌려준다. 하루 한 번이고, 이미 했으면 그대로다

@@ -915,7 +915,6 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpgrow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .mprow { display: flex; align-items: center; gap: 8px; }
 .mptag { margin-left: auto; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.2); white-space: nowrap; }
-.mptag.as { background: #fff4e0; color: #8a5a00; }
 .mphero { flex: 1; display: flex; flex-direction: column; background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; border: 0; }
 .mphero .mpbtn { margin-top: auto; }
 .mphero .mpline:last-of-type { margin-bottom: 16px; }
@@ -975,8 +974,8 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpcal .cal span.stamped { background: #fff7f5; color: #b0423a; }
 .mpcal .cal span.today.stamped { background: #fff1ee; outline-color: #d63b2f; }
 .mpcal .cal .stamped b { position: absolute; left: 7px; top: 5px; font-size: 12px; }
-.mpstamp { width: 28px; height: 28px; margin-top: 10px; border-radius: 50%; border: 2.5px solid #d63b2f; color: #d63b2f; background: rgba(255,255,255,.92); font-style: normal; font-size: 9px; font-weight: 900; letter-spacing: -.04em; display: grid; place-items: center; transform: rotate(-14deg); box-shadow: inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 0 3.5px rgba(214,59,47,.55); pointer-events: none; }
-.mpstamp.big { width: 40px; height: 40px; margin-top: 8px; font-size: 12px; }
+.mpstamp { width: 28px; height: 28px; margin: 0; border-radius: 50%; border: 2.5px solid #d63b2f; color: #d63b2f; background: rgba(255,255,255,.92); font-style: normal; font-size: 9px; font-weight: 900; letter-spacing: -.04em; display: grid; place-items: center; transform: rotate(-14deg); box-shadow: inset 0 0 0 2px rgba(255,255,255,.9), inset 0 0 0 3.5px rgba(214,59,47,.55); pointer-events: none; }
+.mpstamp.big { width: 40px; height: 40px; margin: 0; font-size: 12px; }
 .mpstamp.new { animation: mpstamp .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes mpstamp { 0% { transform: rotate(-14deg) scale(2.4); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-14deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .mpstamp.new { animation: none; } }
@@ -986,11 +985,6 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mplegend i.ok { background: #fff7f5; border: 2px solid #d63b2f; border-radius: 50%; width: 12px; height: 12px; box-sizing: border-box; }
 .mplegend i.next { background: #f3d9a6; margin: 0; }  /* 전역 .next(예보 문장)의 아래 여백을 지운다 */
 .mplegend .muted { margin-left: auto; }
-.mpmiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.mpmiles div { border: 1px solid var(--rule); border-radius: 12px; padding: 9px 12px; display: grid; grid-template-columns: 1fr auto; row-gap: 2px; }
-.mpmiles b { font-size: 14px; }
-.mpmiles span { grid-column: 1; font-size: 12.5px; white-space: nowrap; }
-.mpmiles em { grid-row: 1 / 3; grid-column: 2; align-self: center; font-style: normal; font-weight: 800; color: #b7791f; }
 .mpnote { margin: 12px 0 0; background: #f4f6f6; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--sub); line-height: 1.55; }
 .mpearn { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .mpearn li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f7f9f9; border: 1px solid #eef1f1; border-radius: 12px; }
@@ -1038,4 +1032,4 @@ dialog.mpleave li { padding: 4px 0; font-size: 14.5px; }
 .mpbtns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .mpdanger { height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: #b0423a; color: #fff; font-size: 15px; font-weight: 800; }
 .mpdanger:disabled { background: #e8c9c6; cursor: default; }
-@media (max-width: 1100px) { .mpgrid { grid-template-columns: 1fr; } .mpme { flex-wrap: wrap; gap: 14px; } }
+@media (max-width: 1100px) { .mpgrid { grid-template-columns: 1fr; height: auto; }  /* 한 줄로 쌓일 때는 높이를 내용에 맞춘다(고정하면 카드가 겹친다) */ .mpme { flex-wrap: wrap; gap: 14px; } }

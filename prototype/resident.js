@@ -116,7 +116,9 @@ function render() {
     ${isHome() ? `우리 집 <small>${HOME.zone ? zoneName(S.zone) : HOME.name || "서비스 지역 밖"}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   // 오른쪽 위 내 메뉴(usermenu.js): 포인트 칩 + 사람 아이콘 펼침 메뉴. 포인트는 서버 자료(mypage.js MP.pts)가 있을 때만 숫자를 보여 준다
-  const pts = typeof MP !== "undefined" && MP.pts;
+  // 내 숨길 화면은 자기가 받은 자료(MP.pts)를, 다른 화면은 usermenu.js 가 받아 둔 자료를 쓴다
+  const pts = (typeof MP !== "undefined" && MP.pts) || SUMGIL_MENU.pts;
+  if (S.logged && S.token) SUMGIL_MENU.load(S.token, render);
   $("nav").innerHTML = S.logged
     ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
@@ -419,7 +421,7 @@ function renderDetail() {
         <p class="fac-h">주변 시설 종류 <span class="src" style="font-weight:500">참고, 4km 안</span> <span style="font-weight:500;float:right">누르면 지도에 표시돼요</span></p>
         ${nf.length ? `<div class="fac-list">${nf.map(o => `<button class="fchip" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)}">${FAC_SHORT[o.g] || gLabel(o.g)}<small>${o.where}</small></button>`).join("")}</div>`
           : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}
-        <div class="repline">주민 제보 <span class="src">30분</span><span class="prog">${[0, 1, 2].map(k => `<i class="${k < Math.min(3, cnt) ? "on" : ""}"></i>`).join("")}</span><b>${Math.min(3, cnt)}/3명</b>${reflected || cnt >= 3 ? " 예보에 반영됐어요" : ""}</div></div>
+        <div class="repline">주민 제보 <span class="src">30분</span><b>${cnt}명</b>${reflected ? " · 예보에 반영됐어요" : ""}</div></div>
     </div>`;
   const el = $("dt");
   bindStep(el);
@@ -476,11 +478,11 @@ function renderReport() {
     : R.addr ? `<b>${esc(R.addr)}${R.addr.endsWith("…") ? "" : " 근처"}</b> <span class="muted">(${zoneName(R.zone)})</span>`
     : R.where === "gps" ? `<b>지금 있는 곳</b> <span class="muted">(${zoneName(R.zone)})</span>`
     : `<b>${zoneName(R.zone)}</b> <span class="muted">· 지도에서 고른 곳</span>`;
-  const n = people(R.zone || ""), mine = S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3), after = n + (mine ? 0 : 1);
+  const n = people(R.zone || "");
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
-    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b></span>
+    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}명</b></span>
        <span class="${dup ? "warn" : "muted"}">${dup ? "30분 안에 같은 냄새를 이미 제보했어요"
-         : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : `${3 - after}명 더 모이면 예보에 반영돼요`}</span>`;
+         : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "숨길 AI가 믿을 만한 제보로 보면 바로 예보에 반영돼요"}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
   // '제보하기'를 누르면 확인 창에서 고른 내용을 한 문장으로 다시 보여 준다
@@ -559,7 +561,7 @@ function renderRpMap() {
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
   if (note) note.innerHTML = done
-    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${Math.min(3, R.result.count)}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now || (R.result.count >= 3 && !R.result.old) ? "예보에 반영" : "아직 예보 그대로"}`
+    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${R.result.count}명 · ${R.result.after !== R.result.before ? (R.result.after > R.result.before ? "예보 올림" : "예보 내림") : R.result.now ? "예보에 반영" : "아직 예보 그대로"}`
     : "지도를 눌러 악취가 난 곳을 찍어 주세요.";
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
@@ -649,7 +651,7 @@ async function submitReport() {
   let rec = null;
   try { rec = (await SUMGIL_PROGRESS.mine(S.token)).find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
   const before = j.before ?? lvl(R.zone, S.idx);
-  if (j.after != null && j.before != null && j.after > j.before) S.reflected = { zone: R.zone, from: S.idx };
+  if (j.after != null && j.before != null && j.after !== j.before) S.reflected = { zone: R.zone, from: S.idx };
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
   R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
@@ -662,16 +664,16 @@ const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" strok
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
-  const n = Math.min(3, x.count), lvNow = x.after;
+  const n = x.count, lvNow = x.after;
   // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
   const cnt = x.held ? "숨길이 내용을 확인한 뒤 반영해요"
     : x.off ? "숨길이 확인했고 지도에는 반영하지 않았어요"
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
-    : x.count >= 3 ? "이미 예보에 반영된 동네예요"
-    : `${3 - x.count}명 더 모이면 반영돼요`;
-  const fc = x.after > x.before
-    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 올렸어요</small>`
+    : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
+    : "숨길이 확인하고 있어요";
+  const fc = x.after !== x.before
+    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
     : lvBadge(lvNow);
   const ago = x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`;
   el.innerHTML = `
@@ -693,7 +695,7 @@ function renderDone() {
         <section class="dbox"><small>${zn}</small>
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
-              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
+              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명"><i class="on">${n}</i></div>
               <b>${cnt}</b>${x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>
@@ -804,7 +806,7 @@ async function refreshMine() {
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
-  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget();
+  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget(); SUMGIL_MENU.clear();
   if (typeof AL !== "undefined") AL = null;  // 알림 설정(alerts.js)은 다음 계정이 새로 받는다
   setLogged(false);
 }
