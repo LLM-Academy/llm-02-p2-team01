@@ -82,10 +82,6 @@ tr.pick { cursor: pointer; } tr.pick:hover td { background: #f7f9fa; } tr.sel td
 .repline.in { background: var(--accent-soft); color: var(--ink); }
 .tag.late { background: #fde7d6; color: #9a3412; }
 /* 보류 판단 자료 */
-.facts { margin: 12px 0 0; padding: 0; list-style: none; border: 1px solid var(--line); border-radius: 8px; font-size: 13px; }
-.facts li { display: grid; grid-template-columns: 92px 1fr; gap: 8px; padding: 8px 12px; }
-.facts li + li { border-top: 1px solid var(--line); }
-.facts small { color: var(--sub); font-size: 12px; }
 /* 관리자 로그인 */
 .login { max-width: 400px; margin: 10vh auto 0; padding: 26px 28px; display: grid; gap: 14px; }
 .login h1 { font-size: 19px; } .login p { margin: 0; color: var(--sub); font-size: 13px; line-height: 1.6; }
@@ -143,7 +139,6 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .act select:focus, .act input:focus { outline: 2px solid var(--accent-soft); border-color: var(--accent); }
 .act .acts { margin: 0; } .act .btn.big { width: 100%; padding: 11px; font-size: 14px; }
 .act hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; } .act .note, .act .msg { margin: 0; }
-.facts li { grid-template-columns: 110px 1fr; }
 @media (max-width: 1000px) { .two2 { grid-template-columns: 1fr; } .hsteps { grid-template-columns: 1fr 1fr; } }
 
 /* 운영 관리 · 서비스 상태: 한 줄 요약과 기능 카드 */
@@ -230,3 +225,12 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 @media (max-width: 1000px) { .rc4 { grid-template-columns: 1fr 1fr; } }
 /* 위쪽 로고: 숨길 글씨 그림 */
 .brand:has(img) { align-items: center; } .brand img { display: block; height: 24px; width: auto; }
+
+/* 제보 상세 · AI 판단: 머리줄에 이유, 근거는 두 칸씩 */
+.aihead { display: flex; align-items: center; gap: 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); }
+.aihead .reason { margin: 0 0 0 auto; font-size: 14px; font-weight: 700; text-align: right; line-height: 1.5; }
+.fgrid { margin: 0; display: grid; grid-template-columns: 1fr 1fr; }
+.fgrid div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; padding: 13px 0; border-bottom: 1px solid var(--line); min-width: 0; }
+.fgrid div:nth-child(odd):not(.w) { padding-right: 16px; } .fgrid div:nth-child(even):not(.w) { padding-left: 16px; border-left: 1px solid var(--line); }
+.fgrid div.w { grid-column: 1 / -1; }
+.fgrid dt { font-size: 12px; color: var(--sub); flex: none; } .fgrid dd { margin: 0; font-size: 14px; text-align: right; overflow-wrap: anywhere; }

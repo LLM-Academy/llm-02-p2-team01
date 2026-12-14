@@ -81,8 +81,8 @@ window.render = function () {
           <dl class="rc4">${top.map(([h, v]) => `<div><dt>${h}</dt><dd>${v}</dd></div>`).join("")}</dl>
           <p class="rcmeta">${meta.map(([h, v]) => `<span>${h} <b>${v}</b></span>`).join("")}</p>
           ${d.memo ? `<div class="rcmemo"><span>메모</span>${esc(d.memo)}</div>` : ""}</section>
-        <section class="card"><div class="cardhead"><h2>AI 판단</h2><span class="r">${vTag(cur)}</span></div>
-          ${ai ? `${cur.ai_reason ? `<p class="reason">${esc(cur.ai_reason)}</p>` : ""}${cur.status === "filtered" && REASONS[cur.reason_code] ? `<p class="sub">걸러 낸 이유 종류: ${esc(REASONS[cur.reason_code])}</p>` : ""}${factsHtml(cur.ai_facts)}
+        <section class="card aic"><div class="aihead"><h2>AI 판단</h2>${vTag(cur)}${cur.ai_reason ? `<p class="reason">${esc(cur.ai_reason)}</p>` : ""}</div>
+          ${ai ? `${cur.status === "filtered" && REASONS[cur.reason_code] ? `<p class="sub">걸러 낸 이유 종류: ${esc(REASONS[cur.reason_code])}</p>` : ""}${factsHtml(cur.ai_facts)}
             <p class="note">AI는 자료를 읽고 판단과 이유만 써요. 숫자(센서·바람·예보)는 서버가 계산한 값이에요.</p>`
             : `<p class="sub">AI가 확인한 기록이 없어요.</p>`}</section>
       </div>

@@ -118,13 +118,14 @@ async function loadNow() {
 
 function factsHtml(f) {
   if (!f) return "";
+  // 두 칸씩 나란히(센서 · 바람 / 예보 · 자료와 맞는지), 배출원은 한 줄 전체
   const rows = [];
   if (f.sensor) rows.push(["악취 센서", esc(f.sensor)]);
   if (f.wind) rows.push(["제보 당시 바람", esc(f.wind)]);
-  if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · ") + " <small>· 종류별 비율</small>"]);
-  if (f.forecast_level_now != null) rows.push(["제보 당시 예보", `${esc(f.forecast_level_now)}단계 <small>· 예측</small>`]);
-  if (f.data_support) rows.push(["자료와 맞는지", esc(f.data_support)]);
-  return rows.length ? `<ul class="facts">${rows.map(([h, v]) => `<li><small>${h}</small><span>${v}</span></li>`).join("")}</ul>` : "";
+  if (f.forecast_level_now != null) rows.push(["제보 당시 예보", `${esc(f.forecast_level_now)}단계 · 예측`]);
+  if (f.data_support) rows.push(["자료와 맞는지", `<b>${esc(f.data_support)}</b>`]);
+  if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원 (종류별 비율)", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · "), "w"]);
+  return rows.length ? `<dl class="fgrid">${rows.map(([h, v, w]) => `<div${w ? ' class="w"' : ""}><dt>${h}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "";
 }
 // 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영. 지금 할 단계는 파란 테두리
 function hstepsHtml(r) {
