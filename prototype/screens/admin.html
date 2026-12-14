@@ -80,7 +80,7 @@ window.render = function () {
      <td class="ck">${o ? `<input type="checkbox" data-ck="${esc(x.id)}" ${R.sel.has(x.id) ? "checked" : ""} aria-label="고르기">` : ""}</td>
      <td>${esc(zoneOf(x))}<small>${esc(smell(x))}</small></td><td>${lvTag(x.strength)}</td>
      <td>${lvTag(x.forecast_risk)} ${x.forecast_risk ? '<span class="inl">예측</span>' : ""}</td>
-     <td>${when(x.created_at)}</td><td>${o ? `<span class="tag ${w.late ? "late" : ""}">${w.txt}</span>` : '<span class="sub">-</span>'}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`; }).join("")}</tbody></table>`
+     <td>${when(x.created_at)}</td><td>${o ? `<span class="wait${w.late ? " late" : ""}">${w.txt}</span>` : '<span class="sub">-</span>'}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`; }).join("")}</tbody></table>`
     : `<p class="empty">${REPS.err ? esc(REPS.err) : R.f === "open" ? "처리할 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보가 없어요."}</p>`;
 };
 async function bulk(action) {

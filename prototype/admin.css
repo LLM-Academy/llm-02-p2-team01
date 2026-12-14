@@ -188,3 +188,6 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .dept { border-top: 1px solid var(--line); margin-top: 16px; padding-top: 14px; display: grid; gap: 6px; }
 .dept div { display: flex; justify-content: space-between; align-items: baseline; } .dept b { font-size: 16px; } .dept div span { color: var(--accent); font-size: 14px; }
 @media (max-width: 1000px) { .bcols { grid-template-columns: 1fr; gap: 18px; } .bcols > div { padding: 0; border: 0 !important; } }
+
+/* 주민 제보 목록: 기다린 시간은 글자만 */
+.wait { font-size: 13px; } .wait.late { color: var(--bad); font-weight: 700; }
