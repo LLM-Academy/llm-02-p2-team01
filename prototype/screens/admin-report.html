@@ -45,12 +45,12 @@ window.render = function () {
   const el = $("detail"), cur = REPS.rows.find(x => String(x.id) === String(ID));
   if (!cur) { el.innerHTML = `<p class="empty">${REPS.err ? esc(REPS.err) : "이 제보를 찾지 못했어요. 최근 30일 안의 제보만 볼 수 있어요."}</p>`; return; }
   const d0 = cur.report_details, d = (Array.isArray(d0) ? d0[0] : d0) || {}, open = OPEN.includes(cur.status);
-  // 제보 내용: 위 네 칸(냄새 · 주민 세기 · 그때 예보 · 불쾌한 정도 또는 장소) + 아래 한 줄(장소 · 냄새가 난 시각 · 접수)
+  // 제보 내용: 위 네 칸(냄새 · 주민 세기 · 제보 당시 예보 · 불쾌한 정도 또는 장소) + 아래 한 줄(장소 · 냄새가 난 시각 · 접수)
   const dot = n => `<span class="lvd"><i style="background:var(--l${n})"></i>${n} ${STRENGTH[n]}</span>`;
   const place = d.place === "out" ? "실외" : d.place === "in" ? "실내 유입" : "";
   const top = [["냄새", `${esc(smell(cur))}${d.other_smell ? `<small>${esc(d.other_smell)}</small>` : ""}`],
     ["주민이 느낀 세기", cur.strength ? dot(cur.strength) : "-"],
-    ["그때 예보", cur.forecast_risk ? `${dot(cur.forecast_risk)} <span class="inl">예측</span>` : "-"],
+    ["제보 당시 예보", cur.forecast_risk ? `${dot(cur.forecast_risk)} <span class="inl">예측</span>` : "-"],
     d.score ? ["불쾌한 정도", `${d.score}/10`] : ["장소", place || "-"]];  // 불쾌한 정도는 예전 제보에만 있다
   const meta = [d.score && place ? ["장소", place] : null, ["냄새가 난 시각", when(cur.occurred_at)], ["접수", when(cur.created_at)]].filter(Boolean);
   const ai = cur.ai_verdict || cur.ai_reason || cur.ai_facts, w = waited(cur), dis = R.busy ? "disabled" : "";

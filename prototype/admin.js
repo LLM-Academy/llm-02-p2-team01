@@ -98,7 +98,7 @@ const zoneOf = r => (r.zones && r.zones.name) || zname(r.zone_id);
 const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status] || esc(r.status)}</span>`;
 const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
 const lv = n => (n ? `${n}단계` : "-");
-// 세기와 그때 예보를 같은 모양(색 · 숫자 · 이름)으로. 색은 /levels.css
+// 세기와 제보 당시 예보를 같은 모양(색 · 숫자 · 이름)으로. 색은 /levels.css
 const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${n} ${STRENGTH[n]}</span>` : "-");
 // 처리할 제보가 접수 뒤 얼마나 기다렸는지
 function waited(r) {
@@ -120,9 +120,9 @@ function factsHtml(f) {
   if (!f) return "";
   const rows = [];
   if (f.sensor) rows.push(["악취 센서", esc(f.sensor)]);
-  if (f.wind) rows.push(["그때 바람", esc(f.wind)]);
+  if (f.wind) rows.push(["제보 당시 바람", esc(f.wind)]);
   if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · ") + " <small>· 종류별 비율</small>"]);
-  if (f.forecast_level_now != null) rows.push(["그때 예보", `${esc(f.forecast_level_now)}단계 <small>· 예측</small>`]);
+  if (f.forecast_level_now != null) rows.push(["제보 당시 예보", `${esc(f.forecast_level_now)}단계 <small>· 예측</small>`]);
   if (f.data_support) rows.push(["자료와 맞는지", esc(f.data_support)]);
   return rows.length ? `<ul class="facts">${rows.map(([h, v]) => `<li><small>${h}</small><span>${v}</span></li>`).join("")}</ul>` : "";
 }
