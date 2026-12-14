@@ -35,7 +35,7 @@
   <section class="card">
     <div class="cardhead"><h2>제보</h2>
       <span class="sub" id="listNote"></span>
-      <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option></select>
+      <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
         <button class="btn ghost small" id="reload">새로 고침</button></span></div>
     <div class="seg" id="rf" style="margin-bottom:10px"></div>
     <div class="bulk" id="bulk" hidden></div>
@@ -49,7 +49,7 @@
 <script>
 const R = { f: "open", sel: new Set(), reason: "", busy: false, msg: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
 window.render = function () {
-  const all = REPS.rows, grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
+  const all = REPS.rows.filter(inView), grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
   const n = k => all.filter(grp[k]).length, ap = all.filter(grp.applied);
   const opens = all.filter(grp.open), late = opens.filter(r => waited(r).late), oldest = opens.reduce((m, r) => Math.max(m, waited(r).m), 0);
