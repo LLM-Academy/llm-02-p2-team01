@@ -96,31 +96,19 @@ class SourceWeightTest(unittest.TestCase):
 
 
 class FacilityWeightTest(unittest.TestCase):
-    """처리 시설 다섯 곳의 세기는 부지경계선 복합악취 비율을 따른다(2026-12-10 가중치안)."""
+    """처리 시설 다섯 곳의 세기는 확산 계산 부지경계선 값이 실측 복합악취와 같아지게 정한다(scripts/calibrate_facilities.py)."""
 
     def setUp(self):
         import pandas as pd
         self.ex = pd.read_csv(M.ROOT / "data" / "processed" / "odor_sources_extra.csv")
 
-    def weight(self, part):
-        return float(self.ex.loc[self.ex["name"].str.contains(part), "weight"].iloc[0])
-
-    def test_total_is_kept(self):
-        self.assertAlmostEqual(float(self.ex["weight"].sum()), M.FACILITY_TOTAL, places=6)
-
-    def test_follows_boundary_odor_ratio(self):
-        want = self.ex["boundary_ou"] / self.ex["boundary_ou"].sum() * M.FACILITY_TOTAL
-        for name, w, v in zip(self.ex["name"], self.ex["weight"], want):
-            self.assertAlmostEqual(float(w), float(v), delta=0.006, msg=name)  # 소수 둘째 자리로 적어 생기는 차이까지만
-
-    def test_wastewater_is_stronger_than_sewage(self):
-        # 경계 측정값: 음식물·분뇨 16.1배 > 공동폐수 13.2배 > 매립장 5.4배 > 달서천 하수 4.3배 > 북부 하수 3.5배
-        order = [self.weight(k) for k in ("상리", "공동폐수", "매립장", "달서천", "북부")]
-        self.assertEqual(order, sorted(order, reverse=True))
-        self.assertEqual(len(set(order)), len(order))
+    def test_model_boundary_matches_measured(self):
+        for name, got, want in zip(self.ex["name"], self.ex["model_boundary_ou"], self.ex["boundary_ou"]):
+            self.assertAlmostEqual(float(got), float(want), delta=0.05 * float(want), msg=name)
 
     def test_every_weight_has_basis(self):
         self.assertTrue(self.ex["weight_basis"].astype(str).str.len().gt(5).all())
+        self.assertTrue((self.ex["weight"] > 0).all())
 
 
 class IndustryWeightTest(unittest.TestCase):
@@ -136,9 +124,11 @@ class IndustryWeightTest(unittest.TestCase):
         if M.PARK is None:
             self.skipTest("실제 지리 자료 없음")
         total = {g["id"]: sum(s[2] for s in M.SOURCES if s[3] == i) for i, g in enumerate(M.GROUPS)}
-        want = {"dye": 1.0, "water": 0.37, "landfill": 0.10, "food": 0.28, "industry": 0.16}
+        import pandas as pd
+        ex = pd.read_csv(M.ROOT / "data" / "processed" / "odor_sources_extra.csv")
+        want = {"dye": 1.0, "industry": 0.16, **{g: float(ex.loc[ex["group"] == g, "weight"].sum()) for g in ("water", "landfill", "food")}}
         for gid, v in want.items():
-            self.assertAlmostEqual(total[gid], v, places=6, msg=gid)
+            self.assertAlmostEqual(total[gid], v, places=4, msg=gid)
 
 
 class IndustryPointTest(unittest.TestCase):

@@ -14,7 +14,7 @@ import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 // 보이는 모양은 첫 화면 3D 지도와 맞춘다: 땅 높이 1.3배, 건물 높이 1.4배 + 1m, 단계별 투명도, 5칸(200m) 흐림에 원래 칸 30% 남김.
 // 흐리는 것은 보이는 색뿐이다. 칸 단계 숫자와 동 단계는 화면이 준 값 그대로다.
 const EXAG = 1.3, BLD_K = 1.4, FADE_MS = 900;
-const ALPHA = [0, 60, 95, 130, 160, 185];  // 0단계는 칠하지 않고, 1단계(냄새 거의 없음)는 옅게
+const ALPHA = [0, 0, 95, 130, 160, 185];  // 0·1단계(1 OU 미만, 사람이 못 느끼는 농도)는 칠하지 않는다. 첫 화면 3D 지도와 같다
 const BLUR = [1, 4, 6, 4, 1].map(v => v / 16), KEEP = 0.3;
 const hexRGB = hex => { const h = String(hex).trim().replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16) || 0); };
 // 칸 단계(lv, 행 0 이 남쪽, 칸 번호 = 행 × nx + 열) → 투명도를 곱한 색(premultiplied) RGBA. cols[l] = [r, g, b](0~255)
