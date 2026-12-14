@@ -1,10 +1,19 @@
 // 주민 로그인 공통: 모든 주민 화면이 같은 설정의 Supabase 클라이언트를 쓴다.
 // 로그인 화면에서 "로그인 유지"를 끄면 세션을 이 탭(sessionStorage)에만 두어 창을 닫으면 로그아웃된다.
 // 이 파일보다 먼저 supabase-js(https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2)를 불러야 한다.
-window.sumgilAuth = async function () {
+// 한 화면에 로그인 연결은 하나만 만든다(동의 확인 등에서 다시 불러도 /api/config 를 또 받지 않게).
+// /api/config 는 공개 값(주소·공개 키)이라 이 탭(sessionStorage)에 담아 두고, 다른 화면으로 옮겨 다닐 때 다시 받지 않는다
+window.sumgilConfig = async function () {
+  try { const c = JSON.parse(sessionStorage.getItem("sumgil-config")); if (c && c.supabaseUrl) return c; } catch { }
   const c = await (await fetch("/api/config")).json();
-  const keep = localStorage.getItem("sumgil-keep") !== "0";
-  return supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storage: keep ? localStorage : sessionStorage } });
+  try { sessionStorage.setItem("sumgil-config", JSON.stringify(c)); } catch { }
+  return c;
+};
+window.sumgilAuth = function () {
+  return window.__sumgilSb || (window.__sumgilSb = sumgilConfig().then(c => {
+    const keep = localStorage.getItem("sumgil-keep") !== "0";
+    return supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storage: keep ? localStorage : sessionStorage } });
+  }).catch(e => { window.__sumgilSb = null; throw e; }));
 };
 
 // 위치정보 수집·이용 동의(시연용). 집 위치(동과 약 100m 좌표)와 제보 위치(동과 약 100m)를 하나로 묶어 받는다.

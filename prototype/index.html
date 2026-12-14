@@ -587,7 +587,7 @@
       3호선 위를 달리는 열차는 대구교통공사 3호선 열차시각표(2026-11-12 기준, 평일·토요일·휴일)의 다니는 시간과 열차 간격으로 그린 움직임이에요. 실제 열차 위치는 아니에요. 공휴일은 따로 나누지 못했고, 잘 보이게 실제보다 빠르게 움직여요.<br></span>
       <span id="publicSrc" hidden></span>
       <span id="baseSrc"></span>
-      악취 센서가 있는 동네(평리3·5·6동, 상중이동, 비산7동)의 단계는 AI 학습 모델(LightGBM)이 낸 예측(매일 다시 학습, 단계 경계는 냄새 의심 확률 3·8·15·30%)이고, 다른 동네는 확산 계산 단계에 센서 동에서 바람 따라 옮겨 온 냄새를 더한 거예요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
+      악취 센서가 있는 동네(평리3·5·6동, 상중이동, 비산7동)의 단계는 AI 학습 모델(LightGBM)이 예측한 악취 농도(희석배수, 매일 다시 학습)이고, 다른 동네는 확산 계산 농도에 센서 동에서 바람 따라 옮겨 온 냄새를 더한 거예요. 단계는 둘 다 같은 기준이에요: 1단계 1 미만(사람이 못 느낌), 2단계 1~10, 3단계 10~15, 4단계 15~20, 5단계 20 이상. 10·15·20은 악취방지법 복합악취 배출허용기준(공장 경계)이에요. 학습 정답은 서구 악취 센서 20곳의 간이 측정값(참고용)을 서구청 환산식으로 희석배수로 바꾼 값이에요. 출처: 대구광역시 서구청 대기정보시스템<br>
       모델: 2D 입자 확산 근사 v1(풍향·풍속·대기안정도·건물·지형), CFD 아님 · <span id="gen"></span>
     </p>
     <div class="mrow"><button class="cta" id="siClose">닫기</button></div>
@@ -610,6 +610,8 @@
 <script>document.write('<script src="data/layers.js' + SUMGIL_V + '"><\/script>');</script>
 <!-- 예보 대상 밖 이웃 동 이름표(scripts/export_nearby.py). 없어도 화면은 그대로 뜬다 -->
 <script>document.write('<script src="data/nearby.js' + SUMGIL_V + '"><\/script>');</script>
+<!-- 배출원별 농도(OU, scripts/build_sim_fields.py). 지도 색을 농도만큼 연하게 칠하는 데만 쓴다. 없어도 화면은 그대로 뜬다(단계 색만) -->
+<script>document.write('<script src="data/sim.js' + SUMGIL_V + '"><\/script>');</script>
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
 <script src="/usermenu.js"></script>
@@ -676,8 +678,8 @@ const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).
 }
 const lvColor = l => css(LEVELS[l].c);
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
-// 실제 풍속(m/s)으로 이름을 붙인다. 경계는 그림 칸(1.0·2.5·5.0) 중 가까운 쪽을 고르는 서버(live_server.py)와 같고, 0.5 미만은 냄새가 옮겨 가지 않는 잔잔함(CARRY_CALM)이다
-const speedName = v => v < 0.5 ? "거의 잔잔한 바람" : v < 1.75 ? "약한 바람" : v < 3.75 ? "보통 바람" : "강한 바람";
+// 실제 풍속(m/s)으로 이름을 붙인다. 경계는 그림 칸(1.0·2.5·5.0) 중 가까운 쪽을 고르는 서버(live_server.py)와 같고, 0.3 미만은 냄새가 흘러가지 않는 고요(CARRY_CALM, 보퍼트 풍력 0)다
+const speedName = v => v < 0.3 ? "고요한 바람" : v < 1.75 ? "약한 바람" : v < 3.75 ? "보통 바람" : "강한 바람";
 
 // me: 지금 보고 있는 위치(지도 좌표 m). 서버로 보내지 않고 이 기기에도 남기지 않는다.
 const state = { idx: 6, zone: D.meta.defaultZone || "bisan7", e: "1", me: null, meZone: null, meHow: null, picking: false, focus: false };  // focus: 고른 동만 밝게 보는 중
@@ -686,6 +688,35 @@ const state = { idx: 6, zone: D.meta.defaultZone || "bisan7", e: "1", me: null, 
 // 밤 배출 가정(공장 조업 시간 확인 전): "1" = 24시간 같음, "0.5" = 밤 절반, "1.5" = 밤 1.5배
 const ekey = (k, pe) => (pe === "night" && state.e !== "1" && D.frames[`${k}_e${state.e}`] ? `${k}_e${state.e}` : k);
 const frameCache = {};
+// 칸별 농도(OU): 구청 시뮬레이션 자료(sim.js)의 배출원별 농도를 더한다(예보와 같은 조건 b1_t1, 더하면 data.js 단계와 같다 — tests/test_officer_sim.py).
+// 그림을 농도만큼 연하게 칠하는 데만 쓰고 단계 숫자(frame)는 그대로다. 확산 입자 수가 유한해 1 OU 언저리 칸이 점처럼 튀어서 둘레 3×3칸(120m)으로 두 번 고르게 한다
+const ouCache = {};
+function ouField(key) {
+  const S = window.SUMGIL_SIM, k = key.replace(/_b1_t1$/, "");
+  if (!S || !S.fields || !S.fields[k] || S.meta.nx !== NX || S.meta.ny !== NY) return null;
+  if (ouCache[k]) return ouCache[k];
+  const sum = new Float32Array(NX * NY), m = S.meta;
+  S.fields[k].forEach(b64 => {  // [건너뛸 칸, 이어진 칸, 값…] uint16, 값 = log10 눈금(officer-sim.html dec 와 같다)
+    const bin = atob(b64), u8 = new Uint8Array(bin.length);
+    for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
+    const u = new Uint16Array(u8.buffer);
+    for (let i = 0, q = 0; i < u.length;) { q += u[i]; const n = u[i + 1]; i += 2; for (let j = 0; j < n; j++) sum[q++] += 10 ** ((u[i++] - 1) / m.scale + m.lmin); }
+  });
+  const out = box3(box3(sum)); out.raw = sum;  // raw: 고르기 전 농도(센서 실측 비율 계산용, 서버 zone_ou 와 같다)
+  return (ouCache[k] = out);
+}
+function box3(a) {
+  const o = new Float32Array(a.length);
+  for (let r = 0; r < NY; r++) for (let c = 0; c < NX; c++) {
+    let v = 0, n = 0;
+    for (let dr = -1; dr <= 1; dr++) for (let dc = -1; dc <= 1; dc++) { const rr = r + dr, cc = c + dc; if (rr >= 0 && rr < NY && cc >= 0 && cc < NX) { v += a[rr * NX + cc]; n++; } }
+    o[r * NX + c] = v / n;
+  }
+  return o;
+}
+// 2단계(1~10 OU) 칸은 농도만큼 옅게: 10 OU 에서 그대로, 1 OU 쪽으로 갈수록 옅어진다(1 OU 미만은 칠하지 않으니 끝이 끊기지 않고 사라진다).
+// 1 OU 가까운 외딴 칸은 거의 보이지 않는다
+const fadeOf = (lv, ou) => lv !== 2 || ou == null ? 1 : Math.max(0, Math.min(1, Math.log10(Math.max(ou, 1e-6))));
 // 주민 화면은 건물·지형 효과를 항상 넣은 계산(b1_t1)만 쓴다. 조건을 바꿔 보는 기능은 관리자 화면 몫이다.
 const tlKey = t => ekey(`d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`, t.period);
 function frameKey() {
@@ -833,7 +864,7 @@ function applySky(h, month, sky, pty, row = {}) {
   skyTop = mix(top); skyBottom = mix(bottom); skyKey = "";  // 하늘은 paintSky 가 지평선 높이에 맞춰 칠한다
   scene.fog.color.set(skyBottom);
   hemi.intensity = hi; sun.intensity = si * (1 - 0.35 * cloud);
-  shade.material.opacity = 0.28 * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
+  shade.material.opacity = SHADE_OP * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
   const { rain, snow } = precipOf(row);  // 시간당 비(mm)·눈(cm): 지금 칸은 관측소 실측, 앞으로 칸은 기상청 예보 강수량
   weather.set({ pty, sky, phase: skyPhase(h, month), rain, snow });  // 비·눈·구름(weather.js). 값이 없으면 아무것도 내리지 않는다
 }
@@ -1380,11 +1411,22 @@ const og = g.clone(); const op = og.attributes.position;
 for (let i = 0; i < op.count; i++) op.setY(i, op.getY(i) + 2.5);
 const overlay = new THREE.Mesh(og, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
 overlay.renderOrder = 2; scene.add(overlay);
-// 그림자 층: 냄새 색 덮개가 땅의 그림자를 가리지 않도록, 덮개 위에 그림자만 옅게 얹는다(건물·산 그림자)
+// 그림자 층: 냄새 색 덮개가 땅의 그림자를 가리지 않도록, 덮개 위에 그림자를 한 번 더 얹는다(건물·산 그림자).
+// 덮개는 칸마다 냄새 색의 투명도만큼만 땅 그림자를 옅게 만들므로, 이 층도 그 칸 덮개의 투명도(uOdor 의 a)를 곱해 그만큼만 얹는다.
+// 냄새 색이 없는 칸(투명)까지 얹으면 계산 범위 안의 그림자만 두 번 그려져, 범위 안이 범위 밖보다 얼룩덜룩 어둡게 보인다.
+// SHADE_OP: 덮개가 불투명한 칸에 얹는 그림자 짙기. 흐리면 applySky 가 옅게 한다. 냄새 색 아래 그림자가 맨땅과 같은 비율로 어두워지게 잰 값이다
+// (14시 해, 덮개 투명도 평균 0.56 인 칸의 그림자 밝기 비: 맨땅 0.81, 덮개만 0.95, 이 층 0.5 를 얹으면 0.82)
+const SHADE_OP = 0.5;
 const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
-const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: SHADE_OP, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+shade.material.onBeforeCompile = sh => {  // 덮개(overlay)와 같은 그물·같은 uv 라 같은 칸의 투명도를 읽는다
+  sh.uniforms.uOdor = { value: tex };
+  sh.vertexShader = "varying vec2 vOdorUv;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vOdorUv = uv;");
+  sh.fragmentShader = "uniform sampler2D uOdor;\nvarying vec2 vOdorUv;\n" + sh.fragmentShader.replace("#include <tonemapping_fragment>",
+    "gl_FragColor.a *= texture2D( uOdor, vOdorUv ).a;\n  #include <tonemapping_fragment>");
+};
 shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
-const ALPHA = [0, 60, 95, 130, 160, 185];  // 1단계(냄새 거의 없음)는 옅게 칠한다
+const ALPHA = [0, 0, 95, 130, 160, 185];  // 1단계(1 OU 미만)는 칠하지 않는다: 1 OU 는 사람이 처음 느끼는 농도(EN 13725 정의)라 그보다 옅으면 냄새를 못 느낀다
 
 // 건물
 const bl = D.buildings;
@@ -1968,22 +2010,21 @@ function stepParticles(dt) {
     pPos[i * 3] += wind.x * dt * 28 + (Math.random() - .5) * 2;
     pPos[i * 3 + 2] -= wind.y * dt * 28 + (Math.random() - .5) * 2;
     const cell = cellOf(x, y), lv = curFrame[cell];
-    if (lv < 1 || odorEdge[cell] < 0.2) { spawn(i); continue; }
+    if (lv < 2 || odorEdge[cell] < 0.2) { spawn(i); continue; }  // 1단계(못 느끼는 농도)나 지도 끝으로 들어가면 입자도 사라진다
     tmpC.set(lvColor(lv)); pCol[i * 3] = tmpC.r; pCol[i * 3 + 1] = tmpC.g; pCol[i * 3 + 2] = tmpC.b;
   }
   pGeo.attributes.position.needsUpdate = true; pGeo.attributes.color.needsUpdate = true;
 }
 
-// 바람이 거의 없을 때 센서 동에서 잡힌 냄새. 센서는 냄새가 잡히는 곳이지 나는 곳이 아니다.
-// 센서 자리는 땅에 낮게 고인 색(fitModel 의 pool)으로만 칠하고, 센서에서 VENT_NEAR 안의 실제 배출원(공장·처리 시설) 가까운 VENT_MAX 곳만 피어오른다(rise).
+// 고요할 때(CARRY_CALM 미만) 실제 배출원(공장·처리 시설) 자리에서 피어오른다(calmVents). 센서 자리는 배출원이 아니라 그리지 않는다.
 // 배출원 자리 둘레(반지름 RISE_R)에서
 // 연기 기둥이 초속 12~20m 로 올라 60~160m 에서 사라지고, 오를수록 넓어지며 흐려지고 흰빛으로 바랜다(지도 크기에서 보이게 실제보다 높게 그린 것).
 // 높이는 지형 높이(zAt, 과장 배율 EXAG 포함)에서 시작한다. 그 자리는 냄새 색 그림에도 칠한다(ventPaint).
 const RISE_K = [0, 0, 0.6, 0.85, 1.1, 1.4];  // 단계별 입자 크기·오르는 속도 배율
 const VENT_GRID = 250, RISE_PER = 250;  // 잔잔할 때 피어오르는 자리 간격(m), 기둥 하나당 입자 수
-const RISE_R = 60, VENT_NEAR = 500, VENT_MAX = 3, POOL_R = 250;
+const RISE_R = 60, POOL_R = 250, VENT_NEAR = 500, VENT_MAX = 3;
 const VENTS = [...(D.sources || []).map(([x, y]) => [x, y]), ...(D.facilities || []).map(({ x, y }) => [x, y])];
-const ventsNear = ([px, py]) => VENTS.map(v => [Math.hypot(v[0] - px, v[1] - py), v]).filter(([d]) => d <= VENT_NEAR)
+const ventsNear = ([px, py]) => VENTS.map(v => [Math.hypot(v[0] - px, v[1] - py), v]).filter(([d]) => d <= VENT_NEAR)  // 고요할 때 센서 가까이 피어오를 실제 배출원
   .sort((a, b) => a[0] - b[0]).slice(0, VENT_MAX).map(([, v]) => v);
 const NR = 5000, rGeo = new THREE.BufferGeometry(), rPos = new Float32Array(NR * 3), rCol = new Float32Array(NR * 3), rT = new Float32Array(NR),
   rLife = new Float32Array(NR), rAge = new Float32Array(NR), rVel = new Float32Array(NR), rS = new Float32Array(NR);
@@ -2021,6 +2062,7 @@ function ventPaint(f) {  // 냄새 색 그림에만 고인 자리·배출원 자
   const g = f.calm ? new Uint8Array(f.length) : Uint8Array.from(f);
   (f.pool || []).forEach(([p, m, k]) => { const R = poolR(m, k); cellsNear(p, R, (c, d) => { g[c] = Math.max(g[c], Math.max(1, m - Math.round(2 * d / R))); }); });  // 가운데 m, 가장자리 m-2
   (f.rise || []).forEach(([p, m]) => riseSpot(p).forEach(c => { g[c] = Math.max(g[c], m); }));
+  if (!f.calm) g.ou = f.ou;
   return (f.shown = g);
 }
 function setRise(list) {
@@ -2346,9 +2388,12 @@ function odorEdgeFade() {  // 칸마다 칠하는 짙기 배율(0~1)
 }
 function paintOdor(f, f2 = f, u = 0) {
   const E = odorEdgeFade();
+  const oa = f.ou, ob = f2.ou;  // 칸별 농도(ouField). 2단계 칸을 농도만큼 옅게(fadeOf)
   for (let i = 0; i < f.length; i++) {  // 투명도를 곱한 색(premultiplied)으로 섞어야 투명한 칸의 색이 번지지 않는다
     const A = LV_RGBA[f[i]], B = LV_RGBA[f2[i]], j = i * 4;
-    for (let c = 0; c < 4; c++) odorMix[j + c] = A[c] + (B[c] - A[c]) * u;
+    for (let c = 0; c < 3; c++) odorMix[j + c] = A[c] + (B[c] - A[c]) * u;
+    const aa = A[3] * fadeOf(f[i], oa && oa[i]), ab = B[3] * fadeOf(f2[i], ob && ob[i]);
+    odorMix[j + 3] = aa + (ab - aa) * u;
     const k = odorMix[j + 3] / 255;
     pm[j] = odorMix[j] * k; pm[j + 1] = odorMix[j + 1] * k; pm[j + 2] = odorMix[j + 2] * k; pm[j + 3] = odorMix[j + 3];
   }
@@ -2411,13 +2456,13 @@ function withReports(f, RZ) {
 }
 // 지도 색 = 서버 예보 단계(/api/forecast). 서버는 센서 동은 학습 모델, 나머지 동은 확산 단계를 쓰고,
 // 센서 자리에서 잡힌 냄새를 바람 아래쪽으로 약하게 옮긴다(backend/forecast.py carry). 화면도 같은 방법으로 그린다.
-// ① 확산 흐름: 배출원에서 바람 따라 퍼지는 확산 그림. 센서 동 안에서는 그 동 가장 짙은 칸이 모델 단계가 되게 올리거나 내린다
-//    (약 400m 폭으로 섞어 동 경계에서 끊기지 않고, 센서 동에서 멀어질수록 확산 그대로). 다른 동은 확산 그대로(제보 반영 +1 은 withReports).
-// ② 센서 흐름: 센서 동이 2단계 이상이면 센서 자리에서 바람 아래쪽으로 carry 와 같은 식으로 퍼지는 흐름을 더한다(더 짙은 쪽).
-// ③ 잔잔할 때: 바람이 거의 없으면(0.5m/s 미만) 냄새가 옮겨 가지 않는다. 센서 자리는 땅에 고인 색(pool)으로, 센서 가까운 실제 배출원은 피어오른다(rise). 다른 배출원도 mapFrame 의 calmVents 가 같은 모양으로 바꾼다.
+// ① 확산 흐름: 배출원에서 바람 따라 퍼지는 확산 그림. 센서 동 실측(모델 단계)이 확산보다 옅으면 그 동과, 그 동을 지나 바람 아래쪽으로 가는
+//    줄기 칸을 같은 비율로 묽힌다(낮추기만). 센서 동을 지나지 않는 칸은 확산 그대로(제보 반영 +1 은 withReports).
+// ② 센서가 냄새를 잡으면(3단계 이상) 바람 위쪽 실제 배출원에서 센서를 지나 바람 아래쪽으로 이어지는 한 줄기를 더한다(fitModel 아래쪽). 센서 자리는 배출원이 아니다.
+// ③ 고요할 때(0.3m/s 미만, 보퍼트 풍력 0): 냄새가 흘러가지 않고 실제 배출원 자리에서 피어오르고 둘레에 고인다(mapFrame 의 calmVents).
 // 예보가 없는 시각(지난 시간 등)은 확산 단계 그대로다.
 const FIT_R = 10, FIT_K = Array.from({ length: 2 * FIT_R + 1 }, (_, k) => Math.exp(-(((k - FIT_R) / (FIT_R / 2)) ** 2) / 2));
-const FIT_PEAK = FIT_K.reduce((a, b) => a + b, 0) ** 2;  // 넓은 동 한가운데서 흐린 값
+const FIT_PEAK = FIT_K.reduce((a, b) => a + b, 0) ** 2;  // 넓은 동 한가운데서 흐린 값(지도 끝 흐리기 odorEdgeFade 가 쓴다)
 let fitCache = {};
 function blur1(src, dst, dx, dy) {
   for (let r = 0; r < NY; r++) for (let c = 0; c < NX; c++) {
@@ -2429,73 +2474,96 @@ function blur1(src, dst, dx, dy) {
     dst[r * NX + c] = v;
   }
 }
-// backend/forecast.py carry 와 같은 식이다(한쪽을 바꾸면 다른 쪽도 바꾼다). 가우스 연기 모형, 농도가 3배 묽어질 때마다 한 단계
-const CARRY_CALM = 0.5, CARRY_X0 = 250, CARRY_STEP = Math.log(3);
+// 바람이 이보다 약하면 고요(보퍼트 풍력 0, 0.3m/s 미만)라 냄새가 흘러가지 않는다. backend/forecast.py CALM 과 같다
+const CARRY_CALM = 0.3, CARRY_X0 = 250, OU_EDGES = [1, 10, 15, 20], SENSOR_HIT = 3;
+// 단계 → OU 는 그 단계의 아래 경계(가장 옅게). 경계는 backend/odor_units.py 와 같다(1 OU 최소감지 · 10·15·20 OU 악취방지법 배출허용기준)
+const ouLow = level => OU_EDGES[Math.min(level, 5) - 2], lvOfOU = ou => OU_EDGES.filter(e => ou >= e).length + 1;
 const carrySigma = (x, n) => n ? 0.04 * x / Math.sqrt(1 + 1e-4 * x) * 0.016 * x / (1 + 3e-4 * x) : 0.08 * x / Math.sqrt(1 + 1e-4 * x) * 0.06 * x / Math.sqrt(1 + 0.0015 * x);
-// src 에서 (dx, dy) 까지 바람 따라 묽어지는 단계 수(소수). 바람 아래쪽이 아니거나 너무 묽으면 Infinity
+// src 에서 (dx, dy) 까지 바람(wd 쪽에서 불어옴) 따라 묽어지는 정도 ln(묽어진 배수). 가우스 연기 모형(Briggs 시골 식, 낮 D·밤 F). 바람 아래쪽이 아니거나 너무 묽으면 Infinity
 function carryDecay(src, dx, dy, wd, night) {
   const to = (wd + 180) * Math.PI / 180, ex = dx - src[0], ey = dy - src[1];
   let x = ex * Math.sin(to) + ey * Math.cos(to); const y = -ex * Math.cos(to) + ey * Math.sin(to);
   if (x <= 0) return Infinity;
   x = Math.max(x, CARRY_X0);
   const sy = (night ? 0.04 : 0.08) * x / Math.sqrt(1 + 1e-4 * x), ratio = carrySigma(CARRY_X0, night) / carrySigma(x, night) * Math.exp(-y * y / (2 * sy * sy));
-  return ratio < 1e-9 ? Infinity : Math.log(1 / ratio) / CARRY_STEP;
+  return ratio < 1e-9 ? Infinity : Math.log(1 / ratio);
 }
-function carryLv(level, src, dx, dy, wd, ws, night) {
-  if (ws < CARRY_CALM || level < 2) return 0;
-  const d = carryDecay(src, dx, dy, wd, night);
-  return d === Infinity ? 0 : Math.max(0, Math.round(level - d));
+const DAMP_REACH = 5000;  // m. 확산 계산이 입자를 따라가는 거리(scripts/odor_model_v1.py simulate, scripts/train_forecast_model.py REACH_M)
+// 센서 동 단계 lv 의 위 경계(1·10·15·20 OU) 안으로 그 동 확산 최댓값 mx 를 묽히는 비율(backend/forecast.py damp_ratio 와 같다)
+const dampRatio = (lv, mx) => lv >= 5 || !(mx > 0) ? 1 : Math.min(1, OU_EDGES[Math.max(lv, 1) - 1] / mx);
+let zgCache = null;
+function zoneGrid() {  // sim.js 동 칸(값:개수 묶음, 값 = sim.js zones 순번, 255 = 서비스 동 밖)
+  const S = window.SUMGIL_SIM;
+  if (zgCache || !S || !S.zoneGrid || S.meta.nx !== NX || S.meta.ny !== NY) return zgCache;
+  const a = new Uint8Array(NX * NY); let p = 0;
+  S.zoneGrid.split(",").forEach(t => { const [v, n] = t.split(":").map(Number); a.fill(v, p, p + n); p += n; });
+  return (zgCache = a);
 }
-// 센서에서 잡힌 냄새가 어느 배출원에서 왔나: 바람 위쪽(풍향에서 UPWIND_DEG 안) UPWIND_MAX 안의 실제 배출원 가운데 센서까지 가장 덜 묽어지는 곳.
-// 줄기 축은 배출원 → 센서 방향(axis, 바람이 불어오는 쪽 각도)이다. 실제 바람과 조금 어긋나도 센서를 지나게 그리려는 것이다. 없으면 null
-const UPWIND_MAX = 3000, UPWIND_DEG = 30;
+const carryVal = (ou0, src, dx, dy, wd, night) => { const d = carryDecay(src, dx, dy, wd, night); return d === Infinity ? 0 : ou0 * Math.exp(-d); };
+// 센서에 잡힌 냄새가 어느 배출원에서 왔나: 바람 위쪽(풍향에서 30° 안, 없으면 60° 안)의 실제 배출원 가운데 센서까지 가장 덜 묽어지는 곳.
+// 거리는 묻지 않는다(먼 센서에 잡혔으면 먼 배출원에서 이어진 것이다). 줄기 축은 배출원 → 센서 방향(axis)이라 센서를 지난다
 function upwindVent(p, wd, night) {
-  let best = null;
-  VENTS.forEach(v => {
-    const dist = Math.hypot(v[0] - p[0], v[1] - p[1]);
-    if (dist < 1 || dist > UPWIND_MAX) return;
-    const axis = (Math.atan2(v[0] - p[0], v[1] - p[1]) * 180 / Math.PI + 360) % 360, off = Math.abs(((axis - wd) % 360 + 540) % 360 - 180);
-    if (off > UPWIND_DEG) return;
-    const d = carryDecay(v, p[0], p[1], axis, night);
-    if (d < Infinity && (!best || d < best.dec)) best = { v, dec: d, axis };
-  });
-  return best;
+  for (const lim of [30, 60]) {
+    let best = null;
+    VENTS.forEach(v => {
+      if (Math.hypot(v[0] - p[0], v[1] - p[1]) < 1) return;
+      const axis = (Math.atan2(v[0] - p[0], v[1] - p[1]) * 180 / Math.PI + 360) % 360, off = Math.abs(((axis - wd) % 360 + 540) % 360 - 180);
+      if (off > lim) return;
+      const d = carryDecay(v, p[0], p[1], axis, night);
+      if (d < Infinity && (!best || d < best.dec)) best = { v, dec: d, axis };
+    });
+    if (best) return best;
+  }
+  return null;
 }
 const tlWind = i => { const tl = D.timeline[i]; return { wd: tl.wd ?? tl.obs?.wd ?? tl.dir, ws: tl.ws ?? tl.obs?.ws ?? tl.speed, night: tl.period === "night" }; };  // 실제 바람(없으면 그림 칸 값)
 function fitModel(f, key, i, RZ) {
   const { wd, ws, night } = tlWind(i);
   const sens = D.zones.filter(z => AI[z.id] && AI[z.id].sensor && aiLevel(z.id, i) != null);
   const base = withReports(f, new Set([...RZ].filter(id => !sens.some(z => z.id === id))));  // 센서 동 모델 단계에는 제보 반영이 이미 들어 있다
-  const off = new Float32Array(f.length), has = new Float32Array(f.length), t = new Float32Array(f.length), rise = [], pool = [];
-  sens.forEach(z => {
-    const m = aiLevel(z.id, i), cs = zoneCells(z); let mx = 0;
-    cs.forEach(c => { if (base[c] > mx) mx = base[c]; });
-    if (mx) cs.forEach(c => { off[c] = m - mx; has[c] = 1; });
-  });
-  [off, has].forEach(a => { blur1(a, t, 1, 0); blur1(t, a, 0, 1); });
-  const g = Uint8Array.from(base);
-  for (let c = 0; c < f.length; c++) {
-    if (!base[c] || has[c] < 1e-3) continue;
-    g[c] = Math.max(1, Math.min(5, Math.round(base[c] + off[c] / has[c] * Math.min(1, 2 * has[c] / FIT_PEAK))));
+  const rise = [], pool = [];  // 센서 자리에는 아무것도 그리지 않는다(센서는 냄새가 잡히는 곳이지 나는 곳이 아니다)
+  const g = Uint8Array.from(base), ouG = g.ou = f.ou ? Float32Array.from(f.ou) : new Float32Array(f.length);
+  // ① 센서 동 실측이 확산보다 옅으면 그 동을 지나 바람 아래쪽으로 가는 줄기 전체를 같은 비율로 묽힌다(낮추기만, 올리는 일은 ②).
+  //    배출원 쪽만 낮추고 줄기 끝을 그대로 두면 바람 아래쪽이 더 진해 보인다. 칸마다 바람 위쪽 DAMP_REACH 안에 지나는 센서 동의 가장 작은 비율(서버 backend/forecast.py damp 와 같은 계산)
+  const zg = zoneGrid(), raw = f.ou && f.ou.raw, S = window.SUMGIL_SIM;
+  if (zg && raw) {
+    const ratio = new Float32Array(256).fill(1);
+    sens.forEach(z => {
+      const k = S.zones.indexOf(z.id); if (k < 0) return;
+      let mx = 0; for (let c = 0; c < zg.length; c++) if (zg[c] === k && raw[c] > mx) mx = raw[c];
+      ratio[k] = dampRatio(aiLevel(z.id, i), mx);
+    });
+    const a = D.timeline[i].dir * Math.PI / 180, n = ws < CARRY_CALM ? 0 : Math.round(DAMP_REACH / RES);  // 고요하면 흘러가지 않는다
+    const ray = Array.from({ length: n + 1 }, (_, s) => [Math.round(s * Math.cos(a)), Math.round(s * Math.sin(a))]);  // 바람이 불어오는 쪽(행 0 = 남쪽)
+    for (let c = 0; c < f.length; c++) {
+      if (base[c] < 2) continue;
+      const r0 = Math.floor(c / NX), c0 = c % NX; let R = 1;
+      for (const [dr, dc] of ray) {
+        const rr = r0 + dr, cc = c0 + dc;
+        if (rr < 0 || rr >= NY || cc < 0 || cc >= NX) break;
+        const q = ratio[zg[rr * NX + cc]]; if (q < R) R = q;
+      }
+      if (R < 1) { g[c] = Math.min(g[c], lvOfOU(raw[c] * R)); ouG[c] *= R; }
+    }
   }
+  // ② 센서가 냄새를 잡으면(SENSOR_HIT 단계 이상) 바람 위쪽 실제 배출원 → 센서 → 바람 아래쪽으로 한 줄기를 잇는다. 센서 자리에서 줄기를 새로 시작하거나 고인 색을 두지 않는다.
+  //    배출원 쪽 세기는 센서 자리에서 그 단계의 아래 경계 OU 가 되도록 정하고, 센서 너머는 센서 자리 농도에서 묽힌다(배출원 세기를 키운 채 수 km 를 가지 않게).
+  //    고요하면(CARRY_CALM 미만) 흐르지 않으니 줄기 대신 센서 가까운 실제 배출원이 피어오른다(calmVents)
   sens.forEach(z => {
     const m = aiLevel(z.id, i), pts = AI[z.id].xy || [];
-    if (m < 2 || !pts.length) return;
-    if (ws < CARRY_CALM) {  // 잔잔하면: 센서 자리는 땅에 고인 색, 가까운 실제 배출원에서만 피어오른다
-      pts.forEach(p => { pool.push([p, m]); ventsNear(p).forEach(v => { if (!rise.some(([q]) => q === v)) rise.push([v, m]); }); });
-      return;
-    }
-    // 센서는 냄새가 잡히는 곳이지 나는 곳이 아니다. 바람 위쪽 배출원에서 센서를 지나 아래쪽까지 한 줄기로 잇는다.
-    // 센서 자리에서 m 이 되도록 배출원 쪽 세기를 정한다(배출원 가까이는 5단계까지). 바람 위쪽에 배출원이 없으면 센서 자리에 고인 색만 둔다
-    const from = pts.map(p => [p, upwindVent(p, wd, night)]);
-    from.filter(([, u]) => !u).forEach(([p]) => pool.push([p, m]));
-    const srcs = from.filter(([, u]) => u).map(([, u]) => [u.v, m + u.dec, u.axis]);
-    if (!srcs.length) return;
+    if (m < SENSOR_HIT || !pts.length) return;
+    if (ws < CARRY_CALM) { pts.forEach(p => ventsNear(p).forEach(v => { if (!rise.some(([q]) => q === v)) rise.push([v, m]); })); return; }
+    const srcs = pts.map(p => [p, upwindVent(p, wd, night)]).filter(([, u]) => u)
+      .map(([p, u]) => [u.v, ouLow(m) * Math.exp(u.dec), u.axis, p, Math.hypot(p[0] - u.v[0], p[1] - u.v[1])]);
     for (let c = 0; c < f.length; c++) {
       const x = cellX(c), y = cellY(c);
-      let lv = 0;
-      for (const [v, L0, axis] of srcs) lv = Math.max(lv, Math.min(5, carryLv(L0, v, x, y, axis, ws, night)));
-      if (lv > g[c]) g[c] = lv;
+      let ou = 0;
+      for (const [v, ou0, axis, p, ds] of srcs) {
+        const to = (axis + 180) * Math.PI / 180, along = (x - v[0]) * Math.sin(to) + (y - v[1]) * Math.cos(to);
+        ou = Math.max(ou, along <= ds ? carryVal(ou0, v, x, y, axis, night) : carryVal(ouLow(m), p, x, y, axis, night));
+      }
+      const lv = Math.min(5, lvOfOU(ou));
+      if (lv >= 2 && lv >= g[c]) { g[c] = lv; ouG[c] = Math.max(ouG[c], ou); }
     }
   });
   g.rise = rise; g.pool = pool;
@@ -2505,7 +2573,9 @@ function mapFrame(key, i, RZ) {
   const ai = D.zones.some(z => aiLevel(z.id, i) != null), { wd, ws } = tlWind(i);
   const ck = `${key}|${D.timeline[i].hour}|${wd}|${ws}|${ai}|${[...RZ].sort()}`;  // 예보 단계는 시(hour)마다, 바람은 10분마다 바뀐다
   if (fitCache[ck]) return fitCache[ck];
-  const g = ai ? fitModel(frame(key), key, i, RZ) : Uint8Array.from(withReports(frame(key), RZ));
+  const f0 = frame(key); f0.ou = f0.ou || ouField(key);
+  const g = ai ? fitModel(f0, key, i, RZ) : Uint8Array.from(withReports(f0, RZ));
+  if (!g.ou) g.ou = f0.ou;
   if (ws < CARRY_CALM) calmVents(g);
   return (fitCache[ck] = g);
 }
@@ -2588,7 +2658,7 @@ function update() {
   const toName = DIRNAME[(dir + 180) % 360];
   zoneLv = zl;
   const cur = D.timeline[state.idx], ws = cur.ws ?? cur.obs?.ws, wsv = ws ?? sp;
-  zoneTalk = [why, said ? "" : `${DIRNAME[dir]}풍 ${speedName(wsv)}(${wsv}m/s), ${wsv < 0.5 ? "냄새가 멀리 옮겨 가지 않고 그 자리에 머물러요." : `냄새가 ${toName}쪽으로 흘러요.`}`, cover].filter(Boolean).join(" ");
+  zoneTalk = [why, said ? "" : `${DIRNAME[dir]}풍 ${speedName(wsv)}(${wsv}m/s), ${wsv < CARRY_CALM ? "냄새가 멀리 옮겨 가지 않고 그 자리에 머물러요." : `냄새가 ${toName}쪽으로 흘러요.`}`, cover].filter(Boolean).join(" ");
   {  // 배경 색: '지금'은 실제 시각, 그 밖에는 보고 있는 칸의 시각
     const kst = new Date(Date.now() + 9 * 3600e3), md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
     const nowView = cur.kind === "obs";
@@ -3294,11 +3364,25 @@ function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
 }
+const AGENT_KEEP = 10 * 60e3;  // 예보는 10분마다 다시 만든다(서버 refresh)
 async function loadAgent() {
+  try {
+    const c = JSON.parse(sessionStorage.getItem("sumgil-forecast") || "null");
+    if (c && Date.now() - c.at < AGENT_KEEP) { useAgent(c.d); loadAgentNow(); return; }  // 먼저 그리고, 뒤에서 새로 받는다
+  } catch { /* 담아 둔 것이 없거나 깨졌으면 새로 받는다 */ }
+  await loadAgentNow();
+}
+async function loadAgentNow() {
   try {
     const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
     if (!r.ok) return;
     const d = await r.json();
+    try { sessionStorage.setItem("sumgil-forecast", JSON.stringify({ at: Date.now(), d })); } catch { /* 공간이 모자라면 담지 않는다 */ }
+    useAgent(d);
+  } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+}
+function useAgent(d) {
+  {
     fitCache = {};
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, xy: z.sensor_xy || [], ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
@@ -3307,7 +3391,7 @@ async function loadAgent() {
     SPOT_LL = rs;
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
     update(); sayMine();
-  } catch { /* 확산 결과로 계산한 단계 그대로 */ }
+  }
 }
 // 생활 코치 말풍선: 시간표에서 지금 가장 중요한 한 가지만 고른다(창문을 닫을 때가 오면 그것, 아니면 지금 환기해도 되는지)
 const KST_D = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
@@ -3414,11 +3498,11 @@ function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
   const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
-  el.innerHTML = ACC.logged
-    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료가 생기면 넣는다
+  el.innerHTML = ACC.logged || (ACC.session && !ACC.noConsent)  // session: 이 기기에 로그인 정보가 있어 서버 확인을 기다리는 중
+    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", pts: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.total : null, streak: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.streak : 0, news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료를 받으면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
-  if (ACC.logged) SUMGIL_MENU.bind(el, { logout });
+  if (ACC.logged || (ACC.session && !ACC.noConsent)) SUMGIL_MENU.bind(el, { logout });
   el.querySelectorAll("[data-a]").forEach(b => b.onclick = () => b.dataset.a === "logout" ? logout() : b.dataset.a === "consent" ? askConsent()
     : (location.href = b.dataset.a === "mine" ? "/screens/myreports.html" : "/screens/alerts.html"));
 }
@@ -3439,29 +3523,30 @@ let sb = null;
 // 진짜 로그인: 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다. 서버나 키가 없으면 로그인 전 화면 그대로 둔다
 async function loadAccount(keepZone) {
   try {
-    await loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2");
-    await loadScript("/auth.js");
+    await Promise.all([loadScript("https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"), loadScript("/auth.js")]);  // 둘은 서로 기다릴 필요가 없다
     sb = await window.sumgilAuth();
-    const { data } = await sb.auth.getSession();
+    const { data } = await sb.auth.getSession();  // 이 기기에 있는 로그인 정보라 서버를 기다리지 않는다
     if (!data.session) return;
+    ACC.session = true; renderAcct();  // 서버에서 우리 집을 받기 전에도 '로그인' 단추 대신 내 메뉴를 먼저 보여 준다
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
-    if (!r.ok) return;
+    if (!r.ok) { ACC.session = false; renderAcct(); return; }
     const me = await r.json(), { home } = me;
     if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
-    ACC.session = true; renderHome();
+    renderHome();
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
     const h = toLocal(home.lat, home.lon);
     if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
     else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
-    await loadCoach();
+    SUMGIL_MENU.load(data.session.access_token, renderAcct);  // 포인트 칩
+    loadCoach();  // AI 생활 코치는 늦게 와도 된다. 기다리면 지도 가림막이 그만큼 늦게 걷힌다(오면 다시 그린다)
     if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.mine = rows; sayMine(); ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
   if ((ACC.real || ACC.noConsent) && sb) await sb.auth.signOut().catch(() => {});
-  ACC.noConsent = null; ACC.session = false; ACC.mine = null; clearTimeout(mineTimer); SUMGIL_CONSENT.forget();  // 내 제보 목록도 지운다(반영된 내 제보 캐릭터가 로그아웃 뒤에 나오지 않게)
+  ACC.noConsent = null; ACC.session = false; ACC.mine = null; clearTimeout(mineTimer); SUMGIL_CONSENT.forget(); SUMGIL_MENU.clear();  // 내 제보 목록도 지운다(반영된 내 제보 캐릭터가 로그아웃 뒤에 나오지 않게)
   setLogin(null); renderHome();
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.
@@ -3652,7 +3737,7 @@ if (PICK) addEventListener("message", async e => {
   });
   if (!buddy) buddy = m.createBuddy({ stage, project: groundPx, windDir: windOnScreen, onFlow: flowEffect, onEnd: buddyEnd });
   // 반영됨: 서버 예보를 다시 받아 둔다(반영된 동은 예보에서 읽는다). 후~ 부는 순간까지는 그 동을 반영 전으로 그린다
-  if (choice.scene === "C" && zone) { holdZone = zone; update(); loadAgent(); }
+  if (choice.scene === "C" && zone) { holdZone = zone; update(); loadAgentNow(); }
   buddy.play(x, y, choice);
   pin.visible = false; meLabel.hidden = true;
   if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_BUDDY = buddy;  // 내 컴퓨터에서만: 확인용
@@ -3688,7 +3773,7 @@ setTimeout(unboot, 8000);  // 자료가 늦으면 8초 뒤에는 있는 것만�
 const liveReady = loadLive();
 liveReady.then(() => setTimeout(introFly, 1200)); setInterval(loadLive, 600000);
 Promise.all([liveReady, loadAgent(), accountReady]).then(unboot);
-setInterval(() => { loadAgent(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
+setInterval(() => { loadAgentNow(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints(); loadOuterBuildings();
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_OUT = (b = true, f = true) => { if (outerMesh) outerMesh.visible = b; if (farRelief) farRelief.visible = f; return [!!outerMesh, !!farRelief]; };  // 내 컴퓨터에서만: 둘레 확인용

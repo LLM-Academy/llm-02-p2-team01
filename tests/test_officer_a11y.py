@@ -27,7 +27,7 @@ def contrast(a, b):
 class TabsTest(unittest.TestCase):
     def test_tabs_follow_tab_pattern(self):
         self.assertIn('role="tablist"', PAGE)
-        self.assertEqual(len(re.findall(r'<button role="tab" id="tab-\w+" data-view="\w+" aria-controls="panel">', PAGE)), 4)
+        self.assertEqual(len(re.findall(r'<button role="tab" id="tab-\w+" data-view="\w+" aria-controls="panel" aria-label="[^"]+">', PAGE)), 4)
         self.assertIn('<div id="panel" role="tabpanel"', PAGE)
         self.assertIn('setAttribute("aria-selected"', PAGE)  # 고른 탭 표시
         self.assertIn("ArrowRight", PAGE)  # 탭끼리 화살표로 옮기기

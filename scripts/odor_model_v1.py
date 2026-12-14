@@ -19,13 +19,13 @@
 - 풍향·풍속: 기본 바람 벡터.
 - 대기안정도: 밤에는 확산이 약하고(K 작음) 냄새가 위로 빠지지 않음(τ 김), 낮에는 반대.
 - 건물(거칠기): 건물이 빽빽한 곳은 풍속이 줄고 난류 확산이 커짐.
-- 건물풍: 입자가 건물에 부딪히면 옆으로 돌아가고, 건물 바람 그늘(후류)에서는 풍속이 떨어짐.
+- 건물풍: 건물 바람 그늘(후류)에서는 풍속이 떨어짐(냄새는 건물 위로 지나가니 입자를 건물에서 막지 않는다).
   (미국 LANL QUIC-URB의 경험식 방식을 아주 단순하게 줄인 근사)
 - 지형: 밤에 바람이 약하면 찬 공기가 경사를 따라 낮은 곳으로 흐르는 성분(배수류)을 더함.
 
 한계 (발표 때 그대로 말할 것)
 - CFD가 아니다. 결과는 계산한 악취 농도(OU)를 정해진 기준(OU_EDGES)으로 나눈 1~5단계다(그림마다 바뀌는 상대 단계가 아님).
-  공기층 높이는 실측이 없어 대구시 2024 확산 모델링 결과(10배 영향 100~500m)에 맞춘 값이다(mix_height).
+  공기층 높이는 대구시 2024 악취실태조사 실측 복합악취 평균(발생지역 = 염색산단 안 4배)에 맞춘 값이다(mix_height).
 - 데이터 라벨: 바람은 공개 데이터(기상청 AWS 846 실측, 없으면 ASOS 대구 143), 나머지는 가상 샘플(자체 생성).
   건물 배치·지형·배출원·동 경계는 시험용 가정값이다.
   실측 바람은 8방위 × 3풍속(1·2.5·5m/s) 중 가장 가까운 값으로 맞춰 계산한다.
@@ -44,6 +44,7 @@ OUT = ROOT / "prototype" / "data" / "data.js"
 
 import sys
 sys.path.insert(0, str(ROOT / "scripts"))
+sys.path.insert(0, str(ROOT))
 import geo_local as G  # noqa: E402  계산 범위·격자·좌표 변환은 모든 스크립트가 이 파일 하나를 쓴다
 
 X0, Y0, X1, Y1 = G.box()  # 계산 범위의 서·남·동·북 끝(m). 원점은 처음 범위의 가운데. x=동쪽, y=북쪽
@@ -62,7 +63,7 @@ PERIODS = ["day", "night"]
 
 # 배출원 종류. 공장이 밤에 덜(더) 내뿜는 가정(EMIT_NIGHT)은 산업단지 종류(night=True)에만 곱한다.
 # 세기(weight)는 염색산단 공장 전체를 1로 둘 때의 상대 세기다. 실제 배출량이 아닌 가정값이고, 센서 값이 쌓이면 다시 맞춘다.
-# - 처리 시설 다섯 곳(하수·폐수·매립장·음식물): 합계 0.75 를 부지경계선 복합악취 비율로 나눈다(data/processed/odor_sources_extra.csv).
+# - 처리 시설 다섯 곳(하수·폐수·매립장·음식물): 확산 계산 부지경계선 값이 실측 복합악취와 같아지게 정한다(scripts/calibrate_facilities.py → data/processed/odor_sources_extra.csv).
 # - 다른 산단: 주민 지역 조사에서 염색산단 주변과 비교한 세 비율(냄새 정도 약 13%, 감지 비율 약 26%, 최근 감지 비율 약 2%)의
 #   가운데 값 0.08(이명숙 외 2021, 2012~2018년 조사). 제3산단은 측정값이 없어 서대구산단과 같은 값으로 둔다.
 GROUPS = [
@@ -77,14 +78,16 @@ INDUSTRY_WEIGHT = {"서대구": 0.08, "대구3": 0.08}  # 산단 전체 세기(�
 # 절대값: 염색산단 악취배출총량(실측). 대구시 2024년 염색산단 악취실태조사, 37개 사업장 25,180 OU·10³·m³/min
 # (docs/mentoring/1210_dyeing_complex_odor_survey_2024.pdf). 세기 1 = 이 값이고, 다른 배출원은 위 비율만큼이다.
 DYE_OER = 25180e3 / 60  # OU·m³/s
-# 절대 단계: 계산한 악취 농도(OU, 희석배수)로 나눈다. 0단계 < 0.3 ≤ 1단계 < 1 ≤ 2단계 < 3 ≤ 3단계 < 10 ≤ 4단계 < 15 ≤ 5단계
-# 1 OU = 사람이 처음 느끼는 농도(최소감지, 정의), 10 OU = 대구시 2024 확산 모델링의 '복합악취 10배' 영향 기준,
-# 15 OU = 악취방지법 복합악취 배출허용기준(부지경계선, 기타지역 15배). 3 OU 는 냄새 종류를 알아차리는 정도(감지의 약 3배, 가정값).
-OU_FLOOR, OU_EDGES = 0.3, [1.0, 3.0, 10.0, 15.0]
-# 냄새가 섞이는 공기층 높이(m)는 실측이 없어, 대구시 2024 모델링 결과(복합악취 10배가 염색산단에서 100~500m)에 맞춰
-# 실행할 때마다 정한다(가운데 300m, 계산 조건들의 가운데 값 기준). mix_height() 참고.
-OU_REACH_M = 300.0
-FACILITY_TOTAL = 0.75  # 처리 시설 다섯 곳의 세기 합계. 처음 가정값의 합(하수·폐수 0.4 + 매립장 0.2 + 음식물 0.15)을 그대로 둔다
+# 절대 단계: 계산한 악취 농도(OU, 희석배수)로 나눈다. 0단계 < 0.3 ≤ 1단계 < 1 ≤ 2단계 < 10 ≤ 3단계 < 15 ≤ 4단계 < 20 ≤ 5단계
+# 경계는 모두 정의·법 기준이다(가정값 없음). 센서 동 학습 모델도 같은 경계를 쓴다(backend/odor_units.py).
+# 1 OU = 사람이 처음 느끼는 농도(EN 13725 정의), 10·15·20 OU = 악취방지법 복합악취 배출허용기준(부지경계선)의
+# 엄격한 기준 하한(기타지역 10배)·기타지역(15배)·공업지역(20배). 0.3 OU 는 지도에 칠하는 가장 옅은 값이다(단계 판정에는 안 쓴다).
+OU_FLOOR = 0.3
+from backend.odor_units import OU_EDGES  # noqa: E402  [1, 10, 15, 20]
+# 냄새가 섞이는 공기층 높이(m)는 실측 복합악취 평균에 맞춰 실행할 때마다 정한다. mix_height() 참고.
+# 대구시 2024 염색산단 악취실태조사(한국환경공단, '24.4~12월, docs/mentoring/1210_dyeing_complex_odor_survey_2024.pdf):
+# 복합악취 평균 발생지역 4배 · 경계지역 3배 · 영향지역 3배. 높이는 발생지역(염색산단 안) 4배에 맞추고, 나머지 둘은 검산으로 찍는다.
+SURVEY_OU = {"inside": 4.0, "edge": 3.0, "affected": 3.0}
 
 # 배출원 (x, y, 상대 강도, 종류 번호). 가정값: 가상 배출원 — 실제 지리를 읽으면 바뀐다.
 SOURCES = [(-600, 600, 1.0, 0), (-250, 430, 0.8, 0), (-820, 820, 0.6, 0), (60, 700, 0.7, 0)]
@@ -169,7 +172,7 @@ def load_real_geo():
     SOURCES = [(round(float(x), 1), round(float(y), 1), 1.0 / len(pts), GI["dye"]) for x, y in pts]
 
     # 산단 밖 점 배출원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설): 위치는 브이월드 장소·주소 검색,
-    # 세기는 부지경계선 복합악취(boundary_ou) 비율로 나눈 값(weight). 근거는 파일의 weight_basis 칸에 있다.
+    # 세기(weight)는 계산한 부지경계선 값이 실측 복합악취(boundary_ou)와 같아지게 맞춘 값이다(scripts/calibrate_facilities.py).
     # 시설 크기를 반영해 spread_m 반경 안에 점 9개로 나눠 둔다.
     FACILITIES = []
     ep = ROOT / "data" / "processed" / "odor_sources_extra.csv"
@@ -571,19 +574,20 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
     decay = math.exp(-dt / tau)
 
     steps = int(min(450, 5000 / (max(speed, 0.5) * dt) + 60))  # 약풍이면 4,500초(75분)까지 따라간다
-    px = np.empty(0); py = np.empty(0); pm = np.empty(0); pg = np.empty(0, int)
+    px = np.empty(0); py = np.empty(0); pm = np.empty(0); pg = np.empty(0, int); pt = np.empty(0, int)  # pt: 내보낸 단계
     NGR = len(GROUPS)
     conc = np.zeros(NGR * NY * NX)
     per_step = 150  # 한 단계에 내보내는 입자 총수(배출원 수와 무관하게 계산량을 일정하게)
     src = np.array(SOURCES, float)
     tot = src[:, 2].sum()
     w = src[:, 2] / tot
-    for _ in range(steps):
+    for it in range(steps):
         pick = rng.choice(len(src), size=per_step, p=w)  # 배출 세기에 비례해 배출원을 고른다
         px = np.concatenate([px, src[pick, 0] + rng.normal(0, 6, per_step)])
         py = np.concatenate([py, src[pick, 1] + rng.normal(0, 6, per_step)])
         pm = np.concatenate([pm, np.full(per_step, tot)])  # 입자 하나 = 전체 세기 / 입자 수 → 세기 합에 비례
         pg = np.concatenate([pg, src[pick, 3].astype(int)])
+        pt = np.concatenate([pt, np.full(per_step, it)])
 
         ix = np.clip(((px - X0) / RES).astype(int), 0, NX - 1)
         iy = np.clip(((py - Y0) / RES).astype(int), 0, NY - 1)
@@ -592,31 +596,16 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
         qx = px + u * dt + rng.normal(0, 1, px.size) * sig
         qy = py + v * dt + rng.normal(0, 1, py.size) * sig
 
-        if use_b:  # 건물 충돌 → 옆으로 돌아가기
-            qix = np.clip(((qx - X0) / RES).astype(int), 0, NX - 1)
-            qiy = np.clip(((qy - Y0) / RES).astype(int), 0, NY - 1)
-            hit = bmask[qiy, qix]
-            if hit.any():
-                sp = np.hypot(u[hit], v[hit]) + 1e-9
-                lx, ly = -v[hit] / sp, u[hit] / sp
-                step = np.maximum(sp * dt, RES)
-                sgn = np.where(rng.random(hit.sum()) < 0.5, 1.0, -1.0)
-                ax, ay = px[hit] + sgn * lx * step, py[hit] + sgn * ly * step
-                bx, by = px[hit] - sgn * lx * step, py[hit] - sgn * ly * step
-                aix = np.clip(((ax - X0) / RES).astype(int), 0, NX - 1)
-                aiy = np.clip(((ay - Y0) / RES).astype(int), 0, NY - 1)
-                bix = np.clip(((bx - X0) / RES).astype(int), 0, NX - 1)
-                biy = np.clip(((by - Y0) / RES).astype(int), 0, NY - 1)
-                a_ok, b_ok = ~bmask[aiy, aix], ~bmask[biy, bix]
-                fx = np.where(a_ok, ax, np.where(b_ok, bx, px[hit]))
-                fy = np.where(a_ok, ay, np.where(b_ok, by, py[hit]))
-                qx[hit], qy[hit] = fx, fy
-
+        # 건물에 부딪힌 입자를 옆으로 돌리던 계산은 뺐다: 양옆이 다 막힌 건물 틈에 입자가 갇혀 쌓이면서 줄기가 끊기고 엉뚱한 곳에 점이 생겼다.
+        # 냄새는 건물(수십 m)보다 훨씬 두꺼운 공기층에 섞여 건물 위로 지나가니, 건물 효과는 바람 약화(fac)와 난류(K)로만 넣는다
         keep = (qx > X0) & (qx < X1) & (qy > Y0) & (qy < Y1)  # 범위 밖으로 나간 입자는 버린다
-        px, py, pm, pg = qx[keep], qy[keep], pm[keep] * decay, pg[keep]
+        px, py, pm, pg, pt = qx[keep], qy[keep], pm[keep] * decay, pg[keep], pt[keep]
         ix = np.minimum(((px - X0) / RES).astype(int), NX - 1)
         iy = np.minimum(((py - Y0) / RES).astype(int), NY - 1)
-        conc += np.bincount(pg * (NY * NX) + iy * NX + ix, weights=pm, minlength=NGR * NY * NX)
+        # 계산을 0초부터 평균하면 a 단계 묵은 입자는 (steps - a)번만 쌓여 먼 곳일수록 덜 쌓인다(줄기가 끝에서 뚝 끊김).
+        # 꾸준히 내뿜는 상태와 같아지게 steps/(steps - a)를 곱한다. 끝 무렵 몇 번 안 쌓인 입자가 튀지 않게 4배까지만
+        age = it - pt
+        conc += np.bincount(pg * (NY * NX) + iy * NX + ix, weights=pm * steps / np.maximum(steps - age, steps / 4), minlength=NGR * NY * NX)
     c = conc.reshape(NGR, NY, NX) / steps
     f = int(OUT_RES / RES)
     return c.reshape(NGR, ONY, f, ONX, f).mean(axis=(2, 4)).astype(np.float32)
@@ -636,27 +625,30 @@ def rle(lv: np.ndarray) -> str:
     return ",".join(f"{flat[s]}{np.base_repr(n, 36).lower()}" for s, n in zip(starts, lens))
 
 
-def mix_height(raw: dict) -> tuple[float, float]:
-    """냄새가 섞이는 공기층 높이(m)를 대구시 2024 모델링 결과에 맞춰 정한다.
+def mix_height(raw: dict) -> tuple[float, dict]:
+    """냄새가 섞이는 공기층 높이(m)를 대구시 2024 실측 복합악취 평균에 맞춰 정한다.
 
-    염색산단만의 계산값(종류 0)에서 10 OU 이상인 칸이 산단 경계로부터 가장 멀리 간 거리를 조건마다 재고,
-    그 가운데 값이 OU_REACH_M(300m)이 되는 높이를 찾는다(높이가 낮을수록 진해져 멀리 간다).
+    염색산단만의 계산값(종류 0)을 실제 바람(AWS 846, 확산 조건으로 맞춘 것)이 나온 횟수로 평균해 '평소 농도'를 만들고,
+    염색산단 안 칸들의 평균이 실측 발생지역 평균(SURVEY_OU["inside"], 4배)이 되는 높이를 찾는다. 농도는 높이에 반비례해 한 번에 풀린다.
+    돌려주는 둘째 값: 그 높이에서 계산한 발생·경계(산단 밖 0~200m)·영향(산단 밖 200~2,000m) 평균 OU(실측과 견주는 검산용).
     """
+    from collections import Counter
     from scipy.ndimage import distance_transform_edt
     import shapely
+    from scripts.train_forecast_model import load_wind
     gx, gy = np.meshgrid(*G.grid(OUT_RES))
     inside = shapely.contains_xy(PARK, gx, gy) if PARK is not None else np.zeros((ONY, ONX), bool)
     dist = distance_transform_edt(~inside) * OUT_RES
-    fields = [c[GI["dye"]] for k, c in raw.items() if k.endswith("_b1_t1")]
-
-    def reach(h):
-        per = DYE_OER * 10.0 / (150 * RES * RES * h)
-        return float(np.median([dist[f * per >= 10.0].max() if (f * per >= 10.0).any() else 0.0 for f in fields]))
-    lo, hi = 0.01, 1e5
-    for _ in range(60):  # 높이 로그 눈금에서 반씩 줄여 찾기
-        mid = math.sqrt(lo * hi)
-        lo, hi = (mid, hi) if reach(mid) > OU_REACH_M else (lo, mid)
-    return hi, reach(hi)
+    freq = Counter(key(w["dir"], w["speed"], w["period"], 1, 1) for w in load_wind())
+    have = {k: n for k, n in freq.items() if k in raw}
+    tot = sum(have.values())
+    mean = sum(raw[k][GI["dye"]] * n for k, n in have.items()) / tot
+    per1 = DYE_OER * 10.0 / (150 * RES * RES * 1.0)  # 높이 1m 일 때 1 계산값 = per1 OU
+    h = float(mean[inside].mean()) * per1 / SURVEY_OU["inside"]
+    ou = mean * per1 / h
+    check = {"inside": float(ou[inside].mean()), "edge": float(ou[(dist > 0) & (dist <= 200)].mean()),
+             "affected": float(ou[(dist > 200) & (dist <= 2000)].mean()), "hours": tot}
+    return h, check
 
 
 def night_factor(e: float) -> np.ndarray:
@@ -700,7 +692,8 @@ def main():
     # 절대 단계: 계산값 → 악취 농도(OU) → 정해진 OU 기준으로 1~5단계(조건끼리, 날마다 같은 기준).
     hmix, reach = mix_height(raw)
     ou_per = DYE_OER * 10.0 / (150 * RES * RES * hmix)  # simulate(): 한 단계(10초)에 입자 150개, 입자 하나 = 세기 합, 20m 칸
-    print(f"공기층 높이 {hmix:.1f}m (염색산단 10 OU 범위 가운데 값 {reach:.0f}m 에 맞춤) · 1 계산값 = {ou_per:.3g} OU")
+    print(f"공기층 높이 {hmix:.1f}m (실측 발생지역 평균 4배에 맞춤, 바람 {reach['hours']}시간) · 1 계산값 = {ou_per:.3g} OU · "
+          f"계산 평균: 발생 {reach['inside']:.2f} · 경계 {reach['edge']:.2f}(실측 3) · 영향 {reach['affected']:.2f}(실측 3) OU")
 
     def levels(c):
         ou = c * ou_per
@@ -736,7 +729,7 @@ def main():
                 f"염색산단 배출원: 공개 데이터(한국산업단지공단 등록공장 {n_by['dye']}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
                 ("산단 밖 배출원: 공개 데이터(브이월드 장소·주소 검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
                  ") · 서대구산단은 섬유 염색·가공 사업장 자리(대구시 대기배출시설 자료 2025년 7월), 제3산단은 산단 경계 안에 고르게 · 세기: 염색산단은 실측 악취배출총량(대구시 2024 실태조사 25,180 OU·10³·m³/min), 처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
-                 "다른 산단은 주민 지역 조사 2012~2018년 비율로 그 값에 곱함 · 단계: 계산 농도 1·3·10·15 OU 기준(공기층 높이는 대구시 2024 모델링 10배 영향 범위에 맞춤)") if PARK is not None else "",
+                 "다른 산단은 주민 지역 조사 2012~2018년 비율로 그 값에 곱함 · 단계: 계산 농도 1·10·15·20 OU 기준(최소감지·악취방지법 배출허용기준)(공기층 높이는 대구시 2024 모델링 10배 영향 범위에 맞춤)") if PARK is not None else "",
                 f"산단 구역: {PARK_SRC}" if PARK is not None else "",
                 ("동 경계: 공개 데이터(행정동 " +
                  " · ".join(f"{gu} {sum(1 for z in ZONES if z['gu'] == gu)}곳" for gu in ZONE_GU) +

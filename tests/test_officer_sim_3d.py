@@ -58,14 +58,14 @@ console.log(JSON.stringify({{ emptyMax: Math.max(...empty), centre: Array.from(b
         self.assertEqual(out["far"], 0)
         self.assertEqual(out["beyond"], 0)  # 흐림은 둘레 2칸(80m)까지만
 
-    def test_level_one_is_faint_and_higher_levels_stronger(self):
-        """같은 넓이를 칠하면 단계가 높을수록 진하다(1단계는 옅게). 첫 화면 3D 지도와 같은 투명도다."""
+    def test_level_one_is_clear_and_higher_levels_stronger(self):
+        """같은 넓이를 칠하면 단계가 높을수록 진하다. 1단계(1 OU 미만, 못 느끼는 농도)는 칠하지 않는다. 첫 화면 3D 지도와 같은 투명도다."""
         out = helpers(f"""
 const cols = {json.dumps(COLS)}, nx = 15, ny = 15;
 const alphaOf = l => {{ const lv = new Uint8Array(nx * ny).fill(l); return paintPM(lv, nx, ny, cols)[(7 * nx + 7) * 4 + 3]; }};
 console.log(JSON.stringify([1, 2, 3, 4, 5].map(alphaOf)));""")
-        self.assertEqual([round(a) for a in out], [60, 95, 130, 160, 185])
-        self.assertIn("const ALPHA = [0, 60, 95, 130, 160, 185];", INDEX)
+        self.assertEqual([round(a) for a in out], [0, 95, 130, 160, 185])
+        self.assertIn("const ALPHA = [0, 0, 95, 130, 160, 185];", INDEX)
 
     def test_mix_goes_from_before_to_after(self):
         """바꾸기 전·후를 바꿀 때: 섞는 정도 0이면 처음 그림, 1이면 새 그림, 가운데는 투명도가 그 사이다."""

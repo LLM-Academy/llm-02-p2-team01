@@ -113,12 +113,14 @@ function render() {
   // 상단
   $("place").innerHTML = `<button class="pick" id="pick" aria-haspopup="dialog" aria-expanded="${!$("pop").hidden}" aria-label="보고 있는 동네 ${zoneName(S.zone)}, 눌러서 바꾸기">
     <svg class="pin" width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21s-7-6.2-7-12a7 7 0 0 1 14 0c0 5.8-7 12-7 12z"/><circle cx="12" cy="9" r="2.5"/></svg>
-    ${isHome() ? `우리 집 <small>${zoneName(S.zone)}</small>` : zoneName(S.zone)}
+    ${isHome() ? `우리 집 <small>${HOME.zone ? zoneName(S.zone) : HOME.name || "서비스 지역 밖"}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   // 오른쪽 위 내 메뉴(usermenu.js): 포인트 칩 + 사람 아이콘 펼침 메뉴. 포인트는 서버 자료(mypage.js MP.pts)가 있을 때만 숫자를 보여 준다
-  const pts = typeof MP !== "undefined" && MP.pts;
+  // 내 숨길 화면은 자기가 받은 자료(MP.pts)를, 다른 화면은 usermenu.js 가 받아 둔 자료를 쓴다
+  const pts = (typeof MP !== "undefined" && MP.pts) || SUMGIL_MENU.pts;
+  if (S.logged && S.token) SUMGIL_MENU.load(S.token, render);
   $("nav").innerHTML = S.logged
-    ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
+    ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
   if (S.logged) SUMGIL_MENU.bind($("nav"), { logout });
@@ -752,6 +754,15 @@ function setLogged(v, zone) {
 
 // 진짜 로그인(login.html): 세션이 있으면 서버에서 우리 집을 받아 로그인한 화면으로 바꾼다
 let sb = null;
+// 서비스 지역(서구·북구 하단 22동) 밖의 집: 지도 칸 번호로 이웃 동 경계(data/nearby.js, 중구·달서구 등)에서 동을 찾는다. 계산 범위 밖이면 null
+async function homeDong(h) {
+  try {
+    const m = D.meta, c = Math.floor((h.x - m.x0) / m.res), r = Math.floor((h.y - m.y0) / m.res);
+    if (c < 0 || r < 0 || c >= m.nx || r >= m.ny) return null;
+    const t = await (await fetch("/data/nearby.js")).text(), N = JSON.parse(t.slice(t.indexOf("{"), t.lastIndexOf("}") + 1)), i = r * m.nx + c;
+    return N.dongs.find(d => { const a = d.cells || []; for (let k = 0; k < a.length; k += 2) if (i >= a[k] && i < a[k] + a[k + 1]) return true; return false; }) || null;
+  } catch { return null; }
+}
 async function loadAccount() {
   try {
     sb = await sumgilAuth();
@@ -763,7 +774,8 @@ async function loadAccount() {
     if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
     if (!home) return location.replace("/screens/account.html");  // 집 주소를 아직 안 넣었으면(카카오로 처음 온 경우) 내 계정에서 넣는다
     const g = D.meta.geo, dl = home.lon - g.lon0, dp = home.lat - g.lat0;  // 위경도 → 지도 좌표(m), index.html 의 toLocal 과 같은 식
-    HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: `${home.gu} ${home.zone_name}` };
+    HOME = { zone: home.zone_id, x: g.ax * dl + g.bx * dp, y: g.ay * dl + g.by * dp, addr: home.zone_id ? `${home.gu} ${home.zone_name}` : "서비스 지역 밖", name: home.zone_name };
+    if (!home.zone_id) homeDong(HOME).then(d => { if (d) { HOME.name = d.name; HOME.addr = `${d.gu} ${d.name}`; render(); } });  // 서비스 지역 밖 집은 이웃 동 경계에서 동 이름을 찾는다
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { S.noConsent = data.session.user.id; return; }
     S.token = data.session.access_token;
@@ -794,7 +806,7 @@ async function refreshMine() {
 }
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
-  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget();
+  HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget(); SUMGIL_MENU.clear();
   if (typeof AL !== "undefined") AL = null;  // 알림 설정(alerts.js)은 다음 계정이 새로 받는다
   setLogged(false);
 }

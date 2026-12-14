@@ -280,6 +280,14 @@ class Shadows(unittest.TestCase):
     def test_outer_buildings_cast_and_receive_shadows(self):
         self.assertIn("m.castShadow = m.receiveShadow = true; outerMesh.add(m);", HTML)
 
+    def test_shadow_layer_only_where_odor_colour_is_painted(self):
+        # 냄새 색 위 그림자 층을 냄새 색이 없는 칸에도 얹으면, 계산 범위 안의 그림자만 두 번 그려져 범위 안이 밖보다 어둡다
+        self.assertIn('sh.uniforms.uOdor = { value: tex };', HTML)
+        self.assertIn('gl_FragColor.a *= texture2D( uOdor, vOdorUv ).a;', HTML)
+        self.assertIn("new THREE.ShadowMaterial({ color: 0x1d2533, opacity: SHADE_OP,", HTML)
+        self.assertIn("shade.material.opacity = SHADE_OP * (1 - 0.7 * cloud);", HTML)
+        self.assertNotIn("shade.material.opacity = 0.28", HTML)
+
     def test_no_debug_hook_left(self):
         self.assertNotIn("__TMP", HTML)
 

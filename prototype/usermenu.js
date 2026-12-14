@@ -68,5 +68,15 @@ window.SUMGIL_MENU = (() => {
     bind.key = e => { if (e.key === "Escape" && open) { set(root, false); t.focus(); } };
     document.addEventListener("click", bind.out); document.addEventListener("keydown", bind.key);
   }
-  return { html, bind };
+  // 포인트·연속 출석을 서버(GET /api/me/points)에서 한 번 받아 둔다. 이 메뉴를 쓰는 모든 화면의 포인트 칩이 같은 값을 보여 준다.
+  // load(token, 받은 뒤 다시 그릴 함수): 같은 토큰으로는 한 번만 부르고, 못 받으면 칩은 0P 그대로다(가상 숫자를 넣지 않는다)
+  let pts = null, tried = null;
+  function load(token, then) {
+    if (!token || tried === token) return;
+    tried = token;
+    fetch("/api/me/points", { headers: { Authorization: `Bearer ${token}` } }).then(r => r.ok ? r.json() : Promise.reject())
+      .then(j => { pts = j; then && then(); }).catch(() => { });
+  }
+  const clear = () => { pts = null; tried = null; };
+  return { html, bind, load, clear, get pts() { return pts; } };
 })();

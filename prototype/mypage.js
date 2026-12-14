@@ -2,7 +2,7 @@
 //
 // 오른쪽 위 포인트 칩과 내 메뉴(usermenu.js)로만 들어온다(탭줄에는 두지 않는다).
 // 출석은 "출석 도장 찍기" 단추로 한다(작업자 결정, 2026-12-13. BM 최종본의 "예보를 보면 출석"과 다르다).
-// 출석·포인트는 서버 기능이 아직 없어서 "준비 중"으로 보여 준다. 가상 숫자를 넣지 않는다.
+// 출석·포인트는 서버(backend/points.py: GET /api/me/points, POST /api/me/attend)에서 받는다. 못 받으면 "준비 중"으로 보여 준다. 가상 숫자를 넣지 않는다.
 // 포인트 규칙의 숫자는 BM 최종본(research/1211/1211_BM모델_최종본.md 14절)의 가정값이다.
 const MP_EARN = [
   ["📅", "출석 도장", "+10P"],
@@ -22,7 +22,7 @@ const MP_RULES = [
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
 const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
-// pts: 서버의 포인트·출석 자료. 아직 서버가 없어 null 이고, 그동안은 "준비 중"으로 그린다. 오면 아래 모양을 쓴다
+// pts: 서버의 포인트·출석 자료(GET /api/me/points). 받기 전이나 못 받으면 null 이고, 그동안은 "준비 중"으로 그린다. 모양은 아래와 같다
 //   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스·제보로 나눈 값
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
 //     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
@@ -30,7 +30,7 @@ const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "�
 //     expiring,                         30일 안에 사라질 포인트
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
 const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", mon: 0, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
-const MP_COUPON = 1000, MP_MONTH_MAX = 450;
+const MP_COUPON = 1000, MP_MONTH_MAX = 450, ATTEND_P = 10;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
 // 이메일·가입 방법은 로그인 세션에서, 알림 단계는 알림 설정 서버(/api/me/alerts)에서 받는다
@@ -40,6 +40,8 @@ function mpLoad() {
   fetch("/api/me/alerts", { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject())
     .then(j => { MP.alert = j.settings ? (j.settings.on === false ? "끔" : MP_LV[j.settings.lv] || MP_LV[4]) : "설정 전"; renderMypage(); })
     .catch(() => { MP.alert = "불러오지 못했어요"; renderMypage(); });
+  fetch("/api/me/points", { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject())
+    .then(j => { MP.pts = j; render(); }).catch(() => { });  // render: 오른쪽 위 포인트 칩도 같이 고친다
 }
 
 // 이번 달 달력(한국 시간). 출석한 날(days)을 칠하고, 연속 출석이 이어지면 받을 보너스 날을 금색으로 표시한다
@@ -143,29 +145,20 @@ function mpAttend(pt) {
   const btn = todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
   const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
     <p class="muted">${!pt ? "시작하면 출석한 날에 도장이 찍혀요." : todayOk ? "오늘 출석 도장을 찍었어요. 내일 또 만나요" : "하루 한 번 도장을 찍으면 10P를 받아요"}</p></div>${btn}</div>`;
-  const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
-  const when = n => n.left ? `${n.left}일 남음 · ${n.date}` : "오늘 출석하면 받아요";
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
-    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-    ${pt ? `<div class="mplegend"><span><i class="ok"></i>출석한 날</span><span><i class="next"></i>보너스 받는 날</span><span class="muted">${MP.mon ? "이달" : "이번 달"} ${cal.count}번 출석</span></div>
-    <div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;
+    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div></section>`;
 }
 
-// 출석 도장. 서버가 생기면 여기서 출석 API를 부르고 받은 자료로 MP.pts 를 바꾼다.
-// 지금은 서버가 없어 포인트 자료(MP.pts)가 있을 때만(미리보기) 이 화면 안에서만 칠한다. 어디에도 저장하지 않는다
-function mpCheckIn() {
-  const pt = MP.pts; if (!pt) { toast("출석은 아직 준비 중이에요. 시작하면 알려 드릴게요"); return; }
-  const now = Date.now(), today = new Date(now + 9 * 3600e3).getUTCDate();
-  if ((pt.days || []).includes(today)) return;
-  pt.days = [...(pt.days || []), today]; pt.streak = (pt.streak || 0) + 1;
-  const add = [{ kind: "att", title: "출석 도장", at: now, p: 10 }];
-  if (pt.streak % 30 === 0) add.unshift({ kind: "bonus", title: "30일 개근 보너스", at: now, p: 120 });
-  else if (pt.streak % 7 === 0) add.unshift({ kind: "bonus", title: "7일 연속 출석 보너스", at: now, p: 20 });
-  add.forEach(h => { pt.total += h.p; if (h.kind === "att") pt.att = (pt.att || 0) + h.p; else pt.bonus = (pt.bonus || 0) + h.p; });
-  pt.history = [...add, ...(pt.history || [])];
-  MP.stamp = true; render(); MP.stamp = false;
-  toast(add.length > 1 ? `출석 완료! 보너스까지 +${add.reduce((a, h) => a + h.p, 0)}P` : "출석 완료! +10P");
+// 출석 도장: 서버(POST /api/me/attend)가 오늘(한국 시간) 출석을 남기고 바뀐 포인트 자료를 돌려준다. 하루 한 번이고, 이미 했으면 그대로다
+async function mpCheckIn(e) {
+  const b = e && e.currentTarget; if (b) b.disabled = true;
+  const r = await fetch("/api/me/attend", { method: "POST", headers: { Authorization: `Bearer ${S.token}` } }).catch(() => null);
+  const j = r && r.ok ? await r.json().catch(() => null) : null;
+  if (!j) { if (b) b.disabled = false; toast("출석 도장을 찍지 못했어요. 잠시 뒤 다시 해 주세요"); return; }
+  MP.pts = j;
+  MP.stamp = j.got > 0; render(); MP.stamp = false;
+  toast(!j.got ? "오늘은 이미 출석했어요" : j.got > ATTEND_P ? `출석 완료! 보너스까지 +${j.got}P` : `출석 완료! +${j.got}P`);
 }
 
 // 회원 탈퇴 확인 창. 서버의 탈퇴 기능(DELETE /api/me)이 아직 없으면 안내만 한다
