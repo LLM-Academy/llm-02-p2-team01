@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>숨길 — 05. 앞으로의 계획</title>
+<style>
+  /* 날짜는 12/7 = 0 에서 12/18 = 11 까지 하루 한 칸. 막대는 --s(시작) --e(끝)만 바꾸면 된다 */
+  * { box-sizing: border-box; margin: 0; }
+  body { background: #0b1715; display: grid; place-items: center; min-height: 100vh; font-family: Pretendard, "Malgun Gothic", "Apple SD Gothic Neo", sans-serif; word-break: keep-all; }
+  .slide { width: min(100vw, 177.78vh); aspect-ratio: 16 / 9; background: #12241f; color: #fff; padding: 3.2% 3.6% 1.6%; display: flex; flex-direction: column; font-size: min(1.5vw, 2.67vh); }
+  h1 { font-size: 1.05em; font-weight: 700; padding-bottom: .7em; border-bottom: 2px solid #fff; }
+  .chart { flex: 1; display: grid; grid-template-columns: 9% 1fr; margin: 5% 3% 0 1%; }
+  .labels { display: grid; grid-template-rows: 2.6em repeat(4, 1fr) 2em; align-items: center; font-size: 1.35em; font-weight: 700; padding-left: 12%; }
+  .area { position: relative; display: grid; grid-template-rows: 3.5em repeat(4, 1fr) 2.7em; }
+  .tick { position: absolute; top: 0; bottom: 2.7em; left: calc(var(--d) / 11 * 100%); width: 2px; background: #fff; }
+  .tick b { position: absolute; top: 0; left: 50%; transform: translateX(-50%); font-size: 1.15em; white-space: nowrap; background: #12241f; padding-bottom: .5em; }
+  .today { position: absolute; top: 3.5em; bottom: 2.7em; left: calc(6 / 11 * 100%); width: 5px; margin-left: -2px; background: #e23744; z-index: 2; }
+  .today b { position: absolute; top: 100%; left: 50%; transform: translateX(-50%); margin-top: .3em; color: #e23744; font-size: 1.3em; }
+  .row { position: relative; grid-column: 1; }
+  .bar { position: absolute; top: 50%; transform: translateY(-50%); left: calc(var(--s) / 11 * 100% + 2px); width: calc((var(--e) - var(--s)) / 11 * 100% - 2px); height: 2.5em; border-radius: .8em; display: grid; place-items: center; font-size: .95em; font-weight: 700; white-space: nowrap; z-index: 1; background: #fff; color: #12241f; }
+  .bar.done { background: #d3eadd; }
+  .bar.now { background: #fbe0d6; color: #c8451f; }
+  .legend { display: flex; gap: 1.6em; justify-content: flex-end; font-size: .75em; color: #b9c7c2; margin-right: 3%; }
+  .legend i { display: inline-block; width: 1.6em; height: .8em; border-radius: .3em; vertical-align: -.05em; margin-right: .4em; }
+  footer { font-size: .6em; color: #8fa39c; margin-top: .8em; }
+</style>
+</head>
+<body>
+<main class="slide">
+  <h1>05. 앞으로의 계획</h1>
+  <div class="chart">
+    <div class="labels"><span></span><span>기획</span><span>개발</span><span>AI 검증</span><span>AI 학습</span><span></span></div>
+    <div class="area">
+      <span class="tick" style="--d:0"><b>12/7</b></span>
+      <span class="tick" style="--d:2"><b>12/9</b></span>
+      <span class="tick" style="--d:4"><b>12/11</b></span>
+      <span class="tick" style="--d:7"><b>12/14</b></span>
+      <span class="tick" style="--d:9"><b>12/16</b></span>
+      <span class="tick" style="--d:11"><b>12/18</b></span>
+      <span class="today"><b>12/13</b></span>
+      <span></span>
+      <div class="row">
+        <span class="bar done" style="--s:0;--e:2">주제 선정</span>
+        <span class="bar done" style="--s:2;--e:4">VOC / 페인포인트</span>
+        <span class="bar now" style="--s:4;--e:7">BM / 기획안 최종 / 유저플로우</span>
+        <span class="bar" style="--s:7;--e:10">발표 자료 / 제출(12/17)</span>
+        <span class="bar" style="--s:10;--e:11">발표</span>
+      </div>
+      <div class="row">
+        <span class="bar done" style="--s:1;--e:3">확산 모델 / 3D 지도</span>
+        <span class="bar done" style="--s:3;--e:5">로그인 / 제보 / 관리자</span>
+        <span class="bar now" style="--s:5;--e:7">범위 넓히기 / 모바일 앱</span>
+        <span class="bar" style="--s:7;--e:9">사용 확인 / 오류 수정</span>
+        <span class="bar" style="--s:9;--e:11">마무리</span>
+      </div>
+      <div class="row">
+        <span class="bar now" style="--s:4;--e:9">AI 예측 저장 / 매시 채점</span>
+        <span class="bar" style="--s:9;--e:11">실전 채점</span>
+      </div>
+      <div class="row">
+        <span class="bar now" style="--s:4;--e:10">모델 학습 / 매일 자동 학습</span>
+        <span class="bar" style="--s:10;--e:11">모델 고정</span>
+      </div>
+    </div>
+  </div>
+  <p class="legend"><span><i style="background:#d3eadd"></i>끝남</span><span><i style="background:#fbe0d6"></i>진행 중</span><span><i style="background:#fff"></i>예정</span></p>
+  <footer>출처: 숨길 저장소 dev 커밋 기록(12/13 기준) · 기획안 최종본 일정(12/8 초안 발표 → 12/11 MVP 시연 → 12/17 제출 → 12/18 최종 시연)</footer>
+</main>
+</body>
+</html>
