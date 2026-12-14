@@ -3538,7 +3538,7 @@ function renderAcct() {
   document.body.classList.toggle("logged", ACC.logged);
   const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
   el.innerHTML = ACC.logged || (ACC.session && !ACC.noConsent)  // session: 이 기기에 로그인 정보가 있어 서버 확인을 기다리는 중
-    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료가 생기면 넣는다
+    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", pts: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.total : null, streak: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.streak : 0, news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료를 받으면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   if (ACC.logged || (ACC.session && !ACC.noConsent)) SUMGIL_MENU.bind(el, { logout });
@@ -3578,13 +3578,14 @@ async function loadAccount(keepZone) {
     const h = toLocal(home.lat, home.lon);
     if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
     else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
+    SUMGIL_MENU.load(data.session.access_token, renderAcct);  // 포인트 칩
     loadCoach();  // AI 생활 코치는 늦게 와도 된다. 기다리면 지도 가림막이 그만큼 늦게 걷힌다(오면 다시 그린다)
     if (window.SUMGIL_PROGRESS) SUMGIL_PROGRESS.mine(data.session.access_token).then(rows => { ACC.mine = rows; sayMine(); ACC.news = SUMGIL_PROGRESS.news(rows).length; renderAcct(); }).catch(() => {});
   } catch { /* 로그인 전 화면 그대로 */ }
 }
 async function logout() {
   if ((ACC.real || ACC.noConsent) && sb) await sb.auth.signOut().catch(() => {});
-  ACC.noConsent = null; ACC.session = false; ACC.mine = null; clearTimeout(mineTimer); SUMGIL_CONSENT.forget();  // 내 제보 목록도 지운다(반영된 내 제보 캐릭터가 로그아웃 뒤에 나오지 않게)
+  ACC.noConsent = null; ACC.session = false; ACC.mine = null; clearTimeout(mineTimer); SUMGIL_CONSENT.forget(); SUMGIL_MENU.clear();  // 내 제보 목록도 지운다(반영된 내 제보 캐릭터가 로그아웃 뒤에 나오지 않게)
   setLogin(null); renderHome();
 }
 // 관리자 화면 안에 작게 끼워 넣을 때(?embed=1): 옆 패널을 숨기고, 바깥 화면이 보내는 시점·동 선택을 그대로 따른다.

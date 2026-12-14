@@ -192,7 +192,15 @@ class RulesTest(unittest.TestCase):
             head = page[page.index('<header class="top">'):page.index("</header>")]
             self.assertIn('<nav class="tabnav" aria-label="화면 고르기">', head)
             self.assertIn("@media (max-width: 1024px)", page)
-            self.assertIn(".tabnav { position: fixed; right: 10px;", page)  # 좁은 화면: 오른쪽에 떠서 따라다닌다
+            # 좁은 화면: 오른쪽 위 세 줄 메뉴 단추가 떠서 따라다니고, 누르면 탭 목록이 내려온다
+            self.assertIn(".tabnav { position: fixed; top: 6px; right: 12px;", page)
+            self.assertIn('class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu"', head)
+            self.assertIn(".tabnav.open .seg { display: flex; }", page)
+            self.assertIn('btn.setAttribute("aria-expanded", on)', page)
+            self.assertIn('e.key === "Escape"', page)
+            self.assertIn("prefers-reduced-motion: reduce", page)  # 따라오기 모션은 '동작 줄이기' 설정이면 끈다
+            self.assertIn("off = Math.max(-6, Math.min(80, off + dy * 0.6))", page)  # 화면 밖으로 나가지 않게
+            self.assertIn("vel += -K * off - C * vel", page)  # 용수철: 살짝 지나쳤다가 멈춘다
 
 
 if __name__ == "__main__":

@@ -3,52 +3,53 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>숨길 · 관리자 · 서비스 상태 · 계정</title>
+<title>숨길 · 관리자 · 시스템 관리</title>
 <link rel="stylesheet" href="/admin.css">
 <!--
-  숨길 관리자 화면 · 서비스 상태와 구청 담당자 계정. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
+  숨길 관리자 화면 · 시스템 관리(서비스 상태와 구청 담당자 계정). 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
   - 서비스 상태: 서버 주소를 실제로 불러 보고 응답과 걸린 시간을 보여 준다(진짜 값).
-  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용(서버 /api/admin/officers). 지우지는 않는다.
+  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용, 비밀번호 다시 정하기(서버 /api/admin/officers). 지우지는 않는다.
+    비밀번호 다시 정하기는 서버 /api/admin/officers/password 가 아직 없어 누르면 오류 문구가 나온다(백엔드 담당에게 요청).
     처음 비밀번호는 관리자가 정해 담당자에게 따로 알려 준다. 이 화면과 서버는 비밀번호를 남기거나 다시 보여 주지 않는다.
   공통 모양은 /admin.css, 로그인과 위쪽 메뉴, 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
 -->
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><b>숨길</b><span>관리자</span></a>
+  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-wordmark.webp" alt="숨길" width="43" height="24"><span>관리자</span></a>
+  <nav class="seg tabs" id="nav" aria-label="화면 고르기"></nav>
   <div class="right">
     <a href="/">주민 화면</a>
     <a href="/screens/public.html">구청 화면</a>
   </div>
 </header>
-<nav class="bar" aria-label="화면 고르기"><div class="seg" id="nav"></div></nav>
 
 <div id="lock"><p class="empty">관리자 계정을 확인하고 있어요.</p></div>
 
 <main>
   <p class="alert" id="alert" role="status" hidden></p>
-  <div><h1>서비스 상태 · 계정</h1><span class="sub">서비스가 잘 돌아가는지 보고, 구청 담당자 계정을 챙겨요.</span></div>
-  <div class="kpis" id="kpis"></div>
+  <div><h1>시스템 관리</h1><span class="sub">서비스가 잘 돌아가는지 보고, 구청 담당자 계정을 챙겨요.</span></div>
 
-  <section class="card">
-    <div class="cardhead"><h2>서비스 상태</h2><span class="sub" id="chkWhen"></span>
-      <span class="r"><button class="btn ghost" id="chkBtn">다시 확인</button></span></div>
-    <table><thead><tr><th>기능</th><th>상태</th><th>걸린 시간</th><th>안 되면 이렇게 돼요</th></tr></thead><tbody id="chk"></tbody></table>
+  <section class="card svc">
+    <div class="cardhead"><h2>서비스 상태</h2><span class="sub">주민이 쓰는 기능 네 가지를 지금 불러 봤어요</span></div>
+    <div class="sbanner" id="sum" role="status"></div>
+    <div class="fcs" id="chk"></div>
   </section>
 
-  <section class="card">
-    <div class="cardhead"><h2>구청 담당자 계정</h2>
-      <span class="r"><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></span></div>
-    <table><thead><tr><th>아이디</th><th>이름</th><th>부서</th><th>만든 날</th><th>상태</th><th></th></tr></thead><tbody id="off"></tbody></table>
-    <form class="form" id="addForm" autocomplete="off" style="grid-template-columns:1.2fr 1fr 1fr 1fr auto">
-      <label>아이디 (영어 소문자, 숫자, _ 로 3~30자)<input id="fId" placeholder="예: seogu_env_03" maxlength="30"></label>
-      <label>처음 비밀번호 (10자 이상)<input id="fPw" type="password" autocomplete="new-password" maxlength="72"></label>
+  <section class="card offc">
+    <div class="ohead"><div><h2>구청 담당자 계정</h2><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></div>
+      <div class="ocount" id="kpis"></div></div>
+    <table class="otable"><thead><tr><th>아이디</th><th>이름</th><th>부서</th><th>만든 날</th><th>상태</th><th class="r">관리</th></tr></thead><tbody id="off"></tbody></table>
+    <h3 class="onew">새 담당자 계정 만들기</h3>
+    <form class="form oform" id="addForm" autocomplete="off">
+      <label>아이디 (소문자·숫자·_ 3~30자)<input id="fId" placeholder="예: seogu_env_03" maxlength="30"></label>
+      <label>처음 비밀번호 (10자 이상)<input id="fPw" type="password" placeholder="10자 이상 입력" autocomplete="new-password" maxlength="72"></label>
       <label>이름<input id="fName" placeholder="예: 김담당" maxlength="20"></label>
       <label>부서<select id="fDept"><option>서구청 환경과</option><option>북구청 환경과</option></select></label>
-      <button class="btn" type="submit">계정 만들기</button>
+      <button class="btn obtn" type="submit">계정 만들기</button>
     </form>
     <p class="msg" id="msg" role="status"></p>
-    <p class="note">처음 비밀번호는 담당자에게 따로 알려 주세요. 이 화면은 비밀번호를 다시 보여 주지 않아요. 사용 중지한 계정은 지우지 않고 막기만 해요.</p>
+    <p class="note">처음 비밀번호는 담당자에게 따로 알려 주세요. 이 화면은 비밀번호를 다시 보여 주지 않아요. 사용 중지한 계정은 지우지 않고 막기만 해요. 비밀번호를 잊으면 '비밀번호 다시 정하기'로 바꿔 주세요.</p>
   </section>
 </main>
 
@@ -58,7 +59,7 @@
 <script src="/admin.js"></script>
 <script>
 // 구청 담당자 명단(서버). 로그인한 뒤와 바꾼 뒤에 다시 받는다
-let OFF = [], OFF_ERR = "";
+let OFF = [], OFF_ERR = "", PW_AT = -1;  // PW_AT: 비밀번호 입력 줄을 펼친 담당자 줄 번호
 async function loadOfficers() {
   try { OFF = (await PG.api("/api/admin/officers", await token())).officers.map(o => ({ id: o.login_id, name: o.name, dept: o.department || "-", made: (o.created_at || "").slice(0, 10), on: o.active })); OFF_ERR = ""; }
   catch (e) { OFF_ERR = e.message; }
@@ -67,44 +68,99 @@ async function loadOfficers() {
 window.afterLogin = () => { loadOfficers(); check(); };
 
 // 서비스 상태: 서버 주소를 실제로 불러 본다
+// desc: 무슨 기능인지, fail: 안 되면 주민 쪽에서 생기는 일, todo: 관리자가 해 볼 일
 const CHECKS = [
-  { name: "동네 예보", url: "/api/forecast", fail: "주민 화면에 예보가 안 나와요" },
-  { name: "동네 목록", url: "/api/zones", fail: "지도와 동네 고르기가 비어요" },
-  { name: "바람 자료 (기상청)", url: "/wind.json", fail: "저장해 둔 바람으로 예측해요" },
-  { name: "로그인 연결 (Supabase)", url: "/api/config", fail: "로그인과 회원가입이 안 돼요" },
+  { name: "동네 예보", url: "/api/forecast", desc: "주민 화면의 지도와 예보", fail: "주민 화면에 예보가 안 나와요", todo: "서버 기록을 확인하고 백엔드 담당에게 알려 주세요",
+    stale: "예보가 새로 만들어지지 않아 예전 예보가 나와요", staleTodo: "매시 예보 만들기가 멈췄을 수 있어요. 서버 기록을 확인하고 백엔드 담당에게 알려 주세요" },
+  { name: "동네 목록", url: "/api/zones", desc: "지도와 동네 고르기", fail: "지도와 동네 고르기가 비어요", todo: "서버 기록을 확인하고 백엔드 담당에게 알려 주세요" },
+  { name: "바람 자료", url: "/wind.json", desc: "기상청에서 받는 바람", fail: "저장해 둔 바람으로 예측해요. 예보는 계속 나와요", todo: "기상청이 잠깐 늦을 수 있어요. 10분 뒤 다시 확인해 주세요" },
+  { name: "로그인", url: "/api/config", desc: "주민·담당자 로그인과 회원가입 (Supabase)", fail: "로그인과 회원가입이 안 돼요", todo: "Supabase 상태 화면을 확인해 주세요" },
 ];
-let RES = CHECKS.map(() => null);
+let RES = CHECKS.map(() => null), CHK_WHEN = "", CHK_BUSY = false;
+const speed = ms => (ms < 500 ? "빠름" : ms < 1500 ? "보통" : "느림");
+// 예보는 매시 새로 만든다. 마지막으로 만든 지 2시간이 넘으면 응답이 와도 '늦어요'로 본다
+const STALE_MIN = 120;
+const ga = w => { const c = w.charCodeAt(w.length - 1) - 0xac00; return w + (c >= 0 && c < 11172 && c % 28 ? "이" : "가"); };  // 받침 따라 이/가
+const ago = m => (m < 60 ? `${m}분 전` : m < 1440 ? `${Math.floor(m / 60)}시간 전` : `${Math.floor(m / 1440)}일 전`);
+const hm = t => new Date(t).toLocaleTimeString("ko-KR", { timeZone: "Asia/Seoul", hour: "2-digit", minute: "2-digit", hour12: false });
 async function check() {
-  $("chkBtn").disabled = true; RES = CHECKS.map(() => null); render();
+  if (CHK_BUSY) return;
+  CHK_BUSY = true; RES = CHECKS.map(() => null); render();
   await Promise.all(CHECKS.map(async (c, i) => {
     const t = performance.now();
-    try { const r = await fetch(c.url, { cache: "no-store" }); RES[i] = { ok: r.ok, ms: performance.now() - t, code: r.status }; }
+    try {
+      const r = await fetch(c.url, { cache: "no-store" }), ms = performance.now() - t;
+      RES[i] = { ok: r.ok, ms, code: r.status };
+      if (r.ok && c.stale) {  // 동네 예보: 응답 안의 예보 만든 시각(issued_at)을 본다
+        const at = (await r.json()).issued_at;
+        if (at) { const m = Math.max(0, Math.round((Date.now() - new Date(at)) / 6e4)); Object.assign(RES[i], { at, m, late: m > STALE_MIN }); }
+      }
+    }
     catch { RES[i] = { ok: false, ms: performance.now() - t, code: "연결 안 됨" }; }
     render();
   }));
-  $("chkWhen").textContent = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "에 확인했어요";
-  $("chkBtn").disabled = false;
+  CHK_WHEN = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "에 확인";
+  CHK_BUSY = false; render();
 }
 window.render = function () {
-  const good = RES.filter(r => r && r.ok).length, done = RES.every(Boolean), slow = Math.max(0, ...RES.filter(Boolean).map(r => r.ms));
-  $("kpis").innerHTML = kpi("서비스 상태", done ? `${good} / ${CHECKS.length}` : "확인 중", done ? (good === CHECKS.length ? "모두 정상이에요" : "안 되는 기능이 있어요") : "", "") +
-    kpi("가장 느린 응답", done ? (slow / 1000).toFixed(2) + "초" : "확인 중", "네 가지 가운데 가장 오래 걸린 것", "") +
-    kpi("사용 중인 담당자", OFF.filter(o => o.on).length + "명", `전체 ${OFF.length}명`, "") +
-    kpi("사용 중지한 담당자", OFF.filter(o => !o.on).length + "명", "구청 화면에 못 들어가요", "");
-  $("chk").innerHTML = CHECKS.map((c, i) => { const r = RES[i]; return `<tr><td>${c.name}<small>${c.url}</small></td>
-    <td>${!r ? '<span class="tag">확인 중</span>' : r.ok ? '<span class="tag ok">정상</span>' : `<span class="tag bad">안 돼요 (${esc(r.code)})</span>`}</td>
-    <td>${r ? (r.ms / 1000).toFixed(2) + "초" : "-"}</td><td class="sub">${c.fail}</td></tr>`; }).join("");
-  $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td>${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
-    <td>${o.on ? '<span class="tag ok">사용 중</span>' : '<span class="tag">사용 중지</span>'}</td>
-    <td class="act"><button class="btn ghost small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
+  const done = RES.every(Boolean), bad = CHECKS.filter((c, i) => RES[i] && (!RES[i].ok || RES[i].late));
+  const why = c => { const r = RES[CHECKS.indexOf(c)]; return r.ok && r.late ? [c.stale, c.staleTodo, "늦어요"] : [c.fail, c.todo, "안 돼요"]; };
+  $("kpis").innerHTML = `<span>사용 중 <b>${OFF.filter(o => o.on).length}명</b></span><span>사용 중지 <b>${OFF.filter(o => !o.on).length}명</b></span>`;
+  // 한 줄 요약: 확인 중 / 모두 정상 / 안 되는 기능 이름과 그때 생기는 일
+  const head = !done ? ["", "확인하고 있어요", "기능 네 가지를 차례로 불러 보고 있어요."]
+    : !bad.length ? ["ok", "모두 정상이에요", "예보, 지도, 바람 자료, 로그인이 잘 돌아가요."]
+    : ["bad", bad.length === 1 ? `${ga(bad[0].name)} ${why(bad[0])[2]}` : bad.map(c => c.name).join(", ") + "를 확인해 주세요", bad.length === 1 ? why(bad[0])[0] + "." : "아래 주황색 칸을 확인해 주세요."];
+  $("sum").className = "sbanner " + head[0];
+  $("sum").innerHTML = `<span class="dot"></span><div><b>${head[1]}</b><span>${head[2]}</span></div>
+    <span class="r">${CHK_WHEN ? esc(CHK_WHEN) + " ·" : ""}<button class="btn ghost small" data-recheck ${CHK_BUSY ? "disabled" : ""}>다시 확인</button></span>`;
+  $("chk").innerHTML = CHECKS.map((c, i) => { const r = RES[i], fail = r && (!r.ok || r.late), [w1, w2, w3] = r ? why(c) : []; return `<div class="fc${fail ? " fail" : ""}" title="${c.url}">
+    <div class="fh"><b>${c.name}</b>${!r ? '<span class="tag">확인 중</span>' : fail ? `<span class="tag bad">${w3}</span>` : '<span class="tag ok">정상</span>'}</div>
+    <div class="sub">${c.desc}</div>
+    ${r && r.ok ? `<div class="sp">응답 <b>${speed(r.ms)}</b> · ${(r.ms / 1000).toFixed(2)}초</div>` : ""}
+    ${r && r.at ? `<div class="sp">마지막 예보 <b>${hm(r.at)}</b> · ${ago(r.m)}</div>` : ""}
+    ${fail ? `<div class="what"><b>지금 이렇게 돼요</b>${w1}</div><div class="what"><b>이렇게 해 보세요</b>${w2}</div>` : ""}</div>`; }).join("");
+  $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td class="oid">${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
+    <td><span class="ost${o.on ? " on" : ""}">${o.on ? "사용 중" : "사용 중지"}</span></td>
+    <td class="r">${o.on ? `<button class="btn line small" data-pw="${i}" ${PW_AT === i ? "aria-expanded=\"true\"" : ""}>비밀번호 다시 정하기</button> ` : ""}<button class="btn line small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>
+    ${PW_AT === i && o.on ? `<tr class="pwrow"><td colspan="6"><form class="pwform" data-pwform="${i}" autocomplete="off">
+      <span><b class="oid">${esc(o.id)}</b> 새 비밀번호</span>
+      <input id="pwNew" type="password" placeholder="10자 이상 입력" autocomplete="new-password" maxlength="72" aria-label="${esc(o.id)} 새 비밀번호">
+      <button class="btn small obtn" type="submit" id="pwGo" disabled>바꾸기</button>
+      <button class="linkbtn" type="button" data-pwcancel>취소</button>
+      <span class="pwhint" id="pwHint">10자 이상이어야 바꿀 수 있어요.</span></form></td></tr>` : ""}`).join("");
 };
 $("off").onclick = async e => {
+  // 비밀번호 다시 정하기: 그 줄 아래에 입력 줄을 펼치고 닫는다
+  const pb = e.target.closest("[data-pw]");
+  if (pb) { PW_AT = PW_AT === +pb.dataset.pw ? -1 : +pb.dataset.pw; render(); if (PW_AT >= 0) $("pwNew").focus(); return; }
+  if (e.target.closest("[data-pwcancel]")) { PW_AT = -1; return render(); }
   const b = e.target.closest("[data-toggle]"); if (!b) return;
   const o = OFF[b.dataset.toggle], msg = $("msg"); b.disabled = true;
   try { await PG.api("/api/admin/officers/active", await token(), { login_id: o.id, active: !o.on });
     msg.style.color = "var(--sub)"; msg.textContent = `${o.id} 계정을 ${o.on ? "사용 중지했어요. 지우지는 않았어요" : "다시 쓸 수 있게 했어요"}.`; }
   catch (err) { msg.style.color = ""; msg.textContent = err.message; }
   loadOfficers();
+};
+$("off").oninput = e => {
+  if (e.target.id !== "pwNew") return;
+  const n = e.target.value.length, ok = n >= 10;
+  $("pwGo").disabled = !ok;
+  $("pwHint").className = "pwhint" + (n && !ok ? " bad" : "");
+  $("pwHint").textContent = ok ? "바꾸면 지금 비밀번호로는 로그인할 수 없어요." : n ? `${10 - n}자 더 입력해 주세요. (10자 이상)` : "10자 이상이어야 바꿀 수 있어요.";
+};
+$("off").onsubmit = async e => {
+  const f = e.target.closest("[data-pwform]"); if (!f) return;
+  e.preventDefault();
+  const o = OFF[f.dataset.pwform], pw = $("pwNew").value, msg = $("msg");
+  if (pw.length < 10) return;
+  if (!confirm(`${o.id} 계정의 비밀번호를 바꿀까요?\n지금 비밀번호로는 더 이상 로그인할 수 없어요.`)) return;
+  $("pwGo").disabled = true;
+  try {
+    await PG.api("/api/admin/officers/password", await token(), { login_id: o.id, password: pw });
+    PW_AT = -1; msg.style.color = "var(--sub)";
+    msg.textContent = `${o.id} 계정 비밀번호를 바꿨어요. 새 비밀번호는 담당자에게 따로 알려 주세요.`;
+    render();
+  } catch (err) { msg.style.color = ""; msg.textContent = `비밀번호를 바꾸지 못했어요: ${err.message}`; $("pwGo").disabled = false; }
 };
 $("addForm").onsubmit = async e => {
   e.preventDefault();
@@ -121,7 +177,7 @@ $("addForm").onsubmit = async e => {
   if (btn) btn.disabled = false;
   loadOfficers();
 };
-$("chkBtn").onclick = check;
+$("sum").onclick = e => { if (e.target.closest("[data-recheck]")) check(); };
 adminStart();
 </script>
 </body>
