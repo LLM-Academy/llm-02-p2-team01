@@ -228,3 +228,5 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .rcmemo { margin-top: 14px; background: #fafbfc; border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; font-size: 14px; line-height: 1.5; overflow-wrap: anywhere; }
 .rcmemo span { display: block; font-size: 12px; color: var(--sub); margin-bottom: 2px; }
 @media (max-width: 1000px) { .rc4 { grid-template-columns: 1fr 1fr; } }
+/* 위쪽 로고: 숨길 글씨 그림 */
+.brand:has(img) { align-items: center; } .brand img { display: block; height: 24px; width: auto; }
