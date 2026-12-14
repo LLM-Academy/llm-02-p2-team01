@@ -30,7 +30,7 @@ class ScopeUiTest(unittest.TestCase):
 
 class DeleteUiTest(unittest.TestCase):
     def test_delete_button_only_on_own_reports(self):
-        self.assertIn('rep && (rep.mine || rep.local) ? `<button class="btn danger" data-act="del"', PAGE)
+        self.assertIn('rep && (rep.mine || rep.local) ? `<button class="btn ghost" data-act="retitle" data-rid="${escH(rep.id)}">제목 변경</button><button class="btn danger" data-act="del"', PAGE)
         self.assertIn("${docBtns(rep)}", PAGE)
 
     def test_delete_goes_through_confirm_window(self):
