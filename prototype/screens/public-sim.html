@@ -80,7 +80,8 @@
   h1 { font-size: 20px; margin: 0; }
   .sub { color: var(--sub); font-size: 13px; }
   .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  .grid2.wide { grid-template-columns: minmax(0, 620px) minmax(0, 1fr); }
+  .grid2.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 620px); }
+  .grid2.wide > .mapcol { order: 2; }  /* 지도는 오른쪽(2026-12-14 이찬영 요청: 모든 탭의 지도는 오른쪽). 좁은 화면은 지도부터 */
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
   .card h2 { font-size: 15px; margin: 0 0 8px; }
   .h2row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
@@ -162,7 +163,7 @@
   #play.on { background: var(--accent); color: #fff; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--sub); }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
-  @media (max-width: 1100px) { .grid2, .grid2.wide { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (max-width: 1100px) { .grid2, .grid2.wide { grid-template-columns: 1fr; } .grid2.wide > .mapcol { order: 0; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 </style>
 </head>
 <body>
@@ -221,7 +222,7 @@
   </section>
 
   <div class="grid2 wide">
-    <section class="card">
+    <section class="card mapcol">
       <div class="h2row"><h2>냄새가 퍼지는 모양 <span class="tag virt">가정</span></h2>
         <div class="btns"><div class="seg" id="viewMode" aria-label="지도 보기"></div><div class="seg" id="mapMode"></div><button class="btn ghost small" id="play">▶ 재생</button></div></div>
       <p class="note" id="mapTitle"></p>
