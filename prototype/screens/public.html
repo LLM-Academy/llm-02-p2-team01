@@ -451,7 +451,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { rOpen: {}, view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, park: null, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
+const S = { view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, park: null, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
 { const v = new URLSearchParams(location.search).get("view"); if (["live", "hourly", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
@@ -718,6 +718,7 @@ const mdhm = d => { const p = kp(d); return `${+p.month}월 ${+p.day}일 ${p.hou
 const mdh = d => { const p = kp(d); return `${+p.month}월 ${+p.day}일 ${+p.hour}시`; };
 const hm = d => { const p = kp(d); return `${p.hour}:${p.minute}`; };
 // 리포트 목록 묶음: 현황은 작성한 날(한국 날짜), 주간은 그 주가 든 달. 목록 순서(새것 먼저)를 그대로 둔다. items: [[리포트, 목록 안 순서]…]
+const R_OPEN = {};  // 담당자가 묶음 제목을 눌러 펴거나 접은 것: { 묶음 키: 펼침 여부 }
 function repGroups(list, wk) {
   const out = [], thisYear = isoDay().slice(0, 4);
   list.forEach((r, i) => {
@@ -1000,7 +1001,7 @@ function renderWeekly() {
     return `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}" aria-label="${wk ? weekLabel(r) : mdhm(r.created_at)}${det ? ` · ${det}` : ""}${last ? " · 최근" : ""}">` +  // 화면 읽기 프로그램에는 날짜까지 다 읽어 준다
       `<span>${wk ? weekLabel(r) : hm(r.created_at)}${det ? `<small>${det}</small>` : ""}</span><small>${last ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`; };
   const groups = repGroups(list, wk);
-  const groupHtml = (g, gi) => { const open = S.rOpen[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel));
+  const groupHtml = (g, gi) => { const open = R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel));
     return `<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}><summary><span>${escH(g.label)}</span><small>${g.items.length}건</small></summary>${g.items.map(([r, i]) => item(r, i)).join("")}</details>`; };
   const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 고른 기간으로 바로 만들어요.";
   $("mainCard").innerHTML = `<div class="wgrid">` +
@@ -1183,7 +1184,7 @@ document.addEventListener("change", e => {
   S.rzOpen = true; render(); refocus(`[data-rz="${id}"]`);
 });
 document.addEventListener("toggle", e => { if (e.target.id === "rzBox") S.rzOpen = e.target.open; }, true);  // 동 목록을 펼친 채로 다시 그린다
-document.addEventListener("click", e => { const sm = e.target.closest("details.rg > summary"); if (sm) S.rOpen[sm.parentElement.dataset.rg] = !sm.parentElement.open; });  // 리포트 묶음: 담당자가 직접 펴고 접은 것만 기억한다
+document.addEventListener("click", e => { const sm = e.target.closest("details.rg > summary"); if (sm) R_OPEN[sm.parentElement.dataset.rg] = !sm.parentElement.open; });  // 리포트 묶음: 담당자가 직접 펴고 접은 것만 기억한다
 
 /* ── 리포트 지우기: 직접 작성한 현황 리포트만(서버가 다시 확인한다). 목록은 담당자 모두가 같이 봐서 모두의 화면에서 사라지고, 되돌릴 수 없다 ── */
 let DEL = null;  // 지우려는 리포트 번호

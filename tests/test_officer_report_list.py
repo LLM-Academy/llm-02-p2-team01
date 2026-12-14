@@ -74,8 +74,8 @@ class GroupTest(unittest.TestCase):
 class ListMarkupTest(unittest.TestCase):
     def test_groups_are_details_and_open_rule(self):
         self.assertIn('<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}>', PAGE)
-        self.assertIn("S.rOpen[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel))", PAGE)
-        self.assertIn('S.rOpen[sm.parentElement.dataset.rg] = !sm.parentElement.open', PAGE)  # 담당자가 직접 펴고 접은 것만 기억
+        self.assertIn("R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel))", PAGE)
+        self.assertIn('R_OPEN[sm.parentElement.dataset.rg] = !sm.parentElement.open', PAGE)  # 담당자가 직접 펴고 접은 것만 기억
 
     def test_item_text_wraps_and_badge_does_not_shrink(self):
         self.assertIn(".rlist button[data-rep] > span { flex: 1; min-width: 0; }", PAGE)
