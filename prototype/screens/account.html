@@ -27,6 +27,7 @@
   .logo { display: inline-block; font-size: 22px; font-weight: 800; letter-spacing: -.03em; color: var(--accent); text-decoration: none; }
   h1 { margin: 14px 0 0; font-size: 18px; letter-spacing: -.01em; }
   .desc { margin: 6px 0 0; font-size: 13px; color: var(--sub); line-height: 1.6; }
+  .desc b { color: var(--ink, #111); font-weight: 700; margin-left: 2px; }
   label.f { display: block; margin: 14px 0 6px; font-size: 13px; font-weight: 700; }
   label.f small { font-weight: 400; color: var(--faint); margin-left: 4px; }
   input { width: 100%; padding: 11px 12px; font-size: 14px; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
@@ -72,10 +73,13 @@ async function api(path, opts = {}) {
   return body;
 }
 
+// 위쪽 한 줄: 지금 우리 집 동(굵게) 또는 짧은 안내. 두 줄로 꺾이지 않게 짧게 쓴다
 function showHome(home) {
-  $("home").textContent = !home ? "예보를 우리 집 근처부터 보여 드리려면 집 주소가 필요해요."
-    : home.in_service ? `지금 우리 집: ${home.gu} ${home.zone_name}. 바꾸려면 새 주소를 넣어 주세요.`
-    : "우리 집을 저장했어요. 숨길 예보는 지금 대구 서구와 북구 하단만 볼 수 있어요.";
+  const el = $("home"); el.textContent = "";
+  if (home && home.in_service) {
+    const b = document.createElement("b"); b.textContent = `${home.gu} ${home.zone_name}`;
+    el.append("지금 우리 집 ", b);
+  } else el.textContent = !home ? "우리 집 근처 예보를 먼저 보여 드려요." : "지금 우리 집은 예보 지역 밖이에요.";
 }
 
 async function render() {
