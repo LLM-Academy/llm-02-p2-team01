@@ -211,12 +211,41 @@ class OdorReportsTest(unittest.TestCase):
         self.assertEqual(rc.support(None, [["염색산단", 62]], 1, True), "맞음")
         self.assertEqual(rc.support({"suspect": None}, [], 2), "판단 어려움")         # 그 시각 센서 값이 아직 없음
 
-    def test_auto_handle_waits_below_three_people(self):
+    def test_auto_handle_waits_without_counted_people(self):
         from unittest.mock import MagicMock, patch
         db = MagicMock()
-        with patch.object(rep, "recent", return_value={"z": {"people": 2, "target": 3}}):
+        with patch.object(rep, "recent", return_value={}):  # 세기 1 제보만 있으면 사람 수 0
             self.assertEqual(rep.auto_handle(db, "z", None, [])["status"], "pending")
         db.table.assert_not_called()  # 기준 미달이면 예보도 상태도 건드리지 않는다
+
+    def test_auto_handle_applies_one_trusted_report(self):
+        from unittest.mock import MagicMock, patch
+        from datetime import datetime
+        db = MagicMock()
+        with patch.object(rep, "recent", return_value={"z": {"people": 1, "target": 3}}):
+            self.assertEqual(rep.auto_handle(db, "z", datetime(2026, 12, 14, tzinfo=rep.wind.KST),
+                                             [{"target_at": "t", "issued_at": "i", "risk": 1}])["status"], "applied")
+
+    def test_same_account_again_within_30_minutes(self):
+        from datetime import datetime, timedelta
+        now = datetime(2026, 12, 14, 11, 0, tzinfo=rep.wind.KST)
+        at = lambda m: (now - timedelta(minutes=m)).isoformat()  # noqa: E731
+        self.assertFalse(rep.again([{"id": 9, "created_at": at(0), "status": "pending"}], 9, now))  # 이번 제보뿐
+        self.assertTrue(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(20), "status": "applied"}], 9, now))
+        self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(40), "status": "applied"}], 9, now))  # 30분 지남
+        self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(5), "status": "canceled"}], 9, now))  # 취소한 제보
+
+    def test_reapply_keeps_applied_reports_for_two_hours(self):
+        from unittest.mock import MagicMock, patch
+        from datetime import datetime
+        now = datetime(2026, 12, 14, 11, 0, tzinfo=rep.wind.KST)
+        db = MagicMock()
+        q = db.table.return_value.select.return_value.eq.return_value.gt.return_value
+        q.execute.return_value.data = [{"user_id": "a", "zone_id": "z", "strength": 3}]
+        with patch.object(rep, "apply") as ap:
+            rep.reapply(db, now)
+        ap.assert_called_once_with(db, "z", 3, now)
+        db.table.return_value.select.return_value.eq.return_value.gt.assert_called_with("handled_at", (now - rep.AHEAD).isoformat())
 
     def test_auto_handle_holds_without_forecast(self):
         from unittest.mock import MagicMock, patch
@@ -252,6 +281,32 @@ class OdorReportsTest(unittest.TestCase):
             r = client.post("/api/admin/reports/handle", json={"ids": [1], "action": "apply"})
             self.assertEqual(r.status_code, 409)  # 상태는 통과했고, 예보가 없어 반영만 막혔다
             self.assertIn("예보", r.json()["detail"])
+
+    def test_withdraw_applied_report_restores_forecast(self):
+        from unittest.mock import MagicMock, patch
+        db = MagicMock()
+        db.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
+            {"id": 1, "zone_id": "z", "strength": 3, "status": "applied"}]
+        client = TestClient(server.app)
+        with patch.object(rep, "current_admin_id", return_value="a"), patch.object(rep, "get_db", return_value=db), \
+                patch.object(rep, "unraise") as un, patch.object(rep, "reapply") as re_:
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "withdraw"}).status_code, 422)  # 이유 종류가 없다
+            r = client.post("/api/admin/reports/handle", json={"ids": [1], "action": "withdraw", "reason": "data_mismatch"})
+            self.assertEqual((r.status_code, r.json()["status"]), (200, "dismissed"))
+            un.assert_called_once()
+            re_.assert_called_once()  # 같은 동에 남은 반영 제보는 다시 얹는다
+            db.table.return_value.select.return_value.in_.return_value.execute.return_value.data = [
+                {"id": 1, "zone_id": "z", "strength": 3, "status": "pending"}]
+            self.assertEqual(client.post("/api/admin/reports/handle", json={"ids": [1], "action": "withdraw", "reason": "other"}).status_code, 409)  # 반영된 제보만
+
+    def test_unraise_puts_back_base_risk(self):
+        from unittest.mock import MagicMock, patch
+        from datetime import datetime
+        db = MagicMock()
+        rows = [{"target_at": "t1", "issued_at": "i", "risk": 3, "base_risk": 1}, {"target_at": "t2", "issued_at": "i", "risk": 2, "base_risk": 2}]
+        with patch.object(rep, "window_rows", return_value=rows):
+            rep.unraise(db, "z", datetime(2026, 12, 14, tzinfo=rep.wind.KST))
+        db.table.return_value.update.assert_called_once_with({"risk": 1, "adjusted_at": None})  # 올라간 칸만
 
 
     def test_history_days_blocks_and_people(self):

@@ -173,7 +173,7 @@ class ReportTest(unittest.TestCase):
         r = report.period_stats([], reps, {"a": "비산동", "b": "평리동"}, datetime(2026, 12, 9, tzinfo=KST), datetime(2026, 12, 10, tzinfo=KST))["reports"]
         self.assertEqual(r["total"], 5)  # AI가 걸러 낸 제보도 센다
         self.assertEqual(r["status"], {"applied": 1, "dismissed": 3, "filtered": 1, "pending": 0, "held": 0})
-        self.assertEqual(r["reasons"], {"dismissed": {"기준(같은 동 30분 안 3명)에 못 미침": 2, "이유 기록 없음": 1},
+        self.assertEqual(r["reasons"], {"dismissed": {"반영 기준에 못 미침": 2, "이유 기록 없음": 1},
                                         "filtered": {"악취와 관계없는 내용": 1}})
 
     def test_load_period_leaves_out_only_canceled(self):
