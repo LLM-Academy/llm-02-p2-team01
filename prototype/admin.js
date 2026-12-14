@@ -52,13 +52,13 @@ async function loadReports(days = REPS.days) {
   REPS = r.ok ? { at: Date.now(), rows: r.data.reports || [], need: r.data.need, days, err: "" } : { ...REPS, at: Date.now(), days, err: r.msg || "제보 목록을 불러오지 못했어요." };
   return REPS;
 }
-// action: apply(예보에 반영) · dismiss(반영 안 함, reason 필수) · restore(대기로 돌리기). { ok, status, msg }
+// action: apply(제보 반영) · dismiss(제보 거절, reason 필수) · restore(대기로 돌리기) · withdraw(제보 반영 철회, reason 필수). { ok, status, msg }
 async function handleReports(ids, action, level, note, reason) {
   REPS.at = 0;
-  return adminApi("/api/admin/reports/handle", { ids, action, ...(level ? { level } : {}), ...(note ? { note } : {}), ...(action === "dismiss" && reason ? { reason } : {}) });
+  return adminApi("/api/admin/reports/handle", { ids, action, ...(level ? { level } : {}), ...(note ? { note } : {}), ...((action === "dismiss" || action === "withdraw") && reason ? { reason } : {}) });
 }
 // 반영하지 않은 이유의 종류(서버 backend/report_check.py REASONS 와 같다). 구청 리포트에는 이 종류별 건수만 간다
-const REASONS = { below_need: "기준(같은 동 30분 안 3명)에 못 미침", data_mismatch: "바람 방향·센서 값과 맞지 않음",
+const REASONS = { below_need: "반영 기준에 못 미침", data_mismatch: "바람 방향·센서 값과 맞지 않음",
   duplicate: "같은 사람·같은 집의 중복 제보", unrelated: "악취와 관계없는 내용", other: "기타(확인 불가)" };
 // 보류한 제보(오래 기다린 것부터). days: 며칠 지났는지
 const holds = () => REPS.rows.filter(r => r.status === "held").map(r => ({ ...r, days: Math.floor((Date.now() - new Date(r.created_at)) / DAY) })).sort((a, b) => b.days - a.days);
@@ -91,7 +91,7 @@ async function adminStart() {
 }
 
 /* ── 제보 목록(admin.html)과 제보 상세(admin-report.html)가 같이 쓰는 글자·단계 도구 ── */
-const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "반영 안 함", canceled: "취소된 제보" };
+const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "제보 거절", canceled: "취소된 제보" };
 const STCLS = { held: "hold", filtered: "filt", applied: "on" };
 const VERDICT = { ok: ["믿을 만함", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
 const STRENGTH = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 지도 예보와 같은 1~5단계

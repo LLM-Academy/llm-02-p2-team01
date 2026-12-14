@@ -10,8 +10,8 @@
 <!--
   숨길 관리자 화면 · 제보 상세(admin-report.html?id=제보 번호). 제보 목록(admin.html)에서 제보를 누르면 온다.
   - 제보 내용(세기, 불쾌한 정도, 장소, 직접 적은 냄새, 메모), AI 판단(판단, 이유, 근거 자료), 처리 단계를 모두 보여 준다.
-  - 처리: 예보에 반영 · 반영 안 함 · 대기로 돌리기(restore) (POST /api/admin/reports/handle). 처리하면 이 화면에서 바뀐 상태를 보여 준다.
-  - 반영 안 함은 이유의 종류(REASONS)를 골라야 누를 수 있다. 구청 리포트에는 이 종류별 건수만 가고 메모는 가지 않는다.
+  - 처리: 제보 반영 · 제보 거절 · 대기로 돌리기(restore) · 반영된 제보는 제보 반영 철회(withdraw) (POST /api/admin/reports/handle). 처리하면 이 화면에서 바뀐 상태를 보여 준다.
+  - 제보 거절과 제보 반영 철회는 이유의 종류(REASONS)를 골라야 누를 수 있다. 구청 리포트에는 이 종류별 건수만 가고 메모는 가지 않는다.
   - 처리 단계: ① 접수 → ② AI 확인(근거와 이유) → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영(접수 때 단계 → 지금 단계).
   - 제보한 사람의 계정·주소·좌표는 서버가 주지 않고 화면에도 넣지 않는다. 제보 내용은 관리자 화면에만 보이고 구청 화면에는 넣지 않는다.
 -->
@@ -38,7 +38,7 @@
 <script src="/admin.js"></script>
 <script>
 const ID = new URLSearchParams(location.search).get("id");
-const R = { busy: false, msg: "", ok: false, level: "", note: "", reason: "", tab: "apply" };  // 처리 중, 안내, 반영 단계, 메모, 반영 안 함 이유 종류, 처리 칸 탭
+const R = { busy: false, msg: "", ok: false, level: "", note: "", reason: "", tab: "apply" };  // 처리 중, 안내, 반영 단계, 메모, 제보 거절·철회 이유 종류, 처리 칸 탭
 
 window.render = function () {
   const el = $("detail"), cur = REPS.rows.find(x => String(x.id) === String(ID));
@@ -54,21 +54,25 @@ window.render = function () {
   const meta = [d.score && place ? ["장소", place] : null, ["냄새가 난 시각", when(cur.occurred_at)], ["접수", when(cur.created_at)]].filter(Boolean);
   const ai = cur.ai_verdict || cur.ai_reason || cur.ai_facts, w = waited(cur), dis = R.busy ? "disabled" : "";
   const lvSel = `<label>반영할 단계 <select id="level">${[["", `제보 세기에 맞춰 정하기${cur.strength ? ` (${cur.strength}단계)` : ""}`], ...[1, 2, 3, 4, 5].map(l => [String(l), `${l}단계 ${STRENGTH[l]}`])].map(([v, t]) => `<option value="${v}" ${R.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
-  // 처리할 제보: 위 탭으로 '예보에 반영'과 '반영 안 함'을 나눠 한 번에 하나만 보여 준다
-  const tabs = `<div class="atabs" role="tablist">${[["apply", "예보에 반영"], ["dismiss", "반영 안 함"]].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${R.tab === k}">${t}</button>`).join("")}</div>`;
-  const restore = ["held", "filtered"].includes(cur.status) ? `<p class="arest"><button class="linkbtn" data-do="restore" ${dis}>대기로 돌리기</button> AI 판정을 지우고 같은 동 30분 안 ${REPS.need}명 기준으로 다시 봐요</p>` : "";
+  // 처리할 제보: 위 탭으로 '제보 반영'과 '제보 거절'을 나눠 한 번에 하나만 보여 준다
+  const tabs = `<div class="atabs" role="tablist">${[["apply", "제보 반영"], ["dismiss", "제보 거절"]].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${R.tab === k}">${t}</button>`).join("")}</div>`;
+  const restore = ["held", "filtered"].includes(cur.status) ? `<p class="arest"><button class="linkbtn" data-do="restore" ${dis}>대기로 돌리기</button> AI 판정을 지우고 자동 반영 기준으로 다시 봐요</p>` : "";
   const act = open ? `<section class="card act"><h2>이 제보 처리</h2>${tabs}
       ${R.tab === "apply" ? `${lvSel}
       <p class="note">그 동 예보를 지금부터 2시간 올려요. (내리지는 않아요)</p>
-      <button class="btn big" data-do="apply" ${dis}>예보에 반영</button>`
-      : `<label>반영 안 함 이유 <select id="reason"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <button class="btn big" data-do="apply" ${dis}>제보 반영</button>`
+      : `<label>제보 거절 이유 <select id="reason"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
       <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="처리한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
       <p class="note">구청 리포트에는 이유 종류별 건수만 가요. 메모는 구청에 보내지 않아요.</p>
-      <button class="btn big" data-do="dismiss" ${dis}>반영 안 함</button>`}
+      <button class="btn big" data-do="dismiss" ${dis}>제보 거절</button>`}
       ${restore}<p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p></section>`
-    : `<section class="card act"><h2>이 제보 처리</h2>${cur.status === "dismissed" ? `<p class="note">반영하지 않은 제보예요${REASONS[cur.reason_code] ? ` (이유: ${esc(REASONS[cur.reason_code])})` : ""}. 다시 보니 반영해야 하면 누르세요.</p>${lvSel}
-        <button class="btn big" data-do="apply" ${dis}>예보에 반영</button>`
-      : cur.status === "canceled" ? `<p class="note">주민이 취소한 제보라 처리할 수 없어요.</p>` : `<p class="note">이미 예보에 반영된 제보예요.</p>`}
+    : `<section class="card act"><h2>이 제보 처리</h2>${cur.status === "dismissed" ? `<p class="note">거절한 제보예요${REASONS[cur.reason_code] ? ` (이유: ${esc(REASONS[cur.reason_code])})` : ""}. 다시 보니 반영해야 하면 누르세요.</p>${lvSel}
+        <button class="btn big" data-do="apply" ${dis}>제보 반영</button>`
+      : cur.status === "canceled" ? `<p class="note">주민이 취소한 제보라 처리할 수 없어요.</p>` : cur.status === "applied" ? `<p class="note">예보에 반영된 제보예요. 잘못 반영됐으면 철회하세요. 그 동 예보를 제보 전 단계로 되돌리고, 지도의 '제보 반영' 표시도 사라져요.</p>
+        <label>철회 이유 <select id="reason"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+        <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="철회한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
+        <button class="btn big" data-do="withdraw" ${dis}>제보 반영 철회</button>`
+      : `<p class="note">처리할 수 없는 제보예요.</p>`}
       ${cur.handle_note ? `<p class="note">관리자 메모: ${esc(cur.handle_note)}</p>` : ""}<p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p></section>`;
   el.innerHTML = `
     <div class="dhead2"><a class="back" href="/screens/admin.html">← 제보 목록으로</a><h1>${esc(zoneOf(cur))} · ${esc(smell(cur))}</h1>${stTag(cur)}
@@ -93,12 +97,12 @@ document.addEventListener("change", e => { if (e.target.id === "level") R.level 
 document.addEventListener("click", async e => {
   const t = e.target.closest("[data-tab]"); if (t) { R.tab = t.dataset.tab; R.msg = ""; render(); return; }
   const b = e.target.closest("[data-do]"); if (!b || R.busy) return;
-  if (b.dataset.do === "dismiss" && !R.reason) { R.msg = "반영하지 않는 이유의 종류를 골라 주세요."; R.ok = false; render(); $("reason").focus(); return; }
+  if ((b.dataset.do === "dismiss" || b.dataset.do === "withdraw") && !R.reason) { R.msg = "이유의 종류를 골라 주세요."; R.ok = false; render(); $("reason").focus(); return; }
   R.busy = true; R.msg = "처리하고 있어요."; R.ok = true; render();
   const r = await handleReports([+ID], b.dataset.do, R.level ? +R.level : null, R.note.trim(), R.reason);
   R.busy = false; R.ok = r.ok;
-  R.msg = r.ok ? { apply: "예보에 반영했어요.", dismiss: "반영하지 않기로 했어요.", restore: "대기로 돌렸어요." }[b.dataset.do] : (r.msg || "처리하지 못했어요. 다시 불러왔어요.");
-  if (r.ok) { R.note = ""; R.level = ""; R.reason = ""; if (b.dataset.do === "apply") loadNow(); }
+  R.msg = r.ok ? { apply: "제보를 반영했어요.", dismiss: "제보를 거절했어요.", restore: "대기로 돌렸어요.", withdraw: "제보 반영을 철회했어요." }[b.dataset.do] : (r.msg || "처리하지 못했어요. 다시 불러왔어요.");
+  if (r.ok) { R.note = ""; R.level = ""; R.reason = ""; if (b.dataset.do === "apply" || b.dataset.do === "withdraw") loadNow(); }
   redraw();
 });
 adminStart().then(loadNow);
