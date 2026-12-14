@@ -191,3 +191,6 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 
 /* 주민 제보 목록: 기다린 시간은 글자만 */
 .wait { font-size: 13px; } .wait.late { color: var(--bad); font-weight: 700; }
+/* 제보 상세: 머리줄 · 처리 단계 · 두 칸 사이 간격 */
+.dwrap { display: grid; gap: 16px; } .dwrap .dhead2 { gap: 8px 12px; } .dwrap .dhead2 .back { margin-bottom: 2px; }
+.dwrap .hsteps { padding: 16px 20px; gap: 12px; } .dwrap .two2 { gap: 20px; } .dwrap .dcol { gap: 20px; }
