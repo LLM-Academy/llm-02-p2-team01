@@ -4,8 +4,8 @@
 - 제보 위치는 동과 약 100m로 줄인 좌표만 저장한다. 주소와 정확한 좌표는 저장하지 않는다. 지도에는 반영된 제보의 자리만 준다. 메모 등 내용(report_details)은 관리자만 본다.
 - 에이전트: ok → pending(사람 수에 넣음), suspect → filtered(걸러 냄), unsure 또는 답 없음 → held(보류).
   같은 계정이 30분 안에 다시 제보하면(냄새·동이 달라 따로 저장된 제보) 에이전트가 ok 여도 held 로 두고 관리자가 본다.
-- 자동 반영(코드 규칙, 작업자 결정 2026-12-14): 에이전트가 믿을 만하다고 본(ok) 제보는 한 명이어도 바로
-  그 동 예보를 올리고 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다. 반영은 처리한 때부터 2시간(AHEAD) 이어진다.
+- 자동 반영(코드 규칙): 같은 동에서 30분 안에 에이전트가 믿을 만하다고 본(ok) 서로 다른 계정이 3명(NEED) 모이면
+  그 동 예보를 올리고 그 제보들을 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다. 반영은 처리한 때부터 2시간(AHEAD) 이어진다.
 - 보류(held), 걸러 낸 제보(filtered), 세기 1 제보(pending)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
 - 주민은 예보에 반영되기 전(OPEN)인 자기 제보를 취소할 수 있다(canceled). 지우지 않고 사람 수에서만 빠진다.
 - 반영 규칙은 가정이다: 세기는 지도 예보와 같은 1~5단계다. 1(거의 없음)도 센다(예보는 짙은데 실제로 냄새가 안 나는 제보).
@@ -25,7 +25,7 @@ from backend.residents import current_user_id
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
-WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 1  # NEED: 믿을 만한 제보 한 명이면 반영(작업자 결정 2026-12-14)
+WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 3  # NEED: 같은 동 30분 안 믿을 만한 제보를 낸 서로 다른 계정 수
 OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."

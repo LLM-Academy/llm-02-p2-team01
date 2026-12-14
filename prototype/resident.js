@@ -680,6 +680,7 @@ async function submitReport() {
 }
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
+const PG_MIN = SUMGIL_PROGRESS.MIN;  // 반영 기준 사람 수(progress.js)
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·걸러 낸 제보를 사람 수에서 빼므로 그때는 1을 더한다.
@@ -693,6 +694,7 @@ function renderDone() {
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
     : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
+    : n < PG_MIN ? `${PG_MIN - n}명 더 모이면 반영돼요`
     : "숨길이 확인하고 있어요";
   const fc = x.after !== x.before
     ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
@@ -717,7 +719,7 @@ function renderDone() {
         <section class="dbox"><small>${zn}</small>
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
-              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
+              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, ${PG_MIN}명이면 예보에 반영">${Array.from({ length: Math.max(PG_MIN, n) }, (_, i) => `<i class="${i < n ? "on" : ""}">${i + 1}</i>`).join("")}</div>
               <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에 알려 드려요</small>" : x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>

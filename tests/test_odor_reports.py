@@ -222,13 +222,14 @@ class OdorReportsTest(unittest.TestCase):
             self.assertEqual(rep.auto_handle(db, "z", None, [])["status"], "pending")
         db.table.assert_not_called()  # 기준 미달이면 예보도 상태도 건드리지 않는다
 
-    def test_auto_handle_applies_one_trusted_report(self):
+    def test_auto_handle_needs_three_people(self):
         from unittest.mock import MagicMock, patch
         from datetime import datetime
-        db = MagicMock()
-        with patch.object(rep, "recent", return_value={"z": {"people": 1, "target": 3}}):
-            self.assertEqual(rep.auto_handle(db, "z", datetime(2026, 12, 14, tzinfo=rep.wind.KST),
-                                             [{"target_at": "t", "issued_at": "i", "risk": 1}])["status"], "applied")
+        now, rows = datetime(2026, 12, 14, tzinfo=rep.wind.KST), [{"target_at": "t", "issued_at": "i", "risk": 1}]
+        for people, want in ((1, "pending"), (2, "pending"), (3, "applied")):  # 2명으로는 예보를 올리지 않는다
+            db = MagicMock()
+            with patch.object(rep, "recent", return_value={"z": {"people": people, "target": 4}}):
+                self.assertEqual(rep.auto_handle(db, "z", now, rows)["status"], want)
 
     def test_same_account_again_within_30_minutes(self):
         from datetime import datetime, timedelta
