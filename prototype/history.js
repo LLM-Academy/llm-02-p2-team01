@@ -1,4 +1,4 @@
-// 관측 이력(screens/history.html): 지나간 날짜마다 그 동의 하루 단계와 제보한 주민 수를 날짜별로 본다.
+// 지난 예보(screens/history.html): 지나간 날짜마다 그 동의 하루 단계와 제보한 주민 수를 날짜별로 본다.
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, KINDS, zoneName, esc 는 resident.js 에 있다.
 //
 // 자료는 서버(/api/history)에서 받는다: 날짜마다 3시간 칸의 가장 높은 예측 단계(그 시각에 가장 가까운 예보)와
@@ -63,7 +63,7 @@ function renderHistory() {
   el.innerHTML = `
     <div class="hshead">
       <div>
-        <h1>일자별 악취 이력 <span class="vtag">예측</span></h1>
+        <h1>지난 예보 <span class="vtag">예측</span></h1>
         <p class="muted">지나간 날의 <b>하루 예측 단계</b>와 <b>제보한 주민 수</b>를 날짜별로 확인해요.</p>
       </div>
       <div class="hsweek" role="group" aria-label="주 고르기">

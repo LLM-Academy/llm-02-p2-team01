@@ -530,7 +530,7 @@ body.logged .todo div { padding: clamp(5px, 1vh, 12px) 0; }
 body.logged .famrow { margin-top: 6px; }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 
-/* 관측 이력(history.html): 한 판. 위 제목·주 고르기 → 왼쪽 날짜 목록 / 오른쪽 그날 요약과 시간대 표 */
+/* 지난 예보(history.html): 한 판. 위 제목·주 고르기 → 왼쪽 날짜 목록 / 오른쪽 그날 요약과 시간대 표 */
 body[data-view="history"] .body { grid-template-columns: 1fr 0; }
 body[data-view="history"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.2vh, 24px) clamp(24px, 5vw, 96px); overflow-y: auto; }
 #hs { gap: 14px; width: 100%; max-width: 1320px; margin: 0 auto; flex: none; }
