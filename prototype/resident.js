@@ -372,11 +372,6 @@ function renderDetail() {
   const peak = Math.max(...x.lv.filter((_, i) => i >= S.idx));
   const nf = nearFac(zid);
   if (S.facZone !== zid) { S.fac = null; S.facZone = zid; }
-  // 막대 아래 '창문 닫기' 줄: 짙음 이상 구간
-  let bands = "", i = 0;
-  const strongAt = k => k >= x.ni && x.lv[k] >= 4;
-  while (i < n) { const st = strongAt(i); let j = i; while (j + 1 < n && strongAt(j + 1) === st) j++;
-    bands += `<span class="${st ? "on" : ""}" style="grid-column:${i + 1}/${j + 2}">${st ? "창문 닫기" : ""}</span>`; i = j + 1; }
   // 이렇게 하세요: 고른 시각부터 창문·마스크·외출이 같은 시간끼리 묶은 표. 기준은 첫 화면 생활 안내(backend/coach.py action_of)와 같다
   const act = v => v >= 4 ? ["닫기", "착용", "미루기 권장"] : v === 3 ? ["짧게 환기", "불필요", "가능"] : ["열기", "불필요", "가능"];
   const rows = [];
@@ -406,10 +401,17 @@ function renderDetail() {
         <p class="big">${okay.length ? okFrom(okay[0]) : "예보 안에 없어요"}
         <small>${okay.length ? okTill(okay[0]) + (good.length ? "" : " · 짧게 환기해 주세요") : "창문은 닫아 두세요"}</small></p></div>
     </div>
-    <div class="card tlc"><p class="lbl3">시간대별 예보 <small>막대를 누르면 그 시각으로 바뀌어요</small></p>
-      <div class="dbars" id="dbars" style="grid-template-columns:repeat(${n},1fr)">${x.lv.map((v, k) => `<button data-i="${k}" class="${k === S.idx ? "cur" : ""} ${k < x.ni ? "past" : ""}" style="height:${v * 20}%;background:${F[v]}" aria-label="${stamp(k)} ${v}단계 ${WORD[v]}">${k === S.idx || (k > S.idx && v === peak && v >= 4 && x.lv[k - 1] !== v) ? `<b>${v}</b>` : ""}</button>`).join("")}</div>
-      <div class="axis num" style="grid-template-columns:repeat(${n},1fr)">${S.timeline.map((_, k) => `<span>${k === x.ni ? "<b style='color:var(--ink)'>지금</b>" : k % 2 === 0 ? hourOf(k) + "시" : ""}</span>`).join("")}</div>
-      <div class="bands" style="grid-template-columns:repeat(${n},1fr)">${bands}</div></div>
+    <div class="card tlc"><p class="lbl3">시간대별 예보 <span class="dtip">${S.idx === x.ni ? "지금 " : ""}${hourOf(S.idx)}시 · ${x.lv[S.idx]}단계 ${WORD[x.lv[S.idx]]}</span></p>
+      <div class="dchart">
+        <div class="dy" aria-hidden="true">${[1, 2, 3, 4, 5].map(l => `<span style="--l:${l - 1};color:${T[l]}">${l}</span>`).join("")}</div>
+        <div class="dplot" id="dbars" style="grid-template-columns:repeat(${n},1fr)">
+          <div class="dlines" aria-hidden="true">${[0, 1, 2, 3, 4].map(l => `<i style="--l:${l}"></i>`).join("")}</div>
+          ${x.lv.map((v, k) => `<button data-i="${k}" class="${k === S.idx ? "cur" : ""} ${k < x.ni ? "past" : ""}" aria-label="${stamp(k)} ${v}단계 ${WORD[v]}"><i style="--l:${v - 1};background:${F[v]}"></i></button>`).join("")}
+          <span class="dnow" style="left:${(x.ni + .5) / n * 100}%" aria-hidden="true"><b>현재</b></span>
+        </div>
+        <span></span>
+        <div class="axis dax num" style="grid-template-columns:repeat(${n},1fr)">${S.timeline.map((_, k) => `<span>${k === x.ni ? `<b>${hourOf(k)}시</b>` : (k - x.ni) % 3 === 0 ? hourOf(k) + "시" : ""}</span>`).join("")}</div>
+      </div></div>
     <div class="r2">
       <div class="card"><p class="lbl3">이렇게 하세요</p>
         <table class="tt"><thead><tr><th>시간</th><th>창문</th><th>마스크</th><th>외출</th></tr></thead>
