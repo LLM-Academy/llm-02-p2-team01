@@ -757,7 +757,7 @@ const sumH = zs => Object.values(zs || {}).reduce((a, v) => a + v.high_hours, 0)
 const signed = n => n > 0 ? `+${n}시간` : n < 0 ? `−${-n}시간` : "변화 없음";
 const isoDay = (ms = Date.now()) => new Date(ms + 9 * 36e5).toISOString().slice(0, 10);  // 한국 날짜
 const AI_TAG = '<span class="tag pred">AI 작성</span>';
-const docBtns = rep => `<span class="r noprint"><button class="btn ghost" data-act="copy">글 복사</button><button class="btn ghost" data-act="xcopy" title="숫자 표를 복사해요. 엑셀에 붙여 넣으면 칸마다 나뉘어요">엑셀 복사</button><button class="btn ghost" data-act="xlsx" title="숫자 표를 엑셀 파일(.xlsx)로 내려받아요">엑셀 파일</button><button class="btn ghost" data-act="print">인쇄</button>` +
+const docBtns = rep => `<span class="r noprint"><button class="btn ghost" data-act="copy">글 복사</button><button class="btn ghost" data-act="xlsx" title="숫자 표를 엑셀 파일(.xlsx)로 내려받아요" aria-label="엑셀 파일(.xlsx) 내려받기">.xlsx</button><button class="btn ghost" data-act="print">인쇄</button>` +
   (rep && (rep.mine || rep.local) ? `<button class="btn danger" data-act="del" data-rid="${escH(rep.id)}">삭제</button>` : "") + `</span>`;  // mine: 서버가 알려 준 "지금 담당자가 작성한 현황 리포트"
 
 // 리포트 에이전트에 연결되지 않아 서버에 저장되지 않은 현황 리포트는 이 탭(sessionStorage)에만 둔다. 탭을 닫으면 사라진다
@@ -905,7 +905,6 @@ function repSheets(rep, view) {
   }
   return out;
 }
-const sheetsTsv = sheets => sheets.map(sh => [`[${sh.name}]`, ...sh.rows.map(r => r.map(v => String(v ?? "").replace(/[\t\n]/g, " ")).join("\t"))].join("\n")).join("\n\n");
 // 엑셀 파일은 누를 때만 SheetJS(무료, Apache-2.0)를 불러와 만든다
 let XLSX_LIB = null;
 const loadXlsx = () => XLSX_LIB ||= new Promise((ok, no) => { const sc = document.createElement("script"); sc.src = "https://cdn.jsdelivr.net/npm/xlsx@0.18.5/dist/xlsx.full.min.js"; sc.onload = () => ok(window.XLSX); sc.onerror = () => { XLSX_LIB = null; no(); }; document.head.appendChild(sc); });
@@ -1032,7 +1031,7 @@ function renderWeekly() {
       (list.length ? groups.map(groupHtml).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>` +
     (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
   DOC = making || !sel ? null : () => (sel.local ? sel.text : repText(sel, mine ? CUR.d : null));
-  XDOC = making || !sel ? null : () => ({ title: repTitle(sel), sheets: repSheets(sel, mine ? CUR.d : null) });  // 엑셀 복사·엑셀 파일
+  XDOC = making || !sel ? null : () => ({ title: repTitle(sel), sheets: repSheets(sel, mine ? CUR.d : null) });  // .xlsx 파일
   if (PLAY) PLAY.stop = true;
   if (sel && CUR && CUR.fresh && String(CUR.fresh) === String(sel.id)) { CUR.fresh = null; PLAY = { stop: false }; playDoc($("doc"), PLAY); }
   M = { cols: b.cols, idx: b.i, live: b.live };
@@ -1180,13 +1179,10 @@ document.addEventListener("click", async e => {
     try { await navigator.clipboard.writeText(DOC()); el.textContent = "복사했어요"; } catch { el.textContent = "복사하지 못했어요"; }
     setTimeout(() => (el.textContent = "글 복사"), 1500);
   }
-  else if ((a === "xcopy" || a === "xlsx") && XDOC) {
+  else if (a === "xlsx" && XDOC) {
     logUse("copy");  // 관리자 이용 현황에는 글 복사와 같이 센다
     const label = el.textContent, d = XDOC();
-    try {
-      if (a === "xcopy") { await navigator.clipboard.writeText(sheetsTsv(d.sheets)); el.textContent = "복사했어요"; }
-      else { el.textContent = "만드는 중…"; await saveXlsx(d.title, d.sheets); el.textContent = "내려받았어요"; }
-    } catch { el.textContent = a === "xcopy" ? "복사하지 못했어요" : "파일을 만들지 못했어요"; }
+    try { el.textContent = "만드는 중…"; await saveXlsx(d.title, d.sheets); el.textContent = "내려받았어요"; } catch { el.textContent = "파일을 만들지 못했어요"; }
     setTimeout(() => (el.textContent = label), 1800);
   }
 });
