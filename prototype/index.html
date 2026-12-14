@@ -623,13 +623,26 @@
   window.SUMGIL_V = local ? "?v=" + Date.now() : "";
 })();
 </script>
+<!-- 지도가 기다리는 자료를 여기서 먼저 받기 시작한다(SUMGIL_EARLY). 아래 큰 자료 파일(data.js 등)을 받는 동안 함께 받는다.
+     전에는 큰 자료를 다 읽은 뒤에야 둘레 지형(outer.bin)을 받고, 지도를 다 만든 뒤에야 바람·예보를 물어 차례로 기다렸다.
+     지도 코드는 이 약속을 한 번만 쓰고, 없거나 실패하면 전처럼 직접 받는다. -->
+<script>
+(function () {
+  var get = function (u, o) { return fetch(u, o).then(function (r) { return r.ok ? r : null; }, function () { return null; }); };
+  var wait = function (ms) { return window.AbortSignal && AbortSignal.timeout ? AbortSignal.timeout(ms) : undefined; };
+  window.SUMGIL_EARLY = {
+    outer: /[?&]noouter(&|=|$)/.test(location.search) ? null : get("data/outer.bin" + SUMGIL_V),
+    wind: get("wind.json", { cache: "no-store", signal: wait(40000) }),
+    forecast: get("/api/forecast", { cache: "no-store", signal: wait(60000) })
+  };
+})();
+</script>
 <script>document.write('<script src="data/data.js' + SUMGIL_V + '"><\/script>');</script>
 <!-- 지도 바닥에 까는 도로·공원·녹지(scripts/export_layers.py). 없어도 화면은 그대로 뜬다 -->
 <script>document.write('<script src="data/layers.js' + SUMGIL_V + '"><\/script>');</script>
 <!-- 예보 대상 밖 이웃 동 이름표(scripts/export_nearby.py). 없어도 화면은 그대로 뜬다 -->
 <script>document.write('<script src="data/nearby.js' + SUMGIL_V + '"><\/script>');</script>
-<!-- 배출원별 농도(OU, scripts/build_sim_fields.py). 지도 색을 농도만큼 연하게 칠하는 데만 쓴다. 없어도 화면은 그대로 뜬다(단계 색만) -->
-<script>document.write('<script src="data/sim.js' + SUMGIL_V + '"><\/script>');</script>
+<!-- 배출원별 농도(data/sim.js)는 지도가 뜬 뒤에 받는다(아래 지도 코드 끝 loadSim) -->
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
 <script src="/usermenu.js"></script>
@@ -646,6 +659,8 @@ import { createWater } from "/waterflow.js";
 import { createWeather, precipOf, precipText } from "/weather.js";
 
 const D = window.SUMGIL_DATA;
+// 머리에서 먼저 받기 시작한 응답(SUMGIL_EARLY)을 한 번만 꺼낸다. 없으면 null 이라 부르는 쪽이 직접 받는다
+const early = async k => { const E = window.SUMGIL_EARLY, q = E && E[k]; if (!q) return null; E[k] = null; return q; };
 // 계산 격자: 서 끝 X0, 남 끝 Y0(지도 좌표 m), 열 NX × 행 NY, 칸 RES(m). 행 0 이 남쪽이고 칸 번호 = 행 × NX + 열이다.
 // 2026-12-13 계산 범위를 서쪽(다사읍)과 북쪽으로 넓혀 직사각형이 됐다(scripts/geo_local.py). 그 전 정사각형 자료(meta.L, meta.n)도 읽는다.
 const RES = D.meta.res, EXAG = 1.3;
@@ -657,7 +672,7 @@ const VIEW = 8000;  // 카메라 거리·안개·그림자 범위를 정하는 �
 const OUTER = await (async () => {
   if (new URLSearchParams(location.search).has("noouter")) return null;  // 둘레 없이 보기(비교·확인용)
   try {
-    const r = await fetch("data/outer.bin" + SUMGIL_V); if (!r.ok) return null;
+    const r = (await early("outer")) || await fetch("data/outer.bin" + SUMGIL_V); if (!r.ok) return null;
     const buf = await r.arrayBuffer(), dv = new DataView(buf);
     if (dv.getUint32(0, true) !== 0x5254554f || dv.getUint32(4, true) !== 3) return null;  // "OUTR", 판 3(높이 0.1m 단위, 안쪽 지형과 같은 상대 높이, 산단 안 건물 표시)
     let o = 8;
@@ -3418,7 +3433,7 @@ async function loadAgent() {
 }
 async function loadAgentNow() {
   try {
-    const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
+    const r = (await early("forecast")) || await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
     if (!r.ok) return;
     const d = await r.json();
     try { sessionStorage.setItem("sumgil-forecast", JSON.stringify({ at: Date.now(), d })); } catch { /* 공간이 모자라면 담지 않는다 */ }
@@ -3487,7 +3502,7 @@ async function loadCoach() {
 }
 async function loadLive() {
   try {
-    const r = await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
+    const r = (await early("wind")) || await fetch("wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     if (!r.ok) throw new Error("wind.json " + r.status);
     const d = await r.json();
     if (!d.timeline.length) throw new Error("바람 자료 없음");
@@ -3869,6 +3884,14 @@ Promise.all([liveReady, loadAgent(), accountReady]).then(unboot);
 setInterval(() => { loadAgentNow(); loadCoach(); }, 600000);  // 예보는 서버가 1시간마다 새로 만든다
 setTimeout(introFly, 6000);  // 바람 자료가 늦게 오면 지난 기록 화면으로 먼저 날아 들어간다(한 번만 한다)
 loadFootprints(); loadOuterBuildings();
+// 배출원별 농도(OU, scripts/build_sim_fields.py, 압축해도 약 2.8MB). 지도 색을 농도만큼 연하게 칠하는 데만 쓴다.
+// 지도가 뜬 뒤에 받고, 받기 전에는 단계 색만 칠한다. 받으면 맞춘 그림(fitCache)을 버리고 다시 그린다
+(function loadSim() {
+  const el = document.createElement("script");
+  el.src = "data/sim.js" + SUMGIL_V; el.async = true; el.fetchPriority = "low";
+  el.onload = () => { fitCache = {}; update(); };
+  document.head.appendChild(el);
+})();
 if (/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) window.SUMGIL_OUT = (b = true, f = true) => { if (outerMesh) outerMesh.visible = b; if (farRelief) farRelief.visible = f; return [!!outerMesh, !!farRelief]; };  // 내 컴퓨터에서만: 둘레 확인용
 
 loadPlaces();
