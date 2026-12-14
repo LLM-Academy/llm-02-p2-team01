@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>숨길 · 관리자 · 주민 제보</title>
+<link rel="stylesheet" href="/levels.css">
 <link rel="stylesheet" href="/admin.css">
 <!--
   숨길 관리자 화면 · 주민 제보. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
@@ -37,6 +38,7 @@
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option></select>
         <button class="btn ghost small" id="reload">새로 고침</button></span></div>
     <div class="seg" id="rf" style="margin-bottom:10px"></div>
+    <div class="bulk" id="bulk" hidden></div>
     <div id="rlist"></div>
   </section>
 </main>
@@ -45,32 +47,70 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const R = { f: "open" };  // 고른 분류
+const R = { f: "open", sel: new Set(), reason: "", busy: false, msg: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
 window.render = function () {
   const all = REPS.rows, grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
-  const n = k => all.filter(grp[k]).length, late = holds().filter(x => x.days >= 1), ap = all.filter(grp.applied);
+  const n = k => all.filter(grp[k]).length, ap = all.filter(grp.applied);
+  const opens = all.filter(grp.open), late = opens.filter(r => waited(r).late), oldest = opens.reduce((m, r) => Math.max(m, waited(r).m), 0);
   $("need").textContent = REPS.need; $("days").value = REPS.days;
-  $("listNote").textContent = REPS.err || "제보를 누르면 내용과 AI 판단을 보고 처리해요. 위치는 동까지만 보여요.";
-  $("kpis").innerHTML = kpi("처리할 제보", n("open") + "건", n("open") ? "대기 · 보류 · AI가 걸러 낸 제보" : "모두 처리했어요") +
-    kpi("보류", n("held") + "건", late.length ? `${late.length}건이 하루를 넘겼어요` : "하루를 넘긴 것은 없어요") +
-    kpi("AI가 걸러 낸 제보", n("filtered") + "건", "사람 수에 넣지 않았어요. 되살릴 수 있어요") +
-    kpi("예보에 반영된 제보", ap.length + "건", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`);
+  $("listNote").textContent = REPS.err || (R.f === "open" ? "오래 기다린 순이에요. 줄을 누르면 자세히 봐요. 위치는 동까지만 보여요." : "최근 순이에요. 줄을 누르면 자세히 봐요. 위치는 동까지만 보여요.");
+  $("kpis").innerHTML = kpi("처리할 제보", opens.length + "건", opens.length ? `대기 ${n("pending")} · 보류 ${n("held")} · AI가 걸러 냄 ${n("filtered")}` : "모두 처리했어요") +
+    kpi("하루 넘게 기다린 제보", late.length + "건", late.length ? `가장 오래된 것 ${waited({ created_at: Date.now() - oldest * 6e4 }).txt}` : "하루를 넘긴 것은 없어요") +
+    kpi("예보에 반영된 제보", ap.length + "건", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`) +
+    kpi("반영 안 함", n("dismissed") + "건", `최근 ${REPS.days}일`);
+  if (late.length) $("kpis").children[1].classList.add("warn");
   $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "반영 안 함"], ["canceled", "취소된 제보"], ["all", "전체"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${n(k)}</button>`).join("");
-  const list = all.filter(grp[R.f]);
-  $("rlist").innerHTML = list.length ? `<table><thead><tr><th>동 · 냄새</th><th>세기</th><th>접수</th><th>그때 예보 <small>예측</small></th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x =>
-    `<tr class="pick" data-go="${esc(x.id)}" tabindex="0" aria-label="${esc(zoneOf(x))} ${esc(smell(x))} 제보 자세히 보기">
-     <td>${esc(zoneOf(x))}<small>${esc(smell(x))}</small></td><td>${x.strength ? STRENGTH[x.strength] : "-"}</td>
-     <td>${when(x.created_at)}</td><td>${lv(x.forecast_risk)}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`).join("")}</tbody></table>`
+  const list = all.filter(grp[R.f]).sort((a, b) => (R.f === "open" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));
+  // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다
+  R.sel = new Set([...R.sel].filter(id => opens.some(r => r.id === id)));
+  const canPick = list.some(r => OPEN.includes(r.status)), allOn = canPick && list.filter(r => OPEN.includes(r.status)).every(r => R.sel.has(r.id));
+  const restorable = [...R.sel].filter(id => ["held", "filtered"].includes((all.find(r => r.id === id) || {}).status)).length;
+  $("bulk").hidden = !R.sel.size && !R.msg;
+  $("bulk").innerHTML = R.sel.size ? `<b>${R.sel.size}건 골랐어요</b>
+    <button class="btn ghost small" data-bulk="restore" ${R.busy || !restorable ? "disabled" : ""} title="보류·걸러 낸 제보만 되살려요">되살리기${restorable && restorable < R.sel.size ? ` ${restorable}건` : ""}</button>
+    <select class="days" id="bulkReason" aria-label="반영 안 함 이유"><option value="">반영 안 함 이유 고르기</option>${Object.entries(REASONS).map(([k, w]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${w}</option>`).join("")}</select>
+    <button class="btn ghost small" data-bulk="dismiss" ${R.busy || !R.reason ? "disabled" : ""}>반영 안 함</button>
+    <button class="btn ghost small" data-bulk="clear">선택 풀기</button><p class="msg ok" role="status">${esc(R.msg)}</p>`
+    : `<p class="msg ok" role="status">${esc(R.msg)}</p>`;
+  $("rlist").innerHTML = list.length ? `<table><thead><tr><th class="ck">${canPick ? `<input type="checkbox" data-all ${allOn ? "checked" : ""} aria-label="처리할 제보 모두 고르기">` : ""}</th><th>동 · 냄새</th><th>주민이 느낀 세기</th><th>그때 예보</th><th>접수</th><th>기다린 시간</th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x => {
+      const o = OPEN.includes(x.status), w = waited(x);
+      return `<tr class="pick ${R.sel.has(x.id) ? "sel" : ""}" data-go="${esc(x.id)}" tabindex="0" aria-label="${esc(zoneOf(x))} ${esc(smell(x))} 제보 자세히 보기">
+     <td class="ck">${o ? `<input type="checkbox" data-ck="${esc(x.id)}" ${R.sel.has(x.id) ? "checked" : ""} aria-label="고르기">` : ""}</td>
+     <td>${esc(zoneOf(x))}<small>${esc(smell(x))}</small></td><td>${lvTag(x.strength)}</td>
+     <td>${lvTag(x.forecast_risk)} ${x.forecast_risk ? '<span class="inl">예측</span>' : ""}</td>
+     <td>${when(x.created_at)}</td><td>${o ? `<span class="tag ${w.late ? "late" : ""}">${w.txt}</span>` : '<span class="sub">-</span>'}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`; }).join("")}</tbody></table>`
     : `<p class="empty">${REPS.err ? esc(REPS.err) : R.f === "open" ? "처리할 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보가 없어요."}</p>`;
 };
+async function bulk(action) {
+  const ids = [...R.sel].filter(id => action !== "restore" || ["held", "filtered"].includes((REPS.rows.find(r => r.id === id) || {}).status));
+  if (!ids.length || R.busy) return;
+  R.busy = true; R.msg = "처리하고 있어요."; render();
+  const r = await handleReports(ids, action, null, "", R.reason);
+  R.busy = false;
+  R.msg = r.ok ? `${ids.length}건을 ${action === "restore" ? "되살렸어요" : "반영하지 않기로 했어요"}.` : (r.msg || "처리하지 못했어요. 목록을 다시 불러왔어요.");
+  if (r.ok) { R.sel.clear(); R.reason = ""; }
+  redraw();
+}
 const openReport = id => { location.href = `/screens/admin-report.html?id=${encodeURIComponent(id)}`; };
-document.addEventListener("change", async e => { if (e.target.id === "days") { await loadReports(+e.target.value); adminChrome(); render(); } });
-document.addEventListener("keydown", e => { const tr = e.target.closest && e.target.closest("[data-go]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openReport(tr.dataset.go); } });
+document.addEventListener("change", async e => {
+  if (e.target.id === "days") { await loadReports(+e.target.value); adminChrome(); render(); }
+  if (e.target.id === "bulkReason") { R.reason = e.target.value; render(); }
+});
+document.addEventListener("keydown", e => { if (e.target.matches && e.target.matches("input,select")) return; const tr = e.target.closest && e.target.closest("[data-go]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openReport(tr.dataset.go); } });
 document.addEventListener("click", e => {
+  const ck = e.target.closest("[data-ck],[data-all]");
+  if (ck) {  // 체크 칸은 줄 열기와 따로
+    e.stopPropagation(); R.msg = "";
+    const ids = ck.dataset.all !== undefined ? [...document.querySelectorAll("[data-ck]")].map(c => +c.dataset.ck) : [+ck.dataset.ck];
+    const on = ck.checked; ids.forEach(id => on ? R.sel.add(id) : R.sel.delete(id)); return render();
+  }
+  if (e.target.closest("td.ck")) return;
+  const bk = e.target.closest("[data-bulk]");
+  if (bk) { if (bk.dataset.bulk === "clear") { R.sel.clear(); R.msg = ""; return render(); } return bulk(bk.dataset.bulk); }
   const el = e.target.closest("[data-rf],[data-go],#reload"); if (!el) return;
-  if (el.dataset.rf) { R.f = el.dataset.rf; return render(); }
+  if (el.dataset.rf) { R.f = el.dataset.rf; R.msg = ""; return render(); }
   if (el.dataset.go) return openReport(el.dataset.go);
   if (el.id === "reload") { REPS.at = 0; return redraw(); }
 });

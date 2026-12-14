@@ -135,3 +135,9 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .dcol { display: grid; gap: 16px; }
 .reason { margin: 4px 0 0; font-size: 14px; line-height: 1.7; }
 #rlist tr.pick:focus-visible td { background: var(--accent-soft); outline: none; }
+/* 세기·예보 단계 표시와 기다린 시간 */
+.lvt { white-space: nowrap; } .lvt i { display: inline-block; width: 10px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.inl { color: var(--faint); font-size: 11px; font-weight: 400; }
+.kpi.warn { background: #fde7d6; border-color: #f3c3a2; } .kpi.warn b { color: #9a3412; }
+.bulk { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; padding: 8px 12px; margin-bottom: 8px; background: var(--accent-soft); border-radius: 8px; font-size: 13px; }
+.bulk[hidden] { display: none; } .bulk .msg { margin: 0 0 0 auto; min-height: 0; }

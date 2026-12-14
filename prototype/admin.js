@@ -61,11 +61,11 @@ const holds = () => REPS.rows.filter(r => r.status === "held").map(r => ({ ...r,
 
 const PAGES = [["admin.html", "주민 제보"], ["admin-usage.html", "구청 리포트 이용"], ["admin-service.html", "서비스 상태 · 계정"]];
 function adminChrome() {
-  const here = location.pathname.split("/").pop().replace("admin-report.html", "admin.html"), h = holds(), late = h.filter(x => x.days >= 1);
+  const page = location.pathname.split("/").pop(), here = page.replace("admin-report.html", "admin.html"), h = holds(), late = h.filter(x => x.days >= 1);
   $("nav").innerHTML = PAGES.map(([f, w]) => `<a href="/screens/${f}" ${f === here ? 'aria-current="page"' : ""}>${w}${f === "admin.html" && h.length ? `<em title="보류한 제보">${h.length}</em>` : ""}</a>`).join("");
   // 보류가 있으면 어느 화면에서든 맨 위에 알린다. 하루를 넘긴 것이 있으면 더 눈에 띄게
   const a = $("alert");
-  a.hidden = !h.length;
+  a.hidden = !h.length || here === "admin.html";  // 제보 목록·상세에서는 탭 숫자와 숫자 칸이 같은 것을 알려 준다
   if (h.length) {
     a.className = "alert" + (late.length ? " late" : "");
     a.innerHTML = `<span><b>보류한 제보 ${h.length}건</b>이 기다리고 있어요.` +
@@ -98,6 +98,13 @@ const zoneOf = r => (r.zones && r.zones.name) || zname(r.zone_id);
 const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status] || esc(r.status)}</span>`;
 const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
 const lv = n => (n ? `${n}단계` : "-");
+// 세기와 그때 예보를 같은 모양(색 · 숫자 · 이름)으로. 색은 /levels.css
+const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${n} ${STRENGTH[n]}</span>` : "-");
+// 처리할 제보가 접수 뒤 얼마나 기다렸는지
+function waited(r) {
+  const m = Math.max(0, Math.floor((Date.now() - new Date(r.created_at)) / 6e4));
+  return { m, txt: m < 60 ? `${m}분` : m < 1440 ? `${Math.floor(m / 60)}시간` : `${Math.floor(m / 1440)}일`, late: m >= 1440 };
+}
 
 // 지금 예보 단계(⑤ 예보 반영에서 접수 때 단계와 견준다). /api/forecast 는 누구나 보는 동 단위 예측이다
 let NOWLV = null;
