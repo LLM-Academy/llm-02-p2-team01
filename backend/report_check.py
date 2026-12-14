@@ -23,7 +23,7 @@ from backend.llm import ask_json, text_ok
 
 VERDICT_STATUS = {"ok": "pending", "suspect": "filtered", "unsure": "held"}
 # 반영하지 않은 이유의 종류(reports.reason_code). 관리자의 "반영 안 함"과 에이전트의 걸러 냄이 같이 쓴다
-REASONS = {"below_need": "기준(같은 동 30분 안 3명)에 못 미침", "data_mismatch": "바람 방향·센서 값과 맞지 않음",
+REASONS = {"below_need": "반영 기준에 못 미침", "data_mismatch": "바람 방향·센서 값과 맞지 않음",
            "duplicate": "같은 사람·같은 집의 중복 제보", "unrelated": "악취와 관계없는 내용", "other": "기타(확인 불가)"}
 AI_REASONS = ("data_mismatch", "duplicate", "unrelated", "other")  # 기준 미달은 사람 수를 세는 코드가 정하는 일이라 에이전트는 고르지 않는다
 SMELL_KO = {"ironing": "다림질·탄 냄새", "burnt": "타는 냄새", "sewage": "하수·분뇨 냄새", "food": "음식물 썩는 냄새",

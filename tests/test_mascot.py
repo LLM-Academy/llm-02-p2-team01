@@ -56,7 +56,7 @@ class PickScene(unittest.TestCase):
         self.assertEqual(self.pick(alreadyOn=True, count=4)["scene"], "A")
 
     def test_no_flow_shows_people_left(self):
-        one, two = self.pick(count=1), self.pick(count=2)
+        one, two = self.pick(count=1, need=3), self.pick(count=2, need=3)  # 사람 수 기준을 다시 늘려도 남은 수를 센다
         self.assertEqual((one["scene"], one["act"], one["left"]), ("B", "wave", 2))
         self.assertEqual(one["text"].replace("\u00a0", " "), "제보 받았어요. 30분 안에 이 동에서 2명이 더 알려 주면 흐름에 반영해요!")
         self.assertEqual(two["left"], 1)

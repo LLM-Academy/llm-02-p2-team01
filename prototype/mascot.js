@@ -7,14 +7,14 @@
 //
 // 상황 세 가지(pickScene):
 //   A 제보 자리에 이미 예측 흐름이 지나감(1명부터) → 등장 → 꾸벅 인사·하트 → 대기 → 퇴장. 흐름이 한 번 반짝인다. 예측은 바꾸지 않는다.
-//   B 흐름이 없고 아직 3명 전 → 등장 → 손 흔들기 → 대기 → 퇴장. 남은 사람 수(같은 동 · 30분 안)를 알려 준다.
-//   C 이번 제보로 3명이 모여 지도에 반영됨 → 등장 → 바람 쪽으로 "후~" → 대기 → 퇴장. 부는 순간 바뀐 흐름이 퍼진다.
+//   B 흐름이 없고 아직 반영 전(보류·확인 중) → 등장 → 손 흔들기 → 대기 → 퇴장.
+//   C 이번 제보가 지도에 반영됨(AI가 믿을 만하다고 본 제보는 한 명이어도 바로 반영) → 등장 → 바람 쪽으로 "후~" → 대기 → 퇴장. 부는 순간 바뀐 흐름이 퍼진다.
 // 반영된 내 제보(첫 화면, index.html sayMine): 내 제보가 예보에 반영돼 있는 동안 지도를 열면, 그 동에서 반영된 자리들의 가운데에
 //   새 그림(pop.webp, 두 팔을 든 모습) 한 장으로 뿅 나타나 → 콩콩 뛰고 → 대기 → 퇴장한다. 지도 색은 건드리지 않는다.
 // 연출은 보여 주기만 한다. 제보 집계(progress.js)와 확산 계산 결과를 읽기만 하고 바꾸지 않는다.
 // 제보 자리 좌표는 이 화면 안에서만 쓰고 저장하거나 보내지 않는다.
 
-export const NEED = 3;       // 지도에 반영하는 기준(progress.js MIN 과 같다): 같은 동 · 30분 안 · 서로 다른 사람 수
+export const NEED = 1;       // 지도에 반영하는 기준(progress.js MIN 과 같다): AI가 믿을 만하다고 본 제보 한 명(작업자 결정 2026-12-14)
 export const FLOW_MIN = 2;   // 제보 자리와 둘레 한 칸(40m)의 예측이 2단계(약함) 이상이면 "흐름이 지나가는 곳"
 export const CLIP = { appear: 0.6, idle: 1.5, wave: 1.0, blow: 1.0, thank: 1.2, pop: 1.0, disappear: 0.4 };  // 동작 길이(초, 가이드와 같다)
 export const HOLD = { A: 2.4, B: 3.0, C: 2.4 };  // 말풍선을 읽을 수 있게 대기 동작을 이어 가는 시간(초)
@@ -45,8 +45,8 @@ export function flowNear(levels, nx, cell, r = 1) {
 export function pickScene({ reflectedNow = false, flowHere = false, alreadyOn = false, count = 0, held = false, old = false, need = NEED } = {}) {
   if (reflectedNow) return { scene: "C", act: "blow", text: TEXT.C };
   if (flowHere || alreadyOn) return { scene: "A", act: "thank", text: TEXT.A };
+  if (old) return { scene: "B", act: "wave", text: TEXT.old };  // 30분보다 전 냄새는 사람 수에 넣지 않는다
   if (held || count >= need) return { scene: "B", act: "wave", text: TEXT.held };  // 보류됐거나 사람이 모였는데 반영 전이면 숨길이 확인한다
-  if (old) return { scene: "B", act: "wave", text: TEXT.old };
   const left = Math.max(1, need - count);
   return { scene: "B", act: "wave", text: TEXT.left(left), left };
 }
