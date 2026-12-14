@@ -115,7 +115,7 @@ def past_rows(now: datetime, past: list[dict] | None) -> list[dict]:
     rows = sorted((r for r in past or [] if h - timedelta(hours=PAST_HOURS) <= r["tm"] < h), key=lambda r: r["tm"])
     out, prev = [], 315
     for r in rows:
-        if r["ws"] >= 0.5:  # build 와 같은 기준: 바람이 거의 없으면 직전 풍향을 잇는다
+        if r["ws"] >= 0.3:  # build 와 같은 기준: 바람이 거의 없으면 직전 풍향을 잇는다
             prev = DIRS[int(((r["wd"] + 22.5) % 360) // 45)]
         day = {0: "오늘", -1: "어제"}.get((r["tm"].date() - now.date()).days, f"{r['tm'].month}/{r['tm'].day}")
         out.append({"hour": r["tm"].hour, "dir": prev, "speed": min(SPEEDS, key=lambda v: abs(v - r["ws"])), "period": period_of(r["tm"].hour),
@@ -131,7 +131,7 @@ def build(now: datetime, obs: dict | None, fcst: dict | None, past: list[dict] |
     rows += [{**r, "kind": "fcst"} for r in (fcst["rows"] if fcst else []) if r["tm"] > now][:20 - len(rows)]
     out, prev = [], 315
     for r in rows:
-        if r["ws"] >= 0.5:  # 바람이 거의 없으면 풍향이 의미 없어 직전 풍향을 잇는다(odor_model_v1.real_night 와 같은 기준)
+        if r["ws"] >= 0.3:  # 바람이 거의 없으면 풍향이 의미 없어 직전 풍향을 잇는다(odor_model_v1.real_night 와 같은 기준)
             prev = DIRS[int(((r["wd"] + 22.5) % 360) // 45)]
         day = {0: "오늘", 1: "내일"}.get((r["tm"].date() - now.date()).days, f"{r['tm'].month}/{r['tm'].day}")
         out.append({"hour": r["tm"].hour, "dir": prev, "speed": min(SPEEDS, key=lambda v: abs(v - r["ws"])), "period": period_of(r["tm"].hour),
