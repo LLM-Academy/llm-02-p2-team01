@@ -268,10 +268,6 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .cmp .trend { font-weight: 600; }
 .cmp .when b { font-weight: 800; }
 .cmp .sub { color: var(--sub); font-size: 14px; }
-.strip { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
-.strip i { width: 7px; border-radius: 1px; }
-.strip i.past { opacity: .3; }
-.strip i.at { outline: 2px solid var(--ink); outline-offset: 1px; }
 .stripx { position: relative; height: 13px; font-size: 11px; color: var(--faint); }
 .stripx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .cmp .go { color: var(--faint); text-align: right; width: 24px; }
@@ -1061,3 +1057,4 @@ table.tt td.on { color: #b42318; }
 .dax { border-top: 1.5px solid var(--ink); gap: 0; }
 .dax b { color: var(--ink); }
 .lbl3 .dtip { background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }  /* 고른 시각 말풍선은 제목 줄 오른쪽에 */
+.flow { display: block; height: 22px; overflow: visible; }  /* 동네별 비교 오늘 흐름 띠(flowSvg) */

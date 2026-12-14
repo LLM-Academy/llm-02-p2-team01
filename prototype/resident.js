@@ -331,7 +331,7 @@ function renderCompare() {
         <td class="nm">${z.name}${me ? "<small>우리 집</small>" : ""}</td>
         <td><span class="lvcell" style="color:${T[x.l]}"><i style="background:${F[x.l]}"></i>${x.l} ${WORD[x.l]}</span></td>
         <td class="trend" style="color:${tr[0]}">${tr[1]}</td>
-        <td><span class="strip" aria-hidden="true">${x.lv.map((v, k) => `<i class="${k < x.ni ? "past" : ""} ${k === S.idx ? "at" : ""}" style="height:${v * 20}%;background:${F[v]}"></i>`).join("")}</span>
+        <td>${flowSvg(z.id, x, n)}
           <div class="stripx" style="width:${n * 9 - 2}px" aria-hidden="true"><span style="left:3px;transform:none">${hourOf(0)}시</span>${S.idx > 2 && S.idx < n - 3 ? `<span style="left:${S.idx * 9 + 3}px">${hourOf(S.idx)}시</span>` : ""}<span style="right:0;transform:none">${hourOf(n - 1)}시</span></div></td>
         <td class="when">${st ? `<b>${st}</b>` : `<span class="sub">없어요</span>`}</td>
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
@@ -352,6 +352,16 @@ function renderCompare() {
   el.querySelector("tbody").onmouseleave = () => { $("miniBox").innerHTML = miniMap(grp, S.zone, true); bindMini($("miniBox"), goDetail); };
 }
 
+/* 동네별 비교 '오늘 흐름': 시간마다 막대 대신 한 줄 띠. 색은 단계 색이 시간 따라 이어지고(그라데이션), 높이도 단계만큼(산 모양).
+   지난 시간은 흐리게, 고른 시각에 세로선. 아래 시각 글자(.stripx)와 같은 너비(칸마다 9px) */
+function flowSvg(id, x, n) {
+  const p = k => ((k + .5) / n * 100).toFixed(2), y = v => 22 - v * 4;
+  const d = `M0,22 L0,${y(x.lv[0])} ${x.lv.map((v, k) => `L${p(k)},${y(v)}`).join(" ")} L100,${y(x.lv[n - 1])} L100,22 Z`;
+  const past = x.ni > 0 ? `<rect x="0" y="0" width="${x.ni / n * 100}" height="22" fill="#fff" opacity=".6"/>` : "";
+  return `<svg class="flow" style="width:${n * 9 - 2}px" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
+    <defs><linearGradient id="fg${id}">${x.lv.map((v, k) => `<stop offset="${p(k)}%" style="stop-color:${F[v]}"/>`).join("")}</linearGradient></defs>
+    <path d="${d}" fill="url(#fg${id})"/>${past}<line x1="${p(S.idx)}" x2="${p(S.idx)}" y1="0" y2="22" stroke="var(--ink)" stroke-width="1.5" vector-effect="non-scaling-stroke"/></svg>`;
+}
 /* ---------- 동네 상세 페이지 ---------- */
 function renderDetail() {
   const zid = S.zone, x = info(zid), r = rankOf(zid), n = S.timeline.length, me = S.logged && zid === HOME.zone, grp = grpOf(zid);
