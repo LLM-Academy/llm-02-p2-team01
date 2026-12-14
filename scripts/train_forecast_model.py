@@ -105,7 +105,7 @@ def damp_tables(data: dict, keys: list[str], nearby: list[dict]) -> tuple[dict, 
     cells.update({d["id"]: cells_of(d["cells"]) for d in nearby if d["cells"] and d["id"] not in cells})
     sens = [z for z in S["zones"] if z in sensor_zones()]
 
-    def ou(k: str) -> np.ndarray:  # public/sim.html dec 와 같다: [건너뛸 칸, 이어진 칸, 값…], 값 = log10 눈금
+    def ou(k: str) -> np.ndarray:  # public-sim.html dec 와 같다: [건너뛸 칸, 이어진 칸, 값…], 값 = log10 눈금
         a = np.zeros(n)
         for b in S["fields"][k.removesuffix("_b1_t1")]:
             u = np.frombuffer(base64.b64decode(b), "<u2")

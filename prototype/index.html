@@ -714,7 +714,7 @@ function ouField(key) {
   if (!S || !S.fields || !S.fields[k] || S.meta.nx !== NX || S.meta.ny !== NY) return null;
   if (ouCache[k]) return ouCache[k];
   const sum = new Float32Array(NX * NY), m = S.meta;
-  S.fields[k].forEach(b64 => {  // [건너뛸 칸, 이어진 칸, 값…] uint16, 값 = log10 눈금(public/sim.html dec 와 같다)
+  S.fields[k].forEach(b64 => {  // [건너뛸 칸, 이어진 칸, 값…] uint16, 값 = log10 눈금(public-sim.html dec 와 같다)
     const bin = atob(b64), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const u = new Uint16Array(u8.buffer);
