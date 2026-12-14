@@ -561,7 +561,7 @@ function renderRpMap() {
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
   if (note) note.innerHTML = done
-    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${R.result.count}명 · ${R.result.after > R.result.before ? "예보 한 단계 올림" : R.result.now ? "예보에 반영" : "아직 예보 그대로"}`
+    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${R.result.count}명 · ${R.result.after !== R.result.before ? (R.result.after > R.result.before ? "예보 올림" : "예보 내림") : R.result.now ? "예보에 반영" : "아직 예보 그대로"}`
     : "지도를 눌러 악취가 난 곳을 찍어 주세요.";
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
@@ -651,7 +651,7 @@ async function submitReport() {
   let rec = null;
   try { rec = (await SUMGIL_PROGRESS.mine(S.token)).find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
   const before = j.before ?? lvl(R.zone, S.idx);
-  if (j.after != null && j.before != null && j.after > j.before) S.reflected = { zone: R.zone, from: S.idx };
+  if (j.after != null && j.before != null && j.after !== j.before) S.reflected = { zone: R.zone, from: S.idx };
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
   R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
@@ -672,8 +672,8 @@ function renderDone() {
     : x.now ? "이번 제보로 예보에 반영됐어요"
     : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
     : "숨길이 확인하고 있어요";
-  const fc = x.after > x.before
-    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 올렸어요</small>`
+  const fc = x.after !== x.before
+    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
     : lvBadge(lvNow);
   const ago = x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`;
   el.innerHTML = `

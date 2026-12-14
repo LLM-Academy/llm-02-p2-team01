@@ -2437,7 +2437,7 @@ function plainLevel(key, zid, i) {
   try { raised = view !== "past" && i >= NOW && !!AI && !!AI[zid] && AI[zid].raised.has(D.timeline[i].hour); } catch { /* 처음 그릴 때는 view 가 아직 없다 */ }
   return raised ? bump(zoneLevel(key, zid)) : zoneLevel(key, zid);
 }
-// 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 올라간 동(risk > base_risk). 지난 시간을 볼 때는 쓰지 않는다
+// 제보가 반영된 동: 서버 예보(/api/forecast)에서 보고 있는 시각의 단계가 제보로 바뀐 동(risk ≠ base_risk, 올리거나 내림). 지난 시간을 볼 때는 쓰지 않는다
 const reflectedZones = () => { try { return !IS_OFFICER && view !== "past" && state.idx >= NOW && AI ? new Set(Object.keys(AI).filter(z => AI[z].raised.has(D.timeline[state.idx].hour))) : new Set(); } catch { return new Set(); } };  // 처음 그릴 때는 view 가 아직 없다
 // holdZone: 제보 화면 지도에서 캐릭터가 "후~" 불기 전까지 그 동의 반영을 잠깐(약 1초) 미뤄 그린다. 집계와 반영 여부는 그대로다
 let holdZone = null;
@@ -2471,7 +2471,7 @@ function spotCells(z, pts) {  // 제보 자리가 동 경계 밖으로 잡혀도
 function withReports(f, RZ, t) {  // t: 시간표 칸. 그 시각 서버 예보 단계(이름표와 같은 값)까지 올린다. 없으면 한 단계
   if (!RZ.size) return f;
   const g = Uint8Array.from(f), rep = g.rep = new Uint8Array(f.length);  // rep: 제보로 칠한 칸(paintOdor 가 확산 농도로 옅게 하지 않는다)
-  RZ.forEach(id => { const lv = t == null ? null : aiLevel(id, t); (SPOTS[id] || []).forEach(i => { g[i] = lv == null ? Math.max(g[i], bump(f[i])) : Math.max(g[i], lv); rep[i] = 1; }); });
+  RZ.forEach(id => { const lv = t == null ? null : aiLevel(id, t); (SPOTS[id] || []).forEach(i => { g[i] = lv == null ? Math.max(g[i], bump(f[i])) : lv; rep[i] = 1; }); });  // 이름표 단계로 맞춘다: 제보가 예보보다 약하면 내린다
   return g;
 }
 // 지도 색 = 서버 예보 단계(/api/forecast). 서버는 센서 동은 학습 모델, 나머지 동은 확산 단계를 쓰고,
@@ -2529,7 +2529,7 @@ const tlWind = i => { const tl = D.timeline[i]; return { wd: tl.wd ?? tl.obs?.wd
 function fitModel(f, key, i, RZ) {
   const { wd, ws, night } = tlWind(i);
   const sens = D.zones.filter(z => AI[z.id] && AI[z.id].sensor && aiLevel(z.id, i) != null);
-  const base = withReports(f, RZ, i);  // 센서 동도 제보 자리는 이름표 단계까지(올리기만 해서 두 번 올라가지 않는다)
+  const base = withReports(f, RZ, i);  // 센서 동도 제보 자리는 이름표 단계로(올리거나 내린다)
   const rise = [], pool = [];  // 센서 자리에는 아무것도 그리지 않는다(센서는 냄새가 잡히는 곳이지 나는 곳이 아니다)
   const g = Uint8Array.from(base), ouG = g.ou = f.ou ? Float32Array.from(f.ou) : new Float32Array(f.length);
   g.rep = base.rep;
@@ -3428,7 +3428,7 @@ function useAgent(d) {
     fitCache = {};
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, xy: z.sensor_xy || [], ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
-      raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))),
+      raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk !== h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))),
       ouByHour: Object.fromEntries(z.hours.filter(h => h.ou != null).map(h => [+KST_H.format(new Date(h.target_at)), h.ou])),
       past: Object.fromEntries((z.past || []).map(h => [+KST_H.format(new Date(h.target_at)), { lv: IS_OFFICER ? h.base_risk : h.risk, ou: h.ou }])) }]));  // past: 지난 6시간에 그때 낸 예보(그래프 왼쪽)
     const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다

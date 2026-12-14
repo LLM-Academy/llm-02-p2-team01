@@ -128,15 +128,15 @@ class OdorReportsTest(unittest.TestCase):
         out = rep.people_by_zone(reports)
         self.assertEqual(out["z"], {"people": 3, "target": 3})  # 사람별 5, 3, 2 → 가운데 3 → 예보 3단계
 
-    def test_faint_not_counted_and_strong_reaches_5(self):
-        faint = [{"user_id": u, "zone_id": "z", "strength": 1} for u in "abc"]
-        self.assertEqual(rep.people_by_zone(faint), {})  # 거의 없음은 3명이어도 예보를 올리지 않는다
+    def test_faint_counted_and_strong_reaches_5(self):
+        faint = [{"user_id": "a", "zone_id": "z", "strength": 1}]
+        self.assertEqual(rep.people_by_zone(faint)["z"], {"people": 1, "target": 1})  # 거의 없음도 센다: 예보를 1단계로 내린다
         strong = [{"user_id": u, "zone_id": "z", "strength": 5} for u in "abc"] + [{"user_id": "d", "zone_id": "z", "strength": 1}]
-        self.assertEqual(rep.people_by_zone(strong)["z"], {"people": 3, "target": 5})
+        self.assertEqual(rep.people_by_zone(strong)["z"], {"people": 4, "target": 5})
 
-    def test_raise_only(self):
+    def test_adjust_up_and_down(self):
         rows = [{"target_at": "t1", "risk": 1}, {"target_at": "t2", "risk": 3}, {"target_at": "t3", "risk": 5}]
-        self.assertEqual(rep.raised(rows, 3), [{"target_at": "t1", "risk": 3}])
+        self.assertEqual(rep.adjusted(rows, 3), [{"target_at": "t1", "risk": 3}, {"target_at": "t3", "risk": 3}])
 
     def test_login_and_input_checked(self):
         client = TestClient(server.app)
@@ -210,6 +210,10 @@ class OdorReportsTest(unittest.TestCase):
         self.assertEqual(rc.support(None, [["염색산단", 5]], 1, True), rc.WIND_ONLY)  # 센서 없는 동: 바람 위쪽에 배출원 없음
         self.assertEqual(rc.support(None, [["염색산단", 62]], 1, True), "맞음")
         self.assertEqual(rc.support({"suspect": None}, [], 2), "판단 어려움")         # 그 시각 센서 값이 아직 없음
+        # 세기 1(냄새가 안 난다는 제보): 센서가 냄새를 못 잡았으면 맞음, 잡았으면 안 맞음
+        self.assertEqual(rc.support({"suspect": False}, [["염색산단", 62]], 4, True, faint=True), "맞음")
+        self.assertEqual(rc.support({"suspect": True}, [], 1, faint=True), "안 맞음")
+        self.assertEqual(rc.support(None, [["염색산단", 62]], 4, True, faint=True), "판단 어려움")
 
     def test_auto_handle_waits_without_counted_people(self):
         from unittest.mock import MagicMock, patch
