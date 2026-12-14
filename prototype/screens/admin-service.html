@@ -3,10 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>숨길 · 관리자 · 서비스 상태 · 계정</title>
+<title>숨길 · 관리자 · 운영 관리</title>
 <link rel="stylesheet" href="/admin.css">
 <!--
-  숨길 관리자 화면 · 서비스 상태와 구청 담당자 계정. 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
+  숨길 관리자 화면 · 운영 관리(서비스 상태와 구청 담당자 계정). 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
   - 서비스 상태: 서버 주소를 실제로 불러 보고 응답과 걸린 시간을 보여 준다(진짜 값).
   - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용(서버 /api/admin/officers). 지우지는 않는다.
     처음 비밀번호는 관리자가 정해 담당자에게 따로 알려 준다. 이 화면과 서버는 비밀번호를 남기거나 다시 보여 주지 않는다.
@@ -27,7 +27,7 @@
 
 <main>
   <p class="alert" id="alert" role="status" hidden></p>
-  <div><h1>서비스 상태 · 계정</h1><span class="sub">서비스가 잘 돌아가는지 보고, 구청 담당자 계정을 챙겨요.</span></div>
+  <div><h1>운영 관리</h1><span class="sub">서비스가 잘 돌아가는지 보고, 구청 담당자 계정을 챙겨요.</span></div>
   <div class="kpis" id="kpis"></div>
 
   <section class="card">
