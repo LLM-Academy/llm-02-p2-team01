@@ -482,7 +482,7 @@ function renderReport() {
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
     : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b></span>
        <span class="${dup ? "warn" : "muted"}">${dup ? "30분 안에 같은 냄새를 이미 제보했어요"
-         : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : `${3 - after}명 더 모이면 예보에 반영돼요`}</span>`;
+         : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : ""}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
   // '제보하기'를 누르면 확인 창에서 고른 내용을 한 문장으로 다시 보여 준다
