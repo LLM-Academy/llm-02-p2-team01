@@ -385,7 +385,7 @@ function renderDetail() {
   const hName = k => k === x.ni ? "지금" : `${hourOf(k)}시`;
   const span = g => `${hName(g.s)} ~ ${hh(g.b)}`;  // 위 카드(창문 닫을 때)와 같은 표기: 끝 시각까지
   const todoFoot = bad.length && bad[0][0] > S.idx ? `빨래는 ${hourOf(bad[0][0])}시 전에 실내로 들여 주세요.`
-    : bad.length ? "창문을 닫아 둘 때는 공기청정기를 켜 두면 좋아요." : "예보 안에는 창문을 닫을 때가 없어요.";
+    : bad.length ? "창문을 닫아 둘 때는 공기청정기를 켜 두면 좋아요." : "내일 아침까지 냄새 걱정 없어요.";
   $("dt").innerHTML = `
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
       <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요 · 출처: 대구광역시 서구청 대기정보시스템</small></h1></div>
