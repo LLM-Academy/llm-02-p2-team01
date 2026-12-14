@@ -245,6 +245,10 @@
   .rlist button[data-rep]:hover { background: #f7f9fa; }
   .rlist button[data-rep][aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); }
   .rlist button[data-rep] small { font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; }
+  /* 목록 칸이 좁아도 글자가 칸 밖으로 나가거나 잘리지 않게: 기간·범위 줄은 줄을 바꾸고, 오른쪽 「최근」은 줄지 않는다 */
+  .rlist button[data-rep] > span { flex: 1; min-width: 0; }
+  .rlist button[data-rep] > span small { display: block; margin-top: 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
+  .rlist button[data-rep] > small { flex: none; align-self: flex-start; margin-top: 1px; }
   .doc { padding: 24px 28px; }
   .dochead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
   .dochead h2 { font-size: 19px; }
@@ -252,6 +256,16 @@
   .dmeta { width: 100%; border-collapse: collapse; font-size: 13px; margin: 0 0 16px; }
   .dmeta th, .dmeta td { border: 1px solid var(--line); padding: 7px 12px; text-align: left; font-weight: 400; }
   .dmeta th { background: var(--chip); color: var(--sub); width: 90px; white-space: nowrap; }
+  .dochead .r .btn { white-space: nowrap; }  /* 단추 글자(글 복사·엑셀 복사)가 한 글자씩 꺾이지 않게 */
+  /* 좁은 화면: 리포트 위 단추는 다음 줄로 내려 나란히 두고, 4칸짜리 정보 표는 「이름 | 값」 두 칸씩 쌓는다(글자가 세로로 한 글자씩 꺾이지 않게). 인쇄는 그대로 */
+  @media screen and (max-width: 640px) {
+    .doc { padding: 18px 16px; }
+    .dochead .r { margin-left: 0; width: 100%; flex-wrap: wrap; }
+    .dmeta, .dmeta tbody { display: block; }
+    .dmeta tr { display: grid; grid-template-columns: 90px minmax(0, 1fr); }
+    .dmeta th, .dmeta td { display: block; width: auto; margin: 0 0 -1px; overflow-wrap: anywhere; }
+    .dmeta td { margin-left: -1px; }
+  }
   .range { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-top: 10px; }
   .range label { font-size: 12px; color: var(--sub); min-width: 0; }
   .range input { font: inherit; font-size: 12px; width: 100%; margin-top: 4px; padding: 6px 4px; border: 1px solid var(--line); border-radius: 8px; color: var(--ink); }
