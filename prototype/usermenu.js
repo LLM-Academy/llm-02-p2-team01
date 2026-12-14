@@ -1,19 +1,20 @@
 // 오른쪽 위 내 메뉴: 포인트 칩 + 사람 아이콘(누르면 펼침 메뉴). 첫 화면(index.html)과 주민 화면(resident.js)이 같이 쓴다.
-// 포인트·연속 출석은 서버 자료가 있을 때만 숫자를 보여 주고, 없으면 "0P"로 둔다(가상 숫자를 넣지 않는다).
+// 포인트·연속 출석은 서버 자료가 있을 때만 숫자를 보여 주고, 없으면 "0"으로 둔다(가상 숫자를 넣지 않는다).
 // 쓰는 법: el.innerHTML = SUMGIL_MENU.html({ place, pts, streak, news, here }); SUMGIL_MENU.bind(el, { logout });
 window.SUMGIL_MENU = (() => {
   let open = false;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-  const P = n => Number(n || 0).toLocaleString("ko-KR") + "P";  // 서버 자료가 없으면 0P
+  const P = n => Number(n || 0).toLocaleString("ko-KR");  // 코인 그림이 포인트를 뜻해 숫자만 쓴다(1,250처럼 반점). 서버 자료가 없으면 0
   const CHEV = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>`;
   const ARROW = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m9 6 6 6-6 6"/></svg>`;
+  const COIN = `<svg class="um-coin" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="12" fill="#163f4f"/><circle cx="12" cy="12" r="8.6" fill="none" stroke="#7fc3cf" stroke-width="1.6"/><path d="M9.6 16.6V7.6h3.1a2.75 2.75 0 0 1 0 5.5H9.6" fill="none" stroke="#fff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
   const USER = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>`;
 
   const css = `
   .um { position: relative; display: flex; align-items: center; gap: 10px; }
   .um-pts { display: inline-flex; align-items: center; gap: 7px; height: 38px; padding: 0 14px; border: 1px solid #f1dfa6; border-radius: 999px; background: #fff8e6; color: #16202a; font-size: 15px; font-weight: 800; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .um-pts:hover { border-color: #e2c66e; }
-  .um-coin { width: 18px; height: 18px; border-radius: 50%; background: radial-gradient(circle at 35% 35%, #ffe08a, #f2b632 60%, #d9961a); box-shadow: inset 0 0 0 1.5px #e0a52a; flex: none; }
+  .um-coin { width: 20px; height: 20px; display: block; flex: none; }  /* 숨길 포인트 코인: 남색 동그라미, 안쪽 밝은 테두리, 흰 P */
   .um-me { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: #56626d; cursor: pointer; }
   .um-av { position: relative; width: 40px; height: 40px; border-radius: 50%; background: #e8f0f3; color: #1e5a7a; display: grid; place-items: center; }
   .um-me:hover .um-av, .um-me[aria-expanded="true"] .um-av { background: #d6e6ed; }
@@ -39,11 +40,11 @@ window.SUMGIL_MENU = (() => {
   function html({ place = "", pts = null, streak = 0, news = false, here = "" } = {}) {
     const cur = k => here === k ? 'aria-current="page"' : "";
     return `<div class="um">
-      <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "내 포인트 · 내 숨길"}"><i class="um-coin" aria-hidden="true"></i>${P(pts)}</a>
+      <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "내 포인트 · 내 숨길"}">${COIN}${P(pts)}</a>
       <button class="um-me" type="button" aria-haspopup="menu" aria-expanded="${open}" aria-label="내 메뉴${news ? " · 새 소식 있음" : ""}" data-um="toggle">
         <span class="um-av">${USER}${news ? '<i class="um-dot" aria-hidden="true"></i>' : ""}</span>${CHEV}</button>
       <div class="um-pop" role="menu" ${open ? "" : "hidden"}>
-        <div class="um-head"><div><b>${esc(place ? `${place} 우리 집` : "우리 집")}</b>${streak ? `<small>🔥 ${streak}일 연속 출석</small>` : ""}</div><span class="um-hp"><i class="um-coin" aria-hidden="true"></i>${P(pts)}</span></div>
+        <div class="um-head"><div><b>${esc(place ? `${place} 우리 집` : "우리 집")}</b>${streak ? `<small>🔥 ${streak}일 연속 출석</small>` : ""}</div><span class="um-hp">${COIN}${P(pts)}</span></div>
         <a class="um-item" role="menuitem" href="/screens/mypage.html" ${cur("mypage")}>내 숨길${ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/myreports.html" ${cur("mine")}>제보 내역${news ? '<i title="진행 단계가 바뀐 제보가 있어요"></i>' : ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/alerts.html" ${cur("alerts")}>알림 설정${ARROW}</a>
@@ -69,7 +70,7 @@ window.SUMGIL_MENU = (() => {
     document.addEventListener("click", bind.out); document.addEventListener("keydown", bind.key);
   }
   // 포인트·연속 출석을 서버(GET /api/me/points)에서 한 번 받아 둔다. 이 메뉴를 쓰는 모든 화면의 포인트 칩이 같은 값을 보여 준다.
-  // load(token, 받은 뒤 다시 그릴 함수): 같은 토큰으로는 한 번만 부르고, 못 받으면 칩은 0P 그대로다(가상 숫자를 넣지 않는다)
+  // load(token, 받은 뒤 다시 그릴 함수): 같은 토큰으로는 한 번만 부르고, 못 받으면 칩은 0 그대로다(가상 숫자를 넣지 않는다)
   let pts = null, tried = null;
   function load(token, then) {
     if (!token || tried === token) return;
