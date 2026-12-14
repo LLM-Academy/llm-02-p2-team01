@@ -253,6 +253,18 @@
   .bar button.cur { box-shadow: 0 0 0 2.5px var(--ink); }
   .bar button.old { opacity: .5; }  /* 지난 시간 */
   .bar button.old.cur { opacity: .8; }
+  /* 시간별: 막대 대신 점. 높이 = 단계(왼쪽 축 1~5, 칸마다 1/5) 안에서 농도(OU)를 로그 눈금으로. 칸 전체가 누르고 끄는 자리다 */
+  .bar.dots { touch-action: none; cursor: pointer; background: repeating-linear-gradient(to top, transparent 0 calc(20% - 1px), #e9edf0 calc(20% - 1px) 20%); }
+  .bar.dots button { position: relative; height: 100% !important; background: transparent !important; border-radius: 0; box-shadow: none !important; opacity: 1; }
+  .bar.dots button:hover { filter: none; background: rgba(22,32,42,.04) !important; }
+  .bar.dots button i { position: absolute; left: 50%; width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(22,32,42,.18); transition: bottom .5s ease, transform .12s ease; }  /* 색은 단계 색(lvColor) */
+  .bar.dots button.old i { opacity: .5; }  /* 지난 시간 */
+  .bar.dots button.cur i { width: 18px; height: 18px; margin: 0 0 -9px -9px; opacity: 1; box-shadow: 0 0 0 2.5px #fff, 0 0 0 4.5px var(--ink); }  /* 고른 칸: 막대 그래프와 같은 테두리 */
+  .bar.dots button:active i, .bar.dots.press button.cur i { transform: scale(.82); }  /* 누르는 동안 눌린 모양 */
+  .yaxis { position: absolute; left: 6px; top: 30px; width: 22px; display: none; flex-direction: column-reverse; pointer-events: none; }
+  .yaxis span { flex: 1; display: flex; align-items: center; justify-content: center; font-size: 15px; font-weight: 800; }
+  .band.dots .yaxis { display: flex; } .band.dots .stepBtn { display: none; }
+  .nowline b { position: absolute; top: 2px; padding: 0 4px; border-radius: 4px; background: #fff; left: 50%; transform: translateX(-50%); font-size: 11px; font-weight: 800; color: var(--ink); white-space: nowrap; }
   /* 막대 위 말풍선: 고른 막대(마우스를 올리면 그 막대)가 몇 시, 몇 단계인지 */
   .bartip { position: relative; flex: none; height: 30px; }
   .bartip b { position: absolute; bottom: 6px; left: 0; background: var(--ink); color: #fff; font-size: 12px; font-weight: 600; line-height: 1; padding: 5px 8px; border-radius: 6px; white-space: nowrap; pointer-events: none; font-variant-numeric: tabular-nums; }
@@ -366,6 +378,10 @@
   /* 로딩 중 막대는 회색으로 물결치듯 오르내리고(--i: 몇 번째 막대), 다 오면 unboot()가 제 높이로 천천히 옮긴다 */
   .panel.booting .bar button { background: #dde3e8 !important; animation: wave 1.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.13s); }
   @keyframes wave { from { height: 15%; } to { height: 80%; } }
+  /* 점 그래프 로딩: 칸은 비우고, 회색 점이 막대 로딩처럼 차례로 오르내린다 */
+  .panel.booting .bar.dots button { background: transparent !important; animation: none; }
+  .panel.booting .bar.dots button i { background: #c9d1d8 !important; box-shadow: none; opacity: 1; width: 12px; height: 12px; margin: 0 0 -6px -6px; animation: dotwave 1.1s ease-in-out infinite alternate; animation-delay: calc(var(--i) * -.13s); }
+  @keyframes dotwave { from { bottom: 15%; } to { bottom: 80%; } }
   .panel.reveal #sWhen, .panel.reveal #sAct, .panel.reveal #sNext, .panel.reveal #locMsg,
   .panel.reveal .todo dd, .panel.reveal .guide p, .panel.reveal .tiles, .panel.reveal .hours span { animation: blurIn 1.8s ease-out both; }
   .panel.reveal .todo dd, .panel.reveal .guide p, .panel.reveal .tiles, .panel.reveal .hours span { animation-delay: .5s; }
@@ -374,7 +390,7 @@
   .panel.reveal .lvbig .w, .panel.reveal .lvbig .of { animation: maskUp 1.3s cubic-bezier(.2, .7, .2, 1) .2s both; }
   @keyframes maskUp { from { clip-path: inset(0 0 100% 0); transform: translateY(40%); } to { clip-path: inset(0 0 -10% 0); transform: none; } }
   @keyframes blurIn { from { filter: blur(8px); opacity: 0; } to { filter: none; opacity: 1; } }
-  @media (prefers-reduced-motion: reduce) { .panel.reveal *, .panel.booting .bar button { animation: none !important; } }
+  @media (prefers-reduced-motion: reduce) { .panel.reveal *, .panel.booting .bar button, .panel.booting .bar.dots button i { animation: none !important; } }
   .modal .box { background: #fff; border-radius: 8px; padding: 28px; width: min(380px, 100%); }
   .modal .box.wide { width: min(680px, 100%); max-height: 84vh; overflow: auto; }
   .modal h3 { margin: 0 0 6px; font-size: 19px; }
@@ -485,7 +501,7 @@
         <p class="ph" id="schedTitle">시간별 예보</p>
         <span class="tbtns"><button class="sub-btn" id="play" aria-label="재생">▶</button><button class="tsw" id="daySw" role="switch" aria-checked="false" aria-label="일별 예보로 보기"><span>일별</span><span>시간별</span></button></span>
       </div>
-      <div class="band"><button class="stepBtn" id="stepPrev" aria-label="이전 시간으로">‹</button><button class="stepBtn" id="stepNext" aria-label="이후 시간으로">›</button><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
+      <div class="band" id="band"><div class="yaxis" id="yaxis" aria-hidden="true"></div><button class="stepBtn" id="stepPrev" aria-label="이전 시간으로">‹</button><button class="stepBtn" id="stepNext" aria-label="이후 시간으로">›</button><div class="bartip" aria-hidden="true"><b id="barTip" hidden></b></div><div class="strip" id="strip"><div class="stripIn" id="stripIn"><div class="bar" id="bar"></div><div class="hours" id="hours"></div></div></div></div>
       <span id="tlTitle" hidden>오늘 14시 ~ 내일 9시</span>
     </div>
 
@@ -702,7 +718,7 @@ function ouField(key) {
     const u = new Uint16Array(u8.buffer);
     for (let i = 0, q = 0; i < u.length;) { q += u[i]; const n = u[i + 1]; i += 2; for (let j = 0; j < n; j++) sum[q++] += 10 ** ((u[i++] - 1) / m.scale + m.lmin); }
   });
-  const out = box3(box3(sum)); out.raw = sum;  // raw: 고르기 전 농도(센서 실측 비율 계산용, 서버 zone_ou 와 같다)
+  const out = box3(box3(sum));
   return (ouCache[k] = out);
 }
 function box3(a) {
@@ -770,7 +786,9 @@ const zAt = (x, y) => terr[cellOf(x, y)] * EXAG;
 const groundY = (x, y) => !OUTER || (x >= X0 && x <= X1 && y >= Y0 && y <= Y1) ? zAt(x, y) : gridH(OUTER.near, x, y) * EXAG;
 let REPLAY = !!D.meta.replay;
 let NOW = 0, wantCenter = true, shownIdx = -1;  // NOW: 시간표에서 '지금' 칸의 자리(그 앞은 지난 시간). 지난 기록·끼워 넣은 지도는 0
-const VIS = 19;  // 한 번에 보이는 막대 수: 지난 9 + 지금 + 앞으로 9
+const VIS = 19;  // 일별이 아닐 때 예전 막대 수(지금은 시간별을 HOUR_SPAN 창으로만 그린다)
+const HOUR_SPAN = 6;  // 시간별 그래프: 지금 앞뒤 6시간(작업자 결정, 2026-12-13)
+let barLo = 0;  // 막대(점) 줄 첫 칸의 시간표 자리. 시간별은 NOW - HOUR_SPAN
 const modeWord = i => D.timeline[i].kind === "fcst" || (!D.timeline[i].kind && !REPLAY) ? "예보" : "실측 바람";
 const hourLabel = i => { const t = D.timeline[i]; return t.label ? t.label : t.obs ? t.obs.label : `${i >= 10 ? "내일" : "오늘"} ${t.hour}시`; };
 if (REPLAY) {
@@ -2488,17 +2506,6 @@ function carryDecay(src, dx, dy, wd, night) {
   const sy = (night ? 0.04 : 0.08) * x / Math.sqrt(1 + 1e-4 * x), ratio = carrySigma(CARRY_X0, night) / carrySigma(x, night) * Math.exp(-y * y / (2 * sy * sy));
   return ratio < 1e-9 ? Infinity : Math.log(1 / ratio);
 }
-const DAMP_REACH = 5000;  // m. 확산 계산이 입자를 따라가는 거리(scripts/odor_model_v1.py simulate, scripts/train_forecast_model.py REACH_M)
-// 센서 동 단계 lv 의 위 경계(1·10·15·20 OU) 안으로 그 동 확산 최댓값 mx 를 묽히는 비율(backend/forecast.py damp_ratio 와 같다)
-const dampRatio = (lv, mx) => lv >= 5 || !(mx > 0) ? 1 : Math.min(1, OU_EDGES[Math.max(lv, 1) - 1] / mx);
-let zgCache = null;
-function zoneGrid() {  // sim.js 동 칸(값:개수 묶음, 값 = sim.js zones 순번, 255 = 서비스 동 밖)
-  const S = window.SUMGIL_SIM;
-  if (zgCache || !S || !S.zoneGrid || S.meta.nx !== NX || S.meta.ny !== NY) return zgCache;
-  const a = new Uint8Array(NX * NY); let p = 0;
-  S.zoneGrid.split(",").forEach(t => { const [v, n] = t.split(":").map(Number); a.fill(v, p, p + n); p += n; });
-  return (zgCache = a);
-}
 const carryVal = (ou0, src, dx, dy, wd, night) => { const d = carryDecay(src, dx, dy, wd, night); return d === Infinity ? 0 : ou0 * Math.exp(-d); };
 // 센서에 잡힌 냄새가 어느 배출원에서 왔나: 바람 위쪽(풍향에서 30° 안, 없으면 60° 안)의 실제 배출원 가운데 센서까지 가장 덜 묽어지는 곳.
 // 거리는 묻지 않는다(먼 센서에 잡혔으면 먼 배출원에서 이어진 것이다). 줄기 축은 배출원 → 센서 방향(axis)이라 센서를 지난다
@@ -2523,29 +2530,6 @@ function fitModel(f, key, i, RZ) {
   const base = withReports(f, new Set([...RZ].filter(id => !sens.some(z => z.id === id))));  // 센서 동 모델 단계에는 제보 반영이 이미 들어 있다
   const rise = [], pool = [];  // 센서 자리에는 아무것도 그리지 않는다(센서는 냄새가 잡히는 곳이지 나는 곳이 아니다)
   const g = Uint8Array.from(base), ouG = g.ou = f.ou ? Float32Array.from(f.ou) : new Float32Array(f.length);
-  // ① 센서 동 실측이 확산보다 옅으면 그 동을 지나 바람 아래쪽으로 가는 줄기 전체를 같은 비율로 묽힌다(낮추기만, 올리는 일은 ②).
-  //    배출원 쪽만 낮추고 줄기 끝을 그대로 두면 바람 아래쪽이 더 진해 보인다. 칸마다 바람 위쪽 DAMP_REACH 안에 지나는 센서 동의 가장 작은 비율(서버 backend/forecast.py damp 와 같은 계산)
-  const zg = zoneGrid(), raw = f.ou && f.ou.raw, S = window.SUMGIL_SIM;
-  if (zg && raw) {
-    const ratio = new Float32Array(256).fill(1);
-    sens.forEach(z => {
-      const k = S.zones.indexOf(z.id); if (k < 0) return;
-      let mx = 0; for (let c = 0; c < zg.length; c++) if (zg[c] === k && raw[c] > mx) mx = raw[c];
-      ratio[k] = dampRatio(aiLevel(z.id, i), mx);
-    });
-    const a = D.timeline[i].dir * Math.PI / 180, n = ws < CARRY_CALM ? 0 : Math.round(DAMP_REACH / RES);  // 고요하면 흘러가지 않는다
-    const ray = Array.from({ length: n + 1 }, (_, s) => [Math.round(s * Math.cos(a)), Math.round(s * Math.sin(a))]);  // 바람이 불어오는 쪽(행 0 = 남쪽)
-    for (let c = 0; c < f.length; c++) {
-      if (base[c] < 2) continue;
-      const r0 = Math.floor(c / NX), c0 = c % NX; let R = 1;
-      for (const [dr, dc] of ray) {
-        const rr = r0 + dr, cc = c0 + dc;
-        if (rr < 0 || rr >= NY || cc < 0 || cc >= NX) break;
-        const q = ratio[zg[rr * NX + cc]]; if (q < R) R = q;
-      }
-      if (R < 1) { g[c] = Math.min(g[c], lvOfOU(raw[c] * R)); ouG[c] *= R; }
-    }
-  }
   // ② 센서가 냄새를 잡으면(SENSOR_HIT 단계 이상) 바람 위쪽 실제 배출원 → 센서 → 바람 아래쪽으로 한 줄기를 잇는다. 센서 자리에서 줄기를 새로 시작하거나 고인 색을 두지 않는다.
   //    배출원 쪽 세기는 센서 자리에서 그 단계의 아래 경계 OU 가 되도록 정하고, 센서 너머는 센서 자리 농도에서 묽힌다(배출원 세기를 키운 채 수 km 를 가지 않게).
   //    고요하면(CARRY_CALM 미만) 흐르지 않으니 줄기 대신 센서 가까운 실제 배출원이 피어오른다(calmVents)
@@ -2687,8 +2671,50 @@ function ranges(idxs) {
   return out.map(([a, b]) => { const e = (D.timeline[b].hour + 1) % 24; return `${hourLabel(a)}~${e <= D.timeline[a].hour && !/내일/.test(hourLabel(a)) ? (REPLAY ? "다음 날 " : "내일 ") : ""}${e}시`; });
 }
 // 막대 위 말풍선을 i번째 막대 위에 놓는다. 막대가 옆으로 밀려 안 보이면 숨긴다
+// 시간별 그래프 점 높이(0~1): 단계 칸(1~5, 각 1/5) 안에서 농도(OU)를 로그 눈금으로. 칸 위아래는 단계 경계(1·10·15·20 OU)이고,
+// 1단계 아래는 0.1 OU, 5단계 위는 40 OU 에서 자른다(그래프 칸 끝일 뿐 단계 경계가 아니다). 농도를 모르면 칸 가운데
+const BAND_OU = [[0.1, 1], [1, 10], [10, 15], [15, 20], [20, 40]];
+function ouY(ou, l) {
+  const b = Math.min(5, Math.max(1, l || 1)), [lo, hi] = BAND_OU[b - 1];
+  const t = ou > 0 ? Math.min(1, Math.max(0, Math.log(ou / lo) / Math.log(hi / lo))) : 0.5;
+  return (b - 1 + t) / 5;
+}
+// 지난 시간(그래프 왼쪽): 서버가 그때 낸 예보(/api/forecast 의 past). 지난 기록 보기나 서버가 없으면 null
+function pastAi(zid, i) {
+  if (!AI || !AI[zid] || view === "past" || i >= NOW || !D.timeline[i]) return null;
+  return AI[zid].past[D.timeline[i].hour] ?? null;
+}
+// 시각별 농도(OU): 서버 예보(센서 동은 학습 모델, 나머지는 센서 실측으로 묽힌 확산)가 있으면 그것, 없으면 확산 계산(동 안 95번째 백분위수 · 고른 자리는 그 칸)
+function hourOu(k, i, zoneView) {
+  if (zoneView && AI && AI[state.zone] && view !== "past") {
+    const v = i >= NOW ? AI[state.zone].ouByHour[D.timeline[i].hour] : pastAi(state.zone, i)?.ou;
+    if (v != null) return v;
+  }
+  const ou = ouField(k);
+  if (!ou) return null;
+  if (state.me && !state.meZone) return ou[cellOf(state.me.x, state.me.y)];
+  const z = D.zones.find(q => q.id === state.zone);
+  if (!z) return null;
+  const v = zoneCells(z).map(c => ou[c]).sort((a, b) => a - b);
+  return v.length ? v[Math.min(v.length - 1, Math.floor(v.length * 0.95))] : null;
+}
+// 시간별 그래프를 누르거나 잡고 끌면 고른 시각이 따라 움직인다(손을 떼면 그 시각으로 지도가 옮겨 간다)
+{
+  const bar = document.getElementById("bar");
+  let drag = false;
+  const pick = e => {
+    const r = bar.getBoundingClientRect(), n = bar.children.length;
+    if (!n || !r.width) return;
+    const i = barLo + Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * n)));
+    if (i !== state.idx) { state.idx = i; stop(); update(); }
+  };
+  bar.addEventListener("pointerdown", e => { if (byDay) return; drag = true; bar.classList.add("press"); bar.setPointerCapture(e.pointerId); pick(e); });
+  bar.addEventListener("pointermove", e => { if (drag) pick(e); });
+  const end = () => { bar.classList.remove("press"); if (drag) { drag = false; flyHere(); } };
+  bar.addEventListener("pointerup", end); bar.addEventListener("pointercancel", end);
+}
 function barTip(i) {
-  const tip = document.getElementById("barTip"), b = document.getElementById("bar").children[i];
+  const tip = document.getElementById("barTip"), b = document.getElementById("bar").children[i - barLo];
   if (!b) { tip.hidden = true; return; }
   const box = tip.parentNode.getBoundingClientRect(), r = b.getBoundingClientRect(), x = r.left + r.width / 2 - box.left;
   tip.hidden = x < 0 || x > box.width;
@@ -2740,8 +2766,8 @@ const STEP = 6;
     stop();
     if (byDay) { dayIdx = Math.min(6, Math.max(0, dayIdx + d)); return update(); }
     state.idx = Math.min(D.timeline.length - 1, Math.max(0, state.idx + d * STEP)); shownIdx = state.idx; update(); flyHere();
-    const strip = document.getElementById("strip"), c = document.getElementById("bar").children[state.idx];
-    strip.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - strip.clientWidth / 2, behavior: "smooth" });
+    const strip = document.getElementById("strip"), c = document.getElementById("bar").children[state.idx - barLo];
+    if (c) strip.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - strip.clientWidth / 2, behavior: "smooth" });
   };
 });
 // 창 크기가 바뀌어도 지금을 보고 있으면 지금이 가운데에 남는다
@@ -2767,35 +2793,46 @@ function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
   bar.innerHTML = ""; document.querySelector(".nowline")?.remove();
   bar.classList.remove("days"); hours.classList.remove("days");
-  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${D.timeline.length}, minmax(0, 1fr))`;  // 긴 글씨(지금 11시)가 제 칸을 넓혀 막대와 어긋나지 않게
+  const dots = !byDay, n0 = D.timeline.length;
+  barLo = dots ? Math.max(0, NOW - HOUR_SPAN) : 0;
+  const barHi = dots ? Math.min(n0 - 1, NOW + HOUR_SPAN) : n0 - 1, n = barHi - barLo + 1;
+  bar.classList.toggle("dots", dots); document.getElementById("band").classList.toggle("dots", dots);
+  bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;  // 긴 글씨(지금 11시)가 제 칸을 넓혀 막대와 어긋나지 않게
   const strip = document.getElementById("strip"), stripIn = document.getElementById("stripIn");
-  stripIn.style.width = D.timeline.length > VIS ? `${D.timeline.length / VIS * 100}%` : "";
+  stripIn.style.width = n > VIS ? `${n / VIS * 100}%` : "";
   D.timeline.forEach((t, i) => {
-    const k = tlKey(t);
-    const a = !state.me || state.meZone ? aiLevel(state.zone, i) : null;
+    const k = tlKey(t), zoneView = !state.me || state.meZone;
+    const a = zoneView ? aiLevel(state.zone, i) ?? pastAi(state.zone, i)?.lv : null;
     const l = a ?? (state.me ? mapFrame(k, i, new Set())[cellOf(state.me.x, state.me.y)] : plainLevel(k, state.zone, i));
     lvls.push(l);
+    if (i < barLo || i > barHi) return;
     const btn = document.createElement("button");
-    btn.style.background = lvColor(Math.max(l, 1));
-    btn.style.height = `${Math.max(l, 1) * 20}%`;  // 단계만큼 높은 막대
+    if (dots) { const dot = document.createElement("i"); dot.style.bottom = `${ouY(hourOu(k, i, zoneView), l) * 100}%`; dot.style.background = lvColor(Math.max(l, 1)); btn.appendChild(dot); }
+    else { btn.style.background = lvColor(Math.max(l, 1)); btn.style.height = `${Math.max(l, 1) * 20}%`; }  // 단계만큼 높은 막대
     btn.style.setProperty("--i", i);
     btn.dataset.tip = `${NOW && i === NOW ? "지금 " : ""}${t.hour}시 · ${Math.max(l, 1)}단계 ${LEVELS[l].w}`;  // 막대 위 말풍선에 쓴다
     btn.setAttribute("aria-label", `${hourLabel(i)} · ${LEVELS[l].w}`);
     btn.onmouseenter = () => barTip(i);
     btn.className = (i < NOW ? "old" : "") + (i === state.idx ? " cur" : "");
-    btn.onclick = () => { state.idx = i; stop(); update(); flyHere(); };
+    if (!dots) btn.onclick = () => { state.idx = i; stop(); update(); flyHere(); };  // 시간별은 칸 줄 전체에서 누르고 끈다(아래 dragHours)
     bar.appendChild(btn);
   });
-  hours.innerHTML = D.timeline.map((t, i) => NOW && i === NOW ? `<span class="nowmark">지금 ${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`).join("");
-  if (NOW && !byDay) {
-    const line = document.createElement("i"), n = D.timeline.length;
-    line.className = "nowline"; line.style.left = `calc((100% + 4px) * ${NOW / n})`;  // 4px: 칸 사이 틈
+  hours.innerHTML = D.timeline.slice(barLo, barHi + 1).map((t, j) => { const i = barLo + j;
+    return NOW && i === NOW ? `<span class="nowmark">${t.hour}시</span>` : `<span>${(i - NOW) % 3 === 0 ? t.hour + "시" : ""}</span>`; }).join("");
+  if (NOW && !byDay) {  // '현재' 세로선: 고른 시각과 상관없이 늘 지금 칸 가운데
+    const line = document.createElement("i");
+    line.className = "nowline"; line.style.left = `calc((100% + 4px) * ${(NOW - barLo + 0.5) / n} - 1px)`; line.innerHTML = "<b>현재</b>";  // 4px: 칸 사이 틈
     line.style.bottom = `${hours.offsetHeight}px`;
     hours.after(line);
   }
+  if (dots) {
+    const ax = document.getElementById("yaxis");
+    ax.innerHTML = [1, 2, 3, 4, 5].map(l => `<span style="color:${lvColor(l)}">${l}</span>`).join("");
+    ax.style.bottom = `${hours.offsetHeight + 2}px`;
+  }
   {  // 막대 줄 위치: 시간표가 바뀌거나 시간별로 돌아오면 지금을 가운데로, 칸을 옮기면 그 칸이 보이게만
-    const col = stripIn.scrollWidth / D.timeline.length, c = bar.children[state.idx];
-    if (wantCenter && col) { strip.scrollLeft = Math.max(0, stripIn.offsetLeft + (NOW + .5) * col - strip.clientWidth / 2); wantCenter = false; }
+    const col = stripIn.scrollWidth / n, c = bar.children[state.idx - barLo];
+    if (wantCenter && col) { strip.scrollLeft = Math.max(0, stripIn.offsetLeft + (NOW - barLo + .5) * col - strip.clientWidth / 2); wantCenter = false; }
     else if (c && shownIdx !== state.idx) {
       if (c.offsetLeft < strip.scrollLeft) strip.scrollLeft = c.offsetLeft - 4;
       else if (c.offsetLeft + c.offsetWidth > strip.scrollLeft + strip.clientWidth) strip.scrollLeft = c.offsetLeft + c.offsetWidth - strip.clientWidth + 4;
@@ -3386,7 +3423,9 @@ function useAgent(d) {
     fitCache = {};
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, xy: z.sensor_xy || [], ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
-      raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
+      raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))),
+      ouByHour: Object.fromEntries(z.hours.filter(h => h.ou != null).map(h => [+KST_H.format(new Date(h.target_at)), h.ou])),
+      past: Object.fromEntries((z.past || []).map(h => [+KST_H.format(new Date(h.target_at)), { lv: IS_OFFICER ? h.base_risk : h.risk, ou: h.ou }])) }]));  // past: 지난 6시간에 그때 낸 예보(그래프 왼쪽)
     const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
     SPOT_LL = rs;
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
@@ -3760,12 +3799,17 @@ function unboot() {  // 지도 가림막을 걷고, 정보 칸 값을 띄운다(
   if (boot.hidden) return;
   boot.hidden = true;
   // 막대: 물결치던 지금 높이에서 멈춘 뒤, 제 높이와 색으로 천천히 옮긴다
-  const bars = [...document.querySelectorAll("#bar button")], hs = bars.map(b => b.style.height), bg = bars.map(b => b.style.background);
+  // 점 그래프: 오르내리던 자리에서 멈춘 뒤, 제 높이와 색으로 천천히 옮긴다
+  const dots = [...document.querySelectorAll("#bar.dots button i")], db = dots.map(d => d.style.bottom), dc = dots.map(d => d.style.background);
+  const dpx = dots.map(d => getComputedStyle(d).bottom);
+  dots.forEach((d, i) => { d.style.transition = "none"; d.style.bottom = dpx[i]; d.style.background = "#c9d1d8"; });
+  const bars = [...document.querySelectorAll("#bar:not(.dots) button")], hs = bars.map(b => b.style.height), bg = bars.map(b => b.style.background);
   const px = bars.map(b => getComputedStyle(b).height);
   bars.forEach((b, i) => { b.style.transition = "none"; b.style.height = px[i]; b.style.background = "#dde3e8"; });
   panel.classList.replace("booting", "reveal");
   void panel.offsetHeight;  // 멈춘 높이와 회색을 먼저 그리게 한다
   bars.forEach((b, i) => { b.style.transition = "height 1.4s ease-in-out, background-color 1.4s ease-in-out"; b.style.height = hs[i]; b.style.background = bg[i]; });
+  dots.forEach((d, i) => { d.style.transition = "bottom 1.4s ease-in-out, background-color 1.4s ease-in-out"; d.style.bottom = db[i]; d.style.background = dc[i]; });
   setTimeout(() => panel.classList.remove("reveal"), 2500);  // 뒤로는 값이 바뀌어도 다시 흐려지지 않게
 }
 setTimeout(unboot, 8000);  // 자료가 늦으면 8초 뒤에는 있는 것만이라도 보여 준다
