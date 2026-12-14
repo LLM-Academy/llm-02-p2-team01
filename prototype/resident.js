@@ -717,7 +717,7 @@ function renderDone() {
         <section class="dbox"><small>${zn}</small>
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
-              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명"><i class="on">${n}</i></div>
+              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
               <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에 알려 드려요</small>" : x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>
