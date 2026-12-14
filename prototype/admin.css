@@ -255,3 +255,11 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 
 /* 제보 관리 · 한꺼번에 처리 줄 */
 .bulk .linkbtn.r { margin-left: auto; color: var(--sub); }
+
+/* 시스템 관리 · 구청 담당자 비밀번호 다시 정하기 줄 */
+.otable td.r .btn + .btn { margin-left: 6px; }
+.otable tr.pwrow td { background: #f6f8fa; padding: 12px 14px; }
+.pwform { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.pwform input { width: 220px; padding: 8px 10px; border: 1px solid #c9d0d6; border-radius: 4px; font: inherit; }
+.pwform .obtn { padding: 8px 14px; }
+.pwhint { font-size: 13px; color: var(--sub); } .pwhint.bad { color: var(--bad); }

@@ -8,7 +8,8 @@
 <!--
   숨길 관리자 화면 · 시스템 관리(서비스 상태와 구청 담당자 계정). 숨길 팀(운영자)이 쓴다. 구청 담당자 화면은 public.html 이다.
   - 서비스 상태: 서버 주소를 실제로 불러 보고 응답과 걸린 시간을 보여 준다(진짜 값).
-  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용(서버 /api/admin/officers). 지우지는 않는다.
+  - 구청 담당자 계정: 만들기, 사용 중지, 다시 사용, 비밀번호 다시 정하기(서버 /api/admin/officers). 지우지는 않는다.
+    비밀번호 다시 정하기는 서버 /api/admin/officers/password 가 아직 없어 누르면 오류 문구가 나온다(백엔드 담당에게 요청).
     처음 비밀번호는 관리자가 정해 담당자에게 따로 알려 준다. 이 화면과 서버는 비밀번호를 남기거나 다시 보여 주지 않는다.
   공통 모양은 /admin.css, 로그인과 위쪽 메뉴, 보류 알림은 /admin.js 에 있다. 주민 정보(집 위치, 제보 위치)와 사업장 이름은 넣지 않는다.
 -->
@@ -48,7 +49,7 @@
       <button class="btn obtn" type="submit">계정 만들기</button>
     </form>
     <p class="msg" id="msg" role="status"></p>
-    <p class="note">처음 비밀번호는 담당자에게 따로 알려 주세요. 이 화면은 비밀번호를 다시 보여 주지 않아요. 사용 중지한 계정은 지우지 않고 막기만 해요.</p>
+    <p class="note">처음 비밀번호는 담당자에게 따로 알려 주세요. 이 화면은 비밀번호를 다시 보여 주지 않아요. 사용 중지한 계정은 지우지 않고 막기만 해요. 비밀번호를 잊으면 '비밀번호 다시 정하기'로 바꿔 주세요.</p>
   </section>
 </main>
 
@@ -58,7 +59,7 @@
 <script src="/admin.js"></script>
 <script>
 // 구청 담당자 명단(서버). 로그인한 뒤와 바꾼 뒤에 다시 받는다
-let OFF = [], OFF_ERR = "";
+let OFF = [], OFF_ERR = "", PW_AT = -1;  // PW_AT: 비밀번호 입력 줄을 펼친 담당자 줄 번호
 async function loadOfficers() {
   try { OFF = (await PG.api("/api/admin/officers", await token())).officers.map(o => ({ id: o.login_id, name: o.name, dept: o.department || "-", made: (o.created_at || "").slice(0, 10), on: o.active })); OFF_ERR = ""; }
   catch (e) { OFF_ERR = e.message; }
@@ -120,15 +121,46 @@ window.render = function () {
     ${fail ? `<div class="what"><b>지금 이렇게 돼요</b>${w1}</div><div class="what"><b>이렇게 해 보세요</b>${w2}</div>` : ""}</div>`; }).join("");
   $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td class="oid">${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
     <td><span class="ost${o.on ? " on" : ""}">${o.on ? "사용 중" : "사용 중지"}</span></td>
-    <td class="r"><button class="btn line small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
+    <td class="r">${o.on ? `<button class="btn line small" data-pw="${i}" ${PW_AT === i ? "aria-expanded=\"true\"" : ""}>비밀번호 다시 정하기</button> ` : ""}<button class="btn line small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>
+    ${PW_AT === i && o.on ? `<tr class="pwrow"><td colspan="6"><form class="pwform" data-pwform="${i}" autocomplete="off">
+      <span><b class="oid">${esc(o.id)}</b> 새 비밀번호</span>
+      <input id="pwNew" type="password" placeholder="10자 이상 입력" autocomplete="new-password" maxlength="72" aria-label="${esc(o.id)} 새 비밀번호">
+      <button class="btn small obtn" type="submit" id="pwGo" disabled>바꾸기</button>
+      <button class="linkbtn" type="button" data-pwcancel>취소</button>
+      <span class="pwhint" id="pwHint">10자 이상이어야 바꿀 수 있어요.</span></form></td></tr>` : ""}`).join("");
 };
 $("off").onclick = async e => {
+  // 비밀번호 다시 정하기: 그 줄 아래에 입력 줄을 펼치고 닫는다
+  const pb = e.target.closest("[data-pw]");
+  if (pb) { PW_AT = PW_AT === +pb.dataset.pw ? -1 : +pb.dataset.pw; render(); if (PW_AT >= 0) $("pwNew").focus(); return; }
+  if (e.target.closest("[data-pwcancel]")) { PW_AT = -1; return render(); }
   const b = e.target.closest("[data-toggle]"); if (!b) return;
   const o = OFF[b.dataset.toggle], msg = $("msg"); b.disabled = true;
   try { await PG.api("/api/admin/officers/active", await token(), { login_id: o.id, active: !o.on });
     msg.style.color = "var(--sub)"; msg.textContent = `${o.id} 계정을 ${o.on ? "사용 중지했어요. 지우지는 않았어요" : "다시 쓸 수 있게 했어요"}.`; }
   catch (err) { msg.style.color = ""; msg.textContent = err.message; }
   loadOfficers();
+};
+$("off").oninput = e => {
+  if (e.target.id !== "pwNew") return;
+  const n = e.target.value.length, ok = n >= 10;
+  $("pwGo").disabled = !ok;
+  $("pwHint").className = "pwhint" + (n && !ok ? " bad" : "");
+  $("pwHint").textContent = ok ? "바꾸면 지금 비밀번호로는 로그인할 수 없어요." : n ? `${10 - n}자 더 입력해 주세요. (10자 이상)` : "10자 이상이어야 바꿀 수 있어요.";
+};
+$("off").onsubmit = async e => {
+  const f = e.target.closest("[data-pwform]"); if (!f) return;
+  e.preventDefault();
+  const o = OFF[f.dataset.pwform], pw = $("pwNew").value, msg = $("msg");
+  if (pw.length < 10) return;
+  if (!confirm(`${o.id} 계정의 비밀번호를 바꿀까요?\n지금 비밀번호로는 더 이상 로그인할 수 없어요.`)) return;
+  $("pwGo").disabled = true;
+  try {
+    await PG.api("/api/admin/officers/password", await token(), { login_id: o.id, password: pw });
+    PW_AT = -1; msg.style.color = "var(--sub)";
+    msg.textContent = `${o.id} 계정 비밀번호를 바꿨어요. 새 비밀번호는 담당자에게 따로 알려 주세요.`;
+    render();
+  } catch (err) { msg.style.color = ""; msg.textContent = `비밀번호를 바꾸지 못했어요: ${err.message}`; $("pwGo").disabled = false; }
 };
 $("addForm").onsubmit = async e => {
   e.preventDefault();
