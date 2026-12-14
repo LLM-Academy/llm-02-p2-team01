@@ -268,10 +268,6 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .cmp .trend { font-weight: 600; }
 .cmp .when b { font-weight: 800; }
 .cmp .sub { color: var(--sub); font-size: 14px; }
-.strip { display: flex; gap: 2px; align-items: flex-end; height: 20px; }
-.strip i { width: 7px; border-radius: 1px; }
-.strip i.past { opacity: .3; }
-.strip i.at { outline: 2px solid var(--ink); outline-offset: 1px; }
 .stripx { position: relative; height: 13px; font-size: 11px; color: var(--faint); }
 .stripx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .cmp .go { color: var(--faint); text-align: right; width: 24px; }
@@ -1034,3 +1030,38 @@ dialog.mpleave li { padding: 4px 0; font-size: 14.5px; }
 .mpdanger { height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: #b0423a; color: #fff; font-size: 15px; font-weight: 800; }
 .mpdanger:disabled { background: #e8c9c6; cursor: default; }
 @media (max-width: 1100px) { .mpgrid { grid-template-columns: 1fr; height: auto; }  /* 한 줄로 쌓일 때는 높이를 내용에 맞춘다(고정하면 카드가 겹친다) */ .mpme { flex-wrap: wrap; gap: 14px; } }
+/* 동네 상세 '이렇게 하세요' 표: 시간 × 창문·마스크·외출. 짙은 시간대(4단계 이상)의 행동만 빨간 글씨 */
+table.tt { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+table.tt th { font-size: 12px; font-weight: 500; color: var(--sub); text-align: center; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+table.tt td { text-align: center; padding: 6px 4px; border-bottom: 1px solid var(--rule); font-weight: 700; white-space: nowrap; }
+table.tt th:first-child, table.tt td:first-child { text-align: left; padding-left: 0; }
+table.tt td:first-child { font-weight: 600; color: var(--ink); }
+table.tt tr:last-child td { border-bottom: 0; }
+table.tt td.on { color: #b42318; }
+.ttfoot { margin: 8px 0 0; font-size: 13px; color: var(--sub); }
+/* 동네 상세 '시간대별 예보': 첫 화면 왼쪽 패널과 같은 점 그래프. 세로 1~5단계, 점 높이 = 단계, '현재' 세로선과 고른 시각 말풍선 */
+.dchart { flex: 1; display: grid; grid-template-columns: 22px 1fr; grid-template-rows: minmax(80px, 1fr) auto; column-gap: 6px; margin-top: 20px; min-height: 0; }
+.dchart .dy, .dchart .dlines { --pad: 9px; }
+.dy { position: relative; }
+.dy span { position: absolute; left: 0; bottom: calc(var(--pad) + var(--l) / 4 * (100% - 2 * var(--pad))); transform: translateY(50%); font-size: 11px; line-height: 1; font-weight: 700; }
+.dplot { position: relative; display: grid; }
+.dlines { position: absolute; inset: 0; pointer-events: none; }
+.dlines i { position: absolute; left: 0; right: 0; border-top: 1px solid var(--rule); bottom: calc(var(--pad) + var(--l) / 4 * (100% - 2 * var(--pad))); }
+.dplot button { position: relative; border: 0; padding: 0; background: none; cursor: pointer; z-index: 1; }
+.dplot button i { position: absolute; left: 50%; width: 13px; height: 13px; border-radius: 50%; transform: translate(-50%, 50%); bottom: calc(9px + var(--l) / 4 * (100% - 18px)); }
+.dplot button.past i { opacity: .4; }
+.dplot button.cur i { width: 18px; height: 18px; box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--ink); opacity: 1; }
+.dplot button:hover i { filter: brightness(.9); }
+.dnow { position: absolute; top: 0; bottom: 0; width: 0; border-left: 2px solid var(--ink); pointer-events: none; }
+.dnow b { position: absolute; top: -18px; left: 0; transform: translateX(-50%); white-space: nowrap; font-size: 12px; font-style: italic; font-weight: 700; color: var(--ink); }
+.dax { border-top: 1.5px solid var(--ink); gap: 0; }
+.dax b { color: var(--ink); }
+.lbl3 .dtip { background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }  /* 고른 시각 말풍선은 제목 줄 오른쪽에 */
+.flowbox { position: relative; display: block; padding-bottom: 6px; cursor: ew-resize; touch-action: none; }  /* 동네별 비교 오늘 흐름 띠(flowSvg) */
+.flow { display: block; width: 100%; height: 22px; overflow: visible; }
+.flowtri { position: absolute; top: 22px; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 5px solid var(--ink); }  /* 고른 시각 */
+/* 동네 상세 위 카드: 이름은 회색, 값은 뜻에 맞는 색(조심할 때 빨강, 괜찮은 때 하늘색), 단계만 작게 덧붙인다 */
+.r4m .lbl3 { color: var(--faint); }
+.r4m .big { font-size: 22px; }
+.r4m .big.bad { color: var(--t4); } .r4m .big.ok { color: #2f8fc4; }
+.r4m .big small { font-size: 13px; font-weight: 700; color: inherit; opacity: .85; margin-top: 4px; }
