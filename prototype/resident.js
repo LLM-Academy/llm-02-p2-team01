@@ -377,12 +377,15 @@ function renderDetail() {
   const strongAt = k => k >= x.ni && x.lv[k] >= 4;
   while (i < n) { const st = strongAt(i); let j = i; while (j + 1 < n && strongAt(j + 1) === st) j++;
     bands += `<span class="${st ? "on" : ""}" style="grid-column:${i + 1}/${j + 2}">${st ? "창문 닫기" : ""}</span>`; i = j + 1; }
-  // 이렇게 하세요: 지금 → 짙어지기 전 → 열어도 되는 때
-  const todo = [[at(), ACT[x.l].replace(/\.$/, "")]];
-  if (bad.length && bad[0][0] > S.idx) todo.push([`${hourOf(bad[0][0])}시 전에`, "창문 닫고 빨래는 실내로"]);
-  else if (bad.length) todo.push(["창문", `${range(bad[0])} 닫아 두세요`]);
-  if (okay.length && okay[0][0] > S.idx) todo.push([`${okay[0][0] === x.ni ? "지금" : `${hourOf(okay[0][0])}시`}부터`, good.length ? "창문 열고 환기하기" : "짧게 환기하기"]);
-  else if (!okay.length) todo.push(["환기", "예보 안에는 짧게만 해 주세요"]);
+  // 이렇게 하세요: 고른 시각부터 창문·마스크·외출이 같은 시간끼리 묶은 표. 기준은 첫 화면 생활 안내(backend/coach.py action_of)와 같다
+  const act = v => v >= 4 ? ["닫기", "착용", "미루기 권장"] : v === 3 ? ["짧게 환기", "불필요", "가능"] : ["열기", "불필요", "가능"];
+  const rows = [];
+  for (let k = S.idx; k < n; k++) { const a = act(x.lv[k]), g = rows[rows.length - 1];
+    if (g && g.a[0] === a[0]) g.b = k; else rows.push({ a, s: k, b: k, shut: x.lv[k] >= 4 }); }
+  const hName = k => k === x.ni ? "지금" : `${hourOf(k)}시`;
+  const span = g => `${hName(g.s)} ~ ${hh(g.b)}`;  // 위 카드(창문 닫을 때)와 같은 표기: 끝 시각까지
+  const todoFoot = bad.length && bad[0][0] > S.idx ? `빨래는 ${hourOf(bad[0][0])}시 전에 실내로 들여 주세요.`
+    : bad.length ? "창문을 닫아 둘 때는 공기청정기를 켜 두면 좋아요." : "예보 안에는 창문을 닫을 때가 없어요.";
   $("dt").innerHTML = `
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
       <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요 · 출처: 대구광역시 서구청 대기정보시스템</small></h1></div>
@@ -409,7 +412,9 @@ function renderDetail() {
       <div class="bands" style="grid-template-columns:repeat(${n},1fr)">${bands}</div></div>
     <div class="r2">
       <div class="card"><p class="lbl3">이렇게 하세요</p>
-        <dl class="todo">${todo.map(([a, b]) => `<div><dt>${a}</dt><dd>${b}</dd></div>`).join("")}</dl></div>
+        <table class="tt"><thead><tr><th>시간</th><th>창문</th><th>마스크</th><th>외출</th></tr></thead>
+          <tbody>${rows.slice(0, 5).map(g => `<tr><td>${span(g)}</td>${g.a.map(v => `<td class="${g.shut ? "on" : ""}">${v}</td>`).join("")}</tr>`).join("")}</tbody></table>
+        <p class="ttfoot">${todoFoot}</p></div>
       <div class="card"><p class="lbl3">어디서 오나 <small>${hourOf(S.idx)}시, 구역 단위 추정</small></p>
         ${x.l >= 2 && x.srcs.length ? `<ul class="src-list">${x.srcs.slice(0, 3).map(([g, v]) => `<li><span>${g}</span><i style="width:${v}%"></i><b class="num">${v}%</b></li>`).join("")}</ul>`
           : `<p class="muted" style="margin-top:10px">냄새가 거의 없어 어디서 오는지 따로 보여 주지 않아요.</p>`}

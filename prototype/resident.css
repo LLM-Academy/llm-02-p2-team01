@@ -1034,3 +1034,12 @@ dialog.mpleave li { padding: 4px 0; font-size: 14.5px; }
 .mpdanger { height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: #b0423a; color: #fff; font-size: 15px; font-weight: 800; }
 .mpdanger:disabled { background: #e8c9c6; cursor: default; }
 @media (max-width: 1100px) { .mpgrid { grid-template-columns: 1fr; height: auto; }  /* 한 줄로 쌓일 때는 높이를 내용에 맞춘다(고정하면 카드가 겹친다) */ .mpme { flex-wrap: wrap; gap: 14px; } }
+/* 동네 상세 '이렇게 하세요' 표: 시간 × 창문·마스크·외출. 짙은 시간대(4단계 이상)의 행동만 빨간 글씨 */
+table.tt { width: 100%; border-collapse: collapse; margin-top: 10px; font-size: 14px; }
+table.tt th { font-size: 12px; font-weight: 500; color: var(--sub); text-align: center; padding: 6px 4px; border-bottom: 1px solid var(--rule); }
+table.tt td { text-align: center; padding: 8px 4px; border-bottom: 1px solid var(--rule); font-weight: 700; white-space: nowrap; }
+table.tt th:first-child, table.tt td:first-child { text-align: left; padding-left: 0; }
+table.tt td:first-child { font-weight: 600; color: var(--ink); }
+table.tt tr:last-child td { border-bottom: 0; }
+table.tt td.on { color: #b42318; }
+.ttfoot { margin: 8px 0 0; font-size: 13px; color: var(--sub); }
