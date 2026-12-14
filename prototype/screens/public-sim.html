@@ -8,7 +8,8 @@
 <!--
   숨길 구청 화면 > 배출 변경 시뮬레이션. 구청 담당자만 연다(로그인 확인은 public.html 과 같다).
   - 흐름: 구청 화면(public.html) 헤더 탭 「시뮬레이션」 → 이 화면, 다른 탭 → public.html 의 그 탭(2026-12-14 확인)
-  - 구청 화면에 딸린 화면이라 screens/public/ 폴더에 둔다(2026-12-14).
+  - 구청 화면에 딸린 화면이라 이름 앞에 public- 을 붙인다(admin-*.html 과 같은 방식). screens/public/ 폴더에 두면
+    배포 서버(Vercel)가 그 폴더를 올리지 않아 404 가 났다(2026-12-14). 폴더 이름을 public 으로 짓지 않는다.
   - 담당자가 배출원별 배출량·조업 시간을 바꾸거나, 배출원을 옮기거나 새로 놓아 보고 동별 냄새 단계가 어떻게 달라지는지 미리 본다.
   - 확산은 새로 계산하지 않는다. scripts/build_sim_fields.py 가 예보와 같은 계산(data.js 와 같은 결과)을 배출원마다 나눠 저장한
     /data/sim.js 에 바꾼 배율을 곱해 더한다(냄새 농도는 배출량에 정비례). 새 배출원은 건물·지형 효과 없이 계산한 모양을 옮겨 붙인다(가정).
@@ -175,7 +176,7 @@
       <a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a>
       <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
     </div>
-    <a href="/screens/public/sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션</a>
+    <a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션</a>
   </div></nav>
   <div class="right">
     <span class="tag virt">가정 · 시뮬레이션</span>

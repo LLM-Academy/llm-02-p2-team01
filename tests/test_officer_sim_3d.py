@@ -1,4 +1,4 @@
-"""구청 "배출 변경 시뮬레이션" 화면의 3D 보기(prototype/sim3d.js, screens/public/sim.html 「평면 / 3D」)의 약속을 본다.
+"""구청 "배출 변경 시뮬레이션" 화면의 3D 보기(prototype/sim3d.js, screens/public-sim.html 「평면 / 3D」)의 약속을 본다.
 
 - 3D 는 평면 지도와 같은 칸 단계를 칠하기만 한다(확산을 새로 계산하지 않는다). 격자도 시뮬레이션 계산 격자와 같다.
 - 「3D」를 누를 때만 불러오고, 첫 화면 3D 지도(index.html)와 같은 Three.js 판을 쓴다.
@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SIM = (ROOT / "prototype" / "screens" / "public" / "sim.html").read_text(encoding="utf-8")
+SIM = (ROOT / "prototype" / "screens" / "public-sim.html").read_text(encoding="utf-8")
 JS3D = (ROOT / "prototype" / "sim3d.js").read_text(encoding="utf-8")
 INDEX = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
 LEVELS = (ROOT / "prototype" / "levels.css").read_text(encoding="utf-8")
