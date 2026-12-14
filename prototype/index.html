@@ -3170,7 +3170,10 @@ function resize() {
 // 보는 방향은 그대로 두고, 동 경계의 모든 꼭짓점이 여백 안쪽에 들 때까지만 뒤로 뺀다(화면이 좁거나 길쭉해도 잘리지 않게).
 // 사람이 지도를 움직였거나 내 위치를 정한 뒤에는 자동으로 맞추지 않는다.
 let autoFit = true;
-function fitZones() {
+// 구청 화면에 끼운 지도(?embed&officer)는 동 구역이 모두 들어오는 거리에서 확대 단추 한 번(0.6)만큼 더 가까이 본다.
+// 보는 방향(처음 기울기·방위)은 그대로다. 처음 화면과 초점 단추가 이 화면이다(2026-12-14 이찬영 확인). 서구 남쪽 끝 동은 화면 아래로 잘릴 수 있다
+const HOME_ZOOM = IS_OFFICER ? 0.6 : 1;
+function fitZones(k = HOME_ZOOM) {
   const w = stage.clientWidth, h = stage.clientHeight;
   if (!w || !h || !D.zones.length) return;
   const pts = [];
@@ -3189,7 +3192,7 @@ function fitZones() {
   };
   let lo = VIEW * 0.3, hi = VIEW * 4.5;
   for (let i = 0; i < 22; i++) { const mid = (lo + hi) / 2; if (fits(mid)) hi = mid; else lo = mid; }
-  controls.target.copy(c); fits(hi); fitR = hi;
+  controls.target.copy(c); fits(hi * k); fitR = hi;
   controls.maxDistance = Math.max(controls.maxDistance, hi * 1.15);
   scene.fog.near = Math.max(FOG_NEAR, hi * 1.3); scene.fog.far = Math.max(FOG_FAR, hi * 2.5);
 }
@@ -3322,7 +3325,7 @@ let introDone = false;
 function introFly() {
   if (introDone) return;
   introDone = true;
-  if (!autoFit || camAnim || state.me || FLY_MS < 10 || !curFrame) return;
+  if (!autoFit || camAnim || state.me || FLY_MS < 10 || !curFrame || IS_OFFICER) return;  // 구청 화면 지도는 날아 들어가지 않고 처음 화면에 머문다
   if (startOk) return flyZone(START_DONG);  // 다른 화면(제보 완료의 "예보 보기" 등)에서 ?dong= 으로 왔으면 그 동으로 줌인한다
   let sx = 0, sy = 0, sw = 0;  // 2단계 이상 칸의 가운데. 짙은 칸일수록 무겁게((단계-1)²) 쳐서 가장 짙은 곳 쪽으로 간다
   for (let i = 0; i < curFrame.length; i++) {
@@ -3628,9 +3631,9 @@ if (EMBED) {
 // 구청 리포트(screens/public.html): {type:"sumgil-snap"}을 받으면 서구·북구 하단 전체가 보이는 지금 냄새 흐름을 그림(JPEG)으로 돌려준다
 if (EMBED) addEventListener("message", e => {
   if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-snap") return;
-  const focus = state.focus; state.focus = false; autoFit = true; camAnim = null;
+  const focus = state.focus; state.focus = false; autoFit = false; camAnim = null;
   camera.position.copy(controls.target).add(new THREE.Vector3(0, 900, 520));  // 북쪽이 위, 높은 곳에서 내려다본 모습
-  resize(); autoFit = false; update();
+  resize(); fitZones(1); update();  // 리포트 그림은 구청 처음 화면(HOME_ZOOM)과 상관없이 동 전체가 들어오는 거리에서 찍는다
   camera.position.sub(controls.target).multiplyScalar(.5).add(controls.target);  // 동 이름과 냄새가 잘 보이게 가까이
   setTimeout(() => {  // 안개 입자가 바람을 따라 흐른 뒤에 찍는다
     renderer.render(scene, camera);
