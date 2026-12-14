@@ -980,8 +980,6 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpstamp.new { animation: mpstamp .45s cubic-bezier(.2,1.6,.4,1); }
 @keyframes mpstamp { 0% { transform: rotate(-14deg) scale(2.4); opacity: 0; } 60% { opacity: 1; } 100% { transform: rotate(-14deg) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .mpstamp.new { animation: none; } }
-.mpkey { margin-top: 12px; background: #f4f6f6; border-radius: 12px; padding: 12px 14px; display: grid; gap: 10px; }
-.mpkey .mplegend { margin-top: 0; }
 .mplegend { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 12.5px; line-height: 1; color: var(--sub); }
 .mplegend span { display: inline-flex; align-items: center; gap: 6px; }
 .mplegend i { display: block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
