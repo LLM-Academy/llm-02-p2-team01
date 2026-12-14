@@ -24,7 +24,7 @@
   // 서버 제보 한 줄 → 화면에서 쓰는 모양
   function row(r) {
     const d0 = r.report_details, d = (Array.isArray(d0) ? d0[0] : d0) || {};
-    return { id: r.id, key: `r${r.id}`, zone: r.zone_id, odd: r.smell === "other",
+    return { id: r.id, key: `r${r.id}`, zone: r.zone_id, smell: r.smell, odd: r.smell === "other",
       kind: r.smell === "other" && d.other_smell ? `기타(${d.other_smell})` : SMELL[r.smell] || r.smell,
       power: POWER[r.strength] || "", level: r.strength || 0, strength: r.strength, at: ms(r.occurred_at), created: ms(r.created_at), lv: r.forecast_risk,
       status: r.status, handledBy: r.handled_by, handledAt: ms(r.handled_at), note: r.handle_note || "",

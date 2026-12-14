@@ -120,7 +120,7 @@ function render() {
   const pts = (typeof MP !== "undefined" && MP.pts) || SUMGIL_MENU.pts;
   if (S.logged && S.token) SUMGIL_MENU.load(S.token, render);
   $("nav").innerHTML = S.logged
-    ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
+    ? SUMGIL_MENU.html({ email: S.email || "", place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
   if (S.logged) SUMGIL_MENU.bind($("nav"), { logout });
@@ -206,7 +206,7 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <span class="cur num">${at()}</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 관측 이력(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 지난 예보(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
@@ -439,6 +439,15 @@ function renderDetail() {
 }
 
 /* ---------- 악취 제보 ---------- */
+const OPEN_ST = ["pending", "held", "filtered"];  // 주민이 취소할 수 있는 상태(backend/odor_reports.py OPEN)
+const hhmm = t => new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
+// 내 제보 가운데 서버가 같은 제보로 보는 것: 같은 동 · 같은 냄새 종류 · 30분 안에 만든 것, 취소 안 한 것
+function prevSame() {
+  if (!R || !R.zone || !R.kind) return null;
+  const code = SMELL[R.kind];
+  return (S.mine || []).filter(r => r.zone === R.zone && r.smell === code && r.status !== "canceled" && Date.now() - r.created < 1800e3)
+    .sort((a, b) => b.created - a.created)[0] || null;
+}
 function openReport() {
   R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, other: "", level: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
   S.mode = "rp"; render(); pin3d();
@@ -471,7 +480,11 @@ function renderReport() {
   if (S.mode === "done") return renderDone();
   keepInputs();
   const focusId = document.activeElement && document.activeElement.id;
-  const dup = R.kind && S.reports.find(r => r.zone === R.zone && r.kind === R.kind && (r.kind !== "기타" || r.other === R.other.trim()) && Date.now() - r.at < 1800e3);
+  // 같은 동·같은 냄새 종류를 30분 안에 이미 보냈으면 서버는 새로 저장하지 않고 그 제보의 세기만 바꾼다(submit_report).
+  // 그래서 예보에 반영되기 전이면 그 제보를 취소하고 새로 보내고, 이미 반영됐으면 보내지 못하게 한다
+  const prev = prevSame();
+  R.redo = prev && OPEN_ST.includes(prev.status) ? prev : null;
+  const dup = !!prev && !R.redo;
   const ok = R.zone && !R.out && R.kind && R.power && R.when != null && !R.picking && !dup;
   const whereText = R.err ? `<span class="warn">${R.err}</span>`
     : R.where === "home" ? `<b>${HOME.addr} 근처</b>`
@@ -481,7 +494,8 @@ function renderReport() {
   const n = people(R.zone || "");
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
     : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}명</b></span>
-       <span class="${dup ? "warn" : "muted"}">${dup ? "30분 안에 같은 냄새를 이미 제보했어요"
+       <span class="${prev ? "warn" : "muted"}">${dup ? "이미 예보에 반영된 제보라 바꿀 수 없어요"
+         : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보는 취소돼요`
          : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "숨길 AI가 믿을 만한 제보로 보면 바로 예보에 반영돼요"}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
@@ -524,7 +538,7 @@ function renderReport() {
     </div>
     <div class="sec last rffoot">
       <div class="rfbar"><div class="rpstat">${stat}</div>
-        <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>제보하기</button></div>
+        <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>${R.redo ? "취소하고 새로 보내기" : "제보하기"}</button></div>
     </div>`;
   $("rpMemo").value = R.memo;
   if ($("rpOther")) $("rpOther").value = R.other;
@@ -534,17 +548,17 @@ function renderReport() {
   el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.level = +b.dataset.p; R.power = POWERS[R.level - 1][1]; renderReport(); });
   el.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { R.place = b.dataset.pl; renderReport(); });
   el.querySelector("[data-r=pwall]").onclick = () => { R.pwOpen = !R.pwOpen; renderReport(); };
-  el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum)) submitReport(); };
+  el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum, R.redo)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
 }
 // 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "고치기"는 보내지 않는다
-function rpAsk(sum) {
+function rpAsk(sum, redo) {
   keepInputs();
   const d = document.createElement("dialog");
   d.className = "myask rpask"; d.setAttribute("aria-label", "이대로 제보할까요?");
   d.innerHTML = `<form method="dialog"><div class="rpask-top"><img src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
-      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}</p></div>
-    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>제보하기</button></div></form>`;
+      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}${redo ? `<small class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)는 취소돼요.</small>` : ""}</p></div>
+    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>${redo ? "취소하고 보내기" : "제보하기"}</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }
@@ -560,9 +574,8 @@ function renderRpMap() {
   if ($("rpLegend")) $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계 예측";
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
-  if (note) note.innerHTML = done
-    ? `<b>${zoneName(R.zone)}</b> 30분 내 제보 ${R.result.count}명 · ${R.result.after !== R.result.before ? (R.result.after > R.result.before ? "예보 올림" : "예보 내림") : R.result.now ? "예보에 반영" : "아직 예보 그대로"}`
-    : "지도를 눌러 악취가 난 곳을 찍어 주세요.";
+  // 제보를 보낸 뒤에는 지도 위 문구를 숨긴다(사람 수와 결과는 왼쪽 완료 칸과 제보 내역이 알려 준다)
+  if (note) { note.hidden = !!done; if (!done) note.innerHTML = "지도를 눌러 악취가 난 곳을 찍어 주세요."; }
 }
 // 이 화면이 정한 제보 위치(우리 집, 현재 위치)를 3D 지도의 핀으로 보여 준다
 function pin3d() {
@@ -634,6 +647,11 @@ async function submitReport() {
   const [lat, lon] = toLatLon(R.x, R.y).map(v => Math.round(v * 1e3) / 1e3);  // 약 100m로 줄여 보낸다
   let j;
   try {
+    // 같은 냄새를 30분 안에 다시 보내면: 먼저 보낸 제보를 취소한다(서버가 반영된 제보는 취소를 막는다)
+    if (R.redo) {
+      await SUMGIL_PROGRESS.cancel(S.token, R.redo.id);
+      const c = (S.mine || []).find(x => x.id === R.redo.id); if (c) c.status = "canceled";
+    }
     const r = await fetch("/api/reports", { method: "POST", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${S.token}` },
       body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: R.level, minutes_ago: R.when,
@@ -649,7 +667,7 @@ async function submitReport() {
   COUNT[R.zone] = { people: j.people, at: Date.now() };
   // 내 제보의 진행 단계: 서버가 정한 상태(에이전트 판단 포함)를 내 제보 목록에서 다시 받는다
   let rec = null;
-  try { rec = (await SUMGIL_PROGRESS.mine(S.token)).find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
+  try { S.mine = await SUMGIL_PROGRESS.mine(S.token); rec = S.mine.find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
   const before = j.before ?? lvl(R.zone, S.idx);
   if (j.after != null && j.before != null && j.after !== j.before) S.reflected = { zone: R.zone, from: S.idx };
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
@@ -664,9 +682,13 @@ const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" strok
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
-  const n = x.count, lvNow = x.after;
+  // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·걸러 낸 제보를 사람 수에서 빼므로 그때는 1을 더한다.
+  // 같은 동에 30분 안에 이미 세어진 내 다른 제보가 있으면 서버가 나를 벌써 1명으로 셌으니 더하지 않는다. 실제 결과는 제보 내역이 알려 준다
+  const counted = (S.mine || []).some(m => m.zone === r.zone && (!x.rec || m.id !== x.rec.id) && ["pending", "applied"].includes(m.status) && Date.now() - m.at < 1800e3);
+  const mineIn = counted || (!x.held && !x.off);
+  const n = Math.max(1, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
   // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
-  const cnt = x.held ? "숨길이 내용을 확인한 뒤 반영해요"
+  const cnt = x.held ? "숨길이 확인 중이에요"
     : x.off ? "숨길이 확인했고 지도에는 반영하지 않았어요"
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
@@ -695,8 +717,8 @@ function renderDone() {
         <section class="dbox"><small>${zn}</small>
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
-              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명"><i class="on">${n}</i></div>
-              <b>${cnt}</b>${x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
+              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
+              <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에 알려 드려요</small>" : x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>
         </section>
@@ -768,6 +790,7 @@ async function loadAccount() {
     sb = await sumgilAuth();
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
+    S.email = data.session.user.email || "";  // 내 메뉴 맨 위에 보인다(카카오 가입이라 없으면 우리 집 이름)
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!r.ok) return;
     const me = await r.json(), { home } = me;

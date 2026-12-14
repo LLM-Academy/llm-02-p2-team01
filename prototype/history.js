@@ -1,4 +1,4 @@
-// 관측 이력(screens/history.html): 지나간 날짜마다 그 동의 하루 단계와 제보한 주민 수를 날짜별로 본다.
+// 지난 예보(screens/history.html): 지나간 날짜마다 그 동의 하루 단계와 제보한 주민 수를 날짜별로 본다.
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, KINDS, zoneName, esc 는 resident.js 에 있다.
 //
 // 자료는 서버(/api/history)에서 받는다: 날짜마다 3시간 칸의 가장 높은 예측 단계(그 시각에 가장 가까운 예보)와
@@ -53,8 +53,15 @@ function renderHistory() {
   const peaks = x.blocks.filter(b => b.lv === x.top);
   const run = [peaks[0]];
   for (const b of peaks.slice(1)) if (b.h === run[run.length - 1].h + HS_BLOCK) run.push(b); else break;
-  const pA = run[0].h, pB = run[run.length - 1].h + HS_BLOCK, inPeak = run.reduce((a, b) => a + b.people, 0);
-  const isPeak = b => !!x.top && b.h >= pA && b.h < pB;   // 예보 기록이 없는 날은 가장 짙은 칸이 없다
+  const pA = run[0].h, pB = run[run.length - 1].h + HS_BLOCK;
+  const calm = x.top === 1;   // 하루 내내 1단계(냄새 거의 없음)면 '가장 짙은' 시간대를 말하지 않는다
+  const isPeak = b => !!x.top && !calm && b.h >= pA && b.h < pB;   // 예보 기록이 없는 날도 가장 짙은 칸이 없다
+  // 제보가 가장 많았던 시간대(사람 수는 칸마다 따로 세서 하루 전체 수와 섞지 않는다)
+  const busy = x.blocks.reduce((a, b) => b.people > a.people ? b : a, { people: 0 });
+  const withRep = x.blocks.filter(b => b.people);  // 제보가 들어온 칸이 두 칸 이하면 그 시간대를 그대로 말한다
+  const repTxt = !withRep.length ? " 이날 들어온 제보는 없어요."
+    : withRep.length <= 2 ? ` 제보는 <b>${withRep.map(b => hsRange(b.h, b.h + HS_BLOCK)).join(", ")}</b>에 들어왔어요.`
+    : ` 제보는 <b>${hsRange(busy.h, busy.h + HS_BLOCK)}</b>에 가장 많았어요.`;
   const dot = v => v ? `<i class="hsdot" style="background:${F[v]}"></i>` : "";
   const lvTxt = v => v ? `${v}단계 · ${WORD[v]}` : "자료 없음";
   const name = zoneName(zid) + (isHome() ? " (우리 집)" : "");
@@ -63,7 +70,7 @@ function renderHistory() {
   el.innerHTML = `
     <div class="hshead">
       <div>
-        <h1>일자별 악취 이력 <span class="vtag">예측</span></h1>
+        <h1>지난 예보 <span class="vtag">예측</span></h1>
         <p class="muted">지나간 날의 <b>하루 예측 단계</b>와 <b>제보한 주민 수</b>를 날짜별로 확인해요.</p>
       </div>
       <div class="hsweek" role="group" aria-label="주 고르기">
@@ -77,15 +84,15 @@ function renderHistory() {
       <section class="card hslist" aria-label="날짜 고르기">
         <h3><span><b class="hsno">1</b>확인할 날짜</span><span class="muted">하루 가장 짙은 예측 단계</span></h3>
         <ol>${days.map((y, i) => `<li><button data-day="${i}" aria-current="${i === HS.day}">
-          <span><b>${hsLabel(y.d)}</b><small>제보한 주민 ${y.total}명</small></span>
+          <span><b>${hsLabel(y.d)}</b>${y.total ? `<small>제보한 주민 ${y.total}명</small>` : ""}</span>
           <span class="hslv">${dot(y.top)}${lvTxt(y.top)}</span></button></li>`).join("")}</ol>
       </section>
       <div class="hsright">
         <section class="card">
           <h3><span><b class="hsno">2</b>${hsLabel(x.d)} · ${esc(zoneName(zid))} 기록</span><span class="muted">예측 · 주민 제보</span></h3>
-          <p>${x.top ? `이날은 <b>${hsRange(pA, pB)}</b>에 냄새가 가장 짙을 것으로 예측했어요.` : "이날은 예보 기록이 없어요."}${x.total ? ` 제보한 주민 ${x.total}명 중 ${inPeak}명이 이 시간대에 제보했어요.` : " 이날 들어온 제보는 없어요."}</p>
+          <p>${!x.top ? "이날은 예보 기록이 없어요." : calm ? "이날은 하루 내내 냄새가 거의 없을 것으로 예측했어요." : `이날은 <b>${hsRange(pA, pB)}</b>에 냄새가 가장 짙을 것으로 예측했어요.`}${repTxt}</p>
           <div class="hssum">
-            <div><span class="lbl">그날 가장 짙은 예측 단계</span><strong style="color:${x.top ? T[x.top] : "inherit"}">${dot(x.top)}${lvTxt(x.top)}</strong><small>${x.top ? `${hsRange(pA, pB)} 가장 짙음` : "예보 기록 없음"}</small></div>
+            <div><span class="lbl">그날 가장 짙은 예측 단계</span><strong style="color:${x.top ? T[x.top] : "inherit"}">${dot(x.top)}${lvTxt(x.top)}</strong><small>${!x.top ? "예보 기록 없음" : calm ? "하루 내내 거의 없음" : `${hsRange(pA, pB)} 가장 짙음`}</small></div>
             <div><span class="lbl">그날 제보한 주민</span><strong>총 ${x.total}명${x.total ? ` <em>주로 ${esc(x.kind)}</em>` : ""}</strong><small>같은 사람이 여러 번 제보해도 1명으로 세요.</small></div>
           </div>
         </section>
@@ -93,10 +100,10 @@ function renderHistory() {
           <h3>시간대별 변화 <span class="muted">3시간씩 묶어 그 사이 가장 짙은 단계</span></h3>
           <table>
             <thead><tr><th>시간대</th><th>단계</th><th>제보한 주민</th></tr></thead>
-            <tbody>${x.blocks.map(b => `<tr class="${isPeak(b) ? "peak" : ""}">
+            <tbody>${x.blocks.map(b => `<tr class="${isPeak(b) ? "peak" : b.lv == null ? "nodata" : ""}">
               <td>${hsRange(b.h, b.h + HS_BLOCK)}${isPeak(b) ? " <small>가장 짙음</small>" : ""}</td>
               <td><span class="hslv">${dot(b.lv)}${lvTxt(b.lv)}</span></td>
-              <td><span class="hsbar"><i style="width:${b.people / maxP * 100}%"></i></span><span class="num">${b.people}명</span></td></tr>`).join("")}</tbody>
+              <td>${b.lv == null && !b.people ? '<span class="num">-</span>' : `<span class="hsbar"><i style="width:${b.people / maxP * 100}%"></i></span><span class="num">${b.people}명</span>`}</td></tr>`).join("")}</tbody>
           </table>
           <p class="muted hsnote">단계는 그 시각에 가장 가까운 숨길 예보(예측)이고, 제보한 주민은 서로 다른 계정 수예요. 위치는 동까지만 보여 줘요.</p>
         </section>
