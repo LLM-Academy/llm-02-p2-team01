@@ -1,8 +1,8 @@
 """구청 화면(prototype/screens/public.html)의 동 단계와 설명 문구가 서버 계산식과 맞는지 본다.
 
 - 실시간 현황·시간별 예보·의심 구역 표는 같은 화면의 3D 지도(구청 지도)처럼 서버 예보(/api/forecast)의 제보 반영 전 단계를 쓴다.
-- 단계 설명은 센서 동(학습 모델 확률 경계)과 나머지 동(확산 농도 경계)을 모두 적는다.
-- 예측 검증의 정답 기준(상위 몇 %)은 학습·검증 코드와 같다.
+- 단계 설명의 OU 경계와 센서 동·나머지 동 설명은 서버 계산식과 같다.
+- 예측 검증의 정답 기준은 검증 코드와 같다.
 """
 import json
 import re
@@ -28,16 +28,22 @@ class OfficerForecastLevelsTest(unittest.TestCase):
         self.assertIn("h.base_risk != null ? h.base_risk : h.risk", HTML)
 
     def test_legend_matches_level_edges(self):
+        # 확산 계산·센서 동 모델·검증 정답이 모두 같은 OU 경계를 쓴다(backend/odor_units.py)
+        from backend.odor_units import OU_EDGES
         model = json.loads((ROOT / "backend" / "forecast_model.json").read_text(encoding="utf-8"))
-        edges = "·".join(f"{round(e * 100):g}" for e in model["edges"])
-        self.assertIn(f"냄새 의심 확률({edges}% 기준)", HTML)
-        self.assertIn("1·3·10·15 OU 기준", HTML)
-        self.assertIn("센서가 있는 동은 학습 모델이 낸 냄새 의심 확률을", HTML, "리포트 주석도 두 기준을 적는다")
+        self.assertEqual(model["edges"], OU_EDGES)
+        edges = "·".join(f"{e:g}" for e in OU_EDGES)
+        self.assertIn(f"악취 농도({edges} OU 기준", HTML)
+        self.assertIn(f"악취 농도({edges} OU)로 나누며, 센서가 있는 동은 센서로 학습한 모델이", HTML, "리포트 주석")
+        self.assertNotIn("냄새 의심 확률", HTML)
 
-    def test_verify_answer_rule_matches_training(self):
-        top = int(re.search(r"^TOP = (\d+)", (ROOT / "scripts" / "train_forecast_model.py").read_text(encoding="utf-8"), re.M).group(1))
-        self.assertIn(f"1년 가운데 상위 {100 - top}%를 넘으면", HTML)
+    def test_verify_answer_rule_matches_server(self):
+        from backend.odor_units import OU_EDGES
+        src = (ROOT / "backend" / "verify.py").read_text(encoding="utf-8")
+        self.assertIn('3단계 이상이면 "냄새 의심"', src)
+        self.assertIn(f"3단계({OU_EDGES[1]:g} OU) 이상이면 '냄새 의심'", HTML)
         self.assertNotIn("상위 10%", HTML)
+        self.assertNotIn("상위 1%를", HTML)
 
 
 if __name__ == "__main__":
