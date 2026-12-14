@@ -28,14 +28,14 @@
 <main>
   <p class="alert" id="alert" role="status" hidden></p>
   <div><h1>운영 관리</h1><span class="sub">서비스가 잘 돌아가는지 보고, 구청 담당자 계정을 챙겨요.</span></div>
-  <div class="kpis" id="kpis"></div>
 
   <section class="card">
-    <div class="cardhead"><h2>서비스 상태</h2><span class="sub" id="chkWhen"></span>
-      <span class="r"><button class="btn ghost" id="chkBtn">다시 확인</button></span></div>
-    <table><thead><tr><th>기능</th><th>상태</th><th>걸린 시간</th><th>안 되면 이렇게 돼요</th></tr></thead><tbody id="chk"></tbody></table>
+    <div class="cardhead"><h2>서비스 상태</h2><span class="sub">주민이 쓰는 기능 네 가지를 지금 불러 봤어요</span></div>
+    <div class="sbanner" id="sum" role="status"></div>
+    <div class="fcs" id="chk"></div>
   </section>
 
+  <div class="kpis two" id="kpis"></div>
   <section class="card">
     <div class="cardhead"><h2>구청 담당자 계정</h2>
       <span class="r"><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></span></div>
@@ -67,33 +67,43 @@ async function loadOfficers() {
 window.afterLogin = () => { loadOfficers(); check(); };
 
 // 서비스 상태: 서버 주소를 실제로 불러 본다
+// desc: 무슨 기능인지, fail: 안 되면 주민 쪽에서 생기는 일, todo: 관리자가 해 볼 일
 const CHECKS = [
-  { name: "동네 예보", url: "/api/forecast", fail: "주민 화면에 예보가 안 나와요" },
-  { name: "동네 목록", url: "/api/zones", fail: "지도와 동네 고르기가 비어요" },
-  { name: "바람 자료 (기상청)", url: "/wind.json", fail: "저장해 둔 바람으로 예측해요" },
-  { name: "로그인 연결 (Supabase)", url: "/api/config", fail: "로그인과 회원가입이 안 돼요" },
+  { name: "동네 예보", url: "/api/forecast", desc: "주민 화면의 지도와 예보", fail: "주민 화면에 예보가 안 나와요", todo: "서버 기록을 확인하고 백엔드 담당에게 알려 주세요" },
+  { name: "동네 목록", url: "/api/zones", desc: "지도와 동네 고르기", fail: "지도와 동네 고르기가 비어요", todo: "서버 기록을 확인하고 백엔드 담당에게 알려 주세요" },
+  { name: "바람 자료", url: "/wind.json", desc: "기상청에서 받는 바람", fail: "저장해 둔 바람으로 예측해요. 예보는 계속 나와요", todo: "기상청이 잠깐 늦을 수 있어요. 10분 뒤 다시 확인해 주세요" },
+  { name: "로그인", url: "/api/config", desc: "주민·담당자 로그인과 회원가입 (Supabase)", fail: "로그인과 회원가입이 안 돼요", todo: "Supabase 상태 화면을 확인해 주세요" },
 ];
-let RES = CHECKS.map(() => null);
+let RES = CHECKS.map(() => null), CHK_WHEN = "", CHK_BUSY = false;
+const speed = ms => (ms < 500 ? "빠름" : ms < 1500 ? "보통" : "느림");
 async function check() {
-  $("chkBtn").disabled = true; RES = CHECKS.map(() => null); render();
+  if (CHK_BUSY) return;
+  CHK_BUSY = true; RES = CHECKS.map(() => null); render();
   await Promise.all(CHECKS.map(async (c, i) => {
     const t = performance.now();
     try { const r = await fetch(c.url, { cache: "no-store" }); RES[i] = { ok: r.ok, ms: performance.now() - t, code: r.status }; }
     catch { RES[i] = { ok: false, ms: performance.now() - t, code: "연결 안 됨" }; }
     render();
   }));
-  $("chkWhen").textContent = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "에 확인했어요";
-  $("chkBtn").disabled = false;
+  CHK_WHEN = new Date().toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }) + "에 확인";
+  CHK_BUSY = false; render();
 }
 window.render = function () {
-  const good = RES.filter(r => r && r.ok).length, done = RES.every(Boolean), slow = Math.max(0, ...RES.filter(Boolean).map(r => r.ms));
-  $("kpis").innerHTML = kpi("서비스 상태", done ? `${good} / ${CHECKS.length}` : "확인 중", done ? (good === CHECKS.length ? "모두 정상이에요" : "안 되는 기능이 있어요") : "", "") +
-    kpi("가장 느린 응답", done ? (slow / 1000).toFixed(2) + "초" : "확인 중", "네 가지 가운데 가장 오래 걸린 것", "") +
-    kpi("사용 중인 담당자", OFF.filter(o => o.on).length + "명", `전체 ${OFF.length}명`, "") +
+  const done = RES.every(Boolean), bad = CHECKS.filter((c, i) => RES[i] && !RES[i].ok);
+  $("kpis").innerHTML = kpi("사용 중인 담당자", OFF.filter(o => o.on).length + "명", `전체 ${OFF.length}명`, "") +
     kpi("사용 중지한 담당자", OFF.filter(o => !o.on).length + "명", "구청 화면에 못 들어가요", "");
-  $("chk").innerHTML = CHECKS.map((c, i) => { const r = RES[i]; return `<tr><td>${c.name}<small>${c.url}</small></td>
-    <td>${!r ? '<span class="tag">확인 중</span>' : r.ok ? '<span class="tag ok">정상</span>' : `<span class="tag bad">안 돼요 (${esc(r.code)})</span>`}</td>
-    <td>${r ? (r.ms / 1000).toFixed(2) + "초" : "-"}</td><td class="sub">${c.fail}</td></tr>`; }).join("");
+  // 한 줄 요약: 확인 중 / 모두 정상 / 안 되는 기능 이름과 그때 생기는 일
+  const head = !done ? ["", "확인하고 있어요", "기능 네 가지를 차례로 불러 보고 있어요."]
+    : !bad.length ? ["ok", "모두 정상이에요", "예보, 지도, 바람 자료, 로그인이 잘 돌아가요."]
+    : ["bad", bad.map(c => c.name).join(", ") + "가 안 돼요", bad.length === 1 ? bad[0].fail + "." : "아래 주황색 칸을 확인해 주세요."];
+  $("sum").className = "sbanner " + head[0];
+  $("sum").innerHTML = `<span class="dot"></span><div><b>${head[1]}</b><span>${head[2]}</span></div>
+    <span class="r">${CHK_WHEN ? esc(CHK_WHEN) + " ·" : ""}<button class="btn ghost small" data-recheck ${CHK_BUSY ? "disabled" : ""}>다시 확인</button></span>`;
+  $("chk").innerHTML = CHECKS.map((c, i) => { const r = RES[i], fail = r && !r.ok; return `<div class="fc${fail ? " fail" : ""}" title="${c.url}">
+    <div class="fh"><b>${c.name}</b>${!r ? '<span class="tag">확인 중</span>' : r.ok ? '<span class="tag ok">정상</span>' : '<span class="tag bad">안 돼요</span>'}</div>
+    <div class="sub">${c.desc}</div>
+    ${r && r.ok ? `<div class="sp">응답 <b>${speed(r.ms)}</b> · ${(r.ms / 1000).toFixed(2)}초</div>` : ""}
+    ${fail ? `<div class="what"><b>지금 이렇게 돼요</b>${c.fail}</div><div class="what"><b>이렇게 해 보세요</b>${c.todo}</div>` : ""}</div>`; }).join("");
   $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td>${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
     <td>${o.on ? '<span class="tag ok">사용 중</span>' : '<span class="tag">사용 중지</span>'}</td>
     <td class="act"><button class="btn ghost small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
@@ -121,7 +131,7 @@ $("addForm").onsubmit = async e => {
   if (btn) btn.disabled = false;
   loadOfficers();
 };
-$("chkBtn").onclick = check;
+$("sum").onclick = e => { if (e.target.closest("[data-recheck]")) check(); };
 adminStart();
 </script>
 </body>

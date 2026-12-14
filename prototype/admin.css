@@ -161,3 +161,18 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .act hr { border: 0; border-top: 1px solid var(--line); margin: 2px 0; width: 100%; } .act .note, .act .msg { margin: 0; }
 .facts li { grid-template-columns: 110px 1fr; }
 @media (max-width: 1000px) { .two2 { grid-template-columns: 1fr; } .hsteps { grid-template-columns: 1fr 1fr; } }
+
+/* 운영 관리 · 서비스 상태: 한 줄 요약과 기능 카드 */
+.kpis.two { grid-template-columns: repeat(2, 1fr); }
+.sbanner { display: flex; align-items: center; gap: 12px; padding: 14px 16px; border-radius: 10px; background: var(--chip); margin-bottom: 12px; }
+.sbanner.ok { background: #e8f4ec; } .sbanner.bad { background: #fdeee5; }
+.sbanner .dot { width: 12px; height: 12px; border-radius: 50%; background: var(--faint); flex: none; }
+.sbanner.ok .dot { background: var(--good); } .sbanner.bad .dot { background: var(--bad); }
+.sbanner b { display: block; font-size: 17px; } .sbanner > div span { font-size: 13px; color: var(--sub); }
+.sbanner .r { margin-left: auto; display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.fcs { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+.fc { border: 1px solid var(--line); border-radius: 10px; padding: 12px 14px; display: grid; gap: 6px; align-content: start; }
+.fc.fail { border-color: #f3b393; background: #fff8f4; }
+.fh { display: flex; justify-content: space-between; align-items: center; gap: 8px; } .fh b { font-size: 15px; }
+.fc .sp, .fc .what { font-size: 13px; line-height: 1.5; } .fc .what b { display: block; font-size: 12px; color: var(--bad); }
+@media (max-width: 1000px) { .fcs { grid-template-columns: 1fr 1fr; } }
