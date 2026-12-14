@@ -59,6 +59,9 @@
   .tabnav .tabs { display: flex; gap: 2px; }
   .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
+  /* 실시간 악취 현황 › 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶는다(2026-12-14 이찬영 요청) */
+  .tabnav .tgroup { display: flex; align-items: center; gap: 0; margin: -1px 2px -1px -1px; border: 1px solid #cfd8e0; border-radius: 9px; }
+  .tabnav .tsep { color: var(--sub); font-size: 14px; line-height: 1; padding: 0 1px; }
   .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .menubtn { display: none; }
   @media (max-width: 1024px) {
@@ -68,6 +71,8 @@
     .tabnav .seg { display: none; position: absolute; top: calc(100% + 11px); right: 0; min-width: 168px; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(27,36,48,.18); }  /* 헤더 밑줄 바로 아래 */
     .tabnav.open .seg { display: flex; }
     .tabnav .tabs { flex-direction: column; }
+    .tabnav .tgroup { flex-direction: column; align-items: stretch; margin: 0 0 4px; padding: 2px; }  /* 메뉴에서도 두 탭을 한 테두리로 */
+    .tabnav .tsep { display: none; }
     .tabnav .seg button, .tabnav .seg a { display: block; width: 100%; text-align: left; padding: 10px 12px; }
     .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--chip); box-shadow: none; }
   }
@@ -104,6 +109,8 @@
   button.kpi:hover { border-color: #b9c3cc; }
   button.kpi[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .kpi .go { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  .zonecard .go { display: inline-block; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; }
+  .zonecard .go:hover { text-decoration: underline; }
   /* 칸 배치: 넓은 화면은 위에 요약 칸, 왼쪽에 본문, 오른쪽에 3D 지도와 동 설명.
      실시간 악취 현황·악취 예보 전망(.mapfirst)은 지도를 제목 바로 밑, 맨 앞에 넓게 둔다(2026-12-14 이찬영 확인).
      지도 칸은 탭마다 자리만 바꾸고 옮기지 않는다(옮기면 iframe 이 다시 열린다) */
@@ -386,8 +393,7 @@
   <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
-      <button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button>
-      <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button>
+      <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true">›</span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
       <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="악취 예보 전망">악취 예보 전망</button>
       <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
     </div>
@@ -1071,6 +1077,9 @@ function renderZone() {
     `<div class="lvline">${chip(l)}<div><b>${l}단계 · ${WORD[l]}</b><div class="note">${bare(c.full)} · ${windText(c.t)}</div></div></div>` +
     `<h3>냄새가 온 쪽 <span class="note">· 의심 후보 · 배출원 종류</span></h3>` +
     (src.length ? `<div class="bars">${barsHtml(src)}</div>` : `<div class="empty">이 시각에는 냄새가 거의 없어 원인 비율을 계산하지 않았어요.</div>`) +
+    // 실시간 악취 현황 → 의심 구역(2026-12-14 이찬영 확인): 같은 동·같은 기준 시각으로 바람이 불어온 쪽을 거꾸로 짚는다.
+    // 악취 예보 전망(앞으로 시각)에는 두지 않는다. 의심 구역은 지금 시각 바람으로 짚기 때문이다
+    (S.view === "live" ? `<button type="button" class="go" data-view="suspect" data-trace>의심 구역에서 역추적 보기 ›</button>` : "") +
     `<p>${z.cover && z.cover < 95 ? `이 동은 지도 범위에 든 ${z.cover}%만 계산했어요. ` : ""}표의 줄을 누르면 이 칸과 지도가 그 동으로 바뀌어요.</p>`;
 }
 // 지도(주민 화면과 같은 3D)에 보던 시점과 동네를 알려 준다
@@ -1228,6 +1237,7 @@ document.addEventListener("click", e => {
   else if (d.z) { S.zone = d.z; S.cand = 0; }
   const keep = focusSel(document.activeElement);
   render(); refocus(keep);
+  if (d.trace != null) { scrollTo({ top: 0 }); $("tab-suspect").focus({ preventScroll: true }); }  // 동 설명 칸(아래쪽)에서 의심 구역으로 가면 맨 위부터 보고, 초점은 「의심 구역」 탭
 });
 
 // 의심 구역: 바람 위쪽 산업단지 고르기
