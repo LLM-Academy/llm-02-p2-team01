@@ -90,7 +90,7 @@ function mpHero(real, mon) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
   return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b><span class="mptag${real ? " as" : ""}">${real ? "가정" : "준비 중"}</span></div>
+    <div class="mprow"><b>내 포인트</b>${real ? "" : `<span class="mptag">준비 중</span>`}</div>
     <div class="mprow" style="align-items:flex-end">
       <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
       <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
