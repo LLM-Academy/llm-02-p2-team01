@@ -6,7 +6,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Response
+from fastapi import FastAPI, Request, Response
 from fastapi.staticfiles import StaticFiles
 
 from backend.admins import router as admins
@@ -25,6 +25,16 @@ ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
 
 app = FastAPI(title="숨길")
+
+
+@app.middleware("http")
+async def no_cache_screens(request: Request, call_next):
+    """화면 파일(html·js·css·자료)은 브라우저가 쓰기 전에 바뀌었는지 서버에 묻게 한다(no-cache). 바뀌지 않았으면 304 라 다시 받지 않는다.
+    이게 없으면 배포 뒤에도 브라우저가 예전 js 를 써서 화면이 어긋났다. API 와 따로 정한 응답(Cache-Control 이 이미 있는 것)은 건드리지 않는다."""
+    response = await call_next(request)
+    if not request.url.path.startswith("/api/") and "cache-control" not in response.headers:
+        response.headers["Cache-Control"] = "no-cache"
+    return response
 app.include_router(residents)
 app.include_router(officers)
 app.include_router(odor_reports)

@@ -448,7 +448,7 @@ function renderSituation() {
     (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend();
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
-const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 계산한 악취 농도(1·3·10·15 OU 기준)로 나눈 1~5단계(예측)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요.</span></div>`;
+const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 계산한 악취 농도(1·10·15·20 OU 기준, 최소감지·악취방지법 배출허용기준)로 나눈 1~5단계(예측)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요.</span></div>`;
 
 /* ── 시간별 예보: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
 const HORIZONS = [1, 3, 6];
