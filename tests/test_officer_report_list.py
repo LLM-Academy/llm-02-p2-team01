@@ -94,5 +94,21 @@ class ListMarkupTest(unittest.TestCase):
         self.assertIn(".dmeta tr { display: grid; grid-template-columns: 90px minmax(0, 1fr); }", narrow)
 
 
+class LoadAfterLoginTest(unittest.TestCase):
+    """주소로 리포트 탭을 바로 열어도(?view=weekly, 시뮬레이션 화면의 탭 줄) 목록을 불러온다(2026-12-14 이찬영 확인).
+    첫 그리기가 로그인 확인보다 먼저라, 담당자 API 는 로그인 확인이 끝날 때까지 기다린다."""
+
+    def test_login_check_is_a_promise(self):
+        self.assertIn("window.OFFICER_READY = (async () => {", PAGE)
+
+    def test_officer_api_waits_for_login(self):
+        api = PAGE[PAGE.index("async function officerApi("):]
+        api = api[:api.index("\n}\n")]
+        self.assertLess(api.index("await window.OFFICER_READY;"), api.index("if (!OFFICER) return null;"))
+
+    def test_direct_open_counts_like_tab_click(self):
+        self.assertIn('render();\nif (S.view === "weekly") logUse("weekly");', PAGE)
+
+
 if __name__ == "__main__":
     unittest.main()
