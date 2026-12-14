@@ -986,11 +986,6 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mplegend i.ok { background: #fff7f5; border: 2px solid #d63b2f; border-radius: 50%; width: 12px; height: 12px; box-sizing: border-box; }
 .mplegend i.next { background: #f3d9a6; margin: 0; }  /* 전역 .next(예보 문장)의 아래 여백을 지운다 */
 .mplegend .muted { margin-left: auto; }
-.mpmiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
-.mpmiles div { border: 1px solid var(--rule); border-radius: 12px; padding: 9px 12px; display: grid; grid-template-columns: 1fr auto; row-gap: 2px; }
-.mpmiles b { font-size: 14px; }
-.mpmiles span { grid-column: 1; font-size: 12.5px; white-space: nowrap; }
-.mpmiles em { grid-row: 1 / 3; grid-column: 2; align-self: center; font-style: normal; font-weight: 800; color: #b7791f; }
 .mpnote { margin: 12px 0 0; background: #f4f6f6; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--sub); line-height: 1.55; }
 .mpearn { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .mpearn li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f7f9f9; border: 1px solid #eef1f1; border-radius: 12px; }
