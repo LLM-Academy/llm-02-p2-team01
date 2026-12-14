@@ -56,6 +56,9 @@
   .tabnav .tabs { display: flex; gap: 2px; }
   .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
+  /* 실시간 악취 현황 › 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶는다(2026-12-14 이찬영 요청) */
+  .tabnav .tgroup { display: flex; align-items: center; gap: 0; margin: -1px 2px -1px -1px; border: 1px solid #cfd8e0; border-radius: 9px; }
+  .tabnav .tsep { color: var(--sub); font-size: 14px; line-height: 1; padding: 0 1px; }
   .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .menubtn { display: none; }
   @media (max-width: 1024px) {
@@ -65,6 +68,8 @@
     .tabnav .seg { display: none; position: absolute; top: calc(100% + 11px); right: 0; min-width: 168px; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(27,36,48,.18); }  /* 헤더 밑줄 바로 아래 */
     .tabnav.open .seg { display: flex; }
     .tabnav .tabs { flex-direction: column; }
+    .tabnav .tgroup { flex-direction: column; align-items: stretch; margin: 0 0 4px; padding: 2px; }  /* 메뉴에서도 두 탭을 한 테두리로 */
+    .tabnav .tsep { display: none; }
     .tabnav .seg button, .tabnav .seg a { display: block; width: 100%; text-align: left; padding: 10px 12px; }
     .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--chip); box-shadow: none; }
   }
@@ -172,8 +177,7 @@
   <!-- 화면 탭: 구청 화면(public.html)과 같은 줄. 다른 탭을 누르면 구청 화면의 그 탭으로 간다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs">
-      <a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a>
-      <a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a>
+      <span class="tgroup"><a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a><span class="tsep" aria-hidden="true">›</span><a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a></span>
       <a href="/screens/public.html?view=hourly" aria-label="악취 예보 전망">악취 예보 전망</a>
       <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
     </div>
