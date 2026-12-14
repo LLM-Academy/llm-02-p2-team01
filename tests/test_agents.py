@@ -193,10 +193,11 @@ class ReportTest(unittest.TestCase):
                        "팔달동": {"high_hours": 0, "max_risk": 3}, "내당동": {"high_hours": 0, "max_risk": 2}, "원대동": {"high_hours": 0, "max_risk": 1}},
              "reports": {"zones": {"평리동": {"count": 3, "applied": 1}, "내당동": {"count": 1, "applied": 0}}}}
         rows = report.link_rows(p, {"중리동": {"max_risk": 4, "high_hours": 5}, "팔달동": {"max_risk": 3, "high_hours": 0}})
-        self.assertEqual(rows["중리동"]["짝"], ["기간 예측 높음 + 앞으로도 높음", "예측 있음 + 제보 없음"])
-        self.assertEqual(rows["평리동"]["짝"], ["예측 높음 + 제보 있음"])
-        self.assertEqual(rows["팔달동"]["짝"], ["예측 있음 + 제보 없음"])
-        self.assertEqual(rows["내당동"]["짝"], ["제보 있음 + 예측 낮음"])
+        self.assertEqual(rows["중리동"]["짝"], [report.PAIR["high_ahead"], report.PAIR["some_no_report"]])
+        self.assertEqual(rows["평리동"]["짝"], [report.PAIR["high_report"]])
+        self.assertEqual(rows["팔달동"]["짝"], [report.PAIR["some_no_report"]])
+        self.assertEqual(rows["내당동"]["짝"], [report.PAIR["report_low"]])
+        self.assertFalse(any("+" in v for v in report.PAIR.values()))  # 기호 없이 문장 조각으로
         self.assertNotIn("원대동", rows)  # 이을 사실이 없는 동은 뺀다
         self.assertEqual(rows["팔달동"]["앞으로 24시간 최고 예측 단계"], 3)
         week = report.link_rows(p, prev={"zones": {"중리동": {"high_hours": 2, "max_risk": 4}}})
@@ -217,6 +218,8 @@ class ReportTest(unittest.TestCase):
         self.assertFalse(check({"links": [good[0], "평리1동은 4단계 이상이 3시간 예측되었습니다."]}))  # 숫자는 다시 쓰게 한다
         self.assertFalse(check({"links": [good[0]]}))  # 2~3문장
         self.assertFalse(check({"links": [good[0], "평리1동은 확인이 필요해요."]}))  # 보고서 문체
+        self.assertFalse(check({"links": [good[0], "기간 예측이 높음과 제보 있음이 연결되어 있어 현황 파악이 필요합니다."]}))  # 표 말투, 동 이름 없음
+        self.assertTrue(check({"links": [good[0], "대상 기간에 평리1동은 예측 단계가 높으며 접수된 제보가 있어 현황 파악이 필요합니다."]}))
         with patch.object(report, "ask_json") as ask:
             self.assertIsNone(report.write("current", {"period": {"zones": {}, "reports": {"zones": {}}}}))
             ask.assert_not_called()  # 이을 사실이 없으면 부르지 않는다

@@ -44,12 +44,34 @@ PAST_HOURS = 9  # 화면 막대에서 지금 앞에 보여 줄 지난 시간 수
 
 
 def parse_aws(text: str) -> dict:
-    """매분자료에서 값이 있는 마지막 시각의 10분 평균 바람. 아직 안 들어온 시각은 -99.9 다."""
+    """매분자료에서 값이 있는 마지막 시각의 10분 평균 바람. 아직 안 들어온 시각은 -99.9 다.
+    비 양도 있으면 함께 준다: rn15 지난 15분, rn 지난 60분 강수량(mm, 칸 RN-15m·RN-60m). 값이 없으면(-99.9) 넣지 않는다."""
     for line in reversed(text.splitlines()):
         f = line.split()
         if len(f) > 8 and f[0].isdigit() and f[1] == "846" and 0 <= float(f[6]) <= 360 and 0 <= float(f[7]) < 90:
-            return {"tm": datetime.strptime(f[0], "%Y%m%d%H%M").replace(tzinfo=KST), "wd": float(f[6]), "ws": float(f[7])}
+            rain = {n: float(f[i]) for i, n in ((10, "rn15"), (11, "rn")) if len(f) > i and 0 <= float(f[i]) < 500}
+            return {"tm": datetime.strptime(f[0], "%Y%m%d%H%M").replace(tzinfo=KST), "wd": float(f[6]), "ws": float(f[7]), **rain}
     raise ValueError("AWS 값 없음")
+
+
+def amount(text: str) -> float | None:
+    """단기예보 1시간 강수량(PCP, mm)·신적설(SNO, cm) 글자를 숫자로.
+    '강수없음'·'적설없음'은 0, '1mm 미만'·'1cm 미만'은 0.5(범주의 가운데로 잡은 가정값), '30.0~50.0mm'는 가운데 40, '50.0mm 이상'은 50.
+    읽을 수 없는 글자는 None(자료 없음)."""
+    t = str(text).strip().replace("mm", "").replace("cm", "").strip()
+    if t in ("강수없음", "적설없음"):
+        return 0.0
+    try:
+        if t.endswith("미만"):
+            return float(t[:-2]) / 2
+        if t.endswith("이상"):
+            return float(t[:-2])
+        if "~" in t:
+            a, b = t.split("~")
+            return (float(a) + float(b)) / 2
+        return max(0.0, float(t))
+    except ValueError:
+        return None
 
 
 def parse_asos(text: str) -> list[dict]:
@@ -67,9 +89,12 @@ def parse_fcst(items: list[dict]) -> list[dict]:
     for i in items:
         if i["category"] in ("VEC", "WSD", "SKY", "PTY", "TMP", "REH"):  # 바람 + 하늘 상태(1 맑음, 3 구름 많음, 4 흐림)·강수 형태(0 없음, 1 비, 2 비/눈, 3 눈, 4 소나기)·기온·습도
             by.setdefault(i["fcstDate"] + i["fcstTime"], {})[i["category"]] = float(i["fcstValue"])
+        elif i["category"] in ("PCP", "SNO") and amount(i["fcstValue"]) is not None:  # 1시간 강수량(mm)·신적설(cm): 지도에 내리는 비·눈의 양과 빠르기
+            by.setdefault(i["fcstDate"] + i["fcstTime"], {})[i["category"]] = amount(i["fcstValue"])
     rows = [{"tm": datetime.strptime(k, "%Y%m%d%H%M").replace(tzinfo=KST), "wd": v["VEC"], "ws": v["WSD"],
              **{n: int(v[c]) for c, n in (("SKY", "sky"), ("PTY", "pty")) if c in v},  # 하늘·강수는 화면 배경 색과 학습 모델 입력에 쓴다
-             **{n: v[c] for c, n in (("TMP", "ta"), ("REH", "hm")) if c in v}}  # 기온(℃)·습도(%)는 학습 모델 입력
+             **{n: v[c] for c, n in (("TMP", "ta"), ("REH", "hm")) if c in v},  # 기온(℃)·습도(%)는 학습 모델 입력
+             **{n: v[c] for c, n in (("PCP", "pcp"), ("SNO", "sno")) if c in v}}  # 1시간 강수량(mm)·신적설(cm)은 지도 날씨 연출
             for k, v in sorted(by.items()) if "VEC" in v and "WSD" in v and 0 <= v["VEC"] <= 360 and 0 <= v["WSD"] < 90]
     if not rows:
         raise ValueError("예보 값 없음")
@@ -126,6 +151,7 @@ def past_rows(now: datetime, past: list[dict] | None) -> list[dict]:
 def build(now: datetime, obs: dict | None, fcst: dict | None, past: list[dict] | None = None) -> dict:
     """화면 시간표: 첫 칸은 실측, 나머지는 다음 정각부터의 예보. 모두 20칸. 지난 시간(past)은 시간표와 따로 준다."""
     # 실측(AWS)에는 하늘 상태가 없어, 지금 칸의 날씨는 가장 가까운 앞 시각의 예보 값을 빌린다(화면에도 '예보'라고 적는다)
+    # 비 양은 지금 칸만 관측소 실측(지난 60분 강수량 rn)을 쓰고, 예보 강수량(pcp·sno)은 빌리지 않는다
     wx = next(({k: r[k] for k in ("sky", "pty") if k in r} for r in (fcst["rows"] if fcst else []) if r["tm"] > now), {})
     rows = [{**obs, **wx, "kind": "obs"}] if obs else []
     rows += [{**r, "kind": "fcst"} for r in (fcst["rows"] if fcst else []) if r["tm"] > now][:20 - len(rows)]
@@ -135,7 +161,7 @@ def build(now: datetime, obs: dict | None, fcst: dict | None, past: list[dict] |
             prev = DIRS[int(((r["wd"] + 22.5) % 360) // 45)]
         day = {0: "오늘", 1: "내일"}.get((r["tm"].date() - now.date()).days, f"{r['tm'].month}/{r['tm'].day}")
         out.append({"hour": r["tm"].hour, "dir": prev, "speed": min(SPEEDS, key=lambda v: abs(v - r["ws"])), "period": period_of(r["tm"].hour),
-                    "kind": r["kind"], "ws": r["ws"], **{k: r[k] for k in ("sky", "pty") if k in r}, "label": f"{day} {r['tm']:%H:%M}" if r["kind"] == "obs" else f"{day} {r['tm'].hour}시"})
+                    "kind": r["kind"], "ws": r["ws"], **{k: r[k] for k in ("sky", "pty", "pcp", "sno", "rn", "rn15") if k in r}, "label": f"{day} {r['tm']:%H:%M}" if r["kind"] == "obs" else f"{day} {r['tm'].hour}시"})
     return {"timeline": out, "past": past_rows(now, past), "stale": not obs or not fcst or now - obs["tm"] > timedelta(minutes=30) or now - fcst["base"] > timedelta(hours=4),
             "obsAt": f"{obs['tm']:%m/%d %H:%M}" if obs else None, "fcstBase": f"{fcst['base']:%m/%d %H}시" if fcst else None}
 
