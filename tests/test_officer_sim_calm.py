@@ -1,6 +1,6 @@
 """구청 "배출 변경 시뮬레이션" 화면의 잔잔한 바람 그림(prototype/screens/officer-sim.html "잔잔할 때 그림", prototype/sim3d.js 연기)을 본다.
 
-- AGENTS.md: 바람이 거의 없으면(0.5m/s 미만) 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인 색으로 보인다.
+- AGENTS.md: 고요하면(0.3m/s 미만, 보퍼트 풍력 0) 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인 색으로 보인다.
   첫 화면 3D 지도(index.html calmVents·ventPaint·risePts)와 같은 값을 쓴다.
 - 그림만 바꾸고 동 단계 숫자는 그대로다(예보와 같은 계산). 기상청 예보 바람에서만 잔잔할 수 있다(직접 고른 바람은 1m/s 이상).
 - 시뮬레이션에서 끈 배출원은 피어오르지 않고, 옮기거나 새로 놓은 배출원은 그 자리에서 피어오른다.
@@ -94,7 +94,7 @@ class RulesTest(unittest.TestCase):
 @unittest.skipUnless(NODE, "node 가 없어 잔잔할 때 그림 확인을 건너뛴다")
 class PaintTest(unittest.TestCase):
     def test_calm_threshold(self):
-        out = node("console.log(JSON.stringify([0.2, 0.49, 0.5, 1].map(ws => calmOf({ ws }))))")
+        out = node("console.log(JSON.stringify([0.2, 0.29, 0.3, 1].map(ws => calmOf({ ws }))))")
         self.assertEqual(out, [True, True, False, False])
 
     def test_vents_are_actual_sources_with_level_2_or_more(self):
