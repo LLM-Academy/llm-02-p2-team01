@@ -171,8 +171,8 @@
   <!-- 화면 탭: 구청 화면(public.html)과 같은 줄. 다른 탭을 누르면 구청 화면의 그 탭으로 간다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs">
-      <a href="/screens/public.html?view=live" aria-label="실시간 현황">실시간 현황</a>
-      <a href="/screens/public.html?view=hourly" aria-label="시간별 예보">시간별 예보</a>
+      <a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a>
+      <a href="/screens/public.html?view=hourly" aria-label="악취 예보 전망">악취 예보 전망</a>
       <a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a>
       <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
     </div>
@@ -697,7 +697,7 @@ $("addNote").textContent = `새로 놓은 배출원은 처리 시설 하나 크�
   `지금 처리 시설 ${KCHK.sites}곳을 같은 자리에 이 방법으로 다시 놓아 보면 동 단계가 ${Math.floor(KCHK.same / KCHK.total * 100)}% 같았어요(바람 조건 ${KCHK.conds}개). 지도에서는 실제보다 넓고 옅게 보일 수 있어요. ${MAX_ADD}곳까지 놓을 수 있어요.`;
 $("foot").textContent = `단계는 계산한 악취 농도(OU)를 1·10·15·20 OU 기준(최소감지·악취방지법 배출허용기준)으로 나눈 예측 단계(1~5)이고, 동 단계는 그 동 안에서 높은 쪽(상위 5%) 값이에요. ` +
   `계산: ${D.meta.model}. 확산을 새로 계산하지 않고, 예보와 같은 계산을 배출원마다 나눠 둔 결과에 바꾼 배율을 곱해 더해요(냄새 농도는 배출량에 정비례). ` +
-  `'바꾸기 전'은 구청 화면 시간별 예보와 같은 계산이에요. 시각마다 그 시각 바람의 결과를 쓰고, 앞 시각에 내뿜은 냄새가 남는 것은 따로 따지지 않아요. ` +
+  `'바꾸기 전'은 구청 화면 악취 예보 전망과 같은 계산이에요. 시각마다 그 시각 바람의 결과를 쓰고, 앞 시각에 내뿜은 냄새가 남는 것은 따로 따지지 않아요. ` +
   `염색산단 배출량은 대구시 2024 실태조사 실측이고, 다른 배출원 배출량·건물 높이·새 배출원 모양은 가정이에요.`;
 addEventListener("resize", () => HOURS.length && view === "flat" && drawView(shownR(), HOURS[sel]));  // 3D 는 칸 크기가 바뀌면 스스로 맞춘다
 
