@@ -439,6 +439,15 @@ function renderDetail() {
 }
 
 /* ---------- 악취 제보 ---------- */
+const OPEN_ST = ["pending", "held", "filtered"];  // 주민이 취소할 수 있는 상태(backend/odor_reports.py OPEN)
+const hhmm = t => new Date(t).toLocaleTimeString("ko-KR", { hour: "2-digit", minute: "2-digit", hour12: false, timeZone: "Asia/Seoul" });
+// 내 제보 가운데 서버가 같은 제보로 보는 것: 같은 동 · 같은 냄새 종류 · 30분 안에 만든 것, 취소 안 한 것
+function prevSame() {
+  if (!R || !R.zone || !R.kind) return null;
+  const code = SMELL[R.kind];
+  return (S.mine || []).filter(r => r.zone === R.zone && r.smell === code && r.status !== "canceled" && Date.now() - r.created < 1800e3)
+    .sort((a, b) => b.created - a.created)[0] || null;
+}
 function openReport() {
   R = { where: "home", x: HOME.x, y: HOME.y, zone: HOME.zone, when: 0, kind: null, other: "", level: null, power: null, place: "out", memo: "", picking: false, err: "", out: false };
   S.mode = "rp"; render(); pin3d();
@@ -471,7 +480,11 @@ function renderReport() {
   if (S.mode === "done") return renderDone();
   keepInputs();
   const focusId = document.activeElement && document.activeElement.id;
-  const dup = R.kind && S.reports.find(r => r.zone === R.zone && r.kind === R.kind && (r.kind !== "기타" || r.other === R.other.trim()) && Date.now() - r.at < 1800e3);
+  // 같은 동·같은 냄새 종류를 30분 안에 이미 보냈으면 서버는 새로 저장하지 않고 그 제보의 세기만 바꾼다(submit_report).
+  // 그래서 예보에 반영되기 전이면 그 제보를 취소하고 새로 보내고, 이미 반영됐으면 보내지 못하게 한다
+  const prev = prevSame();
+  R.redo = prev && OPEN_ST.includes(prev.status) ? prev : null;
+  const dup = !!prev && !R.redo;
   const ok = R.zone && !R.out && R.kind && R.power && R.when != null && !R.picking && !dup;
   const whereText = R.err ? `<span class="warn">${R.err}</span>`
     : R.where === "home" ? `<b>${HOME.addr} 근처</b>`
@@ -481,7 +494,8 @@ function renderReport() {
   const n = people(R.zone || ""), mine = S.reports.some(r => r.zone === R.zone && Date.now() - r.at < 1800e3), after = n + (mine ? 0 : 1);
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
     : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}/3명</b></span>
-       <span class="${dup ? "warn" : "muted"}">${dup ? "30분 안에 같은 냄새를 이미 제보했어요"
+       <span class="${prev ? "warn" : "muted"}">${dup ? "이미 예보에 반영된 제보라 바꿀 수 없어요"
+         : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보는 취소돼요`
          : n >= 3 ? "이미 예보에 반영됐어요" : after >= 3 ? "이번 제보로 예보에 반영돼요" : ""}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
@@ -524,7 +538,7 @@ function renderReport() {
     </div>
     <div class="sec last rffoot">
       <div class="rfbar"><div class="rpstat">${stat}</div>
-        <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>제보하기</button></div>
+        <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>${R.redo ? "취소하고 새로 보내기" : "제보하기"}</button></div>
     </div>`;
   $("rpMemo").value = R.memo;
   if ($("rpOther")) $("rpOther").value = R.other;
@@ -534,17 +548,17 @@ function renderReport() {
   el.querySelectorAll("[data-p]").forEach(b => b.onclick = () => { R.level = +b.dataset.p; R.power = POWERS[R.level - 1][1]; renderReport(); });
   el.querySelectorAll("[data-pl]").forEach(b => b.onclick = () => { R.place = b.dataset.pl; renderReport(); });
   el.querySelector("[data-r=pwall]").onclick = () => { R.pwOpen = !R.pwOpen; renderReport(); };
-  el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum)) submitReport(); };
+  el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum, R.redo)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
 }
 // 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "고치기"는 보내지 않는다
-function rpAsk(sum) {
+function rpAsk(sum, redo) {
   keepInputs();
   const d = document.createElement("dialog");
   d.className = "myask rpask"; d.setAttribute("aria-label", "이대로 제보할까요?");
   d.innerHTML = `<form method="dialog"><div class="rpask-top"><img src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
-      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}</p></div>
-    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>제보하기</button></div></form>`;
+      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}${redo ? `<small class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)는 취소돼요.</small>` : ""}</p></div>
+    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>${redo ? "취소하고 보내기" : "제보하기"}</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }
@@ -633,6 +647,11 @@ async function submitReport() {
   const [lat, lon] = toLatLon(R.x, R.y).map(v => Math.round(v * 1e3) / 1e3);  // 약 100m로 줄여 보낸다
   let j;
   try {
+    // 같은 냄새를 30분 안에 다시 보내면: 먼저 보낸 제보를 취소한다(서버가 반영된 제보는 취소를 막는다)
+    if (R.redo) {
+      await SUMGIL_PROGRESS.cancel(S.token, R.redo.id);
+      const c = (S.mine || []).find(x => x.id === R.redo.id); if (c) c.status = "canceled";
+    }
     const r = await fetch("/api/reports", { method: "POST", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${S.token}` },
       body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: R.level, minutes_ago: R.when,
@@ -648,7 +667,7 @@ async function submitReport() {
   COUNT[R.zone] = { people: j.people, at: Date.now() };
   // 내 제보의 진행 단계: 서버가 정한 상태(에이전트 판단 포함)를 내 제보 목록에서 다시 받는다
   let rec = null;
-  try { rec = (await SUMGIL_PROGRESS.mine(S.token)).find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
+  try { S.mine = await SUMGIL_PROGRESS.mine(S.token); rec = S.mine.find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
   const before = j.before ?? lvl(R.zone, S.idx);
   if (j.after != null && j.before != null && j.after > j.before) S.reflected = { zone: R.zone, from: S.idx };
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";

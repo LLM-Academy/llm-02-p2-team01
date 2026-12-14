@@ -456,7 +456,7 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rpask-top img { flex: none; width: 96px; height: 90px; object-fit: contain; margin: 0 0 -2px -8px; }
 .rpask-say { position: relative; margin: 0 0 14px; padding: 13px 18px; border-radius: 14px; background: var(--accent-soft); font-size: 16px; line-height: 1.6; word-break: keep-all; }
 .rpask-say::before { content: ""; position: absolute; left: -6px; bottom: 16px; width: 14px; height: 14px; background: var(--accent-soft); transform: rotate(45deg); border-radius: 2px; }
-.rpask-say small { display: block; font-size: 13px; color: var(--sub); } .rpask-say em { font-style: normal; font-weight: 700; }
+.rpask-say small { display: block; font-size: 13px; color: var(--sub); } .rpask-say small.rpask-redo { margin-top: 8px; color: var(--t5); font-weight: 600; } .rpask-say em { font-style: normal; font-weight: 700; }
 .myask.rpask .btnrow { margin-top: 14px; gap: 8px; }
 .myask.rpask .btnrow button { min-height: 0; height: 40px; padding: 0 20px; font-size: 15px; border-radius: 10px; }
 .rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
