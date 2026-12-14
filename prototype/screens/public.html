@@ -11,7 +11,7 @@
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 현황(지금) · 시간별 예보(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
+  - 탭: 실시간 악취 현황(지금) · 악취 예보 전망(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 의심 구역 탭의 「바람 위쪽 산업단지」는 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
@@ -100,15 +100,16 @@
   .kpi b { display: block; font-size: 26px; margin: 6px 0 2px; }
   .kpi span.s { font-size: 12px; color: var(--sub); }
   /* 칸 배치: 넓은 화면은 위에 요약 칸, 왼쪽에 본문, 오른쪽에 3D 지도와 동 설명.
-     실시간 현황(.live)은 지도를 제목 바로 밑에 넓게 둔다. 지도 칸은 탭마다 자리만 바꾸고 옮기지 않는다(옮기면 iframe 이 다시 열린다) */
+     실시간 악취 현황·악취 예보 전망(.mapfirst)은 지도를 제목 바로 밑, 맨 앞에 넓게 둔다(2026-12-14 이찬영 확인).
+     지도 칸은 탭마다 자리만 바꾸고 옮기지 않는다(옮기면 iframe 이 다시 열린다) */
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start;
     grid-template-areas: "kpis kpis" "main map" "main side"; grid-template-rows: auto auto 1fr; }
   .grid > .kpis { grid-area: kpis; }
   .grid > .mapcard { grid-area: map; min-width: 0; }
   .grid > #mainCard { grid-area: main; min-width: 0; }
   .grid > .side { grid-area: side; }
-  .grid.live { grid-template-areas: "map map" "kpis kpis" "main side"; grid-template-rows: auto; }
-  .grid.live > .mapcard iframe { height: clamp(320px, 36vw, 460px); }  /* 넓게 쓸 때는 조금 더 높게 */
+  .grid.mapfirst { grid-template-areas: "map map" "kpis kpis" "main side"; grid-template-rows: auto; }
+  .grid.mapfirst > .mapcard iframe { height: clamp(320px, 36vw, 460px); }  /* 넓게 쓸 때는 조금 더 높게 */
   .side { display: grid; gap: 16px; min-width: 0; }
   .card { padding: 16px 18px; }
   .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
@@ -140,7 +141,7 @@
   td.peak, th.peak { background: #fff7ed; }
   table.hourly td, table.hourly th { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
   .up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; } .dash { color: var(--sub); }
-  /* 예측 검증(시간별 예보 탭 아래) */
+  /* 예측 검증(악취 예보 전망 탭 아래) */
   .ver { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   .ver .vstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
   .ver .vstat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
@@ -324,7 +325,7 @@
   .steps li.on::before { content: "…"; color: var(--accent); }
   @media (max-width: 1100px) { .grid, .sgrid, .wgrid, .sumrow { grid-template-columns: 1fr; } .kpis { grid-template-columns: repeat(2, 1fr); }
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "main" "map" "side"; grid-template-rows: auto; }
-    .grid.live { grid-template-areas: "map" "kpis" "main" "side"; }
+    .grid.mapfirst { grid-template-areas: "map" "kpis" "main" "side"; }
     .grid.full { grid-template-areas: "main"; } }
   @media print {
     .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
@@ -340,8 +341,8 @@
   <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
-      <button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 현황">실시간 현황</button>
-      <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="시간별 예보">시간별 예보</button>
+      <button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button>
+      <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="악취 예보 전망">악취 예보 전망</button>
       <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button>
       <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
     </div>
@@ -405,7 +406,7 @@ const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통"
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
 const HIGH = 4;   // "짙음 이상"으로 세는 단계
 const WATCH = 3;  // 표에 먼저 보여 줄 기준(보통 이상)
-const NEAR = 6;   // 실시간 현황의 "앞으로 몇 시간"
+const NEAR = 6;   // 실시간 악취 현황의 "앞으로 몇 시간"
 const $ = id => document.getElementById(id);
 // 확산 계산값(건물·지형 효과를 넣은 b1_t1). 지난 기록과, 서버 예보를 못 받았을 때 쓴다
 const keyOf = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
@@ -453,10 +454,10 @@ function situation(b, zs = zonesShown()) {
   return { cur, fut, rows };
 }
 
-/* ── 실시간 현황 ── */
+/* ── 실시간 악취 현황 ── */
 function renderSituation() {
   const b = base(), s = situation(b), isNow = b.live && s.cur.now;
-  $("title").textContent = "악취 관제 현황";
+  $("title").textContent = "실시간 악취 현황";
   $("sub").textContent = `기준 시각 ${isNow ? s.cur.t.label : bare(s.cur.full)} · ${windText(s.cur.t)}`;
   const high = s.rows.filter(r => r.l >= HIGH), top = s.rows.length ? maxBy(s.rows, r => r.peak || 0) : null;
   const mid = s.rows.filter(r => r.l === WATCH), rising = s.rows.filter(r => r.peak && r.peak > r.l && r.peak >= WATCH);
@@ -483,7 +484,7 @@ function renderSituation() {
 const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 악취 농도(1·10·15·20 OU 기준, 최소감지·악취방지법 배출허용기준)로 나눈 1~5단계(예측)예요. 센서가 있는 동(「센서」 표시)은 센서로 학습한 모델이 낸 농도를, 나머지 동은 확산 계산 농도(그 동 안에서 높은 쪽 상위 5% 값)를 쓰고, 센서 동에서 잰 냄새는 바람 아래쪽 동에도 반영해요. ` +
   `${FC ? "지난 기록 칸은" : "지금은 서버 예보를 받지 못해"} 확산 계산만 써요.</span></div>`;
 
-/* ── 시간별 예보: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
+/* ── 악취 예보 전망: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
 const HORIZONS = [1, 3, 6];
 function renderHourly() {
   if (!HORIZONS.includes(S.horizon)) S.horizon = 6;
@@ -1004,7 +1005,7 @@ function render() {
   $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
   $("grid").classList.toggle("full", ["suspect", "weekly"].includes(S.view));
-  $("grid").classList.toggle("live", S.view === "live");  // 실시간 현황은 지도를 제목 바로 밑에 넓게
+  $("grid").classList.toggle("mapfirst", ["live", "hourly"].includes(S.view));  // 실시간 악취 현황·악취 예보 전망은 지도를 맨 앞에 넓게
   if (S.view === "live") renderSituation();
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "suspect") renderSuspect();

@@ -206,7 +206,7 @@ class RulesTest(unittest.TestCase):
 
     def test_big_and_small_menu_use_the_same_tab_names(self):
         # 넓은 화면의 탭 줄과 좁은 화면의 메뉴는 같은 단추라 이름이 같다(줄임 이름을 따로 두지 않는다)
-        names = ["실시간 현황", "시간별 예보", "의심 구역", "리포트", "시뮬레이션"]
+        names = ["실시간 악취 현황", "악취 예보 전망", "의심 구역", "리포트", "시뮬레이션"]
         for page in (PUBLIC, SIM):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
             self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', menu), names)
