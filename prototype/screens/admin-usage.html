@@ -68,7 +68,7 @@ window.render = function () {
   $("last").innerHTML = USAGE.length ? `마지막 이용 <b>${PG.stamp(USAGE[0].at)} · ${esc(USAGE[0].dept)}</b>` : "아직 기록이 없어요";
   // 왼쪽: 고른 기간 합계와 세부 숫자
   const diff = prev ? all.length - prev.length : null, rate = P.unit === 1 ? `하루 ${(all.length / 7).toFixed(1)}번꼴` : `주 ${(all.length / (DAYS / 7)).toFixed(1)}번꼴`;
-  $("bsum").innerHTML = `<span class="sub">${P.name} 합계</span><div class="big"><b>${all.length}번</b><span>${rate}</span></div>
+  $("bsum").innerHTML = `<span class="sub">${P.name} 합계</span><div class="bnum"><b>${all.length}번</b><span>${rate}</span></div>
     <dl class="brows">${DAYS > 7 ? `<div><dt>최근 7일</dt><dd>${cnt(all, u => age(u) < 7 * DAY)}번</dd></div>` : ""}
     ${prev ? `<div><dt>그 전 ${P.name.replace("최근 ", "")} 대비</dt><dd>${diff > 0 ? "+" + diff : diff}번</dd></div>` : ""}
     <div><dt>현황 리포트 작성</dt><dd>${type("make")}번</dd></div>
