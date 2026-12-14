@@ -378,14 +378,11 @@ function renderDetail() {
   const bad = ranges(fut.map((v, i) => v >= 4 ? i : -1).filter(i => i >= 0));
   const good = ranges(fut.map((v, i) => v >= 1 && v <= 1 ? i : -1).filter(i => i >= 0));
   const okay = good.length ? good : ranges(fut.map((v, i) => v >= 1 && v <= 2 ? i : -1).filter(i => i >= 0));
-  const range = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`}~${b === n - 1 ? `${hourOf(b)}시 넘어서까지` : hh(b)}`;
-  const okFrom = ([a]) => a === x.ni ? "지금 열어도 돼요" : `${hourOf(a)}시부터 열어도 돼요`;
-  const okTill = ([, b]) => b === n - 1 ? `${hourOf(b)}시 넘어서까지 괜찮아요` : `${hh(b)}까지 괜찮아요`;
-  // 순위는 3단계 이상일 때만. 옅을 때 순위를 보여 주면 괜히 걱정을 준다
-  const gl = D.zones.filter(z => grpOf(z.id) === grp).map(z => info(z.id).l), calm = gl.filter(l => l <= 2).length;
-  const rankLine = x.l >= 3 ? `${grpName(grp)} ${r.total}곳 중 ${r.pos === 1 ? "가장 짙어요" : `${r.pos}번째로 짙어요`}`
-    : calm === gl.length ? `${grpName(grp)} 모두 냄새가 옅어요` : calm * 2 > gl.length ? `${grpName(grp)} 대부분 냄새가 옅어요` : `${grpName(grp)} ${gl.length - calm}곳은 보통 이상이에요`;
-  const nx = x.lv.findIndex((v, i) => i > S.idx && v !== x.l);
+  // 위 카드: 이름 한 줄 + 값 한 줄. 조심할 때(짙어지는 때·창문 닫기)는 빨강, 괜찮은 때(창문 열기)는 하늘색
+  const upAt = bad.length ? bad[0][0] : -1;
+  const span2 = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`} ~ ${hh(b)}`;
+  const shutTxt = bad.length ? span2(bad[0]) : "";
+  const openTxt = !okay.length ? "예보 안에 없어요" : okay[0][0] <= Math.max(S.idx, x.ni) && okay[0][1] === n - 1 ? "내일 아침까지" : span2(okay[0]);
   const cnt = people(zid), reflected = reflectedAt(zid, nowIdx());
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const peak = Math.max(...x.lv.filter((_, i) => i >= S.idx));
@@ -406,19 +403,15 @@ function renderDetail() {
       <span class="sp"></span>${tstep()}
       <button class="cta" data-act="reportHere">악취 제보하기</button></div>
     <div class="dgrid"><div class="dleft">
-    <div class="r4">
-      <div class="card"><p class="lbl3">${at()} <small>${hourOf(S.idx)}시, 예측</small></p>
-        <div class="nowv"><span class="n num" style="color:${T[x.l]}">${x.l}</span><span class="w" style="color:${T[x.l]}">${WORD[x.l]}</span></div>
-        <p class="muted" style="margin-top:6px">${rankLine}</p></div>
-      <div class="card"><p class="lbl3">다음 변화</p>
-        <p class="big">${nx < 0 ? "예보 끝까지 비슷해요" : `${hourOf(nx)}시쯤 ${x.lv[nx] > x.l ? "짙어져요" : "옅어져요"}`}
-        <small>${nx < 0 ? `${x.l} ${WORD[x.l]}이 이어져요` : `${x.lv[nx]} ${WORD[x.lv[nx]]}으로`}</small></p></div>
-      <div class="card"><p class="lbl3">창문 닫을 때 <small>짙음 이상</small></p>
-        <p class="big">${bad.length ? range(bad[0]) : "닫지 않아도 돼요"}
-        <small>${bad.length > 1 ? `${bad.slice(1).map(range).join(", ")}에도 닫아 주세요` : bad.length ? `가장 짙을 때 ${peak} ${WORD[peak]}` : "예보 안에 짙어지는 때가 없어요"}</small></p></div>
-      <div class="card"><p class="lbl3">창문 열어도 되는 때</p>
-        <p class="big">${okay.length ? okFrom(okay[0]) : "예보 안에 없어요"}
-        <small>${okay.length ? okTill(okay[0]) + (good.length ? "" : " · 짧게 환기해 주세요") : "창문은 닫아 두세요"}</small></p></div>
+    <div class="r4 r4m">
+      <div class="card"><p class="lbl3">${at() === "지금" ? `지금 ${hourOf(S.idx)}시` : at()}</p>
+        <div class="nowv"><span class="n num" style="color:${T[x.l]}">${x.l}</span><span class="w" style="color:${T[x.l]}">${WORD[x.l]}</span></div></div>
+      <div class="card"><p class="lbl3">짙어지는 때</p>
+        <p class="big ${upAt >= 0 ? "bad" : ""}">${upAt < 0 ? "없어요" : upAt === S.idx ? "지금" : `${hourOf(upAt)}시`}${upAt >= 0 ? `<small>${x.lv[upAt]} ${WORD[x.lv[upAt]]}</small>` : ""}</p></div>
+      <div class="card"><p class="lbl3">창문 닫기</p>
+        <p class="big ${bad.length ? "bad" : ""}">${bad.length ? shutTxt : "안 해도 돼요"}${bad.length ? `<small>최고 ${peak} ${WORD[peak]}</small>` : ""}</p></div>
+      <div class="card"><p class="lbl3">창문 열기</p>
+        <p class="big ok">${openTxt}</p></div>
     </div>
     <div class="card tlc"><p class="lbl3">시간대별 예보 <span class="dtip">${S.idx === x.ni ? "지금 " : ""}${hourOf(S.idx)}시 · ${x.lv[S.idx]}단계 ${WORD[x.lv[S.idx]]}</span></p>
       <div class="dchart">
