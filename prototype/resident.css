@@ -574,6 +574,7 @@ body[data-view="history"] .left { background: var(--paper); border-right: 0; pad
 .hstable th:first-child, .hstable td:first-child { width: 34%; }
 .hstable th:nth-child(2), .hstable td:nth-child(2) { width: 28%; }
 .hstable tr.peak td { background: #f3f8fa; font-weight: 700; }
+.hstable tr.nodata td { color: var(--faint); }  /* 예보 기록이 없는 칸은 흐리게 */
 .hstable td small { font-size: 12px; color: var(--accent); font-weight: 700; margin-left: 4px; }
 .hsbar { display: inline-block; vertical-align: middle; width: 140px; height: 8px; border-radius: 4px; background: var(--paper); margin-right: 10px; overflow: hidden; }
 .hsbar i { display: block; height: 100%; border-radius: 4px; background: var(--accent); }
