@@ -59,9 +59,9 @@
   .tabnav .tabs { display: flex; gap: 2px; }
   .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
-  /* 실시간 악취 현황 › 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶는다(2026-12-14 이찬영 요청) */
+  /* 실시간 악취 현황 | 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶고 세로줄로 나눈다(2026-12-14 이찬영 요청) */
   .tabnav .tgroup { display: flex; align-items: center; gap: 0; margin: -1px 2px -1px -1px; border: 1px solid #cfd8e0; border-radius: 9px; }
-  .tabnav .tsep { color: var(--sub); font-size: 14px; line-height: 1; padding: 0 1px; }
+  .tabnav .tsep { flex: none; width: 1px; height: 16px; margin: 0 2px; background: #b9c3cd; }
   .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .menubtn { display: none; }
   @media (max-width: 1024px) {
@@ -393,7 +393,7 @@
   <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
-      <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true">›</span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
+      <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true"></span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
       <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="악취 예보 전망">악취 예보 전망</button>
       <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
     </div>
