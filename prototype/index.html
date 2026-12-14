@@ -864,7 +864,7 @@ function applySky(h, month, sky, pty, row = {}) {
   skyTop = mix(top); skyBottom = mix(bottom); skyKey = "";  // 하늘은 paintSky 가 지평선 높이에 맞춰 칠한다
   scene.fog.color.set(skyBottom);
   hemi.intensity = hi; sun.intensity = si * (1 - 0.35 * cloud);
-  shade.material.opacity = 0.28 * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
+  shade.material.opacity = SHADE_OP * (1 - 0.7 * cloud);  // 흐리면 그림자도 옅게
   const { rain, snow } = precipOf(row);  // 시간당 비(mm)·눈(cm): 지금 칸은 관측소 실측, 앞으로 칸은 기상청 예보 강수량
   weather.set({ pty, sky, phase: skyPhase(h, month), rain, snow });  // 비·눈·구름(weather.js). 값이 없으면 아무것도 내리지 않는다
 }
@@ -1411,9 +1411,20 @@ const og = g.clone(); const op = og.attributes.position;
 for (let i = 0; i < op.count; i++) op.setY(i, op.getY(i) + 2.5);
 const overlay = new THREE.Mesh(og, new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
 overlay.renderOrder = 2; scene.add(overlay);
-// 그림자 층: 냄새 색 덮개가 땅의 그림자를 가리지 않도록, 덮개 위에 그림자만 옅게 얹는다(건물·산 그림자)
+// 그림자 층: 냄새 색 덮개가 땅의 그림자를 가리지 않도록, 덮개 위에 그림자를 한 번 더 얹는다(건물·산 그림자).
+// 덮개는 칸마다 냄새 색의 투명도만큼만 땅 그림자를 옅게 만들므로, 이 층도 그 칸 덮개의 투명도(uOdor 의 a)를 곱해 그만큼만 얹는다.
+// 냄새 색이 없는 칸(투명)까지 얹으면 계산 범위 안의 그림자만 두 번 그려져, 범위 안이 범위 밖보다 얼룩덜룩 어둡게 보인다.
+// SHADE_OP: 덮개가 불투명한 칸에 얹는 그림자 짙기. 흐리면 applySky 가 옅게 한다. 냄새 색 아래 그림자가 맨땅과 같은 비율로 어두워지게 잰 값이다
+// (14시 해, 덮개 투명도 평균 0.56 인 칸의 그림자 밝기 비: 맨땅 0.81, 덮개만 0.95, 이 층 0.5 를 얹으면 0.82)
+const SHADE_OP = 0.5;
 const shadeGeo = g.clone(); { const q = shadeGeo.attributes.position; for (let i = 0; i < q.count; i++) q.setY(i, q.getY(i) + 3); }
-const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: 0.28, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+const shade = new THREE.Mesh(shadeGeo, new THREE.ShadowMaterial({ color: 0x1d2533, opacity: SHADE_OP, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6 }));
+shade.material.onBeforeCompile = sh => {  // 덮개(overlay)와 같은 그물·같은 uv 라 같은 칸의 투명도를 읽는다
+  sh.uniforms.uOdor = { value: tex };
+  sh.vertexShader = "varying vec2 vOdorUv;\n" + sh.vertexShader.replace("#include <fog_vertex>", "#include <fog_vertex>\n  vOdorUv = uv;");
+  sh.fragmentShader = "uniform sampler2D uOdor;\nvarying vec2 vOdorUv;\n" + sh.fragmentShader.replace("#include <tonemapping_fragment>",
+    "gl_FragColor.a *= texture2D( uOdor, vOdorUv ).a;\n  #include <tonemapping_fragment>");
+};
 shade.receiveShadow = true; shade.renderOrder = 2.2; scene.add(shade);
 const ALPHA = [0, 0, 95, 130, 160, 185];  // 1단계(1 OU 미만)는 칠하지 않는다: 1 OU 는 사람이 처음 느끼는 농도(EN 13725 정의)라 그보다 옅으면 냄새를 못 느낀다
 
