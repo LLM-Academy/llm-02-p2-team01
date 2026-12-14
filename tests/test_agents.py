@@ -45,16 +45,39 @@ class ForecastModelTest(unittest.TestCase):
             got = {p["zone_id"]: p["base_risk"] for p in forecast.predict(rows, model)}
         self.assertEqual(got, {"A": 5, "B": 3})  # A: 나무가 없으면 확률 0.5 → 5단계, B: 확산 3단계
 
+    def test_ou_model_levels_by_ou_edges(self):
+        """OU 를 바로 예측하는 모델: 나무 합 = log10(OU), 확산과 같은 경계(1·10·15·20 OU)로 나눈다"""
+        leaf = lambda v: {"tree_structure": {"leaf_value": v}}  # noqa: E731
+        model = {"target": "log10_ou", "edges": [1.0, 10.0, 15.0, 20.0], "trees": [leaf(0.5), leaf(0.6)]}  # 10^1.1 ≈ 12.6 OU
+        self.assertEqual(forecast.level_of(model, 0, [0] * 15), 3)
+        model["trees"] = [leaf(-0.5)]  # 0.3 OU
+        self.assertEqual(forecast.level_of(model, 0, [0] * 15), 1)
+
     def test_carry_downwind_only(self):
-        """냄새는 바람 아래쪽으로만, 멀어질수록 약하게 옮겨 간다. 잔잔하면 옮기지 않는다"""
+        """센서가 냄새를 잡으면(3단계 이상) 바람 아래쪽으로만, 멀어질수록 약하게 잇는다. 고요하거나 2단계면 잇지 않는다"""
         src = [0, 0]
-        near, far, up = forecast.carry(5, src, [0, -800], 0, 2.0, False), forecast.carry(5, src, [0, -3000], 0, 2.0, False), \
-            forecast.carry(5, src, [0, 800], 0, 2.0, False)  # 북풍: 냄새는 남쪽(y 감소)으로
-        self.assertTrue(0 < near < 5)
+        near, far, up = forecast.carry(5, src, [0, -300], 0, 2.0, False), forecast.carry(5, src, [0, -3000], 0, 2.0, False), \
+            forecast.carry(5, src, [0, 300], 0, 2.0, False)  # 북풍: 냄새는 남쪽(y 감소)으로
+        self.assertTrue(2 <= near < 5)
         self.assertLess(far, near)
         self.assertEqual(up, 0)
-        self.assertEqual(forecast.carry(5, src, [0, -800], 0, 0.3, False), 0)
-        self.assertEqual(forecast.carry(5, src, [800, -800], 0, 2.0, False) <= near, True)  # 옆으로 비켜나면 더 약하다
+        self.assertEqual(forecast.carry(5, src, [0, -300], 0, 0.2, False), 0)  # 고요
+        self.assertEqual(forecast.carry(5, src, [0, -300], 0, 0.3, False), near)  # 0.3m/s 부터 흐른다
+        self.assertEqual(forecast.carry(2, src, [0, -300], 0, 2.0, False), 0)  # 2단계는 냄새 의심이 아니다
+
+    def test_damp_lowers_downwind_with_sensor(self):
+        """센서 동이 확산보다 옅게 재면 그 동을 지나 바람 아래쪽으로 가는 동도 같은 비율로 낮춘다. 배출원보다 줄기 끝이 진해지지 않는다"""
+        self.assertEqual(forecast.damp_ratio(2, 40.0), 0.25)  # 2단계 위 경계 10 OU / 확산 최댓값 40 OU
+        self.assertEqual(forecast.damp_ratio(5, 40.0), 1.0)
+        self.assertEqual(forecast.damp_ratio(3, 5.0), 1.0)  # 확산이 더 옅으면 그대로(올리는 일은 carry)
+        model = {"zone_ou": {"k": {"S": [30.0, 40.0], "P": [30.0, 35.0], "Q": [30.0, 35.0]}}, "upwind": {"45": {"P": ["S"]}}}
+        hour = lambda: [{"zone_id": "S", "base_risk": 2}, {"zone_id": "P", "base_risk": 5}, {"zone_id": "Q", "base_risk": 5}]  # noqa: E731
+        h = hour()
+        forecast.damp(h, model, "k", 45, 1.0, frozenset({"S"}))
+        self.assertEqual([p["base_risk"] for p in h], [2, 2, 5])  # P: 30 OU × 0.25 = 7.5 OU → 2단계. Q 는 센서 동을 지나지 않는다
+        h = hour()
+        forecast.damp(h, model, "k", 45, 0.2, frozenset({"S"}))
+        self.assertEqual(h[1]["base_risk"], 5)  # 고요하면 흘러가지 않는다
 
     def test_fallback_uses_sensor_reason(self):
         """센서가 냄새 의심을 잡은 동은 바람이 아니라 센서를 근거로 쓴다"""
