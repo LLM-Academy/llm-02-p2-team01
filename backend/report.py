@@ -6,6 +6,8 @@
   범위는 구 하나(gu) 또는 동 여러 개(zones)로 고르고, 둘 다 비우면 전체(서구·북구 하단)다. 고른 범위는 stats.scope 에 남긴다.
 - 현황 리포트는 작성한 담당자만 지울 수 있다(DELETE /api/officer/reports/{id}). 작성자는 stats.by 에 남기고 화면에는 보내지 않는다.
   주간 리포트와 작성자 기록이 없는 예전 리포트는 지울 수 없다.
+- 현황 리포트 제목: 담당자가 적으면 stats.title 에 남기고, 작성한 담당자만 바꿀 수 있다(PATCH /api/officer/reports/{id}).
+  적지 않으면 화면이 대상 기간과 대상 지역으로 제목을 만든다. 제목은 AI 글에 주지 않는다.
 - 숫자는 모두 코드가 낸다(stats). LLM이 실패하면 글(content) 없이 집계표만 저장한다.
 - LLM 글은 '종합 의견'(content.links): 동마다 기간 예측·앞으로 전망·접수 제보를 이어 읽는 2~3문장이다. 숫자는 쓰지 않는다.
 - 주민 제보는 건수, 처리 결과(status), 반영하지 않은 이유의 종류(reason_code)만 넣는다. 내용, 계정, 위치, 자유 글 이유는 넣지 않는다.
@@ -29,6 +31,13 @@ from scripts.live_server import KST
 router = APIRouter(prefix="/api")
 HIGH = 4       # "짙음 이상"으로 세는 단계
 MAX_DAYS = 31  # 한 리포트에 담는 가장 긴 기간
+TITLE_MAX = 80  # 담당자가 적는 리포트 제목 글자 수
+
+
+def clean_title(t: str | None) -> str | None:
+    """담당자가 적은 제목: 줄바꿈·겹친 빈칸을 한 칸으로. 비면 None(자동 제목)."""
+    t = " ".join((t or "").split())
+    return t or None
 
 
 class Range(BaseModel):
@@ -37,9 +46,13 @@ class Range(BaseModel):
     gu: Literal["서구", "북구"] | None = None  # 구 하나를 통째로 담을 때(북구는 하단 일부만 예보한다)
     zones: list[str] | None = Field(None, max_length=60)  # 동을 골라 담을 때 동 번호. gu·zones 를 모두 비우면 전체
     image: str | None = Field(None, max_length=300_000, pattern=r"^data:image/jpeg;base64,[A-Za-z0-9+/=]+$")  # 작성할 때의 지도 그림
+    title: str | None = Field(None, max_length=TITLE_MAX * 2)  # 담당자가 적은 제목. 비우면 화면이 기간·지역으로 만든다
 
     @model_validator(mode="after")
     def check(self):
+        self.title = clean_title(self.title)
+        if self.title and len(self.title) > TITLE_MAX:
+            raise ValueError(f"제목은 {TITLE_MAX}자까지 쓸 수 있어요.")
         if self.start > self.end:
             raise ValueError("시작일이 종료일보다 늦어요.")
         if (self.end - self.start).days >= MAX_DAYS:
@@ -48,6 +61,18 @@ class Range(BaseModel):
             raise ValueError("오늘까지의 날짜만 고를 수 있어요.")
         if self.gu and self.zones:
             raise ValueError("구와 동 가운데 하나만 골라 주세요.")
+        return self
+
+
+class Title(BaseModel):
+    """제목 바꾸기. 비우면 자동 제목(대상 기간과 대상 지역)으로 돌아간다."""
+    title: str | None = Field(None, max_length=TITLE_MAX * 2)
+
+    @model_validator(mode="after")
+    def check(self):
+        self.title = clean_title(self.title)
+        if self.title and len(self.title) > TITLE_MAX:
+            raise ValueError(f"제목은 {TITLE_MAX}자까지 쓸 수 있어요.")
         return self
 
 
@@ -268,6 +293,8 @@ def make_report(kind: str, now: datetime, span: Range | None = None, scope: dict
            "content": write(kind, stats), "has_virtual": False}
     if span and span.image and "next_24_hours" in stats:
         stats["image"] = span.image  # LLM 에는 주지 않는다
+    if span and span.title:
+        stats["title"] = span.title  # 담당자가 적은 제목. LLM 에는 주지 않는다
     if by:
         stats["by"] = by  # 작성자. 화면에는 보내지 않는다(shown)
     return db.table("district_reports").insert({**row, "stats": stats}).execute().data[0]
@@ -276,16 +303,16 @@ def make_report(kind: str, now: datetime, span: Range | None = None, scope: dict
 @router.post("/officer/reports")
 def create_report(body: Range | None = None, authorization: str | None = Header(None)):
     """'리포트 작성' 버튼. 기간을 주지 않으면 오늘까지 7일, 범위(구 또는 동)를 주지 않으면 전체다.
-    1분 안에 같은 담당자가 같은 기간·범위를 다시 누르면 방금 만든 것을 준다."""
+    1분 안에 같은 담당자가 같은 기간·범위·제목으로 다시 누르면 방금 만든 것을 준다."""
     oid = current_officer_id(authorization)
     now = datetime.now(KST)
     span = body or Range(start=now.date() - timedelta(days=6), end=now.date())
     db = get_db()
     scope = scope_of(span.gu, span.zones, db.table("zones").select("id,name,gu").eq("active", True).eq("service", True).order("id").execute().data)  # 옛 법정동·이웃 동 줄은 빼고
-    want = ({"start": span.start.isoformat(), "end": span.end.isoformat()}, scope)
+    want = ({"start": span.start.isoformat(), "end": span.end.isoformat()}, scope, span.title)  # 제목이 다르면 새 리포트다
     recent = (db.table("district_reports").select("*").eq("kind", "current")
               .gte("created_at", (now - timedelta(minutes=1)).isoformat()).order("created_at", desc=True).execute().data)
-    same = [r for r in recent if (r["stats"].get("range"), r["stats"].get("scope")) == want and r["stats"].get("by") == oid]
+    same = [r for r in recent if (r["stats"].get("range"), r["stats"].get("scope"), r["stats"].get("title")) == want and r["stats"].get("by") == oid]
     return shown(same[0] if same else make_report("current", now, span, scope, oid), oid)
 
 
@@ -308,6 +335,27 @@ def delete_report(rid: int, authorization: str | None = Header(None)):
         raise HTTPException(403, "직접 작성한 현황 리포트만 지울 수 있어요.")
     db.table("district_reports").delete().eq("id", rid).eq("kind", "current").execute()
     return {"ok": True, "id": rid}
+
+
+@router.patch("/officer/reports/{rid}")
+def rename_report(rid: int, body: Title, authorization: str | None = Header(None)):
+    """리포트 제목 바꾸기. 직접 작성한 현황 리포트만 바꾼다. 제목을 비우면 자동 제목(대상 기간과 대상 지역)으로 돌아간다."""
+    oid = current_officer_id(authorization)
+    db = get_db()
+    rows = db.table("district_reports").select("id,kind,stats").eq("id", rid).execute().data
+    if not rows:
+        raise HTTPException(404, "리포트를 찾지 못했어요. 이미 지웠을 수 있어요.")
+    if rows[0]["kind"] != "current" or (rows[0]["stats"] or {}).get("by") != oid:
+        raise HTTPException(403, "직접 작성한 현황 리포트만 제목을 바꿀 수 있어요.")
+    stats = dict(rows[0]["stats"] or {})
+    if body.title:
+        stats["title"] = body.title
+    else:
+        stats.pop("title", None)
+    out = db.table("district_reports").update({"stats": stats}).eq("id", rid).eq("kind", "current").execute().data
+    if not out:  # 그사이 지워졌으면
+        raise HTTPException(404, "리포트를 찾지 못했어요. 이미 지웠을 수 있어요.")
+    return shown(out[0], oid)
 
 
 @router.get("/cron/weekly-report")
