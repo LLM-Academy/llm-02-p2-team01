@@ -5,6 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex">
 <title>숨길 · 관리자 · 제보 상세</title>
+<link rel="stylesheet" href="/levels.css">
 <link rel="stylesheet" href="/admin.css">
 <!--
   숨길 관리자 화면 · 제보 상세(admin-report.html?id=제보 번호). 제보 목록(admin.html)에서 제보를 누르면 온다.
@@ -29,7 +30,6 @@
 
 <main>
   <p class="alert" id="alert" role="status" hidden></p>
-  <a class="back" href="/screens/admin.html">← 제보 목록으로</a>
   <div id="detail"><p class="empty">제보를 불러오고 있어요.</p></div>
 </main>
 
@@ -45,37 +45,38 @@ window.render = function () {
   const el = $("detail"), cur = REPS.rows.find(x => String(x.id) === String(ID));
   if (!cur) { el.innerHTML = `<p class="empty">${REPS.err ? esc(REPS.err) : "이 제보를 찾지 못했어요. 최근 30일 안의 제보만 볼 수 있어요."}</p>`; return; }
   const d0 = cur.report_details, d = (Array.isArray(d0) ? d0[0] : d0) || {}, open = OPEN.includes(cur.status);
-  const kv = [["냄새", smell(cur)], ["직접 적은 냄새", d.other_smell], ["세기", cur.strength ? `${STRENGTH[cur.strength]} (${cur.strength}단계)` : ""],
+  const kv = [["냄새", esc(smell(cur))], ["직접 적은 냄새", esc(d.other_smell)], ["주민이 느낀 세기", cur.strength ? lvTag(cur.strength) : ""],
+    ["그때 예보", cur.forecast_risk ? `${lvTag(cur.forecast_risk)} <span class="inl">예측</span>` : ""],
     ["불쾌한 정도", d.score ? `${d.score}/10` : ""], ["장소", d.place === "out" ? "실외" : d.place === "in" ? "실내" : ""],
-    ["냄새가 난 시각", when(cur.occurred_at)], ["접수", when(cur.created_at)], ["그때 예보", cur.forecast_risk ? `${lv(cur.forecast_risk)} (예측)` : ""],
-    ["메모", d.memo]].filter(([, v]) => v);
-  const ai = cur.ai_verdict || cur.ai_reason || cur.ai_facts;
+    ["냄새가 난 시각", when(cur.occurred_at)], ["접수", when(cur.created_at)]].filter(([, v]) => v);
+  const ai = cur.ai_verdict || cur.ai_reason || cur.ai_facts, w = waited(cur), dis = R.busy ? "disabled" : "";
+  const lvSel = `<label>반영할 단계 <select id="level">${[["", `제보 세기에 맞춰 정하기${cur.strength ? ` (${cur.strength}단계)` : ""}`], ...[1, 2, 3, 4, 5].map(l => [String(l), `${l}단계 ${STRENGTH[l]}`])].map(([v, t]) => `<option value="${v}" ${R.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
+  const act = open ? `<section class="card act"><h2>이 제보 처리</h2>${lvSel}
+      <button class="btn big" data-do="apply" ${dis}>예보에 반영</button>
+      <p class="note">반영하면 그 동 예보를 지금부터 2시간 동안 올려요(내리지는 않아요).</p><hr>
+      <label>반영 안 함 이유 <select id="reason"><option value="">반영 안 함을 누르려면 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
+      <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="처리한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
+      <div class="acts"><button class="btn ghost" data-do="dismiss" ${dis}>반영 안 함</button>${["held", "filtered"].includes(cur.status) ? `<button class="btn ghost" data-do="restore" ${dis} title="사람 수에 다시 넣고 자동 기준으로 다시 봐요">되살리기</button>` : ""}</div>
+      <p class="note">구청 리포트에는 이유 종류별 건수만 가요. 메모는 구청에 보내지 않아요.</p>
+      <p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p></section>`
+    : `<section class="card act"><h2>이 제보 처리</h2>${cur.status === "dismissed" ? `<p class="note">반영하지 않은 제보예요${REASONS[cur.reason_code] ? ` (이유: ${esc(REASONS[cur.reason_code])})` : ""}. 다시 보니 반영해야 하면 누르세요.</p>${lvSel}
+        <button class="btn big" data-do="apply" ${dis}>예보에 반영</button>`
+      : cur.status === "canceled" ? `<p class="note">주민이 취소한 제보라 처리할 수 없어요.</p>` : `<p class="note">이미 예보에 반영된 제보예요.</p>`}
+      ${cur.handle_note ? `<p class="note">관리자 메모: ${esc(cur.handle_note)}</p>` : ""}<p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p></section>`;
   el.innerHTML = `
-    <div class="dhead"><h1>${esc(zoneOf(cur))} · ${esc(smell(cur))}</h1>${stTag(cur)}<span class="sub">위치는 동까지만 보여요</span></div>
-    <div class="two">
+    <div class="dhead2"><a class="back" href="/screens/admin.html">← 제보 목록으로</a><h1>${esc(zoneOf(cur))} · ${esc(smell(cur))}</h1>${stTag(cur)}
+      <span class="sub">접수 ${when(cur.created_at)}${open ? ` · ${w.txt}째 기다리는 중` : ""} · 위치는 동까지만 보여요</span></div>
+    ${hstepsHtml(cur)}
+    <div class="two2">
       <div class="dcol">
-        <section class="card"><div class="cardhead"><h2>제보 내용</h2></div>
-          <dl class="kv">${kv.map(([h, v]) => `<dt>${h}</dt><dd>${esc(v)}</dd>`).join("")}</dl></section>
+        <section class="card"><h2>제보 내용</h2>
+          <dl class="kv2">${kv.map(([h, v]) => `<div><dt>${h}</dt><dd>${v}</dd></div>`).join("")}${d.memo ? `<div class="w"><dt>메모</dt><dd>${esc(d.memo)}</dd></div>` : ""}</dl></section>
         <section class="card"><div class="cardhead"><h2>AI 판단</h2><span class="r">${vTag(cur)}</span></div>
           ${ai ? `${cur.ai_reason ? `<p class="reason">${esc(cur.ai_reason)}</p>` : ""}${cur.status === "filtered" && REASONS[cur.reason_code] ? `<p class="sub">걸러 낸 이유 종류: ${esc(REASONS[cur.reason_code])}</p>` : ""}${factsHtml(cur.ai_facts)}
             <p class="note">AI는 자료를 읽고 판단과 이유만 써요. 숫자(센서·바람·예보)는 서버가 계산한 값이에요.</p>`
             : `<p class="sub">AI가 확인한 기록이 없어요.</p>`}</section>
       </div>
-      <section class="card side"><h3>처리 단계</h3>${stepsHtml(cur)}
-        ${open ? `<div class="acts2"><b>이 제보 처리</b>
-          <label>반영할 단계 <select id="level">${[["", "제보 세기에 맞춰 정하기"], ...[1, 2, 3, 4, 5].map(l => [String(l), `${l}단계`])].map(([v, w]) => `<option value="${v}" ${R.level === v ? "selected" : ""}>${w}</option>`).join("")}</select></label>
-          <label>반영 안 함 이유 <select id="reason"><option value="">반영 안 함을 누르려면 골라 주세요</option>${Object.entries(REASONS).map(([k, w]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${w}</option>`).join("")}</select></label>
-          <label>메모 (선택)<input id="note" maxlength="300" value="${esc(R.note)}" placeholder="처리한 까닭을 적어 두면 나중에 볼 수 있어요"></label>
-          <p class="note" style="margin:0">구청 리포트에는 이유의 종류별 건수만 가요. 메모는 구청에 보내지 않아요.</p>
-          <div class="acts"><button class="btn" data-do="apply" ${R.busy ? "disabled" : ""}>예보에 반영</button><button class="btn ghost" data-do="dismiss" ${R.busy ? "disabled" : ""}>반영 안 함</button>
-            ${["held", "filtered"].includes(cur.status) ? `<button class="btn ghost" data-do="restore" ${R.busy ? "disabled" : ""}>되살리기</button>` : ""}</div>
-          <p class="note" style="margin:0">반영하면 그 동 예보를 지금부터 2시간 동안 올려요(내리지는 않아요). 되살리면 사람 수에 다시 넣고 자동 기준으로 다시 봐요.</p></div>`
-          : cur.status === "dismissed" ? `<div class="acts2"><p class="note" style="margin:0">반영하지 않은 제보예요${REASONS[cur.reason_code] ? ` (이유: ${esc(REASONS[cur.reason_code])})` : ""}. 다시 보니 반영해야 하면 누르세요.</p>
-            <div class="acts"><button class="btn" data-do="apply" ${R.busy ? "disabled" : ""}>예보에 반영</button></div></div>`
-          : cur.status === "canceled" ? `<p class="note">주민이 취소한 제보라 처리할 수 없어요.</p>`
-          : `<p class="note">이미 예보에 반영된 제보예요.</p>`}
-        <p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p>
-      </section>
+      ${act}
     </div>`;
 };
 document.addEventListener("input", e => { if (e.target.id === "note") R.note = e.target.value; });

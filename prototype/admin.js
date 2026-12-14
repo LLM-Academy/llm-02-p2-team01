@@ -126,19 +126,17 @@ function factsHtml(f) {
   if (f.data_support) rows.push(["자료와 맞는지", esc(f.data_support)]);
   return rows.length ? `<ul class="facts">${rows.map(([h, v]) => `<li><small>${h}</small><span>${v}</span></li>`).join("")}</ul>` : "";
 }
-function stepsHtml(r) {
-  const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", byAdmin = r.handled_by === "admin", applied = r.status === "applied";
+// 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영. 지금 할 단계는 파란 테두리
+function hstepsHtml(r) {
+  const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", open = OPEN.includes(r.status), applied = r.status === "applied";
   const now = NOWLV && NOWLV[r.zone_id];
   const S = [
-    ["접수", true, when(r.created_at), `냄새가 난 시각 ${when(r.occurred_at)}`],
-    ["AI 확인", ai, "", ai ? factsHtml(r.ai_facts) + (r.ai_reason ? `<p>${esc(r.ai_reason)}</p>` : "") : `<p>AI가 확인한 기록이 없어요.</p>`],
-    ["판정", judged, "", `<p>${stTag(r)}${r.ai_verdict ? ` <small class="sub">AI 판단</small> ${vTag(r)}` : ""}</p>`],
-    ["관리자 처리", byAdmin, byAdmin ? when(r.handled_at) : "", byAdmin ? `<p>관리자가 처리했어요.${r.handle_note ? ` 메모: ${esc(r.handle_note)}` : ""}</p>`
-      : r.handled_by === "auto" ? `<p>기준을 채워 자동으로 처리됐어요(${when(r.handled_at)}). 관리자가 할 일은 없어요.</p>`
-      : r.status === "canceled" ? `<p>주민이 제보를 취소했어요(${when(r.handled_at)}). 관리자가 할 일은 없어요.</p>`
-      : `<p>${OPEN.includes(r.status) ? "아직 처리하지 않았어요." : "-"}${r.handle_note ? ` ${esc(r.handle_note)}` : ""}</p>`],
-    ["예보 반영", applied, "", applied ? `<p>접수 때 ${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <small class="sub">· 예측 · 반영하면 2시간 동안 올려요</small></p>`
-      : `<p>예보에 반영되지 않았어요. 접수 때 예보는 ${lv(r.forecast_risk)}(예측)였어요.</p>`],
+    ["접수", true, when(r.created_at)],
+    ["AI 확인", ai, ai ? vTag(r) : "기록 없음"],
+    ["판정", judged, stTag(r)],
+    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "지금 할 일" : "-"],
+    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : "반영 안 됨"],
   ];
-  return `<ol class="steps5">${S.map(([n, done, t, body], i) => `<li class="${done ? "done" : ""}"><i>${i + 1}</i><div><b>${n}${t ? `<time>${t}</time>` : ""}</b>${body.startsWith("<") ? body : `<p>${body}</p>`}</div></li>`).join("")}</ol>`;
+  const cur = open ? 3 : -1;
+  return `<ol class="hsteps">${S.map(([n, done, sub], i) => `<li class="${done ? "done" : ""} ${i === cur ? "cur" : ""}"><i>${i + 1}</i><b>${n}</b><small>${sub}</small></li>`).join("")}</ol>`;
 }
