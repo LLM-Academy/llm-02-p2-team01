@@ -38,7 +38,7 @@
     <div class="cardhead"><h2>제보</h2>
       <span class="sub" id="listNote"></span>
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
-        <button class="btn ghost small" id="reload">새로 고침</button></span></div>
+        <select class="days" id="order" aria-label="정렬"><option value="new" selected>최신순</option><option value="old">과거순</option></select></span></div>
     <div class="seg" id="rf" style="margin-bottom:10px"></div>
     <div class="bulk" id="bulk" hidden></div>
     <div id="rlist"></div>
@@ -49,14 +49,15 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const R = { f: "open", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
+const R = { f: "open", order: "new", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
 window.render = function () {
   const all = REPS.rows.filter(inView), grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
   const n = k => all.filter(grp[k]).length, ap = all.filter(grp.applied);
   const opens = all.filter(grp.open), late = opens.filter(r => waited(r).late), oldest = opens.reduce((m, r) => Math.max(m, waited(r).m), 0);
   $("days").value = REPS.days;
-  $("listNote").textContent = REPS.err || (R.f === "open" ? "오래 기다린 순이에요. 줄을 누르면 자세히 봐요. 위치는 동까지만 보여요." : "최근 순이에요. 줄을 누르면 자세히 봐요. 위치는 동까지만 보여요.");
+  $("order").value = R.order;
+  $("listNote").textContent = REPS.err || "줄을 누르면 자세히 봐요. 위치는 동까지만 보여요.";
   $("kpis").innerHTML = kpi("처리할 제보", opens.length + "건", opens.length ? `대기 ${n("pending")} · 보류 ${n("held")} · AI가 걸러 냄 ${n("filtered")}` : "모두 처리했어요") +
     kpi("하루 넘게 기다린 제보", late.length + "건", late.length ? `가장 오래된 것 ${waited({ created_at: Date.now() - oldest * 6e4 }).txt}` : "하루를 넘긴 것은 없어요") +
     kpi("제보 반영", ap.length + "건", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`) +
@@ -64,7 +65,7 @@ window.render = function () {
   if (late.length) $("kpis").children[1].classList.add("warn");
   $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "제보 거절"], ["canceled", "취소된 제보"], ["all", "전체"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${n(k)}</button>`).join("");
-  const list = all.filter(grp[R.f]).sort((a, b) => (R.f === "open" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));
+  const list = all.filter(grp[R.f]).sort((a, b) => (R.order === "old" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));  // 최신순: 새 제보가 위
   // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다
   R.sel = new Set([...R.sel].filter(id => opens.some(r => r.id === id)));
   const canPick = list.some(r => OPEN.includes(r.status)), allOn = canPick && list.filter(r => OPEN.includes(r.status)).every(r => R.sel.has(r.id));
@@ -101,6 +102,7 @@ async function bulk(action) {
 const openReport = id => { location.href = `/screens/admin-report.html?id=${encodeURIComponent(id)}`; };
 document.addEventListener("change", async e => {
   if (e.target.id === "days") { await loadReports(+e.target.value); adminChrome(); render(); }
+  if (e.target.id === "order") { R.order = e.target.value; render(); }
   if (e.target.id === "bulkReason") { R.reason = e.target.value; render(); }
 });
 document.addEventListener("keydown", e => { if (e.target.matches && e.target.matches("input,select")) return; const tr = e.target.closest && e.target.closest("[data-go]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openReport(tr.dataset.go); } });
@@ -119,10 +121,9 @@ document.addEventListener("click", e => {
     if (k === "ask" || k === "back") { R.step = k === "ask" ? "dismiss" : ""; R.reason = ""; R.msg = ""; return render(); }
     return bulk(k);
   }
-  const el = e.target.closest("[data-rf],[data-go],#reload"); if (!el) return;
+  const el = e.target.closest("[data-rf],[data-go]"); if (!el) return;
   if (el.dataset.rf) { R.f = el.dataset.rf; R.msg = ""; return render(); }
   if (el.dataset.go) return openReport(el.dataset.go);
-  if (el.id === "reload") { REPS.at = 0; return redraw(); }
 });
 adminStart();
 </script>
