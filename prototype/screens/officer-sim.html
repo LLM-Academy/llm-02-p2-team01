@@ -46,6 +46,22 @@
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
   .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
+  /* 화면 탭: 헤더 안에 둔다. 좁은 화면(1024px 이하)에서는 오른쪽에 떠서 스크롤해도 따라다니는 작은 단추 묶음이 된다 */
+  .tabnav { margin-left: 20px; }
+  .tabnav .seg { display: flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
+  .tabnav .tabs { display: flex; gap: 2px; }
+  .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
+  .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
+  .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .tabnav .ls { display: none; }
+  @media (max-width: 1024px) {
+    .tabnav { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); z-index: 30; margin: 0; }
+    .tabnav .seg, .tabnav .tabs { flex-direction: column; }
+    .tabnav .seg { padding: 4px; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(27,36,48,.16); }
+    .tabnav .seg button, .tabnav .seg a { padding: 8px 9px; font-size: 12px; text-align: center; }
+    .tabnav .lf { display: none; } .tabnav .ls { display: inline; }
+    body > main { padding-right: 76px; }  /* 떠 있는 탭 단추가 본문을 가리지 않게 */
+  }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; vertical-align: middle; }
   .tag.virt { background: #fff4e5; color: #9a4a00; border: 1px solid #f3d3a6; }
   main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
@@ -142,9 +158,18 @@
 <body>
 <header class="top">
   <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
+  <!-- 화면 탭: 구청 화면(public.html)과 같은 줄. 다른 탭을 누르면 구청 화면의 그 탭으로 간다 -->
+  <nav class="tabnav" aria-label="화면 고르기"><div class="seg">
+    <div class="tabs">
+      <a href="/screens/public.html?view=live" aria-label="실시간 현황"><span class="lf">실시간 현황</span><span class="ls">현황</span></a>
+      <a href="/screens/public.html?view=hourly" aria-label="시간별 예보"><span class="lf">시간별 예보</span><span class="ls">예보</span></a>
+      <a href="/screens/public.html?view=suspect" aria-label="의심 구역"><span class="lf">의심 구역</span><span class="ls">의심</span></a>
+      <a href="/screens/public.html?view=weekly" aria-label="리포트"><span class="lf">리포트</span><span class="ls">리포트</span></a>
+    </div>
+    <a href="/screens/officer-sim.html" aria-current="page" aria-label="시뮬레이션"><span class="lf">시뮬레이션</span><span class="ls">시뮬</span></a>
+  </div></nav>
   <div class="right">
     <span class="tag virt">가정 · 시뮬레이션</span>
-    <a href="/screens/public.html">구청 화면으로</a>
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
