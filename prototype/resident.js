@@ -664,14 +664,20 @@ const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" strok
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
-  const n = Math.min(3, x.count), lvNow = x.after;
+  // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·세기 1단계 제보를 사람 수에서 빼므로 그때는 1을 더한다.
+  // 실제 반영 여부와 결과는 제보 내역이 알려 준다
+  // 같은 동에 30분 안에 이미 세어진 내 다른 제보가 있으면 서버가 나를 벌써 1명으로 셌으니 더하지 않는다
+  const counted = (S.mine || []).some(m => m.zone === r.zone && (!x.rec || m.id !== x.rec.id) && ["pending", "applied"].includes(m.status) && m.level > 1 && Date.now() - m.at < 1800e3);
+  const mineIn = counted || (!x.held && !x.off && r.level > 1);
+  const n = Math.min(3, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
   // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
-  const cnt = x.held ? "숨길이 내용을 확인한 뒤 반영해요"
+  const cnt = x.held ? "숨길이 확인 중이에요"
     : x.off ? "숨길이 확인했고 지도에는 반영하지 않았어요"
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
     : x.count >= 3 ? "이미 예보에 반영된 동네예요"
-    : `${3 - x.count}명 더 모이면 반영돼요`;
+    : n >= 3 ? "결과는 제보 내역에 알려 드려요"
+    : `${3 - n}명 더 모이면 반영돼요`;
   const fc = x.after > x.before
     ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 올렸어요</small>`
     : lvBadge(lvNow);
@@ -696,7 +702,7 @@ function renderDone() {
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
               <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, 3명이면 예보에 반영">${[1, 2, 3].map(i => `<i class="${i <= n ? "on" : ""}">${i}</i>`).join("")}</div>
-              <b>${cnt}</b>${x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
+              <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에 알려 드려요</small>" : x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>
         </section>
