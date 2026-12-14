@@ -159,7 +159,7 @@
       <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
     </div>
     <ul class="results" id="addrList" role="listbox" aria-label="찾은 주소"></ul>
-    <p class="hint" id="addrHint">도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요.</p>
+    <p class="hint" id="addrHint">도로명·지번 주소나 아파트 이름으로 찾아요. 대구 주소만 넣을 수 있어요.</p>
     <p class="ferr" id="eAddr" aria-live="polite"></p>
 
     <div class="agree">
@@ -449,9 +449,11 @@ $("addrQ").addEventListener("input", () => {
   S.addr = null; S.addrOut = false; $("addrHint").className = "hint"; updateSignup();
   clearTimeout(timer);
   const q = $("addrQ").value.trim();
-  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "도로명·지번 주소나 아파트 이름으로 찾아요. 전국 주소를 넣을 수 있어요."; return; }
+  if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = "도로명·지번 주소나 아파트 이름으로 찾아요. 대구 주소만 넣을 수 있어요."; return; }
   findAddr(q);
 });
+// 우리 집은 대구 주소만 받는다(서버 주소 찾기는 전국을 돌려준다)
+const isDaegu = (it) => /^대구/.test(it.address || "");
 async function findAddr(q) {
   const my = ++S.seq;
   if (!AD.roads) { $("addrHint").textContent = "찾고 있어요…"; await loadAddr(); }
@@ -460,21 +462,23 @@ async function findAddr(q) {
   S.items = AD.roads ? searchLocal(q).map((it) => ({ ...it, in_service: true })) : [];
   renderAddr(true);
   $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요. 더 찾고 있어요…" : "찾고 있어요…";
-  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(전국 주소·건물 이름)에 묻고 뒤에 붙인다
+  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(전국 주소·건물 이름)에 묻고, 대구 주소만 뒤에 붙인다
   clearTimeout(timer);
   timer = setTimeout(async () => {
     if (my !== S.seq) return;
+    let dropped = false;  // 찾은 주소가 모두 대구 밖이었는지
     try {
-      const more = (await post("/api/address/search", { q })).items;
+      const all = (await post("/api/address/search", { q })).items, more = all.filter(isDaegu);
       if (my !== S.seq) return;  // 더 늦게 친 글자의 결과만 보여 준다
       const key = (it) => (it.road || it.parcel).replace(/^대구광역시|^대구/, "").replace(/\s+/g, "");
+      dropped = !more.length && all.length > 0;
       const seen = new Set(S.items.map(key));
       S.items = S.items.concat(more.filter((it) => !seen.has(key(it)))).slice(0, 10);
     } catch (err) { if (my === S.seq && !S.items.length) { $("addrList").innerHTML = ""; $("addrHint").textContent = err.message; return; } }
     if (my !== S.seq) return;
     renderAddr();
     const onlyDong = !S.items.length && AD.dongs && AD.dongs.some((d) => d.name.startsWith(norm(q)));  // 동 이름만 쳤으면 번지를 넣으라고 알려 준다
-    $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요." : onlyDong ? `번지도 함께 넣어 주세요. 예: ${norm(q).replace(/동?$/, "동")} 123` : "";
+    $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요." : dropped ? "대구 주소만 넣을 수 있어요. 대구 안의 주소로 찾아 주세요." : onlyDong ? `번지도 함께 넣어 주세요. 예: ${norm(q).replace(/동?$/, "동")} 123` : "";
   }, 300);
 }
 function renderAddr(waiting) {
@@ -489,7 +493,7 @@ $("addrList").addEventListener("click", (e) => {
   const it = S.items[+b.dataset.i];
   S.addr = it.address; S.addrOut = it.in_service === false;
   renderAddr();
-  // 전국 주소를 받되, 예보 지역 밖이면 칸 밑에 작게 알려 준다
+  // 대구 주소만 받되, 예보 지역(서구·북구 하단) 밖이면 칸 밑에 작게 알려 준다
   $("addrHint").textContent = S.addrOut ? "아직 예보 지역 밖이에요. 가입하면 대구 서구·북구 하단 예보를 볼 수 있어요." : "";
   $("addrHint").className = S.addrOut ? "hint away" : "hint";
   updateSignup();
