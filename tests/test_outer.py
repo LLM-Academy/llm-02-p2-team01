@@ -175,6 +175,13 @@ class IndustrialParks(unittest.TestCase):
         self.assertIn('fetch("data/outer_parks.json"', HTML)
         self.assertIn('dataset.g = "park"', HTML)
 
+    def test_parks_that_are_not_sources_get_a_faint_pin(self):
+        # 냄새 계산에 배출원으로 넣지 않은 산단만 옅게, 배출원 산단(dye·industry)과 처리 시설은 그대로
+        self.assertIn('.pin[data-g="park"] { opacity: .45; }', HTML)
+        self.assertIn('.pin[data-g="park"].open { opacity: 1; }', HTML)
+        self.assertNotIn('.pin[data-g="industry"] { opacity', HTML)
+        self.assertNotIn('.pin[data-g="dye"] { opacity', HTML)
+
     def test_buildings_inside_parks_share_one_color(self):
         self.assertIn("const IN_PARK =", HTML)
         self.assertIn("park ? BASE.factory :", HTML)
