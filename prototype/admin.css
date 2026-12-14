@@ -237,3 +237,5 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 
 /* 시스템 관리 · 서비스 상태 제목은 구청 담당자 계정 제목과 같은 크기 */
 .svc .cardhead h2 { font-size: 22px; }
+/* 리포트 이용 현황 · 이용 기록: 줄 간격을 줄여 한 화면에 더 많이 */
+.ctable td { padding: 7px 10px; font-size: 13px; } .ctable th { padding: 6px 10px; }

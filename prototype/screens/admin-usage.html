@@ -48,7 +48,7 @@
 <script>
 // 구청 담당자가 리포트를 쓴 기록(서버, 최근 4주). 로그인한 뒤에 불러온다
 // 위쪽 요약은 늘 최근 4주, 아래 이용 기록은 고른 기간(서버는 최대 180일). 받을 때는 둘 중 긴 쪽으로 받는다
-const PERIODS = { 7: "7일", 28: "4주", 90: "3개월", 180: "6개월" }, PAGE = 20;
+const PERIODS = { 7: "7일", 28: "4주", 90: "3개월", 180: "6개월" }, PAGE = 10;
 let USAGE = [], USAGE_ERR = "", DAYS = 28, SHOW = PAGE, LOADING = false;
 async function loadUsage() {
   LOADING = true; window.render();
@@ -82,11 +82,11 @@ window.render = function () {
   $("bshare").innerHTML = `<div class="bh"><h2>유형별 비중</h2><span class="sub">최근 4주</span></div>
     ${Object.entries(PG.USES).map(([t, w]) => [w, type(t)]).sort((a, b) => b[1] - a[1]).map(([w, n]) => share(w, n)).join("")}
     <div class="dept"><span class="sub">이용 부서</span>${depts.length ? depts.map(([d, n]) => `<div><b>${esc(d)}</b><span>${n}번 <small>(${pct(n)}%)</small></span></div>`).join("") : '<p class="sub">아직 기록이 없어요.</p>'}</div>`;
-  // 아래 이용 기록: 고른 기간 전체를 20건씩 보여 준다
+  // 아래 이용 기록: 고른 기간 전체를 10건씩 보여 준다
   $("period").innerHTML = Object.entries(PERIODS).map(([d, w]) => `<button data-d="${d}" aria-pressed="${+d === DAYS}" ${LOADING ? "disabled" : ""}>${w}</button>`).join("");
   const rec = USAGE.filter(u => now - u.at < DAYS * DAY);
   $("recSub").textContent = LOADING ? "불러오고 있어요" : `최근 ${PERIODS[DAYS]} · ${rec.length}건 · 새것부터`;
-  $("ulist").innerHTML = rec.length ? `<table><thead><tr><th>언제</th><th>어디서</th><th>무엇을</th></tr></thead><tbody>${rec.slice(0, SHOW).map(u =>
+  $("ulist").innerHTML = rec.length ? `<table class="ctable"><thead><tr><th>언제</th><th>어디서</th><th>무엇을</th></tr></thead><tbody>${rec.slice(0, SHOW).map(u =>
     `<tr><td>${PG.stamp(u.at)}</td><td>${esc(u.dept)}</td><td>${PG.USES[u.type]}</td></tr>`).join("")}</tbody></table>
     ${rec.length > SHOW ? `<div class="more"><button class="btn ghost" data-more>더 보기 (남은 ${rec.length - SHOW}건)</button></div>` : ""}`
     : `<p class="empty">${USAGE_ERR ? `기록을 불러오지 못했어요: ${esc(USAGE_ERR)}` : LOADING ? "기록을 불러오고 있어요." : `최근 ${PERIODS[DAYS]}에는 기록이 없어요. 구청 담당자가 리포트를 만들거나 복사하거나 주간 리포트를 열면 여기에 쌓여요.`}</p>`;
