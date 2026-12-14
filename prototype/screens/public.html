@@ -455,8 +455,8 @@ function renderSituation() {
     (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend();
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
-const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 1~5단계(예측)예요. 센서가 있는 동(「센서」 표시)은 학습 모델이 낸 냄새 의심 확률(3·8·15·30% 기준)로, 나머지 동은 계산한 악취 농도(1·3·10·15 OU 기준, 그 동 안에서 높은 쪽 상위 5% 값)로 나누고, 센서 동에서 잡힌 냄새는 바람 아래쪽 동에도 반영해요. ` +
-  `${FC ? "지난 기록 칸은" : "지금은 서버 예보를 받지 못해"} 농도 기준만 써요.</span></div>`;
+const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 악취 농도(1·10·15·20 OU 기준, 최소감지·악취방지법 배출허용기준)로 나눈 1~5단계(예측)예요. 센서가 있는 동(「센서」 표시)은 센서로 학습한 모델이 낸 농도를, 나머지 동은 확산 계산 농도(그 동 안에서 높은 쪽 상위 5% 값)를 쓰고, 센서 동에서 잰 냄새는 바람 아래쪽 동에도 반영해요. ` +
+  `${FC ? "지난 기록 칸은" : "지금은 서버 예보를 받지 못해"} 확산 계산만 써요.</span></div>`;
 
 /* ── 시간별 예보: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
 const HORIZONS = [1, 3, 6];
@@ -705,7 +705,7 @@ function repStats(rep) {
 const md = iso => `${+iso.slice(5, 7)}월 ${+iso.slice(8)}일`;
 const repSpan = rep => { const r = (rep.stats || {}).range; return r ? (r.start === r.end ? md(r.start) : `${md(r.start)} ~ ${md(r.end)}`) : `${mdh(rep.period_start)} ~ ${mdh(rep.period_end)}`; };
 const repNotes = (rep, view) => [
-  "단계는 예측 단계(1~5)이며, 실제와 다를 수 있습니다. 센서가 있는 동은 학습 모델이 낸 냄새 의심 확률을, 나머지 동은 계산한 악취 농도(OU)를 기준으로 나눕니다.",
+  "단계는 예측 단계(1~5)이며, 실제와 다를 수 있습니다. 단계는 악취 농도(1·10·15·20 OU)로 나누며, 센서가 있는 동은 센서로 학습한 모델이, 나머지 동은 확산 계산이 낸 농도를 씁니다.",
   ...(aiPart(rep) ? ["'종합 의견'을 뺀 집계 숫자와 문장은 모두 코드가 계산했습니다.", "'종합 의견'은 AI가 앞 절들의 내용을 서로 이어 정리한 글이며, 숫자를 쓰지 않습니다."]
     : ["집계 숫자와 문장은 모두 코드가 계산했습니다."]),
   ...((r => !r ? [] : r.status ? ["제보 건수는 숨길에 접수된 것이며, 주민이 스스로 취소한 제보는 제외했습니다. 제보 내용과 위치는 싣지 않습니다."]
@@ -1187,7 +1187,7 @@ const gName = k => { const [a, b] = k.split(":"); return a === "예보 시간" ?
 const GRADE_CLS = { "좋음": "good", "나쁨": "bad" };
 function verifyHtml(v) {
   const head = `<section class="ver" id="ver"><div class="cardhead"><h2>이 예보는 얼마나 맞았나요 <small>예측 검증 · 서구청 센서와 비교</small></h2></div>`;
-  const foot = `<p class="note">정답은 서구청 악취 센서(간이 측정, 참고용)예요. 물질(암모니아·황화수소·휘발성유기화합물)마다 1년 가운데 상위 1%를 넘으면 '냄새 의심'으로 보고, 센서가 없는 동은 채점하지 않아요. ` +
+  const foot = `<p class="note">정답은 서구청 악취 센서(간이 측정, 참고용)예요. 물질(암모니아·황화수소·휘발성유기화합물)마다 서구청 환산식으로 악취 농도(OU)로 바꿔 가장 큰 값을 같은 1~5단계로 나누고, 3단계(10 OU) 이상이면 '냄새 의심'으로 보며, 센서가 없는 동은 채점하지 않아요. ` +
     `3단계(보통) 이상 예보를 '냄새 예보'로 보고, 숫자는 모두 코드가 계산했어요. 출처: 대구광역시 서구청 대기정보시스템</p></section>`;
   if (v === undefined) return head + `<div class="empty">검증 결과를 불러오고 있어요.</div>` + foot;
   if (!v) return head + `<div class="empty">검증 결과를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>` + foot;

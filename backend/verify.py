@@ -1,9 +1,10 @@
 """⑤ 예측 검증 에이전트: 예보가 맞았는지 센서 정답과 맞춰 채점하고, AI가 평가 글과 "어디서 틀리는지" 주장을 쓴다.
 그 주장도 정답과 다시 맞춰 본다(검증의 검증).
 
-- 정답: 서구청 악취 센서(간이 측정, 참고용). 센서·물질(NH₃, H₂S, TVOC)마다 1년 중 상위 1%를 넘으면(하나만 넘어도) "냄새 의심"(학습 정답과 같다).
-  동 정답 = 그 동 센서 가운데 하나라도 냄새 의심. 센서가 없는 동은 채점하지 않는다. 출처: 대구광역시 서구청 대기정보시스템
-- 채점(코드): 예보 3단계 이상을 "냄새 예보"로 보고 적중률·헛경보율·정확도, 단계 자체로 AUC를 낸다.
+- 정답: 서구청 악취 센서(간이 측정, 참고용). 물질(NH₃, H₂S, TVOC)마다 서구청 환산식으로 희석배수(OU)로 바꿔 가장 큰 값을 1~5단계로 나눈다
+  (확산 계산·학습과 같은 경계 1·10·15·20 OU, backend/odor_units.py). 3단계 이상이면 "냄새 의심".
+  동 정답 = 그 동 센서 가운데 가장 큰 OU 의 단계. 센서가 없는 동은 채점하지 않는다. 출처: 대구광역시 서구청 대기정보시스템
+- 채점(코드): 예보 3단계 이상을 "냄새 예보"로 보고 적중률·헛경보율·정확도, 단계 자체로 AUC를 낸다. 단계 오차(예보 단계 - 실제 단계)도 낸다.
   기준 예측 둘과 비교한다: "늘 냄새 없음", "그대로 예측"(발표 시각에 냄새 의심이었으면 계속 그렇다고 봄).
 - 평가(AI): 코드 숫자로 등급(좋음·보통·나쁨·판단 보류)과 요약, 조건별 주장(예: 서풍일 때 과대 예측)을 쓴다. 숫자는 만들지 않는다.
 - 검증의 검증(코드): AI 등급이 코드 규칙 등급과 같은지, 주장마다 그 조건에서 정말 과대·과소였는지 맞춰 적중 비율을 낸다.
@@ -18,6 +19,7 @@ from fastapi import APIRouter, Header, HTTPException
 
 from backend.db import get_db, pages
 from backend.llm import ask_json, text_ok
+from backend.odor_units import level_of_ou, ou_of
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
@@ -34,17 +36,27 @@ def load_ref() -> dict:
 
 
 def zone_observed(obs: list[dict], ref: dict) -> dict:
-    """센서 값 [{node, observed_at, item, value}] → {(zone_id, 정시 datetime): bool}."""
+    """센서 값 [{node, observed_at, item, value}] → {(zone_id, 정시 datetime): 그 동 센서·물질 가운데 가장 큰 OU}."""
     out = {}
     for o in obs:
         n = ref["nodes"].get(str(o["node"]))
-        cut = n and n["cuts"].get(o["item"])
-        if cut is None:
+        ou = n and ou_of(o["item"], o["value"])
+        if ou is None:
             continue
         t = datetime.fromisoformat(o["observed_at"]).astimezone(wind.KST).replace(minute=0, second=0, microsecond=0)
         k = (n["zone_id"], t)
-        out[k] = out.get(k, False) or o["value"] > cut
+        out[k] = max(out.get(k, 0.0), ou)
     return out
+
+
+def level_errors(pred: list[int], truth: list[int]) -> dict:
+    """단계 오차(예보 - 실제). 대부분 2단계라 전체 평균은 작게 나와서, 실제 3단계 이상인 시간만 따로 본다(event_mae, event_bias: -면 낮게 예보)."""
+    err = [p - t for p, t in zip(pred, truth)]
+    ev = [e for e, t in zip(err, truth) if t >= EVENT]
+    n = len(err)
+    return {"n": n, "mae": round(sum(map(abs, err)) / n, 3) if n else None, "exact": round(sum(e == 0 for e in err) / n, 3) if n else None,
+            "within1": round(sum(abs(e) <= 1 for e in err) / n, 3) if n else None, "events": len(ev),
+            "event_mae": round(sum(map(abs, ev)) / len(ev), 2) if ev else None, "event_bias": round(sum(ev) / len(ev), 2) if ev else None}
 
 
 def auc(scores: list[float], labels: list[bool]) -> float | None:
@@ -86,6 +98,9 @@ def metrics(rows: list[dict]) -> dict:
     out = {"n": len(rows), "events": sum(obs), "event_rate": round(sum(obs) / len(rows), 3) if rows else None,
            "model": {**table(pred, obs), "auc": auc([r["risk"] for r in rows], obs)},
            "never": table([False] * len(rows), obs)}
+    lv = [r for r in rows if r.get("observed_level") is not None]
+    if lv:
+        out["level_error"] = level_errors([r["risk"] for r in lv], [r["observed_level"] for r in lv])
     pr = [r for r in rows if r.get("persist") is not None]
     if pr:
         out["persistence"] = {**table([r["persist"] for r in pr], [r["observed"] for r in pr]), "n": len(pr)}
@@ -146,6 +161,7 @@ def evaluate(m: dict) -> dict | None:
     allowed |= {"1", "2", "3", "4", "5", "0.5", "0.55", "0.65", "50", "55", "65", "10", str(MIN_N), str(MIN_EVENTS)}  # 등급 기준과 정답 규칙의 숫자
     task = ("악취 예보를 센서 정답과 맞춘 채점표를 보고 숨길 관리자가 읽을 평가를 쓴다. "
             "model 은 숨길 예보, never 는 '늘 냄새 없음' 기준, persistence 는 '그대로 예측' 기준이다. hit_rate 적중률, false_alarm 헛경보율, auc 구분력(0.5는 찍기). "
+            "level_error 는 단계 오차(예보 - 실제): mae 평균 차이, exact 같은 비율, within1 한 단계 안 비율, event_mae·event_bias 는 실제 3단계 이상인 시간만(-면 낮게 예보). "
             "groups 는 조건별 pred_rate(냄새 예보 비율)와 obs_rate(실제 냄새 의심 비율), bias(차이, +면 과대 예측)다. "
             f"등급: n<{MIN_N} 또는 events<{MIN_EVENTS} 또는 auc 없음이면 '판단 보류', auc 0.65 이상이고 persistence 가 없거나 그보다 적중률이 같거나 높으면 '좋음', "
             "auc 0.55 이상이면 '보통', 그 밖은 '나쁨'. 센서는 간이 측정값이라 참고용 정답이다. "
@@ -208,10 +224,11 @@ def score_live(db, now: datetime, ref: dict) -> list[dict]:
         if (f["zone_id"], f["target_at"], f["issued_at"]) in done or (f["zone_id"], t) not in obs:
             continue
         issued = datetime.fromisoformat(f["issued_at"]).astimezone(wind.KST)
+        level, then = level_of_ou(obs[(f["zone_id"], t)]), obs.get((f["zone_id"], issued.replace(minute=0, second=0, microsecond=0)))
         new.append({"zone_id": f["zone_id"], "target_at": f["target_at"], "issued_at": f["issued_at"], "kind": "live",
                     "lead_hours": max(0, round((t - issued).total_seconds() / 3600)), "risk": f["risk"],
-                    "observed": obs[(f["zone_id"], t)], "wind_dir": f["wind_dir"],
-                    "persist": obs.get((f["zone_id"], issued.replace(minute=0, second=0, microsecond=0)))})
+                    "observed": level >= EVENT, "observed_level": level, "wind_dir": f["wind_dir"],
+                    "persist": None if then is None else level_of_ou(then) >= EVENT})
     if new:
         db.table("forecast_checks").upsert(new).execute()
     return new

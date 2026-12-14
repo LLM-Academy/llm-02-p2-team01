@@ -8,6 +8,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from fastapi.testclient import TestClient
 
 from backend import server, verify
+from backend.odor_units import level_of_ou
 from scripts.live_server import KST
 
 
@@ -48,9 +49,16 @@ class VerifyTest(unittest.TestCase):
         ref = {"nodes": {"7": {"zone_id": "z", "cuts": {"NH₃": 1.0}}}}
         obs = [{"node": "7", "observed_at": "2026-12-01T12:05:00+09:00", "item": "NH₃", "value": 2.0},
                {"node": "7", "observed_at": "2026-12-01T13:00:00+09:00", "item": "NH₃", "value": 0.5}]
-        out = verify.zone_observed(obs, ref)
-        self.assertTrue(out[("z", datetime(2026, 12, 1, 12, tzinfo=KST))])
-        self.assertFalse(out[("z", datetime(2026, 12, 1, 13, tzinfo=KST))])
+        out = verify.zone_observed(obs, ref)  # 서구청 환산식: NH₃ 2ppm ≈ 18 OU(4단계), 0.5ppm ≈ 4 OU(2단계)
+        self.assertEqual(level_of_ou(out[("z", datetime(2026, 12, 1, 12, tzinfo=KST))]), 4)
+        self.assertEqual(level_of_ou(out[("z", datetime(2026, 12, 1, 13, tzinfo=KST))]), 2)
+
+    def test_level_errors(self):
+        e = verify.level_errors([2, 2, 3, 5], [2, 4, 3, 3])
+        self.assertEqual((e["mae"], e["exact"], e["within1"]), (1.0, 0.5, 0.5))
+        self.assertEqual((e["events"], e["event_mae"], e["event_bias"]), (3, 1.33, 0.0))  # 실제 3단계 이상: -2, 0, +2
+        m = verify.metrics([{**row(3, True), "observed_level": 4}, row(2, False)])
+        self.assertEqual(m["level_error"]["n"], 1)
 
     def test_cron_needs_secret(self):
         self.assertEqual(TestClient(server.app).get("/api/cron/verify").status_code, 401)

@@ -49,7 +49,7 @@ def sites():
         import pandas as pd
         ex = pd.read_csv(ROOT / "data" / "processed" / "odor_sources_extra.csv")
         for _, r in ex.iterrows():
-            names[(r["group"], float(r["weight"]))] = "폐수 처리 시설" if "폐수" in r["name"] else "하수 처리 시설" if "하수" in r["name"] else None
+            names[(r["group"], round(float(r["weight"]), 2))] = "폐수 처리 시설" if "폐수" in r["name"] else "하수 처리 시설" if "하수" in r["name"] else None
     seo = M.industry_points("서대구")
     seo = set() if seo is None else {(round(float(x), 1), round(float(y), 1)) for x, y in seo}
     out, idx = [], []

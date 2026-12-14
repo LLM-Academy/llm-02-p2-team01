@@ -19,12 +19,13 @@ from fastapi import APIRouter, HTTPException, Query, Response
 from backend.db import get_db
 from backend.llm import ask_json, text_ok
 from backend.odor_reports import reapply, spots
+from backend.odor_units import OU_EDGES, level_of_ou, ou_of
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
 MODEL_PATH = Path(__file__).with_name("forecast_model.json")
 FEATURES = ["diff_lv", "park_km", "ws", "dir_sin", "dir_cos", "hour_sin", "hour_cos", "month_sin", "month_cos",
-            "ta", "hm", "rain", "sky", "sensor_now", "lead_h"]  # 기온·습도·비·하늘(기상청), 그 동 센서의 최근 냄새 의심(0/1)과 그때부터 몇 시간 뒤인지
+            "ta", "hm", "rain", "sky", "sensor_now", "lead_h"]  # 기온·습도·비·하늘(기상청), 그 동 센서의 최근 값(log10 OU, 옛 모델은 냄새 의심 0/1)과 그때부터 몇 시간 뒤인지
 NAN = float("nan")
 SENSOR_REF = Path(__file__).with_name("sensor_ref.json")  # 센서 → 동, 센서·물질별 냄새 의심 기준(scripts/export_sensor_ref.py)
 REFRESH = timedelta(hours=1)
@@ -40,7 +41,7 @@ def snap(rows: list[dict]) -> list[dict]:
     """바람 → 확산 조건(8방위·3풍속·낮밤). 바람이 거의 없으면 직전 풍향을 잇는다(live_server.build 와 같다)."""
     prev = 315
     for r in rows:
-        if r["ws"] >= 0.5:
+        if r["ws"] >= CALM:
             prev = wind.DIRS[int(((r["wd"] + 22.5) % 360) // 45)]
         r["dir"], r["speed"], r["period"] = prev, min(wind.SPEEDS, key=lambda v: abs(v - r["ws"])), wind.period_of(r["tm"].hour)
     return rows
@@ -97,19 +98,30 @@ def _leaf(node: dict, x: list[float]) -> float:
     return node["leaf_value"]
 
 
+def raw_score(model: dict, x: list[float]) -> float:
+    return sum(_leaf(t["tree_structure"], x) for t in model["trees"])
+
+
 def predict_prob(model: dict, x: list[float]) -> float:
-    return 1 / (1 + math.exp(-sum(_leaf(t["tree_structure"], x) for t in model["trees"])))
+    return 1 / (1 + math.exp(-raw_score(model, x)))
+
+
+def ou_model(model: dict | None) -> bool:
+    """OU 를 바로 예측하는 모델(2026-12-13 부터). 그 전 모델은 냄새 의심 확률을 낸다."""
+    return bool(model) and model.get("target") == "log10_ou"
 
 
 def level_of(model: dict | None, diff_lv: int, x: list[float]) -> int:
     if not model:
         return min(max(diff_lv, 1), 5)  # 모델이 없으면 확산 단계(0~5)를 1~5로
+    if ou_model(model):  # 예측 OU 를 확산 계산과 같은 경계(edges = 1·10·15·20 OU)로 나눈다
+        return bisect.bisect(model["edges"], 10 ** raw_score(model, x)) + 1
     return bisect.bisect(model["edges"], predict_prob(model, x)) + 1
 
 
-CALM = 0.5        # m/s. 이보다 약하면 냄새가 옮겨 가지 않고 그 자리에 머문다고 본다
-LEVEL_STEP = 3.0  # 농도가 이 배수만큼 묽어지면 한 단계 내려간다(확산 단계 기준 1·3·10·15 OU 가 약 3배씩)
-X0 = 250.0        # m. 냄새가 잡힌 동 안의 기준 거리
+CALM = 0.3        # m/s. 이보다 약하면 고요(보퍼트 풍력 0)라 냄새가 흘러가지 않고 그 자리에 머문다고 본다
+SENSOR_HIT = 3    # 센서 동이 이 단계 이상(10 OU, 냄새 의심)일 때만 바람 아래쪽으로 잇는다. 지도(prototype/index.html SENSOR_HIT)와 같다
+X0 = 250.0        # m. 냄새가 잡힌 센서 둘레의 기준 거리
 
 
 def _sigma(x: float, night: bool) -> float:
@@ -120,26 +132,46 @@ def _sigma(x: float, night: bool) -> float:
 
 
 def carry(level: int, src: list[float], dst: list[float], wd: float, ws: float, night: bool) -> int:
-    """냄새가 잡힌 동(src, 단계 level)에서 바람을 타고 dst 동까지 갔을 때의 단계. 바람이 안 가는 쪽이거나 잔잔하면 0.
-    바람 아래쪽 거리 x, 옆 거리 y 로 가우스 연기 모형의 묽어짐을 구하고, LEVEL_STEP 배마다 한 단계씩 낮춘다."""
-    if ws < CALM or level < 2:
+    """센서(src, 단계 level)에서 냄새를 잡았을 때 바람 아래쪽 dst 의 단계. 지도의 '배출원 → 센서 → 바람 아래쪽' 줄기에서 센서 너머 부분과 같은 식이다.
+    센서 자리 농도(그 단계의 아래 경계 OU)를 가우스 연기 모형으로 묽혀 같은 경계(1·10·15·20 OU)로 나눈다. 바람이 안 가는 쪽, 고요, SENSOR_HIT 아래, 2단계 아래면 0."""
+    if ws < CALM or level < SENSOR_HIT:
         return 0
     to = math.radians(wd + 180)  # 풍향은 불어오는 쪽, 냄새는 반대쪽으로 간다
     dx, dy = dst[0] - src[0], dst[1] - src[1]
     x, y = dx * math.sin(to) + dy * math.cos(to), -dx * math.cos(to) + dy * math.sin(to)
     if x <= 0:
         return 0
-    x = max(x, X0)  # 센서 바로 아래쪽(X0 안)은 센서 자리와 같은 단계로 본다(흐름이 센서에서 끊기지 않게)
+    x = max(x, X0)  # 센서 바로 아래쪽(X0 안)은 센서 자리와 같은 단계
     sy = 0.04 * x / math.sqrt(1 + 0.0001 * x) if night else 0.08 * x / math.sqrt(1 + 0.0001 * x)
     ratio = _sigma(X0, night) / _sigma(x, night) * math.exp(-y * y / (2 * sy * sy))
-    if ratio < 1e-9:  # 너무 묽으면(옆으로 크게 비켜남) 0. log 가 넘치지 않게 먼저 거른다
+    if ratio < 1e-9:
         return 0
-    return max(0, round(level - math.log(1 / ratio) / math.log(LEVEL_STEP)))
+    got = level_of_ou(OU_EDGES[min(level, 5) - 2] * ratio)
+    return got if got >= 2 else 0
+
+
+def damp_ratio(level: int, ou_max: float) -> float:
+    """센서 동 실측(모델 단계 level)이 확산보다 낮을 때, 그 동 확산 최댓값을 단계 위 경계(1·10·15·20 OU) 안으로 묽히는 비율(≤ 1)."""
+    return 1.0 if level >= 5 or ou_max <= 0 else min(1.0, OU_EDGES[max(level, 1) - 1] / ou_max)
+
+
+def damp(hour: list[dict], model: dict, key: str, d: int, ws: float, own: frozenset) -> None:
+    """센서 동이 확산보다 옅게 재면, 그 동을 지나 바람 아래쪽으로 가는 동(upwind 표)의 확산 농도도 같은 비율로 묽혀 단계를 낮춘다.
+    배출원 쪽만 낮추고 줄기 끝은 그대로 두면 바람 아래쪽이 더 진해 보인다. 지도 fitModel 과 같은 계산(지도는 칸마다, 여기는 동마다)."""
+    zo, up = model.get("zone_ou", {}).get(key), model.get("upwind", {}).get(str(d))
+    if not zo or not up or ws < CALM:  # 고요하면 흘러가지 않는다
+        return
+    ratio = {p["zone_id"]: damp_ratio(p["base_risk"], zo.get(p["zone_id"], [0, 0])[1]) for p in hour if p["zone_id"] in own}
+    for p in hour:
+        r = min((ratio.get(s, 1.0) for s in up.get(p["zone_id"], [])), default=1.0)
+        if r < 1 and p["zone_id"] in zo:
+            p["base_risk"] = min(p["base_risk"], max(1, level_of_ou(zo[p["zone_id"]][0] * r)))
 
 
 def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[dict]:
     """rows: 시각별 바람·날씨(snap 을 거친 것). sensors: {동: (냄새 의심 0/1, 측정 시각)}. 동네마다 시각별 단계.
-    학습 모델은 학습 정답(센서)이 있는 동에만 쓴다. 센서가 없는 동은 확산 단계 그대로다(모델이 바람을 거의 안 써 그 동을 설명하지 못한다)."""
+    학습 모델은 학습 정답(센서)이 있는 동에만 쓴다. 센서가 없는 동은 확산 단계 그대로다(모델이 바람을 거의 안 써 그 동을 설명하지 못한다).
+    센서 동이 냄새를 잡으면(SENSOR_HIT 이상) 센서 자리에서 바람 아래쪽 동으로 묽혀 잇는다(carry, 지도 줄기와 같다). 그 동 단계보다 높을 때만 올린다."""
     out, sensors, own = [], sensors or {}, sensor_zones()
     pts = {z["id"]: z.get("pts") or ([z["xy"]] if z.get("xy") else []) for z in model["zones"]}
     starts = sensor_points()
@@ -150,15 +182,15 @@ def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[
         for z in model["zones"]:
             d = zl.get(z["id"], 0)
             s = sensors.get(z["id"])
+            now_v = (math.log10(max(s[3], 1e-6)) if ou_model(model) else float(s[0])) if s else NAN
             x = features(d, z["park_km"], r["ws"], r["dir"], r["tm"], r.get("ta", NAN), r.get("hm", NAN), rain, r.get("sky", NAN),
-                         float(s[0]) if s else NAN, max(0.0, (r["tm"] - s[1]).total_seconds() / 3600) if s else NAN)
+                         now_v, max(0.0, (r["tm"] - s[1]).total_seconds() / 3600) if s else NAN)
             out.append({"zone_id": z["id"], "target_at": r["tm"], "base_risk": level_of(model if z["id"] in own else None, d, x),
                         "wind_dir": r["wd"], "wind_speed": r["ws"], "dir": r["dir"], "source": model.get("zone_sources", {}).get(
                             frame_key(r["dir"], r["speed"], r["period"]), {}).get(z["id"])})
-        # 바람 따라 옮기기: 센서 동에서 잡힌(모델이 낸) 냄새가 바람 아래쪽 동에 약하게 닿는다. 그 동 단계보다 높을 때만 올린다
         hour = out[start:]
-        # 출발점은 센서 자리, 도착은 그 동 가운데와 둘레 점 중 가장 잘 닿는 곳이다
-        for src in [p for p in hour if p["zone_id"] in own and p["base_risk"] >= 2]:
+        damp(hour, model, frame_key(r["dir"], r["speed"], r["period"]), r["dir"], r["ws"], own)
+        for src in [p for p in hour if p["zone_id"] in own and p["base_risk"] >= SENSOR_HIT]:
             for p in hour:
                 if p is src:
                     continue
@@ -182,8 +214,8 @@ def weather_rows(now: datetime) -> list[dict]:
 
 
 def fetch_sensors(now: datetime) -> dict:
-    """서구청 악취 센서의 가장 최근 값(3시간 안)으로 동마다 (냄새 의심 0/1, 측정 시각, 기준을 넘은 물질들). 센서가 있는 동만 담는다.
-    물질 하나만 기준을 넘어도 냄새 의심이다. 넘은 물질 이름은 설명 에이전트가 근거로 쓴다.
+    """서구청 악취 센서의 가장 최근 값(3시간 안)으로 동마다 (냄새 의심 0/1, 측정 시각, 기준을 넘은 물질들, 가장 큰 OU). 센서가 있는 동만 담는다.
+    물질 하나만 기준(3단계 = 10 OU 가 되는 ppm)을 넘어도 냄새 의심이다. OU 는 서구청 환산식(backend/odor_units.py)으로 바꾼 값이다. 넘은 물질 이름은 설명 에이전트가 근거로 쓴다.
     서구청 서버에 부담을 주지 않게 cached 로 10분에 한 번만 부른다. 출처: 대구광역시 서구청 대기정보시스템"""
     import time
 
@@ -191,7 +223,7 @@ def fetch_sensors(now: datetime) -> dict:
     ref = json.loads(SENSOR_REF.read_text(encoding="utf-8"))["nodes"]
     s, token = session()
     ids = [n["id"] for n in s.post(f"{BASE}/nodes", data={"_csrf": token}, timeout=10).json() if n["id"].split(",")[-1] in ref]
-    latest = {}  # 동 → (시각, 기준을 넘은 물질들)
+    latest = {}  # 동 → (시각, 기준을 넘은 물질들, 가장 큰 OU)
     for nid in ids:
         r = s.post(f"{BASE}/chartData", timeout=10, data={"node": nid, "_csrf": token, "year": now.year, "month": now.month, "day": now.day})
         r.raise_for_status()
@@ -202,13 +234,13 @@ def fetch_sensors(now: datetime) -> dict:
             t = datetime.strptime(tm, "%Y%m%d%H%M").replace(tzinfo=wind.KST)
             zid = ref[node]["zone_id"]
             old = latest.get(zid)
-            over = {item} if v > cut else set()
+            over, ou = ({item} if v > cut else set()), ou_of(item, v) or 0.0
             if not old or t > old[0]:
-                latest[zid] = (t, over)
+                latest[zid] = (t, over, ou)
             elif t == old[0]:
-                latest[zid] = (t, old[1] | over)
+                latest[zid] = (t, old[1] | over, max(old[2], ou))
         time.sleep(0.2)
-    return {z: (int(bool(over)), t, sorted(over)) for z, (t, over) in latest.items() if now - t <= timedelta(hours=3)}
+    return {z: (int(bool(over)), t, sorted(over), ou) for z, (t, over, ou) in latest.items() if now - t <= timedelta(hours=3)}
 
 
 FALLBACK_END = "바람 예보를 바탕으로 계산한 예측이에요."  # 정해진 문장의 끝. 저장된 설명을 에이전트가 썼는지 이것으로 가린다
