@@ -8,13 +8,13 @@
 // 상황 세 가지(pickScene):
 //   A 제보 자리에 이미 예측 흐름이 지나감(1명부터) → 등장 → 꾸벅 인사·하트 → 대기 → 퇴장. 흐름이 한 번 반짝인다. 예측은 바꾸지 않는다.
 //   B 흐름이 없고 아직 반영 전(보류·확인 중) → 등장 → 손 흔들기 → 대기 → 퇴장.
-//   C 이번 제보가 지도에 반영됨(AI가 믿을 만하다고 본 제보는 한 명이어도 바로 반영) → 등장 → 바람 쪽으로 "후~" → 대기 → 퇴장. 부는 순간 바뀐 흐름이 퍼진다.
+//   C 이번 제보가 지도에 반영됨(같은 동 30분 안 믿을 만한 제보 3명이면 반영) → 등장 → 바람 쪽으로 "후~" → 대기 → 퇴장. 부는 순간 바뀐 흐름이 퍼진다.
 // 반영된 내 제보(첫 화면, index.html sayMine): 내 제보가 예보에 반영돼 있는 동안 지도를 열면, 그 동에서 반영된 자리들의 가운데에
 //   새 그림(pop.webp, 두 팔을 든 모습) 한 장으로 뿅 나타나 → 콩콩 뛰고 → 대기 → 퇴장한다. 지도 색은 건드리지 않는다.
 // 연출은 보여 주기만 한다. 제보 집계(progress.js)와 확산 계산 결과를 읽기만 하고 바꾸지 않는다.
 // 제보 자리 좌표는 이 화면 안에서만 쓰고 저장하거나 보내지 않는다.
 
-export const NEED = 1;       // 지도에 반영하는 기준(progress.js MIN 과 같다): AI가 믿을 만하다고 본 제보 한 명(작업자 결정 2026-12-14)
+export const NEED = 3;       // 지도에 반영하는 기준(progress.js MIN 과 같다): 같은 동 30분 안 믿을 만한 제보를 낸 서로 다른 3명
 export const FLOW_MIN = 2;   // 제보 자리와 둘레 한 칸(40m)의 예측이 2단계(약함) 이상이면 "흐름이 지나가는 곳"
 export const CLIP = { appear: 0.6, idle: 1.5, wave: 1.0, blow: 1.0, thank: 1.2, pop: 1.0, disappear: 0.4 };  // 동작 길이(초, 가이드와 같다)
 export const HOLD = { A: 2.4, B: 3.0, C: 2.4 };  // 말풍선을 읽을 수 있게 대기 동작을 이어 가는 시간(초)
@@ -105,7 +105,7 @@ const CSS = `
 .mb-swirl{width:58px;height:30px;overflow:visible;transform-origin:0 50%;filter:drop-shadow(0 0 3px rgba(150,210,255,.95))}
 .mb-streak{width:16px;height:3px;border-radius:2px;background:rgba(220,240,255,.92);box-shadow:0 0 5px rgba(160,210,255,.9)}
 .mb-bubble{position:absolute;left:0;top:0;box-sizing:border-box;width:max-content;padding:8px 12px;border-radius:16px;background:#fff;color:#2a3344;
-  font-size:12.5px;line-height:1.45;font-weight:600;letter-spacing:-.01em;word-break:keep-all;text-align:center;
+  font-size:14px;line-height:1.45;font-weight:600;letter-spacing:-.01em;word-break:keep-all;text-align:center;white-space:pre-line;text-wrap:balance;
   box-shadow:0 4px 14px rgba(20,30,50,.22),0 1px 2px rgba(20,30,50,.12);opacity:0;transform-origin:0 100%}
 .mb-bubble::before{content:"";position:absolute;left:-5px;bottom:12px;width:12px;height:12px;background:#fff;transform:rotate(45deg);border-radius:2px}
 .mbuddy.mb-flip .mb-bubble{transform-origin:100% 100%}
@@ -176,7 +176,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     face = wd && wd.dx < 0 ? -1 : 1;
     // 말풍선: 글을 넣고 크기를 잰다(캐릭터 오른쪽, 꼬리가 얼굴을 가리킨다)
     bubble.textContent = choice.text;
-    bubble.style.maxWidth = `${stage.clientWidth < 520 ? (choice.wide ? 200 : 150) : choice.wide ? 260 : 176}px`;
+    bubble.style.maxWidth = `${stage.clientWidth < 520 ? (choice.wide ? 220 : 160) : choice.wide ? 300 : 190}px`;
     bubble.style.opacity = 0; g.hidden = false; g.style.transform = "translate(-9999px,-9999px)";
     bw = bubble.offsetWidth; bh = bubble.offsetHeight;
 

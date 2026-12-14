@@ -1,4 +1,4 @@
-"""구청 시뮬레이션 화면(prototype/screens/officer-sim.html)이 쓰는 배출원별 확산 결과를 만든다.
+"""구청 시뮬레이션 화면(prototype/screens/public/sim.html)이 쓰는 배출원별 확산 결과를 만든다.
 
 실행: .venv/bin/python scripts/build_sim_fields.py      (15~30분 걸린다)
 결과: prototype/data/sim.js  (window.SUMGIL_SIM)
@@ -236,7 +236,7 @@ def main():
     print(f"커널 {len(kernels)}개 ({time.time() - t0:.0f}초)")
 
     # 새 배출원 근사가 얼마나 맞나: 처리 시설을 '같은 자리에' 커널로 다시 놓았을 때 동 단계가 원래와 같은 비율.
-    # 화면(officer-sim.html eachAdd)과 같은 방법으로 옮겨 붙인다. 건물 사이 16곳 평균 모양도 견줘 봤지만(2026-12-12) 더 낫지 않아 평평한 모양을 쓴다.
+    # 화면(public/sim.html eachAdd)과 같은 방법으로 옮겨 붙인다. 건물 사이 16곳 평균 모양도 견줘 봤지만(2026-12-12) 더 낫지 않아 평평한 모양을 쓴다.
     zone_lv = lambda ou: [int(np.percentile(levels(ou)[zgrid == i], 95)) for i in range(len(M.ZONES))]
     same = total = off2 = 0
     for k, encs in fields.items():

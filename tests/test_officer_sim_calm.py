@@ -1,4 +1,4 @@
-"""구청 "배출 변경 시뮬레이션" 화면의 잔잔한 바람 그림(prototype/screens/officer-sim.html "잔잔할 때 그림", prototype/sim3d.js 연기)을 본다.
+"""구청 "배출 변경 시뮬레이션" 화면의 잔잔한 바람 그림(prototype/screens/public/sim.html "잔잔할 때 그림", prototype/sim3d.js 연기)을 본다.
 
 - AGENTS.md: 고요하면(0.3m/s 미만, 보퍼트 풍력 0) 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인 색으로 보인다.
   첫 화면 3D 지도(index.html calmVents·ventPaint·risePts)와 같은 값을 쓴다.
@@ -15,7 +15,7 @@ import unittest
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-SIM = (ROOT / "prototype" / "screens" / "officer-sim.html").read_text(encoding="utf-8")
+SIM = (ROOT / "prototype" / "screens" / "public" / "sim.html").read_text(encoding="utf-8")
 JS3D = (ROOT / "prototype" / "sim3d.js").read_text(encoding="utf-8")
 INDEX = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
 FORECAST = (ROOT / "backend" / "forecast.py").read_text(encoding="utf-8")
