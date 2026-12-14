@@ -120,7 +120,7 @@ function render() {
   const pts = (typeof MP !== "undefined" && MP.pts) || SUMGIL_MENU.pts;
   if (S.logged && S.token) SUMGIL_MENU.load(S.token, render);
   $("nav").innerHTML = S.logged
-    ? SUMGIL_MENU.html({ place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
+    ? SUMGIL_MENU.html({ email: S.email || "", place: HOME.zone ? zoneName(HOME.zone) : HOME.name || "", pts: pts ? pts.total : null, streak: pts ? pts.streak : 0, news: S.view !== "mine" && !!S.news, here: S.view === "doc" ? "mine" : S.view })
     : S.noConsent ? `<button class="nav strong" data-act="consent">위치 동의하기</button><button class="nav" data-act="logout">로그아웃</button>`
     : `<button class="nav strong" data-act="login">로그인</button>`;
   if (S.logged) SUMGIL_MENU.bind($("nav"), { logout });
@@ -792,6 +792,7 @@ async function loadAccount() {
     sb = await sumgilAuth();
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
+    S.email = data.session.user.email || "";  // 내 메뉴 맨 위에 보인다(카카오 가입이라 없으면 우리 집 이름)
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!r.ok) return;
     const me = await r.json(), { home } = me;

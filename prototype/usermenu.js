@@ -1,6 +1,6 @@
 // 오른쪽 위 내 메뉴: 포인트 칩 + 사람 아이콘(누르면 펼침 메뉴). 첫 화면(index.html)과 주민 화면(resident.js)이 같이 쓴다.
 // 포인트·연속 출석은 서버 자료가 있을 때만 숫자를 보여 주고, 없으면 "0"으로 둔다(가상 숫자를 넣지 않는다).
-// 쓰는 법: el.innerHTML = SUMGIL_MENU.html({ place, pts, streak, news, here }); SUMGIL_MENU.bind(el, { logout });
+// 쓰는 법: el.innerHTML = SUMGIL_MENU.html({ email, place, pts, streak, news, here }); SUMGIL_MENU.bind(el, { logout });
 window.SUMGIL_MENU = (() => {
   let open = false;
   const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
@@ -20,12 +20,13 @@ window.SUMGIL_MENU = (() => {
   .um-me:hover .um-av, .um-me[aria-expanded="true"] .um-av { background: #d6e6ed; }
   .um-me[aria-expanded="true"] > svg { transform: rotate(180deg); }
   .um-dot { position: absolute; top: 1px; right: 1px; width: 9px; height: 9px; border-radius: 50%; background: #d63b2f; box-shadow: 0 0 0 2px #fff; }
-  .um-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: 286px; background: #fff; border: 1px solid #dce3e3; border-radius: 14px; box-shadow: 0 12px 32px rgba(22,32,42,.14); padding: 8px; }
+  .um-pop { position: absolute; top: calc(100% + 10px); right: 0; z-index: 60; width: 300px; background: #fff; border: 1px solid #dce3e3; border-radius: 14px; box-shadow: 0 12px 32px rgba(22,32,42,.14); padding: 8px; }
   .um-pop[hidden] { display: none; }
   .um-head { display: flex; align-items: center; gap: 10px; padding: 12px 14px 14px; border-bottom: 1px solid #eef1f1; margin-bottom: 6px; }
-  .um-head b { display: block; font-size: 16px; color: #16202a; }
+  .um-head b { display: block; font-size: 16px; color: #16202a; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .um-who { min-width: 0; flex: 1; }  /* 내 계정: 사람 아이콘 + 이메일(없으면 우리 집 이름) */
+  .um-av.sm { width: 36px; height: 36px; flex: none; }
   .um-head small { display: block; font-size: 13px; color: #8a949c; margin-top: 2px; }
-  .um-head .um-hp { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; font-weight: 800; font-size: 15px; color: #16202a; font-variant-numeric: tabular-nums; white-space: nowrap; }
   .um-item { display: flex; align-items: center; width: 100%; padding: 11px 14px; border: 0; border-radius: 9px; background: none; color: #16202a; font-size: 15.5px; font-weight: 500; text-align: left; text-decoration: none; cursor: pointer; }
   .um-item:hover, .um-item:focus-visible { background: #f4f6f6; }
   .um-item[aria-current="page"] { color: #1e5a7a; font-weight: 800; }
@@ -37,14 +38,14 @@ window.SUMGIL_MENU = (() => {
   if (!document.getElementById("um-css")) { const st = document.createElement("style"); st.id = "um-css"; st.textContent = css; document.head.appendChild(st); }
 
   // place: 우리 집 동 이름, pts: 포인트(없으면 null), streak: 연속 출석 일수(없으면 0), news: 진행 단계가 바뀐 제보가 있는지, here: 지금 화면("mypage" | "mine" | "alerts")
-  function html({ place = "", pts = null, streak = 0, news = false, here = "" } = {}) {
+  function html({ email = "", place = "", pts = null, streak = 0, news = false, here = "" } = {}) {
     const cur = k => here === k ? 'aria-current="page"' : "";
     return `<div class="um">
       <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "내 포인트 · 내 숨길"}">${COIN}${P(pts)}</a>
       <button class="um-me" type="button" aria-haspopup="menu" aria-expanded="${open}" aria-label="내 메뉴${news ? " · 새 소식 있음" : ""}" data-um="toggle">
         <span class="um-av">${USER}${news ? '<i class="um-dot" aria-hidden="true"></i>' : ""}</span>${CHEV}</button>
       <div class="um-pop" role="menu" ${open ? "" : "hidden"}>
-        <div class="um-head"><div><b>${esc(place ? `${place} 우리 집` : "우리 집")}</b>${streak ? `<small>🔥 ${streak}일 연속 출석</small>` : ""}</div><span class="um-hp">${COIN}${P(pts)}</span></div>
+        <div class="um-head"><span class="um-av sm" aria-hidden="true">${USER}</span><div class="um-who"><b>${esc(email || (place ? `${place} 우리 집` : "우리 집"))}</b></div></div>
         <a class="um-item" role="menuitem" href="/screens/mypage.html" ${cur("mypage")}>내 숨길${ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/myreports.html" ${cur("mine")}>제보 내역${news ? '<i title="진행 단계가 바뀐 제보가 있어요"></i>' : ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/alerts.html" ${cur("alerts")}>알림 설정${ARROW}</a>

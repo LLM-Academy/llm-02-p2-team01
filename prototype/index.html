@@ -3498,7 +3498,7 @@ function renderAcct() {
   document.body.classList.toggle("logged", ACC.logged);
   const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
   el.innerHTML = ACC.logged || (ACC.session && !ACC.noConsent)  // session: 이 기기에 로그인 정보가 있어 서버 확인을 기다리는 중
-    ? SUMGIL_MENU.html({ place: hz ? hz.name : "", pts: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.total : null, streak: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.streak : 0, news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료를 받으면 넣는다
+    ? SUMGIL_MENU.html({ email: ACC.email || "", place: hz ? hz.name : "", pts: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.total : null, streak: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.streak : 0, news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료를 받으면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
     : `<a class="nav strong" href="/screens/login.html">로그인</a>`;
   if (ACC.logged || (ACC.session && !ACC.noConsent)) SUMGIL_MENU.bind(el, { logout });
@@ -3526,7 +3526,7 @@ async function loadAccount(keepZone) {
     sb = await window.sumgilAuth();
     const { data } = await sb.auth.getSession();  // 이 기기에 있는 로그인 정보라 서버를 기다리지 않는다
     if (!data.session) return;
-    ACC.session = true; renderAcct();  // 서버에서 우리 집을 받기 전에도 '로그인' 단추 대신 내 메뉴를 먼저 보여 준다
+    ACC.session = true; ACC.email = data.session.user.email || ""; renderAcct();  // 서버에서 우리 집을 받기 전에도 '로그인' 단추 대신 내 메뉴를 먼저 보여 준다
     const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
     if (!r.ok) { ACC.session = false; renderAcct(); return; }
     const me = await r.json(), { home } = me;
