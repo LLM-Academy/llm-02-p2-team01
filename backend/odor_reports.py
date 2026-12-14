@@ -8,8 +8,8 @@
   그 동 예보를 올리고 applied 로 바꾼다. 예보가 없어 못 올리면 held 로 둔다. 반영은 처리한 때부터 2시간(AHEAD) 이어진다.
 - 보류(held), 걸러 낸 제보(filtered), 세기 1 제보(pending)는 관리자가 반영·반영 안 함·되살리기로 처리한다.
 - 주민은 예보에 반영되기 전(OPEN)인 자기 제보를 취소할 수 있다(canceled). 지우지 않고 사람 수에서만 빠진다.
-- 반영 규칙은 가정이다: 세기는 지도 예보와 같은 1~5단계이고, 1(거의 없음)은 사람 수에 넣지 않는다.
-  사람마다 가장 센 세기의 중앙값 단계까지 지금 시간대부터 2시간 뒤까지 올린다. 예보를 내리지는 않는다.
+- 반영 규칙은 가정이다: 세기는 지도 예보와 같은 1~5단계다. 1(거의 없음)도 센다(예보는 짙은데 실제로 냄새가 안 나는 제보).
+  사람마다 가장 센 세기의 중앙값 단계로 지금 시간대부터 2시간 뒤까지 맞춘다. 예보보다 낮으면 내린다(작업자 결정 2026-12-14).
 """
 from datetime import datetime, timedelta
 from statistics import median_low
@@ -26,7 +26,6 @@ from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
 WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 1  # NEED: 믿을 만한 제보 한 명이면 반영(작업자 결정 2026-12-14)
-FAINT = 1  # 세기 1(거의 없음)은 저장만 하고 사람 수에 넣지 않는다. 세기는 예보와 같은 1~5단계라 올릴 단계 = 세기 (가정)
 OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."
@@ -61,19 +60,17 @@ class Handle(BaseModel):
 
 
 def people_by_zone(reports: list[dict]) -> dict[str, dict]:
-    """제보로 동마다 서로 다른 계정 수와 올릴 단계를 낸다. 세기 1(거의 없음)은 세지 않는다."""
+    """제보로 동마다 서로 다른 계정 수와 맞출 단계를 낸다. 세기는 예보와 같은 1~5단계라 맞출 단계 = 세기 (가정)."""
     zones: dict[str, dict] = {}
     for r in reports:
-        if r["strength"] <= FAINT:
-            continue
         z = zones.setdefault(r["zone_id"], {})
         z[r["user_id"]] = max(z.get(r["user_id"], 0), r["strength"])
     return {zid: {"people": len(p), "target": median_low(list(p.values()))} for zid, p in zones.items()}
 
 
-def raised(rows: list[dict], target: int) -> list[dict]:
-    """반영 구간의 예보 칸 가운데 올라가는 칸만 바꾼 값으로 돌려준다. 내리지 않는다."""
-    return [{**r, "risk": target} for r in rows if target > r["risk"]]
+def adjusted(rows: list[dict], target: int) -> list[dict]:
+    """반영 구간의 예보 칸 가운데 제보 단계와 다른 칸만 그 단계로 바꾼 값으로 돌려준다. 올리기도 내리기도 한다."""
+    return [{**r, "risk": target} for r in rows if target != r["risk"]]
 
 
 def recent(db, now: datetime, zone_id: str | None = None) -> dict[str, dict]:
@@ -91,18 +88,18 @@ def window_rows(db, zone_id: str, now: datetime) -> list[dict]:
 
 
 def apply(db, zone_id: str, target: int, now: datetime, rows: list[dict] | None = None) -> bool:
-    """예보를 올린다. 올릴 예보 칸이 하나도 없으면 False."""
+    """예보를 제보 단계로 맞춘다(올리거나 내린다). 예보 칸이 하나도 없으면 False."""
     rows = rows if rows is not None else window_rows(db, zone_id, now)
-    for r in raised(rows, target):
+    for r in adjusted(rows, target):
         (db.table("forecasts").update({"risk": r["risk"], "adjusted_at": now.isoformat()})
          .eq("zone_id", zone_id).eq("target_at", r["target_at"]).eq("issued_at", r["issued_at"]).execute())
     return bool(rows)
 
 
 def unraise(db, zone_id: str, now: datetime) -> None:
-    """제보로 올린 그 동 예보 칸(지금부터 2시간)을 제보 전 단계(base_risk)로 되돌린다. 남은 반영 제보는 reapply 가 다시 얹는다."""
+    """제보로 바꾼 그 동 예보 칸(지금부터 2시간)을 제보 전 단계(base_risk)로 되돌린다. 남은 반영 제보는 reapply 가 다시 얹는다."""
     for r in window_rows(db, zone_id, now):
-        if r["risk"] > r["base_risk"]:
+        if r["risk"] != r["base_risk"]:
             (db.table("forecasts").update({"risk": r["base_risk"], "adjusted_at": None})
              .eq("zone_id", zone_id).eq("target_at", r["target_at"]).eq("issued_at", r["issued_at"]).execute())
 
@@ -186,7 +183,7 @@ def submit(body: Report, authorization: str | None = Header(None)):
     reflected = z["status"] == "applied"
     return {"report": {k: saved[k] for k in ("smell", "strength", "forecast_risk", "occurred_at", "created_at", "updated_at")},
             "zone_id": body.zone_id, "people": z["people"], "need": NEED, "status": z["status"], "reflected": reflected,
-            "before": before, "after": max(before, z["target"]) if reflected and before else before}
+            "before": before, "after": z["target"] if reflected and before else before}
 
 
 @router.get("/reports/count")

@@ -36,7 +36,8 @@ WIND_HOLD = "센서가 없는 동이라 바람으로 확인했는데, 그 시각
 REF = Path(__file__).with_name("sensor_ref.json")
 _cache: dict = {}  # (동, 10분 칸) → 센서 결과. 서구청 서버에 부담을 주지 않게 같은 동은 10분에 한 번만 묻는다
 TASK = ("주민이 보낸 악취 제보 하나가 믿을 만한지 판단한다. 입력의 data_support 는 코드가 신고 시각의 악취 센서·기상청 바람·예보를 맞춰 본 결과다. "
-        "suspect(거짓·장난으로 보임): 메모가 냄새와 상관없거나 장난·광고·욕설이다, 메모가 냄새가 없다고 한다, "
+        "세기가 '거의 없음'이면 예보와 달리 냄새가 안 난다는 제보다. 그 자체로 의심하지 않고, 이때 data_support 는 센서가 냄새를 못 잡았으면 '맞음'이다. "
+        "suspect(거짓·장난으로 보임): 메모가 냄새와 상관없거나 장난·광고·욕설이다, 세기가 '거의 없음'이 아닌데 메모가 냄새가 없다고 한다, "
         "같은 계정이 1시간 안에 여러 동에서 제보했다(recent_zones_1h 가 3 이상), data_support 가 '안 맞음'이고 메모도 근거가 약하다. "
         "unsure(사람이 봐야 함): data_support 가 '판단 어려움'이나 '바람 안 맞음'(센서 없는 동)이고 메모가 없거나 애매하다, 근거가 엇갈린다. "
         "ok: data_support 가 '맞음'이거나 메모가 구체적이고 자연스럽다. "
@@ -92,10 +93,13 @@ def wind_sources(zone_id: str, wind_dir: float | None, wind_speed: float | None,
     return sorted([[g, v] for g, v in zip(model["groups"], shares) if v > 0], key=lambda x: -x[1])[:3]
 
 
-def support(sensor: dict | None, sources: list[list], level: int | None, wind_known: bool = False) -> str:
-    """세 자료로 본 제보의 뒷받침: 맞음 · 안 맞음 · 바람 안 맞음(센서 없는 동) · 판단 어려움."""
+def support(sensor: dict | None, sources: list[list], level: int | None, wind_known: bool = False, faint: bool = False) -> str:
+    """세 자료로 본 제보의 뒷받침: 맞음 · 안 맞음 · 바람 안 맞음(센서 없는 동) · 판단 어려움.
+    faint: 세기 1(거의 없음) 제보. 냄새가 안 난다는 제보라 센서가 냄새를 못 잡았으면 맞음, 잡았으면 안 맞음, 센서가 없으면 판단 어려움."""
     upwind = any(v >= SOURCE_MIN for _, v in sources)
     has_sensor = bool(sensor) and sensor.get("suspect") is not None
+    if faint:
+        return ("안 맞음" if sensor["suspect"] else "맞음") if has_sensor else "판단 어려움"
     if (has_sensor and sensor["suspect"]) or upwind or (level or 0) >= 3:
         return "맞음"
     if has_sensor and not sensor["suspect"] and not upwind and (level or 1) <= 2:
@@ -119,7 +123,7 @@ def facts(body, forecast_row: dict | None, mine: list[dict], now: datetime, sens
                        else f"냄새 의심({', '.join(sensor['items_over'])})" if sensor["suspect"] else "냄새 의심 아님"),
             "wind": f"{DIR_KO[int(((wd + 22.5) % 360) // 45) * 45]}풍 {ws}m/s" if wd is not None and ws is not None else "자료 없음",
             "upwind_sources_percent": sources, "forecast_level_now": level,
-            "data_support": support(sensor, sources, level, wd is not None and ws is not None),
+            "data_support": support(sensor, sources, level, wd is not None and ws is not None, body.strength == 1),
             "recent_reports_24h": len(mine), "recent_zones_1h": len({r["zone_id"] for r in last_hour})}
 
 
