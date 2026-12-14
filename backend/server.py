@@ -16,6 +16,7 @@ from backend.db import get_db
 from backend.forecast import router as forecast
 from backend.odor_reports import router as odor_reports
 from backend.officers import router as officers
+from backend.points import router as points
 from backend.report import router as report
 from backend.residents import router as residents
 from backend.verify import router as verify
@@ -40,6 +41,7 @@ app.include_router(officers)
 app.include_router(odor_reports)
 app.include_router(admins)
 app.include_router(alerts)
+app.include_router(points)
 for agent in (forecast, report, coach, verify):  # AI 에이전트 (docs/07_에이전트_설계.md)
     app.include_router(agent)
 

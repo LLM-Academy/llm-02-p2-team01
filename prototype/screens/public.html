@@ -51,7 +51,22 @@
   .tag.on { background: var(--accent); color: #fff; }
 
   /* 탭과 도구 */
-  .bar { display: flex; align-items: center; gap: 10px; padding: 12px 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  /* 화면 탭: 헤더 안에 둔다. 좁은 화면(1024px 이하)에서는 오른쪽에 떠서 스크롤해도 따라다니는 작은 단추 묶음이 된다 */
+  .tabnav { margin-left: 20px; }
+  .tabnav .seg { display: flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
+  .tabnav .tabs { display: flex; gap: 2px; }
+  .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
+  .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
+  .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .tabnav .ls { display: none; }
+  @media (max-width: 1024px) {
+    .tabnav { position: fixed; right: 10px; top: 50%; transform: translateY(-50%); z-index: 30; margin: 0; }
+    .tabnav .seg, .tabnav .tabs { flex-direction: column; }
+    .tabnav .seg { padding: 4px; border: 1px solid var(--line); box-shadow: 0 4px 14px rgba(27,36,48,.16); }
+    .tabnav .seg button, .tabnav .seg a { padding: 8px 9px; font-size: 12px; text-align: center; }
+    .tabnav .lf { display: none; } .tabnav .ls { display: inline; }
+    body > main { padding-right: 76px; }  /* 떠 있는 탭 단추가 본문을 가리지 않게 */
+  }
   .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
   .seg button { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; color: var(--sub); }
   .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
@@ -125,7 +140,7 @@
   .ver .vstat .h, .ver .vstat .s { color: var(--sub); font-size: 12px; line-height: 1.5; }
   .ver .grade { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; background: #eef1f4; color: #3b4652; }
   .ver .grade.good { background: #dce8f3; color: #1d5a78; } .ver .grade.bad { background: #fbe3d6; color: #a2421c; }
-  .ver .stale { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: #fdf3d3; color: #6b5200; font-size: 12px; }
+  .ver .stale, .ver .mix { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: #fdf3d3; color: #6b5200; font-size: 12px; }
   .ver p.note { line-height: 1.7; }
   .ver .off { color: #a2421c; font-weight: 600; }
   @media (max-width: 760px) { .ver .vstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
@@ -304,7 +319,7 @@
     .grid.live { grid-template-areas: "map" "kpis" "main" "side"; }
     .grid.full { grid-template-areas: "main"; } }
   @media print {
-    .top, .bar, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
+    .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
     body, html { background: #fff; } .side, .mapcard { display: none !important; } main { padding: 0; } .wgrid { display: block; }
     .card, .kpi { border-color: #ccc; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .cols, .barrow, figure, .kpi { break-inside: avoid; } .kpis { grid-template-columns: repeat(4, 1fr); } .doc { border: 0; padding: 0; max-width: none; }
   }
@@ -314,20 +329,21 @@
 <a class="skip" href="#panel">본문 바로가기</a>
 <header class="top">
   <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
+  <!-- 화면 탭. 시뮬레이션은 다른 화면(officer-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
+  <nav class="tabnav" aria-label="화면 고르기"><div class="seg">
+    <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
+      <button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 현황"><span class="lf">실시간 현황</span><span class="ls">현황</span></button>
+      <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="시간별 예보"><span class="lf">시간별 예보</span><span class="ls">예보</span></button>
+      <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역"><span class="lf">의심 구역</span><span class="ls">의심</span></button>
+      <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트"><span class="lf">리포트</span><span class="ls">리포트</span></button>
+    </div>
+    <a href="/screens/officer-sim.html" aria-label="시뮬레이션"><span class="lf">시뮬레이션</span><span class="ls">시뮬</span></a>
+  </div></nav>
   <div class="right">
     <span class="tag" id="roTag">보기 전용</span><span class="tag pred">예측</span>
-    <a href="/screens/officer-sim.html">시뮬레이션</a>
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
-<nav class="bar" aria-label="화면 고르기">
-  <div class="seg" id="tabs" role="tablist" aria-label="구청 화면 탭">
-    <button role="tab" id="tab-live" data-view="live" aria-controls="panel">실시간 현황</button>
-    <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel">시간별 예보</button>
-    <button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel">의심 구역</button>
-    <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel">리포트</button>
-  </div>
-</nav>
 <main>
   <p class="banner" id="banner" role="status" hidden></p>
   <div id="panel" role="tabpanel" aria-labelledby="tab-live" tabindex="-1">
@@ -406,6 +422,7 @@ const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
 const S = { view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, park: null, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
+{ const v = new URLSearchParams(location.search).get("view"); if (["live", "hourly", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
@@ -1198,10 +1215,17 @@ function verifyHtml(v) {
   const vs = (h, b, sub) => `<div class="vstat"><span class="h">${h}</span><b>${b}</b><span class="s">${sub}</span></div>`;
   const vsRef = x => ps ? ` · 그대로 예측 ${pct(x)}` : "";
   const rows = Object.entries(m.groups || {}).filter(([, g]) => g.n >= 20).sort((a, b) => gOrder(a[0]) - gOrder(b[0]) || b[1].n - a[1].n);  // 20칸보다 적은 조건은 판단하지 않는다(backend claim_ok 와 같다)
+  // 단계 오차(level_error): 실제 단계(observed_level)가 있는 칸만 센다. 그 칸이 지금 기준(OU 단계)으로 채점한 칸이고,
+  // 나머지는 기준을 바꾸기 전에 채점한 칸이다(supabase/migrations/20261213140000_forecast_checks_observed_level.sql)
+  const le = m.level_error && m.level_error.n ? m.level_error : null, oldN = m.n - (le ? le.n : 0);
+  const lv = x => x == null ? "—" : `${(+x).toFixed(2)}단계`;
+  const leanText = b => b == null ? "" : b < 0 ? ` · 평균 ${(-b).toFixed(2)}단계 낮게 예보` : b > 0 ? ` · 평균 ${b.toFixed(2)}단계 높게 예보` : " · 높낮이 치우침 없음";
   const diff = b => { const pp = `${b > 0 ? "+" : ""}${+(b * 100).toFixed(1)}%p`; return b > 0.05 ? `<span class="off">많이 예보 ${pp}</span>` : b < -0.05 ? `<span class="off">적게 예보 ${pp}</span>` : `비슷 <span class="dash">${pp}</span>`; };
   return head +
     `<p class="note" style="margin:-4px 0 0">대상 ${mdhm(L.period_start)} ~ ${mdhm(L.period_end)} · 마지막 채점 ${mdhm(L.created_at)}</p>` +
     (hrs >= 3 ? `<p class="stale">마지막 채점이 ${hrs}시간 전이에요. 1시간마다 채점하는데 그 뒤로 새 결과가 없어요.</p>` : "") +
+    (oldN > 0 ? `<p class="mix">채점한 ${m.n.toLocaleString("ko-KR")}칸 가운데 ${oldN.toLocaleString("ko-KR")}칸은 정답 기준을 바꾸기 전에 채점해, '냄새 의심'을 예전 기준(센서·물질마다 1년 가운데 상위 1%)으로 봤어요. ` +
+      `지금 기준(악취 농도 3단계 이상)으로 채점한 칸은 ${(le ? le.n : 0).toLocaleString("ko-KR")}칸이에요. 이미 채점한 칸은 다시 채점하지 않아, 7일이 지나면 모두 지금 기준이 돼요.</p>` : "") +
     `<div class="vstats">` +
       vs("채점한 칸 (동×시간)", `${m.n.toLocaleString("ko-KR")}칸`, `그중 센서 냄새 의심 ${m.events.toLocaleString("ko-KR")}칸(${pct(m.event_rate)})`) +
       vs("적중률", pct(mo.hit_rate), `센서가 냄새 의심일 때 3단계 이상으로 예보한 비율${vsRef(ps && ps.hit_rate)}`) +
@@ -1210,6 +1234,14 @@ function verifyHtml(v) {
     `</div>` +
     `<p class="note">등급 <span class="grade ${GRADE_CLS[grade] || ""}">${escH(grade)}</span> 구분력이 0.65 이상이면서 '그대로 예측'보다 적중률이 같거나 높으면 좋음, 0.55 이상이면 보통, 그 밖은 나쁨이에요. ` +
       `채점 칸이 30칸보다 적거나 냄새 의심이 5칸보다 적으면 판단 보류예요.${ps ? " '그대로 예측'은 예보를 낸 시각에 냄새 의심이었으면 계속 그렇다고 보는 단순한 기준이에요." : ""}</p>` +
+    `<h4 style="margin:14px 0 6px;font-size:13px">단계 오차 <span class="note">· 예보 단계와 센서 실제 단계(1~5)의 차이${le ? `, ${le.n.toLocaleString("ko-KR")}칸` : ""}</span></h4>` +
+    (le ? `<div class="vstats">` +
+      vs("평균 오차", lv(le.mae), "예보 단계와 실제 단계가 평균 몇 단계 벌어졌는지") +
+      vs("단계까지 맞힘", pct(le.exact), "예보 단계가 실제 단계와 같았던 비율") +
+      vs("1단계 안으로 맞힘", pct(le.within1), "차이가 1단계 이하였던 비율") +
+      vs("실제 3단계 이상일 때 오차", le.events ? lv(le.event_mae) : "—", le.events ? `실제 3단계 이상 ${le.events.toLocaleString("ko-KR")}칸${leanText(le.event_bias)}` : "실제 3단계 이상인 칸이 아직 없어요") +
+      `</div><p class="note">실제 단계는 센서 값을 악취 농도(OU)로 바꿔 예보와 같은 경계(1·10·15·20 OU)로 나눈 단계예요. 대부분 시간이 낮은 단계라 평균 오차는 작게 나오기 쉬워, 실제 3단계 이상인 때를 따로 봐요.</p>`
+      : `<div class="empty">아직 지금 기준으로 채점한 칸이 없어요. 다음 채점부터 보여요.</div>`) +
     (rows.length ? `<h4 style="margin:14px 0 6px;font-size:13px">조건별로 보면</h4><div class="scroll"><table class="list"><thead><tr><th scope="col">조건</th><th scope="col">채점 칸</th><th scope="col">냄새 예보 비율</th><th scope="col">센서 냄새 의심 비율</th><th scope="col">차이</th></tr></thead><tbody>` +
       rows.map(([k, g]) => `<tr><td>${escH(gName(k))}</td><td>${g.n.toLocaleString("ko-KR")}칸</td><td>${pct(g.pred_rate)}</td><td>${pct(g.obs_rate)}</td><td>${diff(g.bias)}</td></tr>`).join("") +
       `</tbody></table></div><p class="note">차이가 ±5%p를 넘으면 많이·적게 예보한 것으로 봐요. 채점 칸이 20칸보다 적은 조건은 빼요.</p>` : "") +
