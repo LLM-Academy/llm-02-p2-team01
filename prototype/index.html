@@ -3307,6 +3307,7 @@ function introFly() {
   if (introDone) return;
   introDone = true;
   if (!autoFit || camAnim || state.me || FLY_MS < 10 || !curFrame) return;
+  if (startOk) return flyZone(START_DONG);  // 다른 화면(제보 완료의 "예보 보기" 등)에서 ?dong= 으로 왔으면 그 동으로 줌인한다
   let sx = 0, sy = 0, sw = 0;  // 2단계 이상 칸의 가운데. 짙은 칸일수록 무겁게((단계-1)²) 쳐서 가장 짙은 곳 쪽으로 간다
   for (let i = 0; i < curFrame.length; i++) {
     const l = curFrame[i]; if (l < 2) continue;
