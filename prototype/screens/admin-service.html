@@ -35,17 +35,17 @@
     <div class="fcs" id="chk"></div>
   </section>
 
-  <div class="kpis two" id="kpis"></div>
-  <section class="card">
-    <div class="cardhead"><h2>구청 담당자 계정</h2>
-      <span class="r"><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></span></div>
-    <table><thead><tr><th>아이디</th><th>이름</th><th>부서</th><th>만든 날</th><th>상태</th><th></th></tr></thead><tbody id="off"></tbody></table>
-    <form class="form" id="addForm" autocomplete="off" style="grid-template-columns:1.2fr 1fr 1fr 1fr auto">
-      <label>아이디 (영어 소문자, 숫자, _ 로 3~30자)<input id="fId" placeholder="예: seogu_env_03" maxlength="30"></label>
-      <label>처음 비밀번호 (10자 이상)<input id="fPw" type="password" autocomplete="new-password" maxlength="72"></label>
+  <section class="card offc">
+    <div class="ohead"><div><h2>구청 담당자 계정</h2><span class="sub">담당자는 스스로 가입할 수 없어요. 여기서 만든 계정만 구청 화면에 들어가요.</span></div>
+      <div class="ocount" id="kpis"></div></div>
+    <table class="otable"><thead><tr><th>아이디</th><th>이름</th><th>부서</th><th>만든 날</th><th>상태</th><th class="r">관리</th></tr></thead><tbody id="off"></tbody></table>
+    <h3 class="onew">새 담당자 계정 만들기</h3>
+    <form class="form oform" id="addForm" autocomplete="off">
+      <label>아이디 (소문자·숫자·_ 3~30자)<input id="fId" placeholder="예: seogu_env_03" maxlength="30"></label>
+      <label>처음 비밀번호 (10자 이상)<input id="fPw" type="password" placeholder="10자 이상 입력" autocomplete="new-password" maxlength="72"></label>
       <label>이름<input id="fName" placeholder="예: 김담당" maxlength="20"></label>
       <label>부서<select id="fDept"><option>서구청 환경과</option><option>북구청 환경과</option></select></label>
-      <button class="btn" type="submit">계정 만들기</button>
+      <button class="btn obtn" type="submit">계정 만들기</button>
     </form>
     <p class="msg" id="msg" role="status"></p>
     <p class="note">처음 비밀번호는 담당자에게 따로 알려 주세요. 이 화면은 비밀번호를 다시 보여 주지 않아요. 사용 중지한 계정은 지우지 않고 막기만 해요.</p>
@@ -90,8 +90,7 @@ async function check() {
 }
 window.render = function () {
   const done = RES.every(Boolean), bad = CHECKS.filter((c, i) => RES[i] && !RES[i].ok);
-  $("kpis").innerHTML = kpi("사용 중인 담당자", OFF.filter(o => o.on).length + "명", `전체 ${OFF.length}명`, "") +
-    kpi("사용 중지한 담당자", OFF.filter(o => !o.on).length + "명", "구청 화면에 못 들어가요", "");
+  $("kpis").innerHTML = `<span>사용 중 <b>${OFF.filter(o => o.on).length}명</b></span><span>사용 중지 <b>${OFF.filter(o => !o.on).length}명</b></span>`;
   // 한 줄 요약: 확인 중 / 모두 정상 / 안 되는 기능 이름과 그때 생기는 일
   const head = !done ? ["", "확인하고 있어요", "기능 네 가지를 차례로 불러 보고 있어요."]
     : !bad.length ? ["ok", "모두 정상이에요", "예보, 지도, 바람 자료, 로그인이 잘 돌아가요."]
@@ -104,9 +103,9 @@ window.render = function () {
     <div class="sub">${c.desc}</div>
     ${r && r.ok ? `<div class="sp">응답 <b>${speed(r.ms)}</b> · ${(r.ms / 1000).toFixed(2)}초</div>` : ""}
     ${fail ? `<div class="what"><b>지금 이렇게 돼요</b>${c.fail}</div><div class="what"><b>이렇게 해 보세요</b>${c.todo}</div>` : ""}</div>`; }).join("");
-  $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td>${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
-    <td>${o.on ? '<span class="tag ok">사용 중</span>' : '<span class="tag">사용 중지</span>'}</td>
-    <td class="act"><button class="btn ghost small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
+  $("off").innerHTML = OFF_ERR ? `<tr><td colspan="6" class="sub">명단을 불러오지 못했어요: ${esc(OFF_ERR)}</td></tr>` : OFF.map((o, i) => `<tr class="${o.on ? "" : "off"}"><td class="oid">${esc(o.id)}</td><td>${esc(o.name || "-")}</td><td>${esc(o.dept)}</td><td>${esc(o.made)}</td>
+    <td><span class="ost${o.on ? " on" : ""}">${o.on ? "사용 중" : "사용 중지"}</span></td>
+    <td class="r"><button class="btn line small" data-toggle="${i}">${o.on ? "사용 중지" : "다시 사용"}</button></td></tr>`).join("");
 };
 $("off").onclick = async e => {
   const b = e.target.closest("[data-toggle]"); if (!b) return;

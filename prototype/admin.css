@@ -194,3 +194,20 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 /* 제보 상세: 머리줄 · 처리 단계 · 두 칸 사이 간격 */
 .dwrap { display: grid; gap: 16px; } .dwrap .dhead2 { gap: 8px 12px; } .dwrap .dhead2 .back { margin-bottom: 2px; }
 .dwrap .hsteps { padding: 16px 20px; gap: 12px; } .dwrap .two2 { gap: 20px; } .dwrap .dcol { gap: 20px; }
+/* 운영 관리 · 구청 담당자 계정 */
+.offc { padding: 22px 26px; }
+.ohead { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; padding-bottom: 16px; border-bottom: 1px solid var(--line); }
+.ohead h2 { font-size: 22px; margin-bottom: 6px; }
+.ocount { display: flex; gap: 14px; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.ocount span + span { padding-left: 14px; border-left: 1px solid var(--line); } .ocount b { font-size: 18px; color: var(--ink); margin-left: 4px; }
+.ocount span:first-child b { color: var(--accent); }
+.otable { margin-top: 8px; } .otable th.r, .otable td.r { text-align: right; }
+.otable .oid { font-family: ui-monospace, Consolas, monospace; font-weight: 700; }
+.ost { font-size: 13px; color: var(--sub); } .ost::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--faint); margin-right: 6px; vertical-align: middle; }
+.ost.on { color: var(--ink); } .ost.on::before { background: var(--accent); }
+.btn.line { background: #fff; color: var(--ink); border: 1px solid #c9d0d6; border-radius: 4px; padding: 7px 12px; }
+.onew { font-size: 15px; margin: 22px 0 0; padding-top: 22px; border-top: 1px solid var(--line); }
+.oform { grid-template-columns: 1fr 1fr 0.8fr 0.8fr 0.8fr; margin-top: 10px; padding-top: 0; border-top: 0; }
+.oform input, .oform select { padding: 10px 12px; border-radius: 4px; border-color: #c9d0d6; }
+.obtn { padding: 11px 14px; border-radius: 4px; background: #1b4b5a; }
+@media (max-width: 1000px) { .oform { grid-template-columns: 1fr 1fr; } }
