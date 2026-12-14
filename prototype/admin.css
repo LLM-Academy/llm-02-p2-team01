@@ -234,3 +234,6 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .fgrid div:nth-child(odd):not(.w) { padding-right: 16px; } .fgrid div:nth-child(even):not(.w) { padding-left: 16px; border-left: 1px solid var(--line); }
 .fgrid div.w { grid-column: 1 / -1; }
 .fgrid dt { font-size: 12px; color: var(--sub); flex: none; } .fgrid dd { margin: 0; font-size: 14px; text-align: right; overflow-wrap: anywhere; }
+
+/* 시스템 관리 · 서비스 상태 제목은 구청 담당자 계정 제목과 같은 크기 */
+.svc .cardhead h2 { font-size: 22px; }
