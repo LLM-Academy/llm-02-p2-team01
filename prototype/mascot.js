@@ -105,7 +105,7 @@ const CSS = `
 .mb-swirl{width:58px;height:30px;overflow:visible;transform-origin:0 50%;filter:drop-shadow(0 0 3px rgba(150,210,255,.95))}
 .mb-streak{width:16px;height:3px;border-radius:2px;background:rgba(220,240,255,.92);box-shadow:0 0 5px rgba(160,210,255,.9)}
 .mb-bubble{position:absolute;left:0;top:0;box-sizing:border-box;width:max-content;padding:8px 12px;border-radius:16px;background:#fff;color:#2a3344;
-  font-size:12.5px;line-height:1.45;font-weight:600;letter-spacing:-.01em;word-break:keep-all;text-align:center;
+  font-size:14px;line-height:1.45;font-weight:600;letter-spacing:-.01em;word-break:keep-all;text-align:center;white-space:pre-line;text-wrap:balance;
   box-shadow:0 4px 14px rgba(20,30,50,.22),0 1px 2px rgba(20,30,50,.12);opacity:0;transform-origin:0 100%}
 .mb-bubble::before{content:"";position:absolute;left:-5px;bottom:12px;width:12px;height:12px;background:#fff;transform:rotate(45deg);border-radius:2px}
 .mbuddy.mb-flip .mb-bubble{transform-origin:100% 100%}
@@ -176,7 +176,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     face = wd && wd.dx < 0 ? -1 : 1;
     // 말풍선: 글을 넣고 크기를 잰다(캐릭터 오른쪽, 꼬리가 얼굴을 가리킨다)
     bubble.textContent = choice.text;
-    bubble.style.maxWidth = `${stage.clientWidth < 520 ? (choice.wide ? 200 : 150) : choice.wide ? 260 : 176}px`;
+    bubble.style.maxWidth = `${stage.clientWidth < 520 ? (choice.wide ? 220 : 160) : choice.wide ? 300 : 190}px`;
     bubble.style.opacity = 0; g.hidden = false; g.style.transform = "translate(-9999px,-9999px)";
     bw = bubble.offsetWidth; bh = bubble.offsetHeight;
 
