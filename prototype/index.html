@@ -702,7 +702,7 @@ function ouField(key) {
     const u = new Uint16Array(u8.buffer);
     for (let i = 0, q = 0; i < u.length;) { q += u[i]; const n = u[i + 1]; i += 2; for (let j = 0; j < n; j++) sum[q++] += 10 ** ((u[i++] - 1) / m.scale + m.lmin); }
   });
-  const out = box3(box3(sum)); out.raw = sum;  // raw: 고르기 전 농도(센서 실측 비율 계산용, 서버 zone_ou 와 같다)
+  const out = box3(box3(sum));
   return (ouCache[k] = out);
 }
 function box3(a) {
@@ -2488,17 +2488,6 @@ function carryDecay(src, dx, dy, wd, night) {
   const sy = (night ? 0.04 : 0.08) * x / Math.sqrt(1 + 1e-4 * x), ratio = carrySigma(CARRY_X0, night) / carrySigma(x, night) * Math.exp(-y * y / (2 * sy * sy));
   return ratio < 1e-9 ? Infinity : Math.log(1 / ratio);
 }
-const DAMP_REACH = 5000;  // m. 확산 계산이 입자를 따라가는 거리(scripts/odor_model_v1.py simulate, scripts/train_forecast_model.py REACH_M)
-// 센서 동 단계 lv 의 위 경계(1·10·15·20 OU) 안으로 그 동 확산 최댓값 mx 를 묽히는 비율(backend/forecast.py damp_ratio 와 같다)
-const dampRatio = (lv, mx) => lv >= 5 || !(mx > 0) ? 1 : Math.min(1, OU_EDGES[Math.max(lv, 1) - 1] / mx);
-let zgCache = null;
-function zoneGrid() {  // sim.js 동 칸(값:개수 묶음, 값 = sim.js zones 순번, 255 = 서비스 동 밖)
-  const S = window.SUMGIL_SIM;
-  if (zgCache || !S || !S.zoneGrid || S.meta.nx !== NX || S.meta.ny !== NY) return zgCache;
-  const a = new Uint8Array(NX * NY); let p = 0;
-  S.zoneGrid.split(",").forEach(t => { const [v, n] = t.split(":").map(Number); a.fill(v, p, p + n); p += n; });
-  return (zgCache = a);
-}
 const carryVal = (ou0, src, dx, dy, wd, night) => { const d = carryDecay(src, dx, dy, wd, night); return d === Infinity ? 0 : ou0 * Math.exp(-d); };
 // 센서에 잡힌 냄새가 어느 배출원에서 왔나: 바람 위쪽(풍향에서 30° 안, 없으면 60° 안)의 실제 배출원 가운데 센서까지 가장 덜 묽어지는 곳.
 // 거리는 묻지 않는다(먼 센서에 잡혔으면 먼 배출원에서 이어진 것이다). 줄기 축은 배출원 → 센서 방향(axis)이라 센서를 지난다
@@ -2523,29 +2512,6 @@ function fitModel(f, key, i, RZ) {
   const base = withReports(f, new Set([...RZ].filter(id => !sens.some(z => z.id === id))));  // 센서 동 모델 단계에는 제보 반영이 이미 들어 있다
   const rise = [], pool = [];  // 센서 자리에는 아무것도 그리지 않는다(센서는 냄새가 잡히는 곳이지 나는 곳이 아니다)
   const g = Uint8Array.from(base), ouG = g.ou = f.ou ? Float32Array.from(f.ou) : new Float32Array(f.length);
-  // ① 센서 동 실측이 확산보다 옅으면 그 동을 지나 바람 아래쪽으로 가는 줄기 전체를 같은 비율로 묽힌다(낮추기만, 올리는 일은 ②).
-  //    배출원 쪽만 낮추고 줄기 끝을 그대로 두면 바람 아래쪽이 더 진해 보인다. 칸마다 바람 위쪽 DAMP_REACH 안에 지나는 센서 동의 가장 작은 비율(서버 backend/forecast.py damp 와 같은 계산)
-  const zg = zoneGrid(), raw = f.ou && f.ou.raw, S = window.SUMGIL_SIM;
-  if (zg && raw) {
-    const ratio = new Float32Array(256).fill(1);
-    sens.forEach(z => {
-      const k = S.zones.indexOf(z.id); if (k < 0) return;
-      let mx = 0; for (let c = 0; c < zg.length; c++) if (zg[c] === k && raw[c] > mx) mx = raw[c];
-      ratio[k] = dampRatio(aiLevel(z.id, i), mx);
-    });
-    const a = D.timeline[i].dir * Math.PI / 180, n = ws < CARRY_CALM ? 0 : Math.round(DAMP_REACH / RES);  // 고요하면 흘러가지 않는다
-    const ray = Array.from({ length: n + 1 }, (_, s) => [Math.round(s * Math.cos(a)), Math.round(s * Math.sin(a))]);  // 바람이 불어오는 쪽(행 0 = 남쪽)
-    for (let c = 0; c < f.length; c++) {
-      if (base[c] < 2) continue;
-      const r0 = Math.floor(c / NX), c0 = c % NX; let R = 1;
-      for (const [dr, dc] of ray) {
-        const rr = r0 + dr, cc = c0 + dc;
-        if (rr < 0 || rr >= NY || cc < 0 || cc >= NX) break;
-        const q = ratio[zg[rr * NX + cc]]; if (q < R) R = q;
-      }
-      if (R < 1) { g[c] = Math.min(g[c], lvOfOU(raw[c] * R)); ouG[c] *= R; }
-    }
-  }
   // ② 센서가 냄새를 잡으면(SENSOR_HIT 단계 이상) 바람 위쪽 실제 배출원 → 센서 → 바람 아래쪽으로 한 줄기를 잇는다. 센서 자리에서 줄기를 새로 시작하거나 고인 색을 두지 않는다.
   //    배출원 쪽 세기는 센서 자리에서 그 단계의 아래 경계 OU 가 되도록 정하고, 센서 너머는 센서 자리 농도에서 묽힌다(배출원 세기를 키운 채 수 km 를 가지 않게).
   //    고요하면(CARRY_CALM 미만) 흐르지 않으니 줄기 대신 센서 가까운 실제 배출원이 피어오른다(calmVents)
