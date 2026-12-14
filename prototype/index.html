@@ -145,6 +145,8 @@
     display: grid; place-items: center; cursor: pointer; border: 2px solid rgba(255,255,255,.9); box-shadow: 0 1px 4px rgba(0,0,0,.3); user-select: none; }
   .pin.fac { background: #2f7f8c; } .pin.fac.water { background: #2f7fa8; } .pin.fac.food { background: #7a5ea8; } .pin.fac.landfill { background: #8a5a32; }
   .pin svg { width: 14px; height: 14px; fill: currentColor; display: block; pointer-events: none; }
+  /* 냄새 계산에 배출원으로 넣지 않은 산단(data-g="park")은 기호를 옅게 한다. 배출원 산단(염색산단·제3산단·서대구산단)과 처리 시설은 그대로. 눌러서 이름을 볼 때는 또렷하게 */
+  .pin[data-g="park"] { opacity: .45; } .pin[data-g="park"].open { opacity: 1; }
   .pin b { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); background: rgba(31,35,40,.92); color: #fff;
     font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
   .pin.open { z-index: 3; } .pin.open b { display: block; }
@@ -712,7 +714,7 @@ function ouField(key) {
   if (!S || !S.fields || !S.fields[k] || S.meta.nx !== NX || S.meta.ny !== NY) return null;
   if (ouCache[k]) return ouCache[k];
   const sum = new Float32Array(NX * NY), m = S.meta;
-  S.fields[k].forEach(b64 => {  // [건너뛸 칸, 이어진 칸, 값…] uint16, 값 = log10 눈금(public/sim.html dec 와 같다)
+  S.fields[k].forEach(b64 => {  // [건너뛸 칸, 이어진 칸, 값…] uint16, 값 = log10 눈금(public-sim.html dec 와 같다)
     const bin = atob(b64), u8 = new Uint8Array(bin.length);
     for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i);
     const u = new Uint16Array(u8.buffer);
@@ -3683,6 +3685,40 @@ if (EMBED) {
     // 카메라: 동 가운데와 4km 안의 그 종류 시설이 지도 칸 크기와 상관없이 모두 보이게
     if (z) pts.push(P([cx, cy], 90));
     autoFit = false; facFocus = pts; fitPts(pts, true);
+  });
+  // 구청 실시간 악취 현황(screens/public.html)의 요약 칸: {type:"sumgil-zones", zones:[{id, lv}], blink} 이면 그 동들을 동별 단계 색으로 칠한다.
+  // blink 이면 4번 깜빡인 뒤 은은하게 남고, 동들이 모두 보이게 카메라를 옮긴다. zones 가 비면 걷는다.
+  // 단계는 바깥 화면이 준 값(서버 예보) 그대로 쓴다. 이 지도는 값을 새로 만들지 않는다
+  let zoneObj = [], zoneTimer = null, zoneFocus = null;
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-zones") return;
+    zoneObj.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); zoneObj = []; clearInterval(zoneTimer);
+    if (facFocus && facFocus === zoneFocus) facFocus = null;
+    zoneFocus = null;
+    const list = (e.data.zones || []).map(q => ({ z: D.zones.find(z => z.id === q.id), lv: q.lv })).filter(q => q.z && q.z.poly && q.lv >= 1 && q.lv <= 5);
+    if (!list.length) return;
+    const V2 = ([x, y]) => new THREE.Vector2(x, y), pts = [], fills = [];
+    list.forEach(({ z, lv }) => {
+      const rings = [z.poly, ...(z.more || [])], all = rings.flat();
+      const h = all.reduce((a, [x, y]) => a + zAt(x, y), 0) / all.length + 30;  // 동 땅 높이 평균보다 조금 위
+      const col = new THREE.Color(lvColor(lv)), outer = new THREE.Shape(z.poly.map(V2));
+      (z.holes || []).forEach(r => outer.holes.push(new THREE.Path(r.map(V2))));
+      const fill = new THREE.Mesh(new THREE.ShapeGeometry([outer, ...(z.more || []).map(r => new THREE.Shape(r.map(V2)))]),
+        new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .5, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
+      fill.rotation.x = -Math.PI / 2; fill.position.y = h; fill.renderOrder = 10; scene.add(fill); zoneObj.push(fill); fills.push(fill);
+      rings.forEach(r => {  // 경계선은 깜빡이지 않고 단계 색 그대로 남긴다
+        const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(r.map(([x, y]) => new THREE.Vector3(x, h, -y))),
+          new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false }));
+        line.renderOrder = 11; scene.add(line); zoneObj.push(line);
+      });
+      pts.push(...all.map(([x, y]) => new THREE.Vector3(x, zAt(x, y), -y)));
+      const [lx, ly] = z.labelAt || z.poly[0]; pts.push(new THREE.Vector3(lx, zAt(lx, ly) + 60, -ly));  // 동 이름표가 잘리지 않게
+    });
+    const rest = .42, still = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if (e.data.blink && !still) {
+      let n = 0; zoneTimer = setInterval(() => { n++; fills.forEach(m => m.material.opacity = n % 2 ? .12 : .62); if (n >= 8) { clearInterval(zoneTimer); fills.forEach(m => m.material.opacity = rest); } }, 375);
+    } else fills.forEach(m => m.material.opacity = rest);
+    if (e.data.blink) { autoFit = false; facFocus = zoneFocus = pts; fitPts(pts, true); }  // 10분마다 다시 그릴 때(blink 없음)는 카메라를 그대로 둔다
   });
 }
 // 주민 냄새 제보(screens/report.html, ?embed&pick): 지도를 누를 때마다 그 자리에 "제보 위치" 핀을 꽂고
