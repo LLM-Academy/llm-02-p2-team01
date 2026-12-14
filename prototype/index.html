@@ -145,6 +145,8 @@
     display: grid; place-items: center; cursor: pointer; border: 2px solid rgba(255,255,255,.9); box-shadow: 0 1px 4px rgba(0,0,0,.3); user-select: none; }
   .pin.fac { background: #2f7f8c; } .pin.fac.water { background: #2f7fa8; } .pin.fac.food { background: #7a5ea8; } .pin.fac.landfill { background: #8a5a32; }
   .pin svg { width: 14px; height: 14px; fill: currentColor; display: block; pointer-events: none; }
+  /* 냄새 계산에 배출원으로 넣지 않은 산단(data-g="park")은 기호를 옅게 한다. 배출원 산단(염색산단·제3산단·서대구산단)과 처리 시설은 그대로. 눌러서 이름을 볼 때는 또렷하게 */
+  .pin[data-g="park"] { opacity: .45; } .pin[data-g="park"].open { opacity: 1; }
   .pin b { display: none; position: absolute; left: 50%; bottom: calc(100% + 6px); transform: translateX(-50%); background: rgba(31,35,40,.92); color: #fff;
     font-size: 12px; font-weight: 700; padding: 3px 9px; border-radius: 8px; white-space: nowrap; pointer-events: none; }
   .pin.open { z-index: 3; } .pin.open b { display: block; }
