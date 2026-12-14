@@ -82,8 +82,11 @@ class ListMarkupTest(unittest.TestCase):
         self.assertIn("white-space: normal; overflow-wrap: anywhere;", PAGE)
         self.assertIn(".rlist button[data-rep] > small { flex: none;", PAGE)
 
-    def test_item_reads_full_date_for_screen_readers(self):
-        self.assertIn('aria-label="${wk ? weekLabel(r) : mdhm(r.created_at)}${det ? ` · ${det}` : ""}${last ? " · 최근" : ""}"', PAGE)
+    def test_item_reads_title_and_written_time_for_screen_readers(self):
+        # 현황은 리포트 제목, 그 아래 작은 글씨로 작성 일시(2026-12-14 이찬영 요청). 화면 읽기 프로그램도 둘 다 읽는다
+        self.assertIn('const t = wk ? weekLabel(r) : escH(repTitle(r)), when = wk ? "" : `${mdhm(r.created_at)} 작성`', PAGE)
+        self.assertIn('aria-label="${t}${when ? ` · ${when}` : ""}${last ? " · 최근" : ""}"', PAGE)
+        self.assertIn("`<span>${t}${when ? `<small>${when}</small>` : \"\"}</span>", PAGE)
 
     def test_narrow_screen_report_head_and_meta_table(self):
         self.assertIn(".dochead .r .btn { white-space: nowrap; }", PAGE)
