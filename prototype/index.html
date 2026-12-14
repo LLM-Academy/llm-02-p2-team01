@@ -520,7 +520,7 @@
               <li><b>냄새가 나올 수 있는 곳을 놓아요.</b> 산업단지, 하수·폐수 처리 시설, 음식물 처리 시설, 매립장이에요. 위치는 공개 자료로 확인했어요.</li>
               <li><b>바람에 실려 퍼지는 길을 계산해요.</b> 건물과 언덕이 바람을 막는 것까지 넣어요.</li>
               <li><b>계산한 농도로 1~5단계를 나눠요.</b> 1 OU보다 낮으면 1단계, 15 OU부터 5단계예요. 기준은 늘 같아요.</li>
-              <li><b>학습 모델로 동네 단계를 정해요.</b> 서구 악취 센서 자료로 배운 모델이 동네마다 단계를 내요. 센서가 있는 산업단지 둘레 동네는 이 단계를 쓰고, 거기서 잡힌 냄새는 바람을 타고 바람 아래쪽 동네로 약하게 퍼져요. 다른 곳은 계산한 단계예요. 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 냄새는 지도 가운데 가로 16km, 세로 9.6km 범위에서만 계산해서, 그 끝으로 갈수록 색을 옅게 칠해요(단계는 그대로예요). 센서에서 잡힌 냄새는 센서 둘레에 고이고, 가까운(500m 안) 시설에서 피어올라요. 예보하는 동네 밖은 계산한 단계 그대로예요. 출처: 대구광역시 서구청 대기정보시스템</li>
+              <li><b>학습 모델로 동네 단계를 정해요.</b> 서구 악취 센서 자료로 배운 모델이 동네마다 단계를 내요. 센서가 있는 산업단지 둘레 동네는 이 단계를 쓰고, 거기서 잡힌 냄새는 바람을 타고 바람 아래쪽 동네로 약하게 퍼져요. 다른 곳은 계산한 단계예요. 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 냄새는 지도 가운데 가로 16km, 세로 9.6km 범위에서만 계산해서, 그 끝으로 갈수록 색을 옅게 칠해요(단계는 그대로예요). 센서에 잡힌 냄새는 바람 위쪽 시설에서 센서를 지나 바람 아래쪽으로 이어진 줄기로 보이고, 바람이 거의 없으면 센서 가까운(500m 안) 시설에서 피어올라요. 예보하는 동네 밖은 계산한 단계 그대로예요. 출처: 대구광역시 서구청 대기정보시스템</li>
             </ol>
           </details>
           <details>
@@ -575,7 +575,7 @@
   <div class="modal" id="srcInfo" role="dialog" aria-modal="true" aria-labelledby="siTitle" hidden><div class="box wide">
     <h3 id="siTitle">자료 출처</h3>
     <p class="foot">
-      색은 계산한 악취 농도(희석배수, OU)를 정해진 기준으로 나눈 <b>단계</b>예요: 1 OU 미만 거의 없음, 1~3 약함, 3~10 보통, 10~15 짙음, 15 이상 매우 짙음. 악취 센서가 있는 산업단지 둘레 동네(평리3·5·6동, 상중이동, 비산7동)는 학습 모델의 동네 단계를 쓰고, 그 냄새가 바람을 타고 바람 아래쪽 동네로 약하게 퍼지는 것까지 넣어요(가우스 연기 모형, 농도가 약 3배 묽어질 때마다 한 단계). 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 냄새는 지도 가운데 가로 16km, 세로 9.6km 범위에서만 계산해서, 그 끝으로 갈수록 색을 옅게 칠해요(단계는 그대로예요). 센서에서 잡힌 냄새는 센서 둘레에 고이고, 가까운(500m 안) 시설에서 피어올라요. 염색산단 배출량은 대구시 2024년 악취실태조사 실측값(25,180 OU·10³·m³/min)을 썼고, 다른 시설은 부지경계선 측정 비율로 어림했어요. 예측이라 실제와 다를 수 있어요.<br>
+      색은 계산한 악취 농도(희석배수, OU)를 정해진 기준으로 나눈 <b>단계</b>예요: 1 OU 미만 거의 없음, 1~3 약함, 3~10 보통, 10~15 짙음, 15 이상 매우 짙음. 악취 센서가 있는 산업단지 둘레 동네(평리3·5·6동, 상중이동, 비산7동)는 학습 모델의 동네 단계를 쓰고, 그 냄새가 바람을 타고 바람 아래쪽 동네로 약하게 퍼지는 것까지 넣어요(가우스 연기 모형, 농도가 약 3배 묽어질 때마다 한 단계). 바람이 거의 없을 때(초속 0.5m 미만)는 낮이든 밤이든 냄새가 흘러가지 않아서, 공장·처리 시설·매립장 자리에서 피어오르고 둘레에 고인 모양으로 보여요. 단계가 높을수록 색이 짙고 연기가 굵고 높아요. 냄새는 지도 가운데 가로 16km, 세로 9.6km 범위에서만 계산해서, 그 끝으로 갈수록 색을 옅게 칠해요(단계는 그대로예요). 센서에 잡힌 냄새는 바람 위쪽 시설에서 센서를 지나 바람 아래쪽으로 이어진 줄기로 보이고, 바람이 거의 없으면 센서 가까운(500m 안) 시설에서 피어올라요. 염색산단 배출량은 대구시 2024년 악취실태조사 실측값(25,180 OU·10³·m³/min)을 썼고, 다른 시설은 부지경계선 측정 비율로 어림했어요. 예측이라 실제와 다를 수 있어요.<br>
       건강 상태 진단이 아니라 창문·환기·외출 시간만 안내합니다.<br>
       주민 화면에는 사업장·시설 이름 없이 구역과 시설 종류만 표시합니다.<br>
       냄새 원인 비율은 종류별 배출 세기를 가정해 계산한 예측이에요. 배출은 하루 종일 같다고 가정했어요.<br>
@@ -2443,6 +2443,7 @@ function zoneCells(z) {
 }
 const SPOT_R = 100;  // m. 제보 자리도 약 100m 단위로 줄인 값이다
 var SPOT_LL = {};  // 동마다: 반영된 제보 자리(위경도, 약 100m 단위) 그대로. 반영된 내 제보 캐릭터를 세울 자리를 고를 때 쓴다(sayMine)
+var SPOT_XY = {};  // 동마다: 반영된 제보 자리(지도 좌표 m) 가운데 그 동 안(SPOT_R 안에 그 동 칸이 있는)인 자리. 제보 자리를 지나는 줄기에 쓴다(fitModel)
 var SPOTS = {};  // 동마다: 반영된 제보 자리에서 SPOT_R 안인 칸 번호 (loadAgent 가 채운다)
 function spotCells(z, pts) {
   const P = pts.map(([la, lo]) => toLocal(la, lo));
@@ -2454,13 +2455,16 @@ function withReports(f, RZ) {
   RZ.forEach(id => (SPOTS[id] || []).forEach(i => { g[i] = bump(f[i]); }));
   return g;
 }
-// 지도 색 = 서버 예보 단계(/api/forecast). 서버는 센서 동은 학습 모델, 나머지 동은 확산 단계를 쓰고,
-// 센서 자리에서 잡힌 냄새를 바람 아래쪽으로 약하게 옮긴다(backend/forecast.py carry). 화면도 같은 방법으로 그린다.
-// ① 확산 흐름: 배출원에서 바람 따라 퍼지는 확산 그림. 센서 동 실측(모델 단계)이 확산보다 옅으면 그 동과, 그 동을 지나 바람 아래쪽으로 가는
-//    줄기 칸을 같은 비율로 묽힌다(낮추기만). 센서 동을 지나지 않는 칸은 확산 그대로(제보 반영 +1 은 withReports).
-// ② 센서가 냄새를 잡으면(3단계 이상) 바람 위쪽 실제 배출원에서 센서를 지나 바람 아래쪽으로 이어지는 한 줄기를 더한다(fitModel 아래쪽). 센서 자리는 배출원이 아니다.
-// ③ 고요할 때(0.3m/s 미만, 보퍼트 풍력 0): 냄새가 흘러가지 않고 실제 배출원 자리에서 피어오르고 둘레에 고인다(mapFrame 의 calmVents).
-// 예보가 없는 시각(지난 시간 등)은 확산 단계 그대로다.
+// 지도 색 = 서버 예보 단계(/api/forecast) 그대로다. 센서 실측으로 묽히기(damp)는 서버만 하고 지도는 다시 하지 않는다.
+// 센서 동 학습 모델 단계, 센서 동에서 바람 아래쪽으로 옮긴 냄새(carry), 센서 실측으로 묽히기(damp)는 모두 서버가 동 단위로 한 결과다.
+// 화면은 확산 그림(바람 흐름 모양)을 빌려 동마다 그 단계를 칠한다(fitModel).
+//  · 칸마다 그 칸이 든 동의 (서버 단계 − 그 동 확산 단계)만큼 올리거나 내린다. 0.03 OU 아래(흐름이 없는 칸)는 새로 칠하지 않는다.
+//  · 어느 칸도 그 동의 서버 단계를 넘지 않는다. 두 동에 걸친 칸은 낮은 쪽 동을 따른다. 동 경계의 단계 차이는 paintOdor 의 흐림(200m)으로 이어져 보인다.
+//  · 동 구역에서 뺀 산업단지·하천 칸은 가장 가까운 예보 동을 따른다(fillGaps).
+//  · 제보 반영으로 올라간 단계는 동 전체가 아니라 제보 자리를 지나는 줄기(바람 위쪽 실제 배출원 → 제보 자리 → 바람 아래쪽)로 그린다. 이을 배출원이 없으면 제보 자리 둘레 칸만 한 단계 올린다(withReports 와 같은 +1).
+//  · 센서 동이 냄새를 잡으면(3단계 이상) 바람 위쪽 실제 배출원 → 센서 → 바람 아래쪽 줄기를 더 그린다(stemPlan · paintStem). 줄기도 동마다 서버 단계를 넘지 않는다.
+// 고요할 때(0.3m/s 미만, 보퍼트 풍력 0)는 흐름 모양 대신 단계 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인다(mapFrame 의 calmVents).
+// 서버 예보가 없는 동(지도 끝)과 예보가 없는 시각(지난 시간 등)은 확산 단계 그대로다.
 const FIT_R = 10, FIT_K = Array.from({ length: 2 * FIT_R + 1 }, (_, k) => Math.exp(-(((k - FIT_R) / (FIT_R / 2)) ** 2) / 2));
 const FIT_PEAK = FIT_K.reduce((a, b) => a + b, 0) ** 2;  // 넓은 동 한가운데서 흐린 값(지도 끝 흐리기 odorEdgeFade 가 쓴다)
 let fitCache = {};
@@ -2488,17 +2492,6 @@ function carryDecay(src, dx, dy, wd, night) {
   const sy = (night ? 0.04 : 0.08) * x / Math.sqrt(1 + 1e-4 * x), ratio = carrySigma(CARRY_X0, night) / carrySigma(x, night) * Math.exp(-y * y / (2 * sy * sy));
   return ratio < 1e-9 ? Infinity : Math.log(1 / ratio);
 }
-const DAMP_REACH = 5000;  // m. 확산 계산이 입자를 따라가는 거리(scripts/odor_model_v1.py simulate, scripts/train_forecast_model.py REACH_M)
-// 센서 동 단계 lv 의 위 경계(1·10·15·20 OU) 안으로 그 동 확산 최댓값 mx 를 묽히는 비율(backend/forecast.py damp_ratio 와 같다)
-const dampRatio = (lv, mx) => lv >= 5 || !(mx > 0) ? 1 : Math.min(1, OU_EDGES[Math.max(lv, 1) - 1] / mx);
-let zgCache = null;
-function zoneGrid() {  // sim.js 동 칸(값:개수 묶음, 값 = sim.js zones 순번, 255 = 서비스 동 밖)
-  const S = window.SUMGIL_SIM;
-  if (zgCache || !S || !S.zoneGrid || S.meta.nx !== NX || S.meta.ny !== NY) return zgCache;
-  const a = new Uint8Array(NX * NY); let p = 0;
-  S.zoneGrid.split(",").forEach(t => { const [v, n] = t.split(":").map(Number); a.fill(v, p, p + n); p += n; });
-  return (zgCache = a);
-}
 const carryVal = (ou0, src, dx, dy, wd, night) => { const d = carryDecay(src, dx, dy, wd, night); return d === Infinity ? 0 : ou0 * Math.exp(-d); };
 // 센서에 잡힌 냄새가 어느 배출원에서 왔나: 바람 위쪽(풍향에서 30° 안, 없으면 60° 안)의 실제 배출원 가운데 센서까지 가장 덜 묽어지는 곳.
 // 거리는 묻지 않는다(먼 센서에 잡혔으면 먼 배출원에서 이어진 것이다). 줄기 축은 배출원 → 센서 방향(axis)이라 센서를 지난다
@@ -2516,57 +2509,109 @@ function upwindVent(p, wd, night) {
   }
   return null;
 }
-const tlWind = i => { const tl = D.timeline[i]; return { wd: tl.wd ?? tl.obs?.wd ?? tl.dir, ws: tl.ws ?? tl.obs?.ws ?? tl.speed, night: tl.period === "night" }; };  // 실제 바람(없으면 그림 칸 값)
-function fitModel(f, key, i, RZ) {
-  const { wd, ws, night } = tlWind(i);
-  const sens = D.zones.filter(z => AI[z.id] && AI[z.id].sensor && aiLevel(z.id, i) != null);
-  const base = withReports(f, new Set([...RZ].filter(id => !sens.some(z => z.id === id))));  // 센서 동 모델 단계에는 제보 반영이 이미 들어 있다
-  const rise = [], pool = [];  // 센서 자리에는 아무것도 그리지 않는다(센서는 냄새가 잡히는 곳이지 나는 곳이 아니다)
-  const g = Uint8Array.from(base), ouG = g.ou = f.ou ? Float32Array.from(f.ou) : new Float32Array(f.length);
-  // ① 센서 동 실측이 확산보다 옅으면 그 동을 지나 바람 아래쪽으로 가는 줄기 전체를 같은 비율로 묽힌다(낮추기만, 올리는 일은 ②).
-  //    배출원 쪽만 낮추고 줄기 끝을 그대로 두면 바람 아래쪽이 더 진해 보인다. 칸마다 바람 위쪽 DAMP_REACH 안에 지나는 센서 동의 가장 작은 비율(서버 backend/forecast.py damp 와 같은 계산)
-  const zg = zoneGrid(), raw = f.ou && f.ou.raw, S = window.SUMGIL_SIM;
-  if (zg && raw) {
-    const ratio = new Float32Array(256).fill(1);
-    sens.forEach(z => {
-      const k = S.zones.indexOf(z.id); if (k < 0) return;
-      let mx = 0; for (let c = 0; c < zg.length; c++) if (zg[c] === k && raw[c] > mx) mx = raw[c];
-      ratio[k] = dampRatio(aiLevel(z.id, i), mx);
-    });
-    const a = D.timeline[i].dir * Math.PI / 180, n = ws < CARRY_CALM ? 0 : Math.round(DAMP_REACH / RES);  // 고요하면 흘러가지 않는다
-    const ray = Array.from({ length: n + 1 }, (_, s) => [Math.round(s * Math.cos(a)), Math.round(s * Math.sin(a))]);  // 바람이 불어오는 쪽(행 0 = 남쪽)
-    for (let c = 0; c < f.length; c++) {
-      if (base[c] < 2) continue;
-      const r0 = Math.floor(c / NX), c0 = c % NX; let R = 1;
-      for (const [dr, dc] of ray) {
-        const rr = r0 + dr, cc = c0 + dc;
-        if (rr < 0 || rr >= NY || cc < 0 || cc >= NX) break;
-        const q = ratio[zg[rr * NX + cc]]; if (q < R) R = q;
-      }
-      if (R < 1) { g[c] = Math.min(g[c], lvOfOU(raw[c] * R)); ouG[c] *= R; }
+// 칸 단계 0~5 의 아래 경계 OU. 1·10·15·20 OU 는 단계 경계(backend/odor_units.py), 0.3 OU 는 확산 그림이 1단계로 적는 가장 옅은 값,
+// 0.03 OU 는 흐름 모양으로 쓰는 가장 옅은 값(그보다 옅으면 흐름이 없다고 본다), 40 OU 는 5단계 안 자리를 재는 눈금 위 끝이다
+const OU_BAND = [0.03, 0.3, 1, 10, 15, 20, 40];
+// 칸 단계 lv 와 농도 ou → 이어진 단계 값(lv + 그 단계 안 자리 0~1, 로그 눈금). 칸 농도가 단계 범위를 벗어나면(고르기 차이) 끝에 붙인다
+const lvPos = (lv, ou) => lv + (ou == null ? 0.5 : Math.min(0.999, Math.max(0, Math.log(ou / OU_BAND[lv]) / Math.log(OU_BAND[lv + 1] / OU_BAND[lv]))));
+// 이어진 단계 값 s 를 단계 lv(위로 자른 값)에 칠할 농도로. 2단계 칸은 농도만큼 옅게 칠하므로(fadeOf) 단계를 옮긴 칸도 그 단계 안 자리를 지킨다
+const posOU = (s, lv) => OU_BAND[lv] * (OU_BAND[lv + 1] / OU_BAND[lv]) ** Math.min(0.999, Math.max(0, s - lv));
+// 동과 그 동 칸(서비스 동 zoneCells, 이웃 동·리 nearby.js 칸 묶음). 서버 예보가 있는 동만 fitModel 이 쓴다
+let zoneCellList = null;
+function forecastZones() {
+  if (zoneCellList) return zoneCellList;
+  const runs = d => { const out = []; for (let k = 0; k < d.cells.length; k += 2) for (let c = d.cells[k], e = c + d.cells[k + 1]; c < e; c++) out.push(c); return out; };
+  return (zoneCellList = [...D.zones.map(z => [z.id, zoneCells(z)]), ...NBA.map(d => [d.id, runs(d)])]);
+}
+// 동 구역 밖 칸(동 구역에서 뺀 산업단지·하천, scripts/odor_model_v1.py not_home)은 서버 예보가 없다. 염색산단 공장 155곳 중 152곳이 여기에 있다.
+// 이 칸은 둘레 동 구역을 건너지 않고 이어진 가장 가까운 예보 동(GAP_REACH 안)의 단계와 올리고 내리는 양을 따른다. 예보가 없는 이웃 동 쪽으로는 퍼지지 않는다
+const GAP_REACH = 50;  // 칸(40m) = 2km. 염색산단 한가운데에서 둘레 동까지 약 1km
+let gapMask = null;
+function fillGaps(lim, off) {
+  if (!gapMask) { gapMask = new Uint8Array(NX * NY).fill(1); forecastZones().forEach(([, cs]) => cs.forEach(c => { gapMask[c] = 0; })); }
+  const dist = new Uint8Array(NX * NY), q = [];
+  for (let c = 0; c < lim.length; c++) if (lim[c] <= 5) q.push(c);
+  for (let h = 0; h < q.length; h++) {
+    const c = q[h], r = Math.floor(c / NX), k = c % NX;
+    if (dist[c] >= GAP_REACH) continue;
+    for (const n of [k > 0 ? c - 1 : -1, k < NX - 1 ? c + 1 : -1, r > 0 ? c - NX : -1, r < NY - 1 ? c + NX : -1]) {
+      if (n < 0 || !gapMask[n] || lim[n] <= 5) continue;
+      lim[n] = lim[c]; off[n] = off[c]; dist[n] = dist[c] + 1; q.push(n);
     }
   }
-  // ② 센서가 냄새를 잡으면(SENSOR_HIT 단계 이상) 바람 위쪽 실제 배출원 → 센서 → 바람 아래쪽으로 한 줄기를 잇는다. 센서 자리에서 줄기를 새로 시작하거나 고인 색을 두지 않는다.
-  //    배출원 쪽 세기는 센서 자리에서 그 단계의 아래 경계 OU 가 되도록 정하고, 센서 너머는 센서 자리 농도에서 묽힌다(배출원 세기를 키운 채 수 km 를 가지 않게).
-  //    고요하면(CARRY_CALM 미만) 흐르지 않으니 줄기 대신 센서 가까운 실제 배출원이 피어오른다(calmVents)
-  sens.forEach(z => {
-    const m = aiLevel(z.id, i), pts = AI[z.id].xy || [];
-    if (m < SENSOR_HIT || !pts.length) return;
-    if (ws < CARRY_CALM) { pts.forEach(p => ventsNear(p).forEach(v => { if (!rise.some(([q]) => q === v)) rise.push([v, m]); })); return; }
-    const srcs = pts.map(p => [p, upwindVent(p, wd, night)]).filter(([, u]) => u)
-      .map(([p, u]) => [u.v, ouLow(m) * Math.exp(u.dec), u.axis, p, Math.hypot(p[0] - u.v[0], p[1] - u.v[1])]);
-    for (let c = 0; c < f.length; c++) {
-      const x = cellX(c), y = cellY(c);
-      let ou = 0;
-      for (const [v, ou0, axis, p, ds] of srcs) {
-        const to = (axis + 180) * Math.PI / 180, along = (x - v[0]) * Math.sin(to) + (y - v[1]) * Math.cos(to);
-        ou = Math.max(ou, along <= ds ? carryVal(ou0, v, x, y, axis, night) : carryVal(ouLow(m), p, x, y, axis, night));
-      }
-      const lv = Math.min(5, lvOfOU(ou));
-      if (lv >= 2 && lv >= g[c]) { g[c] = lv; ouG[c] = Math.max(ouG[c], ou); }
-    }
+}
+const tlWind = i => { const tl = D.timeline[i]; return { wd: tl.wd ?? tl.obs?.wd ?? tl.dir, ws: tl.ws ?? tl.obs?.ws ?? tl.speed, night: tl.period === "night" }; };  // 실제 바람(없으면 그림 칸 값)
+function fitModel(f, key, i, RZ) {
+  const lim = new Uint8Array(f.length).fill(9), off = new Int8Array(f.length), spot = new Uint8Array(f.length);
+  forecastZones().forEach(([id, cs]) => {
+    const L = aiBase(id, i); if (L == null) return;
+    const lv = Math.max(1, L), o = lv - zoneLevel(key, id);  // 제보 반영 전 서버 단계 − 그 동 확산 단계(0~5)
+    cs.forEach(c => { if (lv < lim[c]) { lim[c] = lv; off[c] = o; } });
   });
-  g.rise = rise; g.pool = pool;
+  fillGaps(lim, off);
+  const wind = tlWind(i), rise = [], stems = [], top = Uint8Array.from(lim);  // top: 칸마다 넘지 않을 단계(제보 반영된 동은 제보 반영 뒤 서버 단계)
+  D.zones.forEach(z => {  // 센서가 냄새를 잡은 동(SENSOR_HIT 단계 이상)
+    const a = AI[z.id], m = a && a.sensor ? aiLevel(z.id, i) : null;
+    if (m >= SENSOR_HIT && (a.xy || []).length) stems.push(stemPlan(a.xy, m, wind, rise));
+  });
+  RZ.forEach(id => {  // 제보 반영된 동: 제보 자리를 지나는 줄기. 이을 배출원이 없는 자리만 그 둘레(SPOT_R)를 한 단계 올린다
+    const z = zoneOf(id), m = aiLevel(id, i), pts = SPOT_XY[id] || [];
+    if (!z || !pts.length) return;
+    const st = m >= 2 ? stemPlan(pts, m, wind, rise) : { m, srcs: [], miss: pts };
+    stems.push(st);
+    const cs = zoneCells(z);
+    if (st.srcs.length || st.miss.length < pts.length) cs.forEach(c => { if (top[c] <= 5) top[c] = Math.max(top[c], Math.min(5, m)); });
+    if (st.miss.length) cs.forEach(c => { if (st.miss.some(q => Math.hypot(q[0] - cellX(c), q[1] - cellY(c)) <= SPOT_R)) spot[c] = 1; });
+  });
+  const g = fitCells(f, f.ou, lim, off, spot);
+  stems.forEach(st => paintStem(g, st, wind));
+  for (let c = 0; c < g.length; c++) { const cap = top[c] > 5 ? 5 : Math.min(5, Math.max(top[c], lim[c] + spot[c])); if (g[c] > cap) g[c] = cap; }  // 줄기도 그 칸 동의 서버 단계를 넘지 않는다
+  rise.forEach(q => { const c = cellOf(q[0][0], q[0][1]); if (top[c] <= 5) q[1] = Math.min(q[1], Math.max(top[c], lim[c] + spot[c])); });
+  g.rise = rise; g.pool = [];
+  return g;
+}
+// ② 냄새가 잡힌 자리(센서 자리, 제보 반영된 제보 자리)는 냄새가 '난' 곳이 아니라 '닿은' 곳이다. 그 자리에서 줄기를 새로 시작하거나 고인 색을 두지 않고,
+//    바람 위쪽 실제 배출원 → 그 자리 → 바람 아래쪽으로 한 줄기를 잇는다. 센서는 SENSOR_HIT 단계 이상일 때, 제보는 제보 반영된 시각에 그린다.
+//    배출원 쪽 세기는 그 자리에서 단계 m 의 아래 경계 OU 가 되도록 정하고, 그 자리 너머는 그 자리 농도에서 묽힌다(배출원 세기를 키운 채 수 km 를 가지 않게).
+//    그 자리 너머는 실제 바람 방향(wd)으로 간다. 서버 carry(backend/forecast.py)가 같은 센서 자리·같은 방향·같은 식으로 바람 아래쪽 동을 올린다.
+//    고요하면(CARRY_CALM 미만) 흐르지 않으니 줄기 대신 가까운 실제 배출원이 피어오른다(calmVents). miss = 이을 배출원이 없는 자리
+function stemPlan(pts, m, { wd, ws, night }, rise) {
+  const srcs = [], miss = [];
+  pts.forEach(p => {
+    if (ws < CARRY_CALM) { const vs = ventsNear(p); if (!vs.length) miss.push(p); vs.forEach(v => { if (!rise.some(([q]) => q === v)) rise.push([v, m]); }); return; }
+    const u = upwindVent(p, wd, night);
+    if (u) srcs.push([u.v, ouLow(m) * Math.exp(u.dec), u.axis, p, Math.hypot(p[0] - u.v[0], p[1] - u.v[1])]); else miss.push(p);
+  });
+  return { m, srcs, miss };
+}
+function paintStem(g, { m, srcs }, { wd, night }) {
+  if (!srcs.length) return;
+  const ouG = g.ou;
+  for (let c = 0; c < g.length; c++) {
+    const x = cellX(c), y = cellY(c);
+    let ou = 0;
+    for (const [v, ou0, axis, p, ds] of srcs) {
+      const to = (axis + 180) * Math.PI / 180, along = (x - v[0]) * Math.sin(to) + (y - v[1]) * Math.cos(to);
+      ou = Math.max(ou, along <= ds ? carryVal(ou0, v, x, y, axis, night) : carryVal(ouLow(m), p, x, y, wd, night));
+    }
+    const lv = Math.min(5, lvOfOU(ou));
+    if (lv >= 2 && lv >= g[c]) { g[c] = lv; if (ouG) ouG[c] = Math.max(ouG[c], ou); }
+  }
+}
+// 칸 단계 f(농도 fou)를 칸마다 그 칸 동의 서버 단계 lim(1~5, 9 = 예보 없음)·올리고 내리는 양 off·제보 자리 spot 에 맞춘 새 단계(.ou 농도 포함)
+function fitCells(f, fou, lim, off, spot) {
+  const g = Uint8Array.from(f), ou = g.ou = fou ? Float32Array.from(fou) : null;
+  for (let c = 0; c < f.length; c++) {
+    if (lim[c] > 5 && !spot[c]) continue;
+    const flow = f[c] >= 1 || (ou && ou[c] >= OU_BAND[0]);  // 0.3 OU 아래 옅은 흐름(0단계 칸)도 모양으로 쓴다
+    if (!flow && !spot[c]) continue;  // 흐름이 없는 칸은 새로 칠하지 않는다(제보 자리만 칠한다)
+    let s = flow ? lvPos(f[c], ou && ou[c]) + off[c] : 1.5;
+    if (spot[c]) s = Math.max(s, 1) + 1;
+    const cap = Math.min(5, (lim[c] > 5 ? 5 : lim[c]) + spot[c]), lv = Math.max(1, Math.min(cap, Math.floor(s)));
+    if (lv === f[c] || (lv <= 1 && f[c] <= 1)) continue;  // 1단계 아래는 칠하지 않으니 0·1 사이는 그대로 둔다
+    g[c] = lv;
+    if (ou) ou[c] = posOU(s, lv);
+  }
   return g;
 }
 function mapFrame(key, i, RZ) {
@@ -2580,7 +2625,7 @@ function mapFrame(key, i, RZ) {
   return (fitCache[ck] = g);
 }
 // 바람이 거의 없으면(낮밤 상관없이) 냄새는 흘러가지 않는다. 흐름 모양 대신, 단계가 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인다.
-// 단계 숫자(g)는 그대로 두고 그림에만 쓴다(ventPaint). 센서 동에서 정한 자리(fitModel)와 겹치면 더 짙은 쪽.
+// 단계 숫자(g)는 그대로 두고 그림에만 쓴다(ventPaint). 센서·제보 자리에서 정한 자리(stemPlan)와 겹치면 더 짙은 쪽.
 function calmVents(g) {
   const lv = new Map((g.rise || []).map(([p, m]) => [p, m]));
   const best = new Map();  // 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID 칸마다 가장 짙은 한 곳만
@@ -3364,6 +3409,11 @@ function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
 }
+// 제보 반영 전 서버 단계(base_risk). 지도는 이 단계로 동을 칠하고, 제보로 올라간 +1 은 제보 자리 둘레 칸에만 얹는다(fitModel)
+function aiBase(zid, i) {
+  if (aiLevel(zid, i) == null) return null;
+  return AI[zid].byBase?.[D.timeline[i].hour] ?? aiLevel(zid, i);
+}
 const AGENT_KEEP = 10 * 60e3;  // 예보는 10분마다 다시 만든다(서버 refresh)
 async function loadAgent() {
   try {
@@ -3386,10 +3436,12 @@ function useAgent(d) {
     fitCache = {};
     AI = Object.fromEntries(d.zones.map(z => [z.zone_id, { hours: z.hours, sensor: !!z.sensor, xy: z.sensor_xy || [], ex: z.explanation, agent: z.by_agent,
       byHour: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), IS_OFFICER ? h.base_risk : h.risk])),
+      byBase: Object.fromEntries(z.hours.map(h => [+KST_H.format(new Date(h.target_at)), h.base_risk])),
       raised: new Set(z.hours.filter(h => h.adjusted_at && h.risk > h.base_risk).map(h => +KST_H.format(new Date(h.target_at)))) }]));
     const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
     SPOT_LL = rs;
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
+    SPOT_XY = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, rs[z.id].filter(ll => spotCells(z, [ll]).length).map(([la, lo]) => toLocal(la, lo)).map(q => [q.x, q.y])]));
     update(); sayMine();
   }
 }
