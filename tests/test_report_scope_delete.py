@@ -35,7 +35,7 @@ class Res:
 
 
 class FakeDb:
-    """조건(eq, neq, in_, gte, lt 등)을 실제로 거르고, 넣기·지우기를 표에 반영하는 작은 가짜 DB."""
+    """조건(eq, neq, in_, gte, lt 등)을 실제로 거르고, 넣기·고치기·지우기를 표에 반영하는 작은 가짜 DB."""
     def __init__(self, **tables): self.tables = {k: [dict(r) for r in v] for k, v in tables.items()}
     def table(self, name): return FakeQuery(self, name)
 
@@ -66,6 +66,10 @@ class FakeQuery:
         self.op = "delete"
         return self
 
+    def update(self, row):
+        self.op, self.row = "update", row
+        return self
+
     def execute(self):
         rows = self.db.tables.setdefault(self.name, [])
         if self.op == "insert":
@@ -75,6 +79,10 @@ class FakeQuery:
         hit = [r for r in rows if all(c in r and op(r[c], v) for c, op, v in self.conds)]
         if self.op == "delete":
             self.db.tables[self.name] = [r for r in rows if r not in hit]
+            return Res(hit)
+        if self.op == "update":
+            for r in hit:
+                r.update(self.row)
             return Res(hit)
         return Res(hit[self.span[0]:self.span[1] + 1] if self.span else hit)
 
