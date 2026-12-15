@@ -28,7 +28,7 @@
     return { id: r.id, key: `r${r.id}`, zone: r.zone_id, smell: r.smell, odd: r.smell === "other",
       kind: r.smell === "other" && d.other_smell ? `기타(${d.other_smell})` : SMELL[r.smell] || r.smell,
       power: POWER[r.strength] || "", level: r.strength || 0, strength: r.strength, at: ms(r.occurred_at), created: ms(r.created_at), lv: r.forecast_risk,
-      status: r.status, handledBy: r.handled_by, handledAt: ms(r.handled_at), note: r.handle_note || "",
+      status: r.status, handledBy: r.handled_by, handledAt: ms(r.handled_at), note: r.handle_note || "", reasonCode: r.reason_code || "",
       reason: r.ai_reason || "", verdict: r.ai_verdict, facts: r.ai_facts || null, wind: r.wind || (r.ai_facts && r.ai_facts.wind) || "",
       place: d.place, score: d.score, memo: d.memo || "" };
   }

@@ -41,6 +41,14 @@ function myChip(r) {
   const st = myGet(r);
   return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
 }
+// 관리자가 반영하지 않은 이유의 종류(서버 reports.reason_code, backend/report_check.py REASONS). 서버는 관리자가 반영하지 않은 제보에만 준다
+const MY_WHY = {
+  below_need: "30분 안에 같은 동 이웃 3명이 모이지 않아 반영하지 않았어요.",
+  data_mismatch: "그 시각 바람 방향이나 센서 값과 맞지 않아 반영하지 않았어요.",
+  duplicate: "앞서 보낸 제보와 겹쳐 반영하지 않았어요.",
+  unrelated: "악취와 관계없는 내용이라 반영하지 않았어요.",
+  other: "내용을 확인할 수 없어 반영하지 않았어요.",
+};
 // 상세 창: 지금 상태 제목과 쉬운 설명 한 줄(상태마다 하나만 말한다)
 function myStatus(r) {
   const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
@@ -50,7 +58,7 @@ function myStatus(r) {
     hold: ["관리자가 확인하고 있어요. 끝나면 알려 드려요", ""],
     on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
       : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
-    off: ["지도에는 반영하지 않았어요", "관리자가 확인한 뒤 반영하지 않기로 했어요."],
+    off: ["지도에는 반영하지 않았어요", MY_WHY[r.reasonCode] || "관리자가 확인한 뒤 반영하지 않기로 했어요."],
     canceled: ["취소한 제보예요", "제보한 사람 수에 넣지 않아요."],
   }[st.state] || ["", ""];
   return { st, t, say, met: st.state === "on" && live };
