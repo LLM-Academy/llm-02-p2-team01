@@ -36,9 +36,13 @@ function hsLoad(zid) {
 // 하루 자료: 3시간 칸마다 단계(없으면 null)와 제보한 사람 수
 function hsDay(zid, d) {
   const x = (HS.data[zid] || {})[hsKey(d)];
-  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kind: x.kind, recalc: !!x.recalc };
-  return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kind: null };
+  // kinds: 그날·칸마다 들어온 냄새 이름(제보한 사람이 많은 순). 예전 서버는 kind(가장 많은 냄새 하나)만 주므로 그때는 그것만 쓴다
+  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kinds: x.kinds || (x.kind ? [x.kind] : []), recalc: !!x.recalc };
+  return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kinds: [] };
 }
+
+// 냄새 이름 목록 → "하수·분뇨, 화학약품"(끝의 "냄새"는 뺀다)
+const hsKinds = ks => (ks || []).map(k => k.replace(/ 냄새$/, "")).join(", ");
 
 function renderHistory() {
   const el = $("hs");
@@ -67,7 +71,7 @@ function renderHistory() {
     <ul>${x.blocks.filter(k => k.h >= a && k.h < b).map(k => `<li class="${k.people ? "rep" : k.lv == null ? "nodata" : ""}">
       <span class="num">${span(k.h, k.h + HS_BLOCK)}</span>
       <span class="hslv">${sq(k.lv)}${k.lv ? `${k.lv}단계 · ${WORD[k.lv]}` : "자료 없음"}</span>
-      <span class="num hsppl">${k.people ? `제보 ${k.people}명` : ""}</span></li>`).join("")}</ul></section>`;
+      <span class="hsppl">${k.people ? `<b class="num">제보 ${k.people}명</b>${k.kinds && k.kinds.length ? ` · ${esc(hsKinds(k.kinds))}` : ""}` : ""}</span></li>`).join("")}</ul></section>`;
 
   el.innerHTML = `
     <div class="hshead">
@@ -92,7 +96,7 @@ function renderHistory() {
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
         <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong>
         ${x.recalc ? `<small class="hsrecalc">그날 실제 바람으로 다시 계산한 예측이에요.</small>` : ""}</div>
-      <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명${x.total && x.kind ? ` <em>${x.total > 1 ? "주로 " : ""}${esc(x.kind)}</em>` : ""}</strong></div>
+      <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명${x.total && x.kinds.length ? ` <em>${esc(hsKinds(x.kinds))}</em>` : ""}</strong></div>
       <div class="hsstat"><span class="muted">제보 들어온 때</span><strong class="num">${repSpan || "제보 없음"}</strong></div>
     </section>
     <div class="hshalves">${half("오전", 0, 12)}${half("오후", 12, 24)}</div>
