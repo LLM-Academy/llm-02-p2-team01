@@ -266,6 +266,15 @@ def admin_handle(body: Handle, authorization: str | None = Header(None)):
 
 
 BLOCK = 3  # 관측 이력: 하루를 3시간 칸으로 묶는다
+# 새 행정동 → 통째로 들어간 옛 법정동(2026-12-13 전 제보의 동 번호). 근거: research/1212/1212_admin_dong_handover_note.md
+# 여러 행정동으로 나뉜 내당·비산·평리·침산동은 제보가 어느 새 동 것인지 알 수 없어 넣지 않는다
+OLD_ZONES = {
+    "27170675": ("27170104", "27170105", "27170106"),                          # 상중이동 ← 상리·중리·이현동
+    "27170695": ("27170107", "27170108", "27170109"),                          # 원대동 ← 원대동1~3가
+    "27230510": ("27230103", "27230104", "27230105"),                          # 고성동 ← 고성동1~3가
+    "27230790": ("27230107", "27230108", "27230109"),                          # 노원동 ← 노원동1~3가
+    "27230715": ("27230117", "27230127", "27230128", "27230129", "27230130"),  # 관문동 ← 노곡·매천·팔달·금호·사수동
+}
 
 
 def history_days(forecasts: list[dict], reports: list[dict], start: datetime, days: int) -> list[dict]:
@@ -297,13 +306,14 @@ def history_days(forecasts: list[dict], reports: list[dict], start: datetime, da
 @router.get("/history")
 def history(zone: str = Query(..., min_length=8, max_length=8), days: int = Query(14, ge=1, le=28)):
     """관측 이력(주민 화면): 지난 날짜마다 그 동의 예측 단계(그 시각에 가장 가까운 예보)와 제보한 사람 수. 동 단위만 주고 개인 정보는 없다.
-    거짓 의심으로 걸러 낸 제보와 주민이 취소한 제보는 세지 않는다. 오늘은 넣지 않고 어제부터 거꾸로 센다."""
+    거짓 의심으로 걸러 낸 제보와 주민이 취소한 제보는 세지 않는다. 오늘은 넣지 않고 어제부터 거꾸로 센다.
+    단계는 모두 지금 법 기준이다(예전 예보는 scripts/recalc_forecasts.py 가 다시 계산해 저장했다). 제보는 옛 동이 통째로 들어간 새 동에만 이어 준다."""
     db = get_db()
     today = datetime.now(wind.KST).replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=days)
     fc = (db.table("latest_forecasts").select("target_at,risk").eq("zone_id", zone)
           .gte("target_at", start.isoformat()).lt("target_at", today.isoformat()).limit(2000).execute().data)
-    reps = (db.table("reports").select("user_id,occurred_at,smell").eq("zone_id", zone)
+    reps = (db.table("reports").select("user_id,occurred_at,smell").in_("zone_id", [zone, *OLD_ZONES.get(zone, ())])
             .gte("occurred_at", start.isoformat()).lt("occurred_at", today.isoformat())
             .not_.in_("status", ["filtered", "canceled"]).limit(5000).execute().data)
     return {"zone_id": zone, "days": list(reversed(history_days(fc, reps, start, days)))}
