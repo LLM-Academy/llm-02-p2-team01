@@ -475,7 +475,7 @@ function renderDetail() {
       </section>
       <section class="card dtodo">
         <h2>오늘 이렇게 하세요 <small>같은 할 일끼리 묶었어요</small></h2>
-        <ul class="dacts">${rows.slice(0, 4).map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b><small>${g.s === g.b ? "" : "최고 "}${g.top}단계 ${WORD[g.top]}</small></span>
+        <ul class="dacts">${rows.map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b><small>${g.s === g.b ? "" : "최고 "}${g.top}단계 ${WORD[g.top]}</small></span>
           <i class="ddot ${ACT[g.c][1]}"></i><span class="dt-do"><b>${ACT[g.c][0]}</b>${subOf(g, i) ? `<small>${subOf(g, i)}</small>` : ""}</span></li>`).join("")}</ul>
       </section>
     </div>

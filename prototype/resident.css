@@ -1300,8 +1300,8 @@ table.tt td.on { color: #b42318; }
 .dline .good, .ddot.good { background: #3182f6; }  /* 아래 할 일 줄 앞 점도 같은 색 */
 .dline .mid, .ddot.mid { background: #8b95a1; }
 .dline .bad, .ddot.bad { background: #e0383e; }
-/* 오늘 이렇게 하세요: 같은 할 일이 이어지는 시간끼리 한 줄(최대 4줄, 1366×768에서도 다 보이게) */
-.dacts { list-style: none; margin: 6px 0 0; padding: 0; flex: 1; min-height: 0; overflow: hidden; }
+/* 오늘 이렇게 하세요: 같은 할 일이 이어지는 시간끼리 한 줄. 모두 보여 주고, 넘치면 이 칸 안에서만 스크롤 */
+.dacts { list-style: none; margin: 6px 0 0; padding: 0 6px 0 0; flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; scrollbar-color: #d1d6db transparent; }
 .dacts li { display: grid; grid-template-columns: 112px 14px minmax(0, 1fr); align-items: center; gap: 10px; padding: clamp(5px, 1vh, 9px) 0; }
 .dacts li + li { border-top: 1px solid #eef0f2; }
 .dt-time b { display: block; font-size: 14.5px; font-weight: 800; }
