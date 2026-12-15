@@ -616,7 +616,7 @@ function renderReport() {
   el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum, R.redo)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
 }
-// 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "고치기"는 보내지 않는다
+// 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "다시 고르기"는 보내지 않는다
 function rpAsk(sum, redo) {
   keepInputs();
   const d = document.createElement("dialog");
@@ -625,7 +625,7 @@ function rpAsk(sum, redo) {
   d.innerHTML = `<form method="dialog"><img class="rpask-char" src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
       <h3 id="rpAskT">${redo ? "이 내용으로 고칠까요?" : "이대로 제보할까요?"}</h3>
       <p class="rpask-sum">${sum}</p>${redo ? `<p class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)를 이 내용으로 고쳐요.<br>냄새가 난 시각은 처음 그대로예요.</p>` : ""}
-    <div class="askc-btns"><button class="askc-no" value="no">고치기</button><button class="askc-yes rpask-go" value="yes" autofocus>${redo ? "고쳐서 보내기" : "제보하기"}</button></div></form>`;
+    <div class="askc-btns"><button class="askc-no" value="no">다시 고르기</button><button class="askc-yes rpask-go" value="yes" autofocus>${redo ? "고쳐서 보내기" : "제보하기"}</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }
