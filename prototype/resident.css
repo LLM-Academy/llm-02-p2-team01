@@ -732,9 +732,9 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mdtag.fc { background: var(--white); color: var(--ink); border: 1px solid #cfd8dc; }
 .mdcmp p { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--sub); }
 .mdfacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
-.mdfacts > div { border: 1px solid var(--rule); border-radius: 12px; padding: 9px 12px; min-width: 0; }
-.mdfacts small { display: block; font-size: 12px; color: var(--faint); }
-.mdfacts b { font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+.mdfacts > div { border: 1px solid var(--rule); border-radius: 12px; padding: 11px 12px; min-width: 0; text-align: center; }
+.mdfacts small { display: block; font-size: 12px; color: var(--faint); margin-bottom: 3px; }
+.mdfacts b { display: block; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .mdstat { margin-top: 10px; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; }
 .mdst-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
 .mdst-h b { font-size: 15.5px; }
