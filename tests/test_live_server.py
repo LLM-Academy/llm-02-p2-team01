@@ -125,7 +125,7 @@ class Past(unittest.TestCase):
     def test_calm_hour_keeps_the_direction_before_it(self):
         now = datetime(2026, 12, 9, 3, 20, tzinfo=S.KST)
         out = S.past_rows(now, S.parse_asos(self.TEXT))
-        self.assertEqual([(r["dir"], r["speed"]) for r in out], [(270, 1.0), (270, 1.0), (0, 2.5)])  # 0시는 0.3m/s라 23시 풍향을 잇는다
+        self.assertEqual([(r["dir"], r["speed"]) for r in out], [(270, 1.0), (270, 0.5), (0, 2.5)])  # 0시는 0.3m/s라 23시 풍향을 잇는다
 
     def test_hours_older_than_the_window_are_left_out(self):
         now = datetime(2026, 12, 9, 12, 5, tzinfo=S.KST)

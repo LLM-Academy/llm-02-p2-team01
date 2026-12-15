@@ -17,10 +17,12 @@
 
 무엇을 반영하나
 - 풍향·풍속: 기본 바람 벡터.
+- 바람의 흔들림: 한 시간 안에도 바람이 좌우로 흔들려 냄새가 퍼진다. 크기와 지속 시간은 AWS 846 1분 자료로 쟀다(scripts/measure_wind_meander.py).
 - 대기안정도: 밤에는 확산이 약하고(K 작음) 냄새가 위로 빠지지 않음(τ 김), 낮에는 반대.
 - 건물(거칠기): 건물이 빽빽한 곳은 풍속이 줄고 난류 확산이 커짐.
-- 건물풍: 건물 바람 그늘(후류)에서는 풍속이 떨어짐(냄새는 건물 위로 지나가니 입자를 건물에서 막지 않는다).
-  (미국 LANL QUIC-URB의 경험식 방식을 아주 단순하게 줄인 근사)
+- 건물: 높은 건물 무리는 공기가 지날 두께를 줄여 바람이 옆으로 돌아간다(flow_around, 질량 보존 바람장).
+- 산: 안정한 밤 공기는 정해진 높이(climb_height)까지만 올라가서, 그보다 높은 산은 넘지 못하고 부딪혀 옆으로 돌아간다.
+  (미국 EPA CTDMPLUS 의 '나눔 유선' 생각을 2D 로 줄인 근사. 낮과 밤 5m/s 는 공기가 위아래로 섞여 넘어간다고 본다)
 - 지형: 밤에 바람이 약하면 찬 공기가 경사를 따라 낮은 곳으로 흐르는 성분(배수류)을 더함.
 
 한계 (발표 때 그대로 말할 것)
@@ -28,16 +30,17 @@
   공기층 높이는 대구시 2024 악취실태조사 실측 복합악취 평균(발생지역 = 염색산단 안 4배)에 맞춘 값이다(mix_height).
 - 데이터 라벨: 바람은 공개 데이터(기상청 AWS 846 실측, 없으면 ASOS 대구 143), 나머지는 가상 샘플(자체 생성).
   건물 배치·지형·배출원·동 경계는 시험용 가정값이다.
-  실측 바람은 8방위 × 3풍속(1·2.5·5m/s) 중 가장 가까운 값으로 맞춰 계산한다.
+  실측 바람은 8방위 × 4풍속(0.5·1·2.5·5m/s) 중 가장 가까운 값으로 맞춰 계산한다.
   GIS건물통합정보 · DEM · 사업장 목록 · 기상청 예보를 확보하면 build_city()/terrain()/TIMELINE 을 실제 값으로 바꾼다.
 """
 import json
 import math
+import os
 import time
 from pathlib import Path
 
 import numpy as np
-from scipy.ndimage import uniform_filter
+from scipy.ndimage import binary_closing, gaussian_filter, uniform_filter
 
 ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "prototype" / "data" / "data.js"
@@ -58,8 +61,10 @@ X, Y = np.meshgrid(*G.grid(RES))  # 행 = y(남→북), 열 = x(서→동)
 rng = np.random.default_rng(7)
 
 DIRS = [0, 45, 90, 135, 180, 225, 270, 315]   # 바람이 불어 오는 방향(도)
-SPEEDS = [1.0, 2.5, 5.0]                       # m/s
+SPEEDS = [0.5, 1.0, 2.5, 5.0]                  # m/s. 0.5 는 0.75m/s 보다 약한 바람(1년의 19%)이 1m/s 로 올라가 멀리 그려지지 않게 넣었다
 PERIODS = ["day", "night"]
+
+PER = 150  # 농도 환산 기준 입자 수(한 단계). 실제 내보내는 수(per_step)와 달라도 된다
 
 # 배출원 종류. 공장이 밤에 덜(더) 내뿜는 가정(EMIT_NIGHT)은 산업단지 종류(night=True)에만 곱한다.
 # 세기(weight)는 염색산단 공장 전체를 1로 둘 때의 상대 세기다. 실제 배출량이 아닌 가정값이고, 센서 값이 쌓이면 다시 맞춘다.
@@ -333,7 +338,7 @@ def real_night(night: str | None = None, prefer_asos: bool = False):
     두 파일은 칸과 풍향 규칙(0 = 정온, 360 = 북풍)이 같다.
 
     night 를 주지 않으면 최근 30일 중 밤(17~07시)에 바람이 1.5m/s보다 약했던 시간이 가장 많은 밤을 고른다.
-    모델은 8방위 × 3풍속으로 미리 계산하므로 실측값을 가장 가까운 칸으로 맞춘다.
+    모델은 8방위 × 4풍속으로 미리 계산하므로 실측값을 가장 가까운 칸으로 맞춘다.
     정온(풍속 0.5m/s 미만 또는 풍향 0)은 풍향이 의미 없으므로 직전 풍향을 이어 쓴다.
     풍향 0 은 정온, 360 은 북풍이다.
     관측 파일이 없으면 None 을 돌려주고 가상 예보를 쓴다.
@@ -523,7 +528,7 @@ def terrain():
             if "Copernicus" in TERRAIN_LABEL:
                 # 지표면 높이(DSM)에서 건물·나무 돌기를 깎는다: 75m 창 최솟값 열기 → 부드럽게.
                 # 넓은 언덕·골짜기는 남고 건물 크기의 돌기만 빠진다(실제 건물은 따로 얹으므로 두 번 들어가지 않게).
-                from scipy.ndimage import gaussian_filter, grey_opening
+                from scipy.ndimage import grey_opening
                 z = gaussian_filter(grey_opening(z, size=5), 1.5)
                 TERRAIN_LABEL += " · 건물·나무 돌기 제거(75m 열기)"
             return z - z.min()  # 가장 낮은 곳을 0으로 둔 상대 높이(m)
@@ -547,63 +552,139 @@ def shift(mask, dx, dy):
     return out
 
 
-def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
-    """한 조건(풍향·풍속·낮밤·건물·지형)의 평균 농도장을 배출원 종류별로 돌려준다: (종류 수, ONY, ONX)."""
-    night = period == "night"
+# 한 시간 안에 바람이 좌우로 흔들리는 크기(σv)와 쏠림이 이어지는 시간(tl): AWS 846 1분 자료로 잰 값(scripts/measure_wind_meander.py)
+MEANDER = json.loads((ROOT / "data" / "processed" / "wind_meander.json").read_text(encoding="utf-8"))
+# 밤 안정층의 온위 기울기(K/m): EPA ISC3 기본값 F 0.035, E 0.020. 안정도는 파스퀼 표(밤 2m/s 미만 F, 2~3m/s E, 5m/s D = 중립이라 산을 넘는다)
+THETA_GRAD = {0.5: 0.035, 1.0: 0.035, 2.5: 0.020}
+LAYER = 60.0  # 높은 건물이 막는 공기층 두께(m). mix_height() 가 실측 악취에 맞춰 정하는 공기층 높이와 같은 크기로 둔다
+LEAK = 0.02  # 공기가 지날 두께 비율이 이보다 작으면 막힌 칸으로 본다
+SHUT = 1e-4  # 막힌 칸도 이만큼은 통한다고 둔다(0 이면 식을 풀 수 없다)
+
+
+def climb_height(speed: float, period: str) -> float | None:
+    """안정한 밤 공기가 제 힘으로 올라갈 수 있는 높이(m) = 풍속 ÷ 부력진동수(나눔 유선, Sheppard 식). 이보다 높은 산은 넘지 못하고 돌아간다. 낮과 강풍은 None."""
+    if period != "night" or speed not in THETA_GRAD:
+        return None
+    return speed / math.sqrt(9.81 / 283 * THETA_GRAD[speed])
+
+
+def floor_height(Z: np.ndarray) -> float:
+    """배출원들이 있는 바닥의 땅 높이(m, 가운데 값). climb_height 는 이 높이에서 잰다."""
+    s = np.array(SOURCES, float)
+    return float(np.median(Z[np.clip(((s[:, 1] - Y0) / RES).astype(int), 0, NY - 1), np.clip(((s[:, 0] - X0) / RES).astype(int), 0, NX - 1)]))
+
+
+def flow_around(k: np.ndarray, h: np.ndarray, dx: float) -> list:
+    """공기가 사라지지 않게(질량 보존) 막힌 곳을 돌아가는 바람. k: 통하기 쉬운 정도, h: 공기가 지날 수 있는 두께 비율.
+    div(k·grad φ) = 0 을 풀어 동쪽·북쪽으로 1m/s 부는 두 경우의 (동쪽 성분, 북쪽 성분)을 준다. 다른 풍향·풍속은 둘을 더하면 된다. 범위 가장자리는 고른 바람."""
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.linalg import splu
+    ny, nx = k.shape
+    n, cell = ny * nx, np.arange(ny * nx).reshape(ny, nx)
+    ke, kn = 2 * k[:, 1:] * k[:, :-1] / (k[:, 1:] + k[:, :-1]), 2 * k[1:] * k[:-1] / (k[1:] + k[:-1])
+    r = np.r_[cell[:, :-1].ravel(), cell[:, 1:].ravel(), cell[:-1].ravel(), cell[1:].ravel()]
+    c = np.r_[cell[:, 1:].ravel(), cell[:, :-1].ravel(), cell[1:].ravel(), cell[:-1].ravel()]
+    v = np.r_[ke.ravel(), ke.ravel(), kn.ravel(), kn.ravel()]
+    edge = np.ones((ny, nx), bool)
+    edge[1:-1, 1:-1] = False
+    diag = np.bincount(r, weights=v, minlength=n)
+    diag[edge.ravel()] = 1
+    ok = ~edge.ravel()[r]
+    lu = splu(coo_matrix((np.r_[-v[ok], diag], (np.r_[r[ok], cell.ravel()], np.r_[c[ok], cell.ravel()])), shape=(n, n)).tocsc())
+    gx, gy = np.meshgrid(np.arange(nx) * dx, np.arange(ny) * dx)
+    out = []
+    for g in (gx, gy):
+        phi = lu.solve(np.where(edge, g, 0.0).ravel()).reshape(ny, nx)
+        fx, fy = np.pad(ke * np.diff(phi, axis=1) / dx, ((0, 0), (1, 1)), "edge"), np.pad(kn * np.diff(phi, axis=0) / dx, ((1, 1), (0, 0)), "edge")
+        out.append(((fx[:, 1:] + fx[:, :-1]) / 2 / h, (fy[1:] + fy[:-1]) / 2 / h))
+    return out
+
+
+_flow: dict = {}
+
+
+def wind_field(H, Z, wind_from, speed, period, use_b, use_t):
+    """산과 건물을 돌아가는 바람(U, V)과 막힌 칸. 40m 칸으로 푼다.
+    - 건물: 빽빽할수록 느리고, 높은 건물 무리는 냄새가 섞이는 공기층(LAYER)을 그만큼 막아 옆으로 돌아간다.
+    - 산(안정한 밤): climb_height 보다 높은 땅은 막힌다. 낮에는 공기가 위아래로 섞여 산을 넘는다고 본다."""
+    up = climb_height(speed, period) if use_t else None
+    k = (id(H), id(Z), up, bool(use_b))
+    if k not in _flow:
+        half = lambda a: a.reshape(NY // 2, 2, NX // 2, 2).mean((1, 3))  # noqa: E731
+        slow, h, shut = np.ones((NY // 2, NX // 2)), np.ones((NY // 2, NX // 2)), np.zeros((NY // 2, NX // 2), bool)
+        if use_b:
+            h4 = half(H)
+            slow = 1 - 0.55 * uniform_filter((h4 > 0).astype(float), size=5)
+            h = np.clip(1 - gaussian_filter(h4, 1) / LAYER, LEAK, 1)
+        if up:
+            room = np.clip((floor_height(Z) + up - half(Z)) / up, 0, 1)
+            shut = binary_closing(np.pad(room <= LEAK, 2), np.ones((3, 3)))[2:-2, 2:-2]  # 한 칸짜리 산비탈 틈은 메운다(입자가 갇힌다)
+            h = np.where(shut, SHUT, h * np.maximum(room, LEAK))
+        full = lambda a: np.repeat(np.repeat(a, 2, 0), 2, 1)  # noqa: E731
+        _flow[k] = [tuple(full(a) for a in uv) for uv in flow_around(h * slow, h, 2 * RES)], full(shut)
+    (east, north), shut = _flow[k]
     to = math.radians(wind_from + 180)
-    ux, uy = math.sin(to), math.cos(to)
-    bmask = (H > 0) if use_b else np.zeros((NY, NX), bool)
+    a, b = speed * math.sin(to), speed * math.cos(to)
+    U, V = a * east[0] + b * north[0], a * east[1] + b * north[1]
+    cap = np.minimum(1, 2 * speed / np.maximum(np.hypot(U, V), 1e-9))  # 좁은 틈에서 지나치게 빨라지지 않게 2배까지
+    return U * cap, V * cap, shut
 
-    dens = uniform_filter(bmask.astype(float), size=9) if use_b else np.zeros((NY, NX))
-    fac = 1 - 0.55 * dens                       # 거칠기: 빽빽할수록 바람 약화
-    if use_b:                                   # 후류: 건물 바람 그늘
-        wake = np.zeros((NY, NX), bool)
-        for k in range(1, 6):
-            wake |= shift(bmask, int(round(k * ux)), int(round(k * uy)))
-        wake &= ~bmask
-        fac = np.where(wake, fac * 0.45, fac)
-    U, V = speed * ux * fac, speed * uy * fac
 
-    if use_t and night and speed <= 2.5:        # 지형: 밤 배수류
-        gy, gx = np.gradient(Z, RES)
+def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
+    """한 조건(풍향·풍속·낮밤·건물·지형)의 한 시간 평균 농도장을 배출원 종류별로 돌려준다: (종류 수, ONY, ONX).
+    난수는 조건마다 정해져 있어 어떤 순서로, 몇 개를 동시에 계산해도 같다."""
+    rng = np.random.default_rng([int(wind_from), int(speed * 10), period == "night", int(use_b), int(use_t)])
+    night = period == "night"
+    U, V, shut = wind_field(H, Z, wind_from, speed, period, use_b, use_t)
+    if use_t and night and speed <= 2.5:        # 지형: 밤 배수류. 골짜기 크기의 경사만 본다(좁은 홈으로 모이면 실처럼 가는 줄기가 생긴다)
+        gy, gx = np.gradient(gaussian_filter(Z, 5), RES)
         g = np.hypot(gx, gy) + 1e-9
         c = 0.35 * (1 - speed / 3.0)
         s = np.clip(g / 0.01, 0, 1)
         U, V = U - c * s * gx / g, V - c * s * gy / g
 
-    K = (0.6 if night else 4.0) * (1 + 2 * dens)   # 수평 난류 확산(m²/s)
+    dens = uniform_filter((H > 0).astype(float), size=9) if use_b else np.zeros((NY, NX))
+    K = (0.6 if night else 4.0) * (1 + 2 * dens)   # 1분보다 짧은 난류의 확산(m²/s). 그보다 긴 흔들림은 아래 sv, tl
+    sv, tl = MEANDER["sigma_v"][f"{period}_{speed}"], MEANDER["tl"][f"{period}_{speed}"]
+    keep_v = math.exp(-dt / tl)
     tau = 5400.0 if night else 900.0                # 위로 빠져나가는 시간(s)
     decay = math.exp(-dt / tau)
 
     steps = int(min(450, 5000 / (max(speed, 0.5) * dt) + 60))  # 약풍이면 4,500초(75분)까지 따라간다
     px = np.empty(0); py = np.empty(0); pm = np.empty(0); pg = np.empty(0, int); pt = np.empty(0, int)  # pt: 내보낸 단계
+    vx = np.empty(0); vy = np.empty(0)              # 입자마다 지금 쏠려 있는 흔들림 바람
     NGR = len(GROUPS)
     conc = np.zeros(NGR * NY * NX)
-    per_step = 150  # 한 단계에 내보내는 입자 총수(배출원 수와 무관하게 계산량을 일정하게)
+    per_step = 300  # 한 단계에 내보내는 입자 총수(배출원 수와 무관하게 계산량을 일정하게)
     src = np.array(SOURCES, float)
     tot = src[:, 2].sum()
     w = src[:, 2] / tot
+    cell = lambda x, y: (np.clip(((y - Y0) / RES).astype(int), 0, NY - 1), np.clip(((x - X0) / RES).astype(int), 0, NX - 1))  # noqa: E731
     for it in range(steps):
         pick = rng.choice(len(src), size=per_step, p=w)  # 배출 세기에 비례해 배출원을 고른다
         px = np.concatenate([px, src[pick, 0] + rng.normal(0, 6, per_step)])
         py = np.concatenate([py, src[pick, 1] + rng.normal(0, 6, per_step)])
-        pm = np.concatenate([pm, np.full(per_step, tot)])  # 입자 하나 = 전체 세기 / 입자 수 → 세기 합에 비례
+        pm = np.concatenate([pm, np.full(per_step, tot * PER / per_step)])  # 입자 하나 = 전체 세기 / 입자 수 → 세기 합에 비례. 농도 환산은 PER 개 기준
         pg = np.concatenate([pg, src[pick, 3].astype(int)])
         pt = np.concatenate([pt, np.full(per_step, it)])
+        vx, vy = np.concatenate([vx, rng.normal(0, sv, per_step)]), np.concatenate([vy, rng.normal(0, sv, per_step)])
 
-        ix = np.clip(((px - X0) / RES).astype(int), 0, NX - 1)
-        iy = np.clip(((py - Y0) / RES).astype(int), 0, NY - 1)
-        u, v, k = U[iy, ix], V[iy, ix], K[iy, ix]
-        sig = np.sqrt(2 * k * dt)
-        qx = px + u * dt + rng.normal(0, 1, px.size) * sig
-        qy = py + v * dt + rng.normal(0, 1, py.size) * sig
+        at = cell(px, py)
+        sig = np.sqrt(2 * K[at] * dt)
+        qx = px + (U[at] + vx) * dt + rng.normal(0, 1, px.size) * sig
+        qy = py + (V[at] + vy) * dt + rng.normal(0, 1, py.size) * sig
+        hit = shut[cell(qx, qy)] & ~shut[at]       # 막힌 산비탈에 부딪히면 비탈을 따라 미끄러지고 흔들림은 되튄다
+        if hit.any():
+            along_x, along_y = hit & ~shut[cell(qx, py)], hit & ~shut[cell(px, qy)]
+            qx, qy = np.where(hit & ~along_x, px, qx), np.where(hit & (along_x | ~along_y), py, qy)
+        vx = np.where(hit, -vx, vx) * keep_v + rng.normal(0, sv * math.sqrt(1 - keep_v ** 2), px.size)
+        vy = np.where(hit, -vy, vy) * keep_v + rng.normal(0, sv * math.sqrt(1 - keep_v ** 2), px.size)
 
-        # 건물에 부딪힌 입자를 옆으로 돌리던 계산은 뺐다: 양옆이 다 막힌 건물 틈에 입자가 갇혀 쌓이면서 줄기가 끊기고 엉뚱한 곳에 점이 생겼다.
-        # 냄새는 건물(수십 m)보다 훨씬 두꺼운 공기층에 섞여 건물 위로 지나가니, 건물 효과는 바람 약화(fac)와 난류(K)로만 넣는다
+        # 건물 하나하나에 부딪힌 입자를 옆으로 돌리지는 않는다: 양옆이 다 막힌 건물 틈에 입자가 갇혀 쌓이면서 줄기가 끊기고 엉뚱한 곳에 점이 생겼다.
+        # 높은 건물 무리를 돌아가는 것은 바람(wind_field)에 들어 있다
         keep = (qx > X0) & (qx < X1) & (qy > Y0) & (qy < Y1)  # 범위 밖으로 나간 입자는 버린다
-        px, py, pm, pg, pt = qx[keep], qy[keep], pm[keep] * decay, pg[keep], pt[keep]
-        ix = np.minimum(((px - X0) / RES).astype(int), NX - 1)
-        iy = np.minimum(((py - Y0) / RES).astype(int), NY - 1)
+        px, py, pm, pg, pt, vx, vy = qx[keep], qy[keep], pm[keep] * decay, pg[keep], pt[keep], vx[keep], vy[keep]
+        iy, ix = cell(px, py)
         # 계산을 0초부터 평균하면 a 단계 묵은 입자는 (steps - a)번만 쌓여 먼 곳일수록 덜 쌓인다(줄기가 끝에서 뚝 끊김).
         # 꾸준히 내뿜는 상태와 같아지게 steps/(steps - a)를 곱한다. 끝 무렵 몇 번 안 쌓인 입자가 튀지 않게 4배까지만
         age = it - pt
@@ -613,9 +694,34 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
     return c.reshape(NGR, ONY, f, ONX, f).mean(axis=(2, 4)).astype(np.float32)
 
 
+def _start(H, Z, groups, sources):
+    global GROUPS, SOURCES, _job
+    GROUPS, SOURCES, _job = groups, sources, (H, Z)
+
+
+def _one(combo):
+    return combo, simulate(*_job, *combo)
+
+
+def simulate_many(H, Z, combos, note="조건"):
+    """여러 조건을 동시에 계산해 (조건, 농도장)을 차례로 준다. GROUPS·SOURCES 를 바꿔 둔 채 불러도 된다(계산하는 쪽에 넘긴다)."""
+    from concurrent.futures import ProcessPoolExecutor
+    t0 = time.time()
+    with ProcessPoolExecutor(max(1, min(8, (os.cpu_count() or 2) - 2)), initializer=_start, initargs=(H, Z, GROUPS, SOURCES)) as ex:
+        for i, got in enumerate(ex.map(_one, combos), 1):
+            if i % 16 == 0 or i == len(combos):
+                print(f"  {i}/{len(combos)} {note} ({time.time() - t0:.0f}초)", flush=True)
+            yield got
+
+
 # ---------------------------------------------------------------- 실행
 def key(d, s, p, b, t):
     return f"d{d}_s{s}_{p}_b{b}_t{t}"
+
+
+def conditions() -> list[tuple]:
+    """계산할 조건: 8풍향 × 4풍속 × 낮밤, 모두 건물·지형 효과를 켠 것(화면과 예보가 쓰는 조건)."""
+    return [(d, s, p, 1, 1) for d in DIRS for s in SPEEDS for p in PERIODS]
 
 
 def rle(lv: np.ndarray) -> str:
@@ -645,7 +751,7 @@ def mix_height(raw: dict) -> tuple[float, dict]:
     have = {k: n for k, n in freq.items() if k in raw}
     tot = sum(have.values())
     mean = sum(raw[k][GI["dye"]] * n for k, n in have.items()) / tot
-    per1 = DYE_OER * 10.0 / (150 * RES * RES * 1.0)  # 높이 1m 일 때 1 계산값 = per1 OU
+    per1 = DYE_OER * 10.0 / (PER * RES * RES * 1.0)  # 높이 1m 일 때 1 계산값 = per1 OU
     h = float(mean[inside].mean()) * per1 / SURVEY_OU["inside"]
     ou = mean * per1 / h
     check = {"inside": float(ou[inside].mean()), "edge": float(ou[(dist > 0) & (dist <= 200)].mean()),
@@ -675,13 +781,11 @@ def main():
           f"동 구역 {len(ZONES)}곳 · 지형 {TERRAIN_LABEL[:20]}")
 
     raw = {}
-    combos = [(d, s, p, b, t) for d in DIRS for s in SPEEDS for p in PERIODS for b in (0, 1) for t in (0, 1)]
+    combos = conditions()
     if "--quick" in sys.argv:  # 시험 실행: 북서풍 약풍 밤 한 가지만
         combos = [(315, 1.0, "night", 1, 1)]
-    for i, (d, s, p, b, t) in enumerate(combos):
-        raw[key(d, s, p, b, t)] = simulate(H, Z, d, s, p, b, t)
-        if (i + 1) % 12 == 0 or len(combos) == 1:
-            print(f"  {i + 1}/{len(combos)} 조건 계산 ({time.time() - t0:.0f}초)", flush=True)
+    for c, field in simulate_many(H, Z, combos):
+        raw[key(*c)] = field
 
     # 조건(+밤 배출 가정)별 종류 합계 농도. 밤 배출 가정은 산업단지 종류에만 배율을 곱한다(다시 계산하지 않음).
     variants = {}
@@ -693,7 +797,7 @@ def main():
 
     # 절대 단계: 계산값 → 악취 농도(OU) → 정해진 OU 기준으로 1~5단계(조건끼리, 날마다 같은 기준).
     hmix, reach = mix_height(raw)
-    ou_per = DYE_OER * 10.0 / (150 * RES * RES * hmix)  # simulate(): 한 단계(10초)에 입자 150개, 입자 하나 = 세기 합, 20m 칸
+    ou_per = DYE_OER * 10.0 / (PER * RES * RES * hmix)  # simulate(): 한 단계(10초)에 입자 PER(150)개, 입자 하나 = 세기 합, 20m 칸
     print(f"공기층 높이 {hmix:.1f}m (실측 발생지역 평균 4배에 맞춤, 바람 {reach['hours']}시간) · 1 계산값 = {ou_per:.3g} OU · "
           f"계산 평균: 발생 {reach['inside']:.2f} · 경계 {reach['edge']:.2f}(실측 3) · 영향 {reach['affected']:.2f}(실측 3) OU")
 
@@ -743,6 +847,8 @@ def main():
             "realGeo": PARK is not None,
             "realTerrain": TERRAIN_LABEL.startswith("공개"),
             "emitNight": EMIT_NIGHT,
+            # 밤에 공기가 넘지 못하는 땅 높이(m). 화면 줄기(index.html hillOpen)와 서버 예보(forecast.py carry)가 같은 높이를 쓴다
+            "climb": {str(s): round(floor_height(Z) + climb_height(s, "night"), 1) for s in THETA_GRAD},
             "realBuildings": BLDG_LABEL.startswith("공개"),
             "defaultZone": DEFAULT_ZONE or ZONES[0]["id"],
             "replay": replay, "timelineTitle": tl_title,
@@ -784,12 +890,11 @@ def main():
     OUT.parent.mkdir(exist_ok=True)
     OUT.write_text("window.SUMGIL_DATA = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n")
 
-    # 검산용 요약: 밤 약풍 vs 낮 강풍, 건물·지형 효과 유무
+    # 검산용 요약: 밤 약풍 vs 낮 강풍
     def high(k):
         return int((levels(raw[k].sum(0)) >= 4).sum())
     print(f"\n[검산] 4~5단계 격자 수({OUT_RES:.0f}m 칸)")
-    for k in ["d315_s1.0_night_b1_t1", "d315_s5.0_day_b1_t1", "d315_s1.0_night_b0_t0",
-              "d315_s1.0_night_b1_t0", "d315_s1.0_night_b0_t1"]:
+    for k in ["d315_s0.5_night_b1_t1", "d315_s1.0_night_b1_t1", "d315_s5.0_day_b1_t1"]:
         print(f"  {k:<26} {high(k)}")
     print(f"\n[{'실측 바람' if replay else '가상 예보'}] {tl_title} 시각별 동네 단계 (건물·지형 반영)")
     for i, (h, d, s) in enumerate(timeline):

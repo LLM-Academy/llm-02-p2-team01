@@ -27,7 +27,7 @@ def contrast(a, b):
 class TabsTest(unittest.TestCase):
     def test_tabs_follow_tab_pattern(self):
         self.assertIn('role="tablist"', PAGE)
-        self.assertEqual(len(re.findall(r'<button role="tab" id="tab-\w+" data-view="\w+" aria-controls="panel" aria-label="[^"]+">', PAGE)), 4)
+        self.assertEqual(len(re.findall(r'<button role="tab" id="tab-\w+" data-view="\w+" aria-controls="panel" aria-label="[^"]+">', PAGE)), 3)  # 실시간 악취 현황 · 의심 구역 · 리포트(악취 예보 전망 탭은 없앴다)
         self.assertIn('<div id="panel" role="tabpanel"', PAGE)
         self.assertIn('setAttribute("aria-selected"', PAGE)  # 고른 탭 표시
         self.assertIn("ArrowRight", PAGE)  # 탭끼리 화살표로 옮기기
@@ -45,7 +45,7 @@ class TableTest(unittest.TestCase):
 
     def test_clickable_rows_can_be_chosen_by_keyboard(self):
         rows = [ln for ln in PAGE.splitlines() if '<tr class="row' in ln]
-        self.assertGreaterEqual(len(rows), 3)
+        self.assertGreaterEqual(len(rows), 2)
         for ln in rows:
             self.assertIn('class="rowbtn"', ln)
 

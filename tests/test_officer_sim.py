@@ -45,7 +45,7 @@ CONDS = "const CONDS = []; for (const dir of D.dirs) for (const speed of D.speed
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
 class CalcTest(unittest.TestCase):
     def test_before_equals_forecast(self):
-        """바꾸기 전 = 예보: 48개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
+        """바꾸기 전 = 예보: 64개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
         out = node(CONDS + """
 const unrle = s => { const a = new Uint8Array(NC); let p = 0; for (const t of s.split(',')) { const n = parseInt(t.slice(1), 36); a.fill(t.charCodeAt(0) - 48, p, p + n); p += n; } return a; };
 let cells = 0, zones = 0, n = 0;
@@ -55,7 +55,7 @@ for (const c of CONDS) {
   S.zones.forEach((id, z) => { n++; if (r.zl[z] !== D.zoneLevels[k][id]) zones++; });
 }
 console.log(JSON.stringify({ cells, zones, n, conds: CONDS.length }));""")
-        self.assertEqual(out["conds"], 48)
+        self.assertEqual(out["conds"], 64)
         self.assertEqual(out["zones"], 0)
         self.assertEqual(out["cells"], 0)
 
@@ -109,7 +109,7 @@ console.log(JSON.stringify({ a, ratio: b.sum / a.sum, off: off.sum, kernels: Obj
         self.assertAlmostEqual(out["ratio"], 2.0, places=6)
         self.assertGreater(out["a"]["cx"], -1000)  # 냄새 무게중심이 배출 자리보다 동쪽
         self.assertEqual(out["off"], 0)
-        self.assertEqual(out["kernels"], 48)
+        self.assertEqual(out["kernels"], 64)
 
 
 class DataTest(unittest.TestCase):
@@ -162,7 +162,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn("건물·지형 효과는 없다고 보고 계산한 모양을 옮겨 붙인 근사예요(가정)", SIM)
 
     def test_inputs_for_emission_hours_and_place(self):
-        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 자리 고르기", "천 OU·m³/분"):
+        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):
             self.assertIn(w, SIM)
 
     def test_nothing_sent_or_saved(self):
@@ -182,7 +182,7 @@ class RulesTest(unittest.TestCase):
         # 구청 화면과 시뮬레이션 화면은 헤더에 같은 탭 줄을 둔다. 시뮬레이션에서 다른 탭을 누르면 구청 화면의 그 탭으로 간다
         self.assertIn('<a href="/screens/public-sim.html" aria-label="시뮬레이션">', PUBLIC)
         self.assertIn('<a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">', SIM)
-        for v in ("live", "hourly", "suspect", "weekly"):
+        for v in ("live", "suspect", "weekly"):
             self.assertIn(f'<a href="/screens/public.html?view={v}"', SIM)
             self.assertIn(f'data-view="{v}"', PUBLIC)
         self.assertIn('new URLSearchParams(location.search).get("view")', PUBLIC)
@@ -206,8 +206,8 @@ class RulesTest(unittest.TestCase):
 
     def test_big_and_small_menu_use_the_same_tab_names(self):
         # 넓은 화면의 탭 줄과 좁은 화면의 메뉴는 같은 단추라 이름이 같다(줄임 이름을 따로 두지 않는다)
-        # 순서: 실시간 악취 현황 → 의심 구역 → 악취 예보 전망 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청)
-        names = ["실시간 악취 현황", "의심 구역", "악취 예보 전망", "리포트", "시뮬레이션"]
+        # 순서: 실시간 악취 현황 → 의심 구역 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청). 악취 예보 전망 탭은 없앴다(2026-12-15 윤가언 요청)
+        names = ["실시간 악취 현황", "의심 구역", "리포트", "시뮬레이션"]
         for page in (PUBLIC, SIM):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
             self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', menu), names)

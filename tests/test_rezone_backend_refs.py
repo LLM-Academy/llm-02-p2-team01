@@ -49,9 +49,9 @@ class RezoneModelTest(unittest.TestCase):
         self.assertEqual([z["id"] for z in self.new["zones"]], ["27170610", "27170675"])
         self.assertEqual(self.old["zones"], [{"id": "27170103", "park_km": 9.9}])  # 넘겨받은 것은 바꾸지 않는다
 
-    def test_uses_the_48_default_conditions(self):
+    def test_uses_the_64_default_conditions(self):
         self.assertEqual(sorted(self.new["zone_levels"]), sorted(KEYS))  # 건물·지형을 켠 기본 조건만(서버가 읽는 이름)
-        self.assertEqual(len(KEYS), 48)
+        self.assertEqual(len(KEYS), 64)
         self.assertEqual(self.new["zone_levels"][KEYS[0]], {"27170610": 3, "27170675": 1})
         self.assertEqual(sorted(self.new["zone_sources"]), sorted(KEYS))
 

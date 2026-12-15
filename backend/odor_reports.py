@@ -195,13 +195,14 @@ def count(zone: str = Query(min_length=1, max_length=20)):
 
 @router.get("/me/reports")
 def my_reports(authorization: str | None = Header(None)):
-    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말)는 주고, 에이전트 판단 이유는 주지 않는다."""
+    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말, 반영하지 않은 이유의 종류)는 주고, 에이전트 판단 이유는 주지 않는다."""
     uid = current_user_id(authorization)
     rows = (get_db().table("reports")
-            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,"
+            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,reason_code,"
                     "wind:ai_facts->>wind,report_details(score,place,other_smell,memo)")
             .eq("user_id", uid).order("created_at", desc=True).limit(50).execute().data)
-    return {"reports": rows}
+    # 걸러 낸 제보는 주민에게 "확인 중"으로 보이므로 이유도 주지 않는다. 관리자가 반영하지 않은 제보만 준다
+    return {"reports": [{**r, "reason_code": r["reason_code"] if r["status"] == "dismissed" else None} for r in rows]}
 
 
 @router.post("/me/reports/{report_id}/cancel")
@@ -277,14 +278,23 @@ OLD_ZONES = {
 }
 
 
+def smell_names(reports: list[dict]) -> list[str]:
+    """제보에 나온 냄새 종류 이름. 그 냄새를 제보한 서로 다른 사람이 많은 순."""
+    who = {}
+    for r in reports:
+        who.setdefault(r["smell"], set()).add(r["user_id"])
+    return [report_check.SMELL_KO[s] for s in sorted(who, key=lambda s: -len(who[s])) if s in report_check.SMELL_KO]
+
+
 def history_days(forecasts: list[dict], reports: list[dict], start: datetime, days: int) -> list[dict]:
-    """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수. 예보가 없는 칸은 lv=None.
-    recalc: 그날 단계에 예보 시각이 지난 뒤 다시 계산한 줄(발표 시각 > 예보 시각, scripts/backfill_forecasts.py)이 섞였는지. 화면이 "다시 계산"으로 적는다."""
+    """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수, 냄새 종류 이름(kinds). 예보가 없는 칸은 lv=None.
+    recalc: 그날 단계에 예보 시각이 지난 뒤 다시 계산한 줄(발표 시각 > 예보 시각, scripts/backfill_forecasts.py)이 섞였는지. 화면이 "다시 계산"으로 적는다.
+    kind(가장 많은 냄새 하나)는 화면(prototype/history.js)이 kinds 로 바뀌면 뺀다."""
     kst = lambda t: datetime.fromisoformat(t).astimezone(wind.KST)
     out = []
     for i in range(days):
         day = (start + timedelta(days=i)).date()
-        blocks = [{"h": h, "lv": None, "people": set()} for h in range(0, 24, BLOCK)]
+        blocks = [{"h": h, "lv": None, "reports": []} for h in range(0, 24, BLOCK)]
         recalc = False
         for f in forecasts:
             t = kst(f["target_at"])
@@ -292,17 +302,18 @@ def history_days(forecasts: list[dict], reports: list[dict], start: datetime, da
                 b = blocks[t.hour // BLOCK]
                 b["lv"] = max(b["lv"] or 0, f["risk"])
                 recalc = recalc or bool(f.get("issued_at")) and kst(f["issued_at"]) > t
-        smells, everyone = {}, set()
+        smells = {}
         for r in reports:
             t = kst(r["occurred_at"])
             if t.date() == day:
-                blocks[t.hour // BLOCK]["people"].add(r["user_id"])
-                everyone.add(r["user_id"])
+                blocks[t.hour // BLOCK]["reports"].append(r)
                 smells[r["smell"]] = smells.get(r["smell"], 0) + 1
         lvs = [b["lv"] for b in blocks if b["lv"]]
-        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len(everyone), "recalc": recalc,
+        all_day = [r for b in blocks for r in b["reports"]]
+        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len({r["user_id"] for r in all_day}), "recalc": recalc,
                     "kind": report_check.SMELL_KO.get(max(smells, key=smells.get)) if smells else None,
-                    "blocks": [{"h": b["h"], "lv": b["lv"], "people": len(b["people"])} for b in blocks]})
+                    "kinds": smell_names(all_day),
+                    "blocks": [{"h": b["h"], "lv": b["lv"], "people": len({r["user_id"] for r in b["reports"]}), "kinds": smell_names(b["reports"])} for b in blocks]})
     return out
 
 

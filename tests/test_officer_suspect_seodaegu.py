@@ -67,7 +67,7 @@ class OfficerPageTest(unittest.TestCase):
         self.assertIn('c.group === "industry" ? `${c.park || "다른 산업단지"} 사업장 묶음`', PAGE)
 
     def test_candidate_texts(self):
-        self.assertIn('x.group === "industry" ? ` · 사업장 ${x.n}곳`', PAGE)
+        self.assertIn('x.group === "industry" ? `사업장 ${x.n}곳`', PAGE)  # 후보 표의 「규모」 칸
         self.assertIn("이 묶음은 대기배출시설 염색·가공 사업장 ${c.n}곳의 가운데 위치예요", PAGE)
         self.assertIn("냄새는 위치를 점으로 알 수 없는 배출원(", PAGE)  # 후보가 없으면 산단 전체에 둔 배출원(제3산단)에서만 오는 때다
         # 후보 표의 몫은 후보 하나의 예측 몫이다(종류 합계가 아니다, 2026-12-15)

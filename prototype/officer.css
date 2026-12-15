@@ -1,0 +1,28 @@
+/* 숨길 구청 화면(screens/public.html · public-sim.html · address_detail.html)이 같이 쓰는 왼쪽 메뉴 모양(2026-12-15 윤가언 요청).
+   넓은 화면(1025px 이상)에서는 헤더(.top)를 왼쪽 남색 메뉴로 세운다. 헤더의 태그와 탭 동작은 그대로이고 모양만 바꾼다.
+   좁은 화면(1024px 이하)은 각 화면에 적힌 대로 위쪽 헤더와 세 줄 메뉴 단추를 쓴다.
+   각 화면의 <style> 뒤에 불러야 한다:  <link rel="stylesheet" href="/officer.css"> */
+@media screen and (min-width: 1025px) {
+  body { padding-left: 220px; }
+  html { scroll-padding-top: 16px; }
+  .top { position: fixed; left: 0; top: 0; bottom: 0; width: 220px; height: auto; flex-direction: column; align-items: stretch; gap: 0; padding: 0; background: #1a2848; border: 0; overflow-y: auto; }
+  .top .brand { padding: 22px 20px; border-bottom: 1px solid rgba(255, 255, 255, .14); }
+  .top .brand img { height: 30px; filter: brightness(0) invert(1); }  /* 남색 바탕 위라 로고를 흰색으로 */
+  .top .brand span { color: #c9d3e3; border-left-color: rgba(255, 255, 255, .3); }
+  .top .tabnav { margin: 12px 10px; }
+  .top .tabnav .seg, .top .tabnav .tabs, .top .tabnav .tgroup { display: flex; flex-direction: column; align-items: stretch; gap: 4px; margin: 0; padding: 0; background: none; border: 0; border-radius: 0; }
+  .top .tabnav .tsep { display: none; }
+  .top .tabnav .seg button, .top .tabnav .seg a { display: block; width: 100%; text-align: left; padding: 11px 14px; border-radius: 4px; color: #dbe3f0; font-size: 14px; font-weight: 600; }
+  .top .tabnav .seg button:hover, .top .tabnav .seg a:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .top .tabnav .seg button[aria-selected="true"], .top .tabnav .seg a[aria-current="page"] { background: #2e4878; color: #fff; font-weight: 700; box-shadow: none; }
+  .top .right { margin: auto 0 0; padding: 14px 24px 20px; border-top: 1px solid rgba(255, 255, 255, .14); flex-direction: column; align-items: flex-start; gap: 12px; }
+  .top .right a, .top .right .link { padding: 0; color: #c9d3e3; font-size: 14px; }
+  .top .right a:hover, .top .right .link:hover { color: #fff; }
+  .top :focus-visible { outline-color: #fff; }
+  /* 위쪽 헤더(60px)가 없어진 만큼 */
+  .grid.mapfirst > .mapcard { top: 16px; }
+}
+@media screen and (min-width: 1101px) {
+  body.fit main { height: 100dvh; }
+  .simlay > .mapside { top: 16px; max-height: calc(100vh - 32px); }
+}

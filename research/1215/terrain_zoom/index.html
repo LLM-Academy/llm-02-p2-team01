@@ -1,0 +1,305 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<title>숨길 지형 확대 — 전국 → 대구 → 숨길 예보 지역</title>
+<style>
+  html, body { margin: 0; height: 100%; background: #fff; overflow: hidden; font-family: system-ui, sans-serif; }
+  canvas { display: block; }
+  #bar { position: fixed; left: 12px; bottom: 10px; font-size: 12px; color: #555; }
+  #bar button { font-size: 12px; margin-right: 6px; }
+  body.clean #bar { display: none; }
+</style>
+<!--
+  발표용 확대 장면. 높이는 그림 효과로 과장했다(전국 25배, 대구 5배, 예보 지역 3.5배, 넘어갈 때 이어서 바뀐다).
+  주소 뒤에 붙이는 것
+    (없음)                  : 장면을 되풀이해 보여 준다
+    ?mode=record            : 1920×1080, 30장/초로 한 장씩 그려 /save 로 보낸다(영상용, scripts 의 저장 서버 필요)
+    ?mode=still             : 세 단계를 2560×1440 투명 배경 그림으로 /save 로 보내고, 모핑 자리 맞춤값(align.json)도 보낸다
+  거꾸로 가는 영상(1215_terrain_zoom_out.mp4, 숨길 예보 지역 → 대구 → 전국)은 record 로 뽑은 장면을 ffmpeg 의 reverse 로 뒤집어 만든다.
+  자료: research/1215/terrain_zoom/data (scripts/make_terrain_zoom_data.py 로 만든다)
+-->
+<script type="importmap">
+{ "imports": {
+  "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
+  "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
+} }
+</script>
+</head>
+<body>
+<div id="bar"><button id="replay">다시 보기</button><span id="msg"></span></div>
+<script type="module">
+import * as THREE from "three";
+import { LineSegments2 } from "three/addons/lines/LineSegments2.js";
+import { LineSegmentsGeometry } from "three/addons/lines/LineSegmentsGeometry.js";
+import { LineMaterial } from "three/addons/lines/LineMaterial.js";
+
+const Q = new URLSearchParams(location.search);
+const MODE = Q.get("mode") || "play";
+const W = MODE === "still" ? 2560 : MODE === "record" || MODE === "frame" ? 1920 : innerWidth;
+const H = MODE === "still" ? 1440 : MODE === "record" || MODE === "frame" ? 1080 : innerHeight;
+if (MODE !== "play") document.body.classList.add("clean");
+
+const ORDER = ["korea", "daegu", "area"];
+const EXAG = { korea: 25, daegu: 5, area: 3.5 };
+const INK = 0x1f2328;
+const ELEV = THREE.MathUtils.degToRad(90);   // 내려다보는 각(90 = 바로 위에서)
+const AZ = 0;                                 // 위쪽이 북쪽
+const FOV = 24;
+
+const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
+renderer.setPixelRatio(MODE === "play" ? Math.min(devicePixelRatio, 2) : 1);
+renderer.setSize(W, H);
+renderer.setClearColor(0xffffff, MODE === "still" ? 0 : 1);
+document.body.appendChild(renderer.domElement);
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(FOV, W / H, 0.01, 20000);
+scene.add(new THREE.HemisphereLight(0xffffff, 0xb9b6ae, 1.25));
+const sun = new THREE.DirectionalLight(0xffffff, 1.9);
+scene.add(sun, sun.target);
+
+const meta = await (await fetch("data/meta.json")).json();
+const L = {};
+for (const name of ORDER) L[name] = await buildLevel(name, meta.levels[name]);
+
+function heightAt(lv, x, y) {          // 세계 좌표(km, y 북쪽+) → 높이(km). 땅 밖이면 둘레 칸 중 가장 높은 값
+  const c = (x - lv.m.x0) / lv.m.cell, r = (lv.m.y0 - y) / lv.m.cell;
+  let best = -1e9;
+  for (const [rr, cc] of [[Math.floor(r), Math.floor(c)], [Math.floor(r), Math.ceil(c)], [Math.ceil(r), Math.floor(c)], [Math.ceil(r), Math.ceil(c)]]) {
+    if (rr < 0 || cc < 0 || rr >= lv.m.ny || cc >= lv.m.nx) continue;
+    const v = lv.h[rr * lv.m.nx + cc];
+    if (v !== -32768) best = Math.max(best, v);
+  }
+  return best === -1e9 ? 0 : Math.max(best, 0) / 1000;
+}
+
+async function buildLevel(name, m) {
+  const raw = new Int16Array(await (await fetch("data/" + m.file)).arrayBuffer());
+  const lv = { name, m, h: raw };
+  const { nx, ny, cell, x0, y0 } = m;
+  const ok = (r, c) => r >= 0 && c >= 0 && r < ny && c < nx && raw[r * nx + c] !== -32768;
+  const pos = new Float32Array(nx * ny * 3);
+  let xmin = 1e9, xmax = -1e9, ymin = 1e9, ymax = -1e9;
+  for (let r = 0; r < ny; r++) for (let c = 0; c < nx; c++) {
+    const i = r * nx + c, v = raw[i];
+    pos[i * 3] = x0 + c * cell; pos[i * 3 + 1] = v === -32768 ? 0 : Math.max(v, 0) / 1000; pos[i * 3 + 2] = -(y0 - r * cell);
+    if (v !== -32768) { xmin = Math.min(xmin, pos[i * 3]); xmax = Math.max(xmax, pos[i * 3]); ymin = Math.min(ymin, y0 - r * cell); ymax = Math.max(ymax, y0 - r * cell); }
+  }
+  const idx = [];
+  const cellOk = (r, c) => ok(r, c) && ok(r, c + 1) && ok(r + 1, c) && ok(r + 1, c + 1);
+  for (let r = 0; r < ny - 1; r++) for (let c = 0; c < nx - 1; c++) {
+    if (!cellOk(r, c)) continue;
+    const a = r * nx + c, b = a + 1, d = a + nx, e = d + 1;
+    idx.push(a, d, b, b, d, e);
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+  g.setIndex(idx);
+  g.computeVertexNormals();
+  const top = new THREE.Mesh(g, new THREE.MeshLambertMaterial({ color: 0xf4f3ef, polygonOffset: true, polygonOffsetFactor: 1, polygonOffsetUnits: 1 }));
+
+  // 옆면: 땅 칸의 이웃이 땅 밖이면 그 변에서 바닥까지 벽을 세운다
+  const ext = Math.max(xmax - xmin, ymax - ymin);
+  const base = -0.03 * ext / EXAG[name];
+  const wp = [], wn = [];
+  const V = (r, c) => [x0 + c * cell, pos[(r * nx + c) * 3 + 1], -(y0 - r * cell)];
+  const wall = (p, q, n) => {
+    const P0 = V(...p), P1 = V(...q);
+    const pts = [P0, P1, [P1[0], base, P1[2]], P0, [P1[0], base, P1[2]], [P0[0], base, P0[2]]];
+    for (const t of pts) { wp.push(...t); wn.push(...n); }
+  };
+  for (let r = 0; r < ny - 1; r++) for (let c = 0; c < nx - 1; c++) {
+    if (!cellOk(r, c)) continue;
+    if (!(r + 1 < ny - 1 && cellOk(r + 1, c))) wall([r + 1, c], [r + 1, c + 1], [0, 0, 1]);   // 남쪽
+    if (!(r - 1 >= 0 && cellOk(r - 1, c))) wall([r, c + 1], [r, c], [0, 0, -1]);              // 북쪽
+    if (!(c + 1 < nx - 1 && cellOk(r, c + 1))) wall([r + 1, c + 1], [r, c + 1], [1, 0, 0]);   // 동쪽
+    if (!(c - 1 >= 0 && cellOk(r, c - 1))) wall([r, c], [r + 1, c], [-1, 0, 0]);              // 서쪽
+  }
+  const wg = new THREE.BufferGeometry();
+  wg.setAttribute("position", new THREE.Float32BufferAttribute(wp, 3));
+  wg.setAttribute("normal", new THREE.Float32BufferAttribute(wn, 3));
+  const walls = new THREE.Mesh(wg, new THREE.MeshLambertMaterial({ color: 0x9a978f, side: THREE.DoubleSide }));
+
+  const group = new THREE.Group();
+  group.add(top, walls);
+  lv.mats = [top.material, walls.material];
+  for (const m of lv.mats) m.baseColor = m.color.clone();
+  const lineSet = (lines, width, opacity, lift = 0) => {
+    const seg = [];
+    for (const l of lines) for (let i = 0; i + 1 < l.length; i++) {
+      const [ax, ay] = l[i], [bx, by] = l[i + 1];
+      seg.push(ax, heightAt(lv, ax, ay) + lift, -ay, bx, heightAt(lv, bx, by) + lift, -by);
+    }
+    const lg = new LineSegmentsGeometry(); lg.setPositions(seg);
+    const mat = new LineMaterial({ color: INK, linewidth: width, transparent: true, opacity, depthTest: true });
+    mat.baseOpacity = opacity;
+    const obj = new LineSegments2(lg, mat);
+    group.add(obj); lv.mats.push(mat);
+    return obj;
+  };
+  const S = MODE === "still" ? 1.33 : 1, lift = cell * 0.15;
+  lineSet(m.lines.thin || [], 1.3 * S, 0.75, lift);
+  lineSet(m.lines.outline || [], 1.8 * S, 1, lift);
+  if (m.lines.focus) lv.focus = lineSet(m.lines.focus, 4.2 * S, 1, lift * 1.5);
+  lv.base = base;
+  lv.group = group;
+  lv.box = { xmin, xmax, ymin, ymax, ext };
+  lv.focusPts = m.lines.focus ? m.lines.focus.flat() : null;
+  scene.add(group);
+  return lv;
+}
+
+// 한 단계를 화면에 꽉 차게 보는 카메라 자리: 둘레(윗선과 바닥)를 화면에 투영해 가운데·크기를 맞춘다
+function frameOf(name) {
+  const lv = L[name], b = lv.box, ex = EXAG[name], pts = [];
+  for (const l of lv.m.lines.outline) for (const [x, y] of l) {
+    pts.push(new THREE.Vector3(x, heightAt(lv, x, y) * ex, -y), new THREE.Vector3(x, lv.base * ex, -y));
+  }
+  const target = new THREE.Vector3((b.xmin + b.xmax) / 2, 0, -(b.ymin + b.ymax) / 2);
+  let dist = Math.max(b.xmax - b.xmin, b.ymax - b.ymin) * 2.5;
+  const FILL = 0.86;
+  for (let it = 0; it < 8; it++) {
+    placeCamera(target, dist);
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of pts) { const v = p.clone().project(camera); x0 = Math.min(x0, v.x); x1 = Math.max(x1, v.x); y0 = Math.min(y0, v.y); y1 = Math.max(y1, v.y); }
+    // 화면 가운데로 옮기기: 화면 오른쪽·위쪽 방향(세계)으로 target 이동
+    const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0);
+    const upv = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
+    const halfH = Math.tan(THREE.MathUtils.degToRad(FOV) / 2) * dist, halfW = halfH * W / H;
+    target.addScaledVector(right, (x0 + x1) / 2 * halfW).addScaledVector(upv, (y0 + y1) / 2 * halfH);
+    dist *= Math.max((x1 - x0) / 2, (y1 - y0) / 2) / FILL;
+  }
+  return { target, dist, exag: ex };
+}
+const F = Object.fromEntries(ORDER.map(n => [n, frameOf(n)]));
+
+function placeCamera(target, dist) {
+  const dir = new THREE.Vector3(Math.sin(AZ) * Math.cos(ELEV), Math.sin(ELEV), Math.cos(AZ) * Math.cos(ELEV));
+  camera.position.copy(target).addScaledVector(dir, dist);
+  camera.near = dist / 50; camera.far = dist * 6;
+  if (ELEV > 1.55) camera.up.set(0, 0, -1); else camera.up.set(0, 1, 0);  // 바로 위에서 볼 때는 화면 위쪽을 북쪽으로
+  camera.lookAt(target);
+  camera.updateProjectionMatrix();
+  camera.updateMatrixWorld();
+  sun.position.copy(target).add(new THREE.Vector3(-1, 1.4, -0.6).multiplyScalar(dist));
+  sun.target.position.copy(target);
+}
+
+const ease = t => t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+const clamp01 = t => Math.min(1, Math.max(0, t));
+// 장면 시간표(초): 머무름 → 넘어감 → 머무름 → 넘어감 → 머무름
+const HOLD0 = 1.6, MOVE = 2.6, HOLD1 = 1.4, HOLD2 = 2.4;
+const T1 = HOLD0, T2 = T1 + MOVE, T3 = T2 + HOLD1, T4 = T3 + MOVE, TOTAL = T4 + HOLD2;
+
+function setOpacity(lv, o, lift = 0) {
+  lv.group.visible = o > 0.001;
+  // 땅은 투명하게 하지 않고 바탕색(흰색)으로 바랜다(겹친 벽이 비쳐 보이지 않게)
+  for (const m of lv.mats) {
+    if (m.isLineMaterial) m.opacity = o * m.baseOpacity;
+    else { m.color.copy(m.baseColor).multiplyScalar(o); m.emissive.setScalar(1 - o); }
+  }
+  lv.group.position.y = lift;
+}
+
+function state(t) {
+  let a = "korea", b = "daegu", p = 0;
+  if (t < T1) p = 0;
+  else if (t < T2) p = (t - T1) / MOVE;
+  else if (t < T3) { a = "daegu"; b = "area"; p = 0; }
+  else if (t < T4) { a = "daegu"; b = "area"; p = (t - T3) / MOVE; }
+  else { a = "area"; b = null; }
+  for (const n of ORDER) setOpacity(L[n], 0);
+  if (!b) {
+    setOpacity(L[a], 1); L[a].group.scale.y = EXAG[a];
+    placeCamera(F[a].target, F[a].dist); return;
+  }
+  // 1) 다음 땅이 떠오른다(0~0.3) 2) 카메라가 날아 들어가며 앞 땅이 옅어지고, 떠오른 땅이 내려앉는다(0.25~1)
+  const up = ease(clamp01(p / 0.3)), fly = ease(clamp01((p - 0.25) / 0.75));
+  const ex = Math.exp(Math.log(EXAG[a]) + (Math.log(EXAG[b]) - Math.log(EXAG[a])) * fly);
+  const target = F[a].target.clone().lerp(F[b].target, fly);
+  const dist = Math.exp(Math.log(F[a].dist) + (Math.log(F[b].dist) - Math.log(F[a].dist)) * fly);
+  const liftMax = L[b].box.ext * 0.22;
+  L[a].group.scale.y = ex; L[b].group.scale.y = ex;
+  setOpacity(L[a], 1 - clamp01((fly - 0.35) / 0.55));
+  setOpacity(L[b], up, liftMax * up * (1 - fly));
+  if (L[a].focus) L[a].focus.material.opacity = 1 - up;
+  placeCamera(target, dist);
+}
+
+function draw(t) {
+  state(t);
+  for (const n of ORDER) for (const m of L[n].mats) if (m.isLineMaterial) m.resolution.set(W, H);
+  renderer.render(scene, camera);
+}
+
+async function save(name, blob) {
+  const r = await fetch("/save?name=" + encodeURIComponent(name), { method: "POST", body: blob });
+  if (!r.ok) throw new Error("save " + name + " " + r.status);
+}
+const blobOf = (type, q) => new Promise(res => renderer.domElement.toBlob(res, type, q));
+const msg = document.getElementById("msg");
+
+if (MODE === "play") {
+  let t0 = performance.now();
+  document.getElementById("replay").onclick = () => { t0 = performance.now(); };
+  addEventListener("resize", () => location.reload());
+  const loop = () => { const t = (performance.now() - t0) / 1000; draw(Math.min(t, TOTAL)); if (t > TOTAL + 1.5) t0 = performance.now(); requestAnimationFrame(loop); };
+  loop();
+} else if (MODE === "frame") {         // ?mode=frame&t=초,초,... : 그 시각 그림을 check/ 에 저장(확인용)
+  for (const t of (Q.get("t") || "0").split(",").map(Number)) {
+    draw(t);
+    await save(`check/t${t.toFixed(2)}.jpg`, await blobOf("image/jpeg", 0.85));
+  }
+  document.title = "done frame";
+} else if (MODE === "record") {
+  const FPS = 30, N = Math.round(TOTAL * FPS) + 1;
+  for (let i = 0; i < N; i++) {
+    draw(i / FPS);
+    await save(`frames/f${String(i).padStart(4, "0")}.jpg`, await blobOf("image/jpeg", 0.95));
+  }
+  document.title = "done " + N;
+} else if (MODE === "still") {
+  // 세 단계를 머무는 자리 그대로 그리고, 모핑 자리 맞춤값을 계산한다
+  const proj = (name, pts, exag) => {
+    const out = [];
+    for (let i = 0; i < pts.length; i++) {
+      const [x, y] = pts[i];
+      const v = new THREE.Vector3(x, heightAt(L[name], x, y) * exag, -y).project(camera);
+      out.push([(v.x + 1) / 2 * W, (1 - v.y) / 2 * H]);
+    }
+    return out;
+  };
+  const align = {};
+  for (const [i, n] of ORDER.entries()) {
+    for (const k of ORDER) setOpacity(L[k], 0);
+    setOpacity(L[n], 1); L[n].group.scale.y = EXAG[n];
+    placeCamera(F[n].target, F[n].dist);
+    draw.call(null, n === "korea" ? 0 : n === "daegu" ? T2 + 0.01 : TOTAL);
+    await save(`still_${n}.png`, await blobOf("image/png"));
+    const child = ORDER[i + 1];
+    if (child) {
+      // 자식 단계의 바깥 둘레(부모 그림의 굵은 선)가 부모 그림과 자식 그림에서 놓이는 자리
+      const pts = L[n].focusPts;
+      align[child] = { inParent: proj(n, pts, EXAG[n]) };
+    }
+    if (i > 0) {
+      align[n].inSelf = proj(n, L[ORDER[i - 1]].focusPts, EXAG[n]);
+    }
+  }
+  // 균일 배율 + 이동으로 맞춘다: inParent ≈ s * inSelf + t
+  for (const n of Object.keys(align)) {
+    const A = align[n].inParent, B = align[n].inSelf;
+    const ma = A.reduce((s, p) => [s[0] + p[0] / A.length, s[1] + p[1] / A.length], [0, 0]);
+    const mb = B.reduce((s, p) => [s[0] + p[0] / B.length, s[1] + p[1] / B.length], [0, 0]);
+    let num = 0, den = 0;
+    for (let i = 0; i < A.length; i++) { num += (A[i][0] - ma[0]) * (B[i][0] - mb[0]) + (A[i][1] - ma[1]) * (B[i][1] - mb[1]); den += (B[i][0] - mb[0]) ** 2 + (B[i][1] - mb[1]) ** 2; }
+    const s = num / den, t = [ma[0] - s * mb[0], ma[1] - s * mb[1]];
+    let err = 0; for (let i = 0; i < A.length; i++) err = Math.max(err, Math.hypot(s * B[i][0] + t[0] - A[i][0], s * B[i][1] + t[1] - A[i][1]));
+    align[n] = { scale: s, tx: t[0], ty: t[1], maxErrPx: err };
+  }
+  await save("align.json", new Blob([JSON.stringify({ W, H, align }, null, 1)], { type: "application/json" }));
+  document.title = "done stills";
+}
+</script>
+</body>
+</html>

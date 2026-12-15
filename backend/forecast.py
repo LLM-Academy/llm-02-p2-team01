@@ -8,6 +8,7 @@
 """
 import bisect
 import json
+import logging
 import math
 import re
 from datetime import datetime, timedelta
@@ -16,13 +17,14 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from backend.db import get_db
+from backend.db import get_db, pages
 from backend.llm import ask_json, text_ok
 from backend.odor_reports import reapply, spots
 from backend.odor_units import OU_EDGES, level_of_ou, ou_of
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger(__name__)
 MODEL_PATH = Path(__file__).with_name("forecast_model.json")
 FEATURES = ["diff_lv", "park_km", "ws", "dir_sin", "dir_cos", "hour_sin", "hour_cos", "month_sin", "month_cos",
             "ta", "hm", "rain", "sky", "sensor_now", "lead_h"]  # 기온·습도·비·하늘(기상청), 그 동 센서의 최근 값(log10 OU, 옛 모델은 냄새 의심 0/1)과 그때부터 몇 시간 뒤인지
@@ -38,7 +40,7 @@ def frame_key(d: int, s: float, p: str) -> str:
 
 
 def snap(rows: list[dict]) -> list[dict]:
-    """바람 → 확산 조건(8방위·3풍속·낮밤). 바람이 거의 없으면 직전 풍향을 잇는다(live_server.build 와 같다)."""
+    """바람 → 확산 조건(8방위·4풍속·낮밤). 바람이 거의 없으면 직전 풍향을 잇는다(live_server.build 와 같다)."""
     prev = 315
     for r in rows:
         if r["ws"] >= CALM:
@@ -82,6 +84,8 @@ def load_model() -> dict | None:
         model = rows[0]["model"] if rows else None
     except Exception:
         model = None  # 표가 아직 없거나(배포 전) DB 오류면 파일로
+    if model and any(frame_key(wind.DIRS[0], s, "day") not in model["zone_levels"] for s in wind.SPEEDS):
+        model = None  # 풍속 칸이 늘기 전에 학습한 모델. 새로 학습해 올릴 때까지 파일을 쓴다
     if not model:
         try:
             model = file_model()
@@ -131,11 +135,21 @@ SENSOR_HIT = 3    # 센서 동이 이 단계 이상(10 OU, 냄새 의심)일 때
 X0 = 250.0        # m. 냄새가 잡힌 센서 둘레의 기준 거리
 
 
-def _sigma(x: float, night: bool) -> float:
-    """가우스 연기 모형의 σy·σz 곱(Briggs 시골 식). 낮은 중립(D), 밤은 안정(F)."""
-    if night:
-        return 0.04 * x / math.sqrt(1 + 0.0001 * x) * 0.016 * x / (1 + 0.0003 * x)
-    return 0.08 * x / math.sqrt(1 + 0.0001 * x) * 0.06 * x / math.sqrt(1 + 0.0015 * x)
+# 바람이 한 시간 안에 좌우로 흔들리는 크기(m/s)와 쏠림이 이어지는 시간(초): [풍속 칸, σv, 시간]. AWS 846 1분 자료로 잰 값
+# (data/processed/wind_meander.json, scripts/measure_wind_meander.py). 지도 index.html MEANDER 와 같다
+MEANDER = {"day": [[0.5, 0.31, 165], [1.0, 0.7, 159], [2.5, 1.25, 104], [5.0, 1.3, 90]], "night": [[0.5, 0.23, 140], [1.0, 0.46, 161], [2.5, 0.95, 162], [5.0, 0.98, 59]]}
+
+
+def _sy(x: float, ws: float, night: bool) -> float:
+    """바람 아래쪽 x m 에서 줄기의 옆 너비(m): Briggs 시골 식(낮 D·밤 F)에 바람의 흔들림(Taylor 1921 식)을 더한다."""
+    _, sv, tl = min(MEANDER["night" if night else "day"], key=lambda m: abs(m[0] - ws))
+    t = x / ws
+    return math.hypot((0.04 if night else 0.08) * x / math.sqrt(1 + 0.0001 * x), sv * math.sqrt(2 * tl * (t - tl * (1 - math.exp(-t / tl)))))
+
+
+def _sigma(x: float, ws: float, night: bool) -> float:
+    """가우스 연기 모형의 σy·σz 곱."""
+    return _sy(x, ws, night) * (0.016 * x / (1 + 0.0003 * x) if night else 0.06 * x / math.sqrt(1 + 0.0015 * x))
 
 
 def carry(level: int, src: list[float], dst: list[float], wd: float, ws: float, night: bool) -> int:
@@ -155,8 +169,8 @@ def carry_ou(level: int, src: list[float], dst: list[float], wd: float, ws: floa
     if x <= 0:
         return 0.0
     x = max(x, X0)  # 센서 바로 아래쪽(X0 안)은 센서 자리와 같은 단계
-    sy = 0.04 * x / math.sqrt(1 + 0.0001 * x) if night else 0.08 * x / math.sqrt(1 + 0.0001 * x)
-    ratio = _sigma(X0, night) / _sigma(x, night) * math.exp(-y * y / (2 * sy * sy))
+    sy = _sy(x, ws, night)
+    ratio = _sigma(X0, ws, night) / _sigma(x, ws, night) * math.exp(-y * y / (2 * sy * sy))
     return 0.0 if ratio < 1e-9 else OU_EDGES[min(level, 5) - 2] * ratio
 
 
@@ -204,9 +218,11 @@ def predict(rows: list[dict], model: dict, sensors: dict | None = None) -> list[
                             frame_key(r["dir"], r["speed"], r["period"]), {}).get(z["id"])})
         hour = out[start:]
         damp(hour, model, frame_key(r["dir"], r["speed"], r["period"]), r["dir"], r["ws"], own)
+        climb = model.get("climb", {}).get(str(r["speed"]), math.inf) if r["period"] == "night" else math.inf  # 밤공기가 못 넘는 땅 높이(m)
         for src in [p for p in hour if p["zone_id"] in own and p["base_risk"] >= SENSOR_HIT]:
+            ridge = model.get("ridge", {}).get(src["zone_id"], {})
             for p in hour:
-                if p is src:
+                if p is src or ridge.get(p["zone_id"], 0) > climb:  # 사이에 산이 막고 있으면 잇지 않는다
                     continue
                 c = max((carry_ou(src["base_risk"], a, b, r["wd"], r["ws"], r["period"] == "night")
                          for a in starts.get(src["zone_id"], []) for b in pts.get(p["zone_id"], [])), default=0.0)
@@ -422,11 +438,16 @@ def forecast():
     now = datetime.now(wind.KST).replace(second=0, microsecond=0)
     last = latest_issued()
     if not last or now - last >= REFRESH:
-        refresh(now)
+        try:
+            refresh(now)
+        except Exception:  # 새로 만들지 못해도 저장된 예보가 있으면 그것을 준다
+            if not last:
+                raise
+            log.exception("예보를 새로 만들지 못해 저장된 예보를 줘요")
     db = get_db()
     cols = "zone_id,target_at,risk,base_risk,adjusted_at,wind_dir,wind_speed,is_virtual"
-    q = lambda c: (db.table("latest_forecasts").select(c).gte("target_at", (now - timedelta(hours=PAST_H + 1)).isoformat())  # noqa: E731
-                   .order("target_at").execute().data)
+    q = lambda c: pages(db.table("latest_forecasts").select(c).gte("target_at", (now - timedelta(hours=PAST_H + 1)).isoformat())  # noqa: E731
+                        .order("target_at").order("zone_id"))
     try:
         rows = q(cols + ",ou")
     except Exception:  # ou 칸 마이그레이션(20261214110000) 전 DB
