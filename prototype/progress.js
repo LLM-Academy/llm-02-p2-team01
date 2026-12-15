@@ -12,7 +12,7 @@
   const SEEN = "sumgil-pg-seen-v3";     // 주민이 마지막으로 본 상태 { 제보키: 상태 }. 그 뒤로 바뀌면 "새 소식"
   // 반영하지 않을 때 관리자가 고르는 이유(주민에게 보인다). 직접 쓰지 않고 고르기만 해서 사업장 이름이 들어갈 일이 없다
   const NOTES = ["내용을 확인하기 어려웠어요", "예측·바람과 많이 달라 더 지켜볼게요", "냄새 종류를 알 수 없었어요", "같은 제보가 여러 번 들어왔어요"];
-  const LABEL = { wait: "확인 중", few: "반영 안 됨", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "예보에 반영", off: "반영 안 함", canceled: "취소한 제보" };
+  const LABEL = { wait: "확인 중", few: "인원 미달", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "예보에 반영", off: "반영 제외", canceled: "취소한 제보" };
   const USES = { make: "리포트 작성", copy: "글 복사", weekly: "주간 리포트 열람" };
   const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
   // 세기(strength)는 지도 예보와 같은 1~5단계다
