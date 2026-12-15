@@ -424,17 +424,18 @@ function renderDetail() {
   const nf = nearFac(zid);
   if (S.facZone !== zid) { S.fac = null; S.facZone = zid; }
   // 오늘 이렇게 하세요: 고른 시각부터 할 일이 같은 시간끼리 묶은 줄. 기준은 첫 화면 생활 안내(backend/coach.py action_of)와 같다
-  // 1단계 창문 열고 환기 · 2단계 환기 괜찮음 · 3단계 짧게 환기 · 4단계 이상 창문 닫기(마스크·외출 미루기)
-  const kindOf = v => v >= 4 ? "shut" : v === 3 ? "short" : v === 2 ? "ok" : "open";
-  const ACT = { open: ["창문 열고 환기하기 좋아요", "good"], ok: ["환기는 괜찮아요", "good"], short: ["환기는 짧게", "mid"], shut: ["창문 닫기 · 마스크", "bad"] };
+  // 1·2단계 환기 좋음(한 칸으로 묶는다) · 3단계 짧게 환기 · 4단계 이상 창문 닫기(마스크·외출 미루기)
+  const kindOf = v => v >= 4 ? "shut" : v === 3 ? "short" : "good";
+  // [할 일, 색]
+  const ACT = { good: ["창문 열고 환기하기 좋아요", "good"], short: ["환기는 짧게 해 주세요", "mid"], shut: ["창문 닫고 공기청정기", "bad"] };
   const rows = [];
   for (let k = S.idx; k < n; k++) { const c = kindOf(x.lv[k]), g = rows[rows.length - 1];
     if (g && g.c === c) { g.b = k; g.top = Math.max(g.top, x.lv[k]); } else rows.push({ c, s: k, b: k, top: x.lv[k] }); }
   const hName = k => k === x.ni ? `지금 ${hourOf(k)}시` : `${hourOf(k)}시`;
   const span = g => g.s === g.b ? hName(g.s) : `${g.s === x.ni ? "지금" : `${hourOf(g.s)}시`} ~ ${hourOf(g.b)}시`;
-  // 색 띠 아래 한 줄 도움말: 앞으로 짙어지면 미리 할 일, 지금 짙으면 지금 할 일
-  const tip = x.l >= 4 ? "마스크를 쓰고, 외출은 미뤄 주세요. 창문을 닫을 때는 공기청정기를 켜 두면 좋아요."
-    : upAt > S.idx ? `빨래는 <b>${hourOf(upAt)}시 전에</b> 들여 주세요. 그때부터는 창문을 닫고 마스크를 써 주세요.` : "";
+  // 줄 아래 작은 글: 닫는 때는 마스크·외출, 그 앞 첫 줄에는 빨래 들이는 때
+  const subOf = (g, i) => g.c === "shut" ? "마스크 쓰고, 외출은 미뤄 주세요"
+    : i === 0 && upAt > g.s ? `빨래는 ${hourOf(upAt)}시 전에 들여 주세요` : "";
   // 냄새가 오는 곳: 4km 안 시설 종류와 지금 냄새 비중(%)을 한 줄에. 비중이 있는데 4km 밖이면 '4km 밖'으로 넣는다
   const share = {};
   x.srcs.forEach(([lb, v]) => { const g = D.meta.groups.find(o => o.label === lb); if (g) share[g.id] = v; });
@@ -459,7 +460,7 @@ function renderDetail() {
         <div class="drank"><small>${grpName(grp)} ${r.total}개 동 가운데</small><b>${r.pos}번째로 짙어요</b></div>
       </section>
       <section class="card dtodo">
-        <h2>오늘 이렇게 하세요 <small>시간대별 예보</small></h2>
+        <h2>시간대별 예보 <small>점을 누르면 그 시각으로 바뀌어요</small></h2>
         <div class="dchart">
           <div class="dy" aria-hidden="true">${[1, 2, 3, 4, 5].map(l => `<span style="--l:${l - 1};color:${T[l]}">${l}</span>`).join("")}</div>
           <div class="dplot" id="dbars" style="grid-template-columns:repeat(${n},1fr)">
@@ -470,8 +471,10 @@ function renderDetail() {
           <span></span>
           <div class="axis dax num" style="grid-template-columns:repeat(${n},1fr)">${S.timeline.map((_, k) => `<span>${k === x.ni ? `<b>${hourOf(k)}시</b>` : (k - x.ni) % 3 === 0 ? hourOf(k) + "시" : ""}</span>`).join("")}</div>
         </div>
-        <div class="dband">${S.idx ? `<span style="flex:${S.idx}"></span>` : ""}${rows.map(g => `<div class="${ACT[g.c][1]}" style="flex:${g.b - g.s + 1}" title="${span(g)} ${ACT[g.c][0]}"><small>${span(g)}</small><b>${ACT[g.c][0]}</b></div>`).join("")}</div>
-        ${tip ? `<p class="dtip">${tip}</p>` : ""}
+        <div class="dline" aria-hidden="true">${S.idx ? `<span style="flex:${S.idx}"></span>` : ""}${rows.map(g => `<i class="${ACT[g.c][1]}" style="flex:${g.b - g.s + 1}" title="${span(g)} ${ACT[g.c][0]}"></i>`).join("")}</div>
+        <h2 class="dtodo-h">오늘 이렇게 하세요 <small>같은 할 일끼리 묶었어요</small></h2>
+        <ul class="dacts">${rows.slice(0, 4).map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b><small>${g.s === g.b ? "" : "최고 "}${g.top}단계 ${WORD[g.top]}</small></span>
+          <i class="ddot ${ACT[g.c][1]}"></i><span class="dt-do"><b>${ACT[g.c][0]}</b>${subOf(g, i) ? `<small>${subOf(g, i)}</small>` : ""}</span></li>`).join("")}</ul>
       </section>
     </div>
     <div class="dright">

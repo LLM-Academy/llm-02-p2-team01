@@ -1293,19 +1293,22 @@ table.tt td.on { color: #b42318; }
 .drank b { font-size: 15px; }
 .dtodo { flex: 1; min-height: 0; display: flex; flex-direction: column; }
 /* 할 일 색 띠: 점 그래프 바로 아래, 같은 시간 칸에 맞춘다(왼쪽 단계 글자 칸 22px + 6px 만큼 띄움) */
-.dband { display: flex; gap: 2px; margin: 10px 0 0 28px; flex: none; }
-.dband { gap: 6px; }
-.dband > div { min-width: 0; border-radius: 12px; border: 1.5px solid; padding: 11px 8px; overflow: hidden; text-align: center; }
-.dband b, .dband small { display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.dband small { font-size: 12.5px; font-weight: 700; }
-.dband b { font-size: 15px; font-weight: 800; margin-top: 3px; color: var(--ink); }
-.dband .good { background: #e3efff; border-color: #6ea8fe; color: #1b64da; }
-.dband .mid { background: #eef0f3; border-color: #b0b8c1; color: #4e5968; }
-.dband .bad { background: #ffe8e8; border-color: #f07a7f; color: #d92b32; }
-.dband .bad b { color: #c4232a; }
-.dtip { margin: 12px 0 0 28px; font-size: 13.5px; color: var(--sub); flex: none; }
-.dtip b { color: var(--ink); }
-#dt .dtodo .dchart { margin-top: 26px; min-height: 140px; }
+/* 할 일 색 줄: 점 그래프 바로 아래, 같은 시간 칸에 맞춘 얇은 줄(왼쪽 단계 글자 칸 22px + 6px 만큼 띄움) */
+.dline { display: flex; gap: 3px; height: 8px; margin: 10px 0 0 28px; flex: none; }
+.dline i { min-width: 0; border-radius: 99px; }
+.dline .good, .ddot.good { background: #3182f6; }  /* 아래 할 일 줄 앞 점도 같은 색 */
+.dline .mid, .ddot.mid { background: #8b95a1; }
+.dline .bad, .ddot.bad { background: #e0383e; }
+/* 오늘 이렇게 하세요: 같은 할 일이 이어지는 시간끼리 한 줄(최대 4줄, 1366×768에서도 다 보이게) */
+.dtodo-h { margin-top: 16px; padding-top: 14px; border-top: 1px solid #eef0f2; }
+.dacts { list-style: none; margin: 6px 0 0; padding: 0; flex: 1; min-height: 0; overflow: hidden; }
+.dacts li { display: grid; grid-template-columns: 112px 14px minmax(0, 1fr); align-items: center; gap: 10px; padding: clamp(5px, 1vh, 9px) 0; }
+.dacts li + li { border-top: 1px solid #eef0f2; }
+.dt-time b { display: block; font-size: 14.5px; font-weight: 800; }
+.dt-time small, .dt-do small { display: block; font-size: 12px; color: var(--faint); }
+.ddot { width: 10px; height: 10px; border-radius: 50%; }
+.dt-do b { font-size: 14.5px; font-weight: 700; }
+#dt .dtodo .dchart { flex: none; height: clamp(130px, 21vh, 200px); margin-top: 26px; }  /* 그래프 높이 고정: 아래 할 일 줄 수와 상관없이 그대로 */
 #dt .mapcol { flex: 1; padding: clamp(14px, 2vh, 20px) clamp(16px, 1.6vw, 22px); }
 #dt .mapcol h2 .text-btn { margin-left: auto; padding: 0; font-size: 13px; font-weight: 700; text-decoration: none; color: #3182f6; }
 .dmapbox { position: relative; flex: 1; min-height: 170px; display: flex; margin: 10px 0; }
