@@ -64,6 +64,12 @@ _model_cache: dict = {}
 MODEL_TTL = timedelta(hours=1)
 
 
+@lru_cache(maxsize=1)
+def file_model() -> dict:
+    """저장소에 든 모델. 예전 예보를 다시 계산할 때(scripts/recalc_forecasts.py)도 쓴다."""
+    return json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+
+
 def load_model() -> dict | None:
     """매일 다시 학습한 모델(forecast_models 표, .github/workflows/train.yml)이 있으면 그것을, 없거나 못 읽으면 저장소 파일을 쓴다.
     DB 는 1시간에 한 번만 본다."""
@@ -78,7 +84,7 @@ def load_model() -> dict | None:
         model = None  # 표가 아직 없거나(배포 전) DB 오류면 파일로
     if not model:
         try:
-            model = json.loads(MODEL_PATH.read_text(encoding="utf-8"))
+            model = file_model()
         except (OSError, ValueError):
             model = None
     _model_cache.update(at=now, model=model)

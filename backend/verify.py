@@ -206,10 +206,10 @@ def fetch_obs(db, day, ref: dict) -> int:
     return len(rows)
 
 
-def score_live(db, now: datetime, ref: dict) -> list[dict]:
-    """시각이 1시간 넘게 지난 최신 예보 칸(지난 48시간)을 센서 정답과 맞춰 forecast_checks 에 넣는다."""
+def score_live(db, now: datetime, ref: dict, since: datetime | None = None) -> list[dict]:
+    """시각이 1시간 넘게 지난 최신 예보 칸(since 부터, 없으면 지난 48시간)을 센서 정답과 맞춰 forecast_checks 에 넣는다."""
     zones = {n["zone_id"] for n in ref["nodes"].values()}
-    since = now - timedelta(hours=48)
+    since = since or now - timedelta(hours=48)
     # 예보는 발표마다 줄이 쌓여 48시간에도 1000줄을 넘는다. 모두 나눠 받는다(전에는 1000줄에서 잘려 새 칸을 채점하지 못했다)
     fc = pages(db.table("forecasts").select("zone_id,target_at,issued_at,risk,wind_dir").in_("zone_id", sorted(zones))
                .gte("target_at", since.isoformat()).lte("target_at", (now - timedelta(hours=1)).isoformat()).order("target_at").order("zone_id").order("issued_at"))

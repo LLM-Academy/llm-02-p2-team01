@@ -246,3 +246,6 @@ data/raw/context/
 data/raw/odor_sensor/hourly/
 # 굴뚝 자동측정(TMS) 받은 자료. scripts/fetch_tms.py 로 다시 받는다
 data/raw/tms/
+
+# DB 값을 바꾸기 전에 남긴 백업
+data/backup/
