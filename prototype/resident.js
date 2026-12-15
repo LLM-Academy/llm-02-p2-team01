@@ -428,7 +428,7 @@ function renderDetail() {
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const nf = nearFac(zid);
   if (S.facZone !== zid) { S.fac = null; S.facZone = zid; }
-  // 오늘 이렇게 하세요: 고른 시각부터 할 일이 같은 시간끼리 묶은 줄. 기준은 첫 화면 생활 안내(backend/coach.py action_of)와 같다
+  // 오늘 이렇게 해요: 고른 시각부터 할 일이 같은 시간끼리 묶은 줄. 기준은 첫 화면 생활 안내(backend/coach.py action_of)와 같다
   // 1·2단계 환기 좋음(한 칸으로 묶는다) · 3단계 짧게 환기 · 4단계 이상 창문 닫기(마스크·외출 미루기)
   const kindOf = v => v >= 4 ? "shut" : v === 3 ? "short" : "good";
   // [할 일, 색]
@@ -479,7 +479,7 @@ function renderDetail() {
         <div class="dline" aria-hidden="true">${S.idx ? `<span style="flex:${S.idx}"></span>` : ""}${rows.map(g => `<i class="${ACT[g.c][1]}" style="flex:${g.b - g.s + 1}" title="${span(g)} ${ACT[g.c][0]}"></i>`).join("")}</div>
       </section>
       <section class="card dtodo">
-        <h2>오늘 이렇게 하세요 <small>같은 할 일끼리 묶었어요</small></h2>
+        <h2>오늘 이렇게 해요 <small>같은 할 일끼리 묶었어요</small></h2>
         <ul class="dacts">${rows.map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b><small>${g.s === g.b ? "" : "최고 "}${g.top}단계 ${WORD[g.top]}</small></span>
           <i class="ddot ${ACT[g.c][1]}"></i><span class="dt-do"><b>${ACT[g.c][0]}</b>${subOf(g, i) ? `<small>${subOf(g, i)}</small>` : ""}</span></li>`).join("")}</ul>
       </section>
