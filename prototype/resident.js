@@ -427,7 +427,7 @@ function renderDetail() {
   // 1·2단계 환기 좋음(한 칸으로 묶는다) · 3단계 짧게 환기 · 4단계 이상 창문 닫기(마스크·외출 미루기)
   const kindOf = v => v >= 4 ? "shut" : v === 3 ? "short" : "good";
   // [할 일, 색]
-  const ACT = { good: ["창문 열고 환기하기 좋아요", "good"], short: ["환기는 짧게 해 주세요", "mid"], shut: ["창문 닫고 공기청정기", "bad"] };
+  const ACT = { good: ["창문 열고 환기하기 좋아요", "good"], short: ["환기는 짧게 해 주세요", "mid"], shut: ["창문 닫고 공기청정기를 켜 주세요", "bad"] };
   const rows = [];
   for (let k = S.idx; k < n; k++) { const c = kindOf(x.lv[k]), g = rows[rows.length - 1];
     if (g && g.c === c) { g.b = k; g.top = Math.max(g.top, x.lv[k]); } else rows.push({ c, s: k, b: k, top: x.lv[k] }); }
@@ -478,11 +478,11 @@ function renderDetail() {
       </section>
     </div>
     <div class="dright">
-      <section class="card mapcol"><h2>냄새가 오는 곳 <small>${hourOf(S.idx)}시, 구역 단위 추정</small><button class="text-btn" data-3d>3D 지도로 크게 보기</button></h2>
+      <section class="card mapcol"><h2>냄새가 오는 곳 <small>${hourOf(S.idx)}시, 구역 단위로 추정했어요</small><button class="text-btn" data-3d>3D 지도로 크게 보기</button></h2>
         <div class="dmapbox"><div id="dtMap"></div>
           <p class="dwind"><svg viewBox="0 0 52 52" aria-hidden="true"><g transform="rotate(${to} 26 26)"><path d="M26 8 L35 26 H29 V44 H23 V26 H17 Z" fill="var(--accent)"/></g></svg><b>${DIR[t.dir]}풍 초속 ${ws}m</b> ${S.live ? "예보" : "실측"} · ${DIR[to]}쪽으로 퍼져요</p></div>
         ${fl.length ? `<div class="dflist">${fl.map(o => `<button class="dfrow" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)} 지도에서 보기"><span class="dfpin" aria-hidden="true">${PIN}</span><b>${FAC_SHORT[o.g] || gLabel(o.g)}</b><small>${o.where}</small><i><u style="width:${o.v}%"></u></i><em class="num">${o.v ? `${o.v}%` : "—"}</em></button>`).join("")}</div>
-          <p class="fac-h">${showV ? "%는 지금 냄새 비중 · " : ""}시설을 누르면 지도에 보여요</p>`
+          <p class="fac-h">${showV ? "%는 지금 냄새 비중이에요 · " : ""}시설을 누르면 지도에 보여요</p>`
           : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}
         <div class="repline"><i class="${cnt ? "on" : ""}"></i>주민 제보 30분 안<b>${cnt}명${reflected ? " · 예보에 반영됐어요" : ""}</b></div></section>
     </div></div>`;
