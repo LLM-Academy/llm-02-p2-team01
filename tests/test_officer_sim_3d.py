@@ -1,8 +1,8 @@
-"""구청 "배출 변경 시뮬레이션" 화면의 3D 보기(prototype/sim3d.js, screens/public-sim.html 「평면 / 3D」)의 약속을 본다.
+"""구청 "배출 변경 시뮬레이션" 화면의 3D 지도(prototype/sim3d.js, screens/public-sim.html)의 약속을 본다.
 
 - 3D 는 평면 지도와 같은 칸 단계를 칠하기만 한다(확산을 새로 계산하지 않는다). 격자도 시뮬레이션 계산 격자와 같다.
-- 「3D」를 누를 때만 불러오고, 첫 화면 3D 지도(index.html)와 같은 Three.js 판을 쓴다.
-- 저장·전송 없음, "가정" 표시, 배출원 자리 고르기는 평면 지도에서, 재생 단추.
+- 화면을 열 때 불러오고(평면 지도는 3D 를 못 열 때만), 첫 화면 3D 지도(index.html)와 같은 Three.js 판을 쓴다.
+- 저장·전송 없음, "가정" 표시, 배출원 자리 고르기는 3D 지도를 눌러서, 재생 단추.
 - 보이는 색을 만드는 도우미(칠하기·섞기·건물 물들이기·바람 화살표·동 이름표 글자)를 node 로 돌려 본다.
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -145,11 +145,18 @@ class RulesTest(unittest.TestCase):
         self.assertTrue(ver(SIM))
         self.assertEqual(ver(SIM), ver(INDEX))
 
-    def test_loaded_only_when_3d_is_opened(self):
-        """처음 열 때는 3D 를 받지 않고, 「3D」를 누를 때 불러온다."""
+    def test_3d_is_the_only_map(self):
+        """지도는 3D 하나다(2026-12-15). 평면/3D 바꾸기 단추가 없고, 화면을 열 때 3D 를 불러온다."""
         self.assertIn('await import("/sim3d.js")', SIM)
         self.assertNotIn('src="/sim3d.js"', SIM)
-        self.assertIn('[["flat", "평면"], ["3d", "3D"]]', SIM)
+        self.assertNotIn('id="viewMode"', SIM)
+        self.assertIn('let view = "3d"', SIM)
+        self.assertIn("open3d();\nloadLive();", SIM)
+
+    def test_home_view_matches_old_flat_map(self):
+        """처음 보기는 예전 평면 지도와 같은 범위(VB)를 바로 위에서 북쪽이 위로 오게 본다."""
+        self.assertIn("focus: VB", SIM)
+        self.assertIn("phi = 0.001", JS3D)
 
     def test_draws_the_same_levels_as_the_flat_map(self):
         """3D 도 평면 지도와 같은 칸 단계(R)를 받는다. 3D 쪽에는 농도·단계 계산이 없다."""
@@ -176,13 +183,24 @@ class RulesTest(unittest.TestCase):
         self.assertIn('<span class="tag virt">가정</span>', JS3D)
         self.assertIn("땅 높이 1.3배 · 건물은 상자 · 가정", JS3D)
         self.assertIn("건물은 층수로 어림한 높이의 상자예요(가정)", SIM)
-        self.assertIn("평면 지도와 같은 칸 단계를 땅 위에 칠한 그림이에요(새로 계산하지 않아요)", SIM)
+        self.assertIn("계산한 칸 단계를 땅 위에 칠한 그림이에요(새로 계산하지 않아요)", SIM)
 
-    def test_pick_place_on_flat_map(self):
-        """배출원 자리 고르기는 평면 지도에서: 3D 를 보다가 고르기를 시작하면 평면으로 바꾸고, 3D 로 바꾸면 고르기를 그만둔다."""
-        self.assertIn('if (view === "3d") setView("flat");', SIM)
-        self.assertIn('if (v === "3d" && picking) { picking = null; renderAdds(); }', SIM)
+    def test_pick_place_on_3d_map(self):
+        """배출원 자리 고르기는 3D 지도를 눌러서: 끌지 않고 누른 땅 자리를 고른다(3D 를 못 열면 평면 지도)."""
+        self.assertIn("const g = v3.pickAt(e.clientX, e.clientY);", SIM)
+        self.assertIn("if (picking) { if (g) placeAt(g.x, g.y); return; }", SIM)
+        self.assertIn("Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5", SIM)
+        self.assertIn("ray.intersectObject(ground, false)", JS3D)
+        self.assertNotIn('setView("flat")', SIM)
         self.assertEqual(SIM.count("startPick({"), 2)  # 「옮기기」, 「지도에서 새 배출원 자리 고르기」
+
+    def test_dong_table_and_map_linked(self):
+        """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 지도는 그 동으로 다가가 테두리를 긋고, 표는 그 줄을 칠한다."""
+        self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });', SIM)
+        self.assertIn("setSel(z == null ? selZ : z, z != null);", SIM)  # 지도에서 동 밖을 누르면 풀린다
+        self.assertIn("if (v3) v3.selectZone(selZ);", SIM)
+        self.assertIn("selectZone,", JS3D)
+        self.assertIn('controls.addEventListener("start", () => { fly = null; });', JS3D)  # 끌면 다가가기를 멈춘다
 
     def test_play_button(self):
         """재생: 띠의 시각을 2초에 한 칸씩 넘기고, 띠 칸을 누르거나 자리 고르기를 시작하면 멈춘다."""

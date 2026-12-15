@@ -43,7 +43,8 @@ class ParkCardLinkTest(unittest.TestCase):
         self.assertIn('class="go" data-cand="${i}" aria-pressed="${i === S.cand}">후보 ${LETTER[i]}</button>', PAGE)
         self.assertIn("가 이 산단 안이에요.", PAGE)
         self.assertIn("이 산단 안의 배출원 점은 빨간 부채꼴 밖이라 의심 후보에 들지 않았어요.", PAGE)
-        self.assertIn("'다른 산업단지' 배출원으로 넣어 계산해요(이 동 냄새 몫 ${SRC_PARKS.join(\"·\")} 합계 ${shareOf(\"industry\")}%)", PAGE)
+        self.assertIn("예측은 이 산단 전체에 냄새를 고르게 나눠 계산해요. 공장 하나하나의 자리를 쓰지 않아 의심 후보 목록에는 나오지 않아요"
+                      "(이 동 냄새 몫 '다른 산업단지' ${SRC_PARKS.join(\"·\")} 합계 ${shareOf(\"industry\")}%)", PAGE)  # 제3산단
         self.assertIn("배출원 자료가 없어 예측과 의심 후보 목록에 넣지 않은 산단이에요.", PAGE)
 
     def test_empty_messages_point_to_each_other(self):
