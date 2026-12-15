@@ -188,8 +188,6 @@ class RulesTest(unittest.TestCase):
     def test_marked_as_assumption(self):
         self.assertIn('<span class="tag virt">가정</span>', JS3D)
         self.assertIn("땅 높이 1.3배 · 건물은 상자 · 가정", JS3D)
-        self.assertIn("건물은 층수로 어림한 높이의 상자예요(가정)", SIM)
-        self.assertIn("계산한 칸 단계를 땅 위에 칠한 그림이에요(새로 계산하지 않아요)", SIM)
 
     def test_pick_place_on_inset(self):
         """배출원 자리 고르기(2026-12-15 이찬영 요청): 바꾼 뒤 지도 작은 그림(염색산단 둘레)을 눌러서 고른다. 그 네모 안에만 놓는다.
@@ -208,9 +206,9 @@ class RulesTest(unittest.TestCase):
 
     def test_dong_table_and_map_linked(self):
         """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 두 지도에 그 동 테두리를 긋고 그 동으로 다가가며, 표는 그 줄을 칠한다."""
-        self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });', SIM)
+        self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest("tr[data-z]"); if (b) setSel(+b.dataset.z); });', SIM)
         self.assertIn("setSel(z == null ? selZ : z, z != null);", SIM)  # 지도에서 동 밖을 누르면 풀린다
-        self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m === AFTER_MAP); });", SIM)  # 다가가기는 한 지도만, 다른 지도는 따라온다
+        self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m.mode === show); });", SIM)  # 다가가기는 보이는 지도만, 가려진 지도는 따라온다
         self.assertIn("function selectZone(i, go = true) {", JS3D)
         self.assertIn("selectZone,", JS3D)
         self.assertIn('controls.addEventListener("start", () => { fly = null; atHome = false; });', JS3D)  # 끌면 다가가기를 멈추고, 처음 보기에서 벗어난다
