@@ -26,7 +26,7 @@ const AL_ICON = {
 const alIcon = k => `<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${AL_ICON[k] || AL_ICON.pin}</svg>`;
 
 const alDefault = () => ({ on: true, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", quiet: true, max: 3 });
-let AL = null, AL_SAVED = "", AL_LOADING = false;
+let AL = null, AL_SAVED = "", AL_LOADING = false, AL_NEW = false;  // AL_NEW: 서버에 저장한 설정이 아직 없다(보이는 값은 기본값일 뿐 알림이 오지 않는다)
 const AL_LINK = { push: 0, kakao: false, kakaoUser: false };  // 서버에 등록된 기기 수, 카카오톡 연결 여부, 카카오로 로그인한 계정인지
 const alApi = (method, body) => fetch("/api/me/alerts", { method, headers: { Authorization: `Bearer ${S.token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
   body: body ? JSON.stringify(body) : undefined }).then(r => r.ok ? r.json() : Promise.reject(r));
@@ -36,7 +36,7 @@ function alLoad() {
   if (AL_APP) alAppLoad().catch(() => { }).then(() => AL && renderAlerts());
   else navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager.getSubscription()).then(x => { AL_LINK.here = !!x; }).catch(() => { });
   alKakaoBack().then(() => alApi("GET"))
-    .then(j => { AL = { ...alDefault(), ...(j.settings || {}) }; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
+    .then(j => { AL = { ...alDefault(), ...(j.settings || {}) }; AL_NEW = !j.settings; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
     .catch(() => { AL = alDefault(); toast("저장한 알림 설정을 불러오지 못했어요"); })
     .finally(() => { AL_SAVED = JSON.stringify(AL); AL_LOADING = false; renderAlerts(); });
 }
@@ -151,8 +151,9 @@ function renderAlerts() {
     <section class="card alcard ${AL.on ? "" : "off"}">
       <header class="alhead">
         <div><h1>악취 알림 설정</h1><p class="muted">우리 동네 냄새가 짙어지기 전에 미리 알려 드려요.</p></div>
-        <label class="almaster"><span>${AL.on ? "알림 켜짐" : "알림 꺼짐"}</span>${sw("on", AL.on, "악취 알림 켜기")}</label>
+        <label class="almaster"><span>${AL_NEW ? "저장 전" : AL.on ? "알림 켜짐" : "알림 꺼짐"}</span>${sw("on", AL.on, "악취 알림 켜기")}</label>
       </header>
+      ${AL_NEW ? `<p class="alnew">아직 저장하지 않았어요. 아래에서 고른 뒤 <b>설정 저장</b>을 눌러야 알림이 와요.</p>` : ""}
       <div class="albody">
         ${q(1, "알림 받을 곳", "집 말고도 자주 있는 곳을 더할 수 있어요. 동 이름만 골라요.")}
         <ul class="alplaces">${places.map(p => `<li class="${p.on ? "" : "dim"}"><span class="alpi">${alIcon(p.icon)}</span>
@@ -187,7 +188,7 @@ function renderAlerts() {
       <footer class="alfoot">
         <span class="muted">${dirty ? "바꾼 내용을 아직 저장하지 않았어요." : "저장된 설정이에요."}</span>
         <button class="sub-btn" id="alTest">시험 알림 보내기</button>
-        <button class="cta alsm" id="alSave" ${dirty ? "" : "disabled"}>설정 저장</button>
+        <button class="cta alsm" id="alSave" ${dirty || AL_NEW ? "" : "disabled"}>설정 저장</button>
       </footer>
     </section>
     <aside class="alside">
@@ -233,7 +234,7 @@ function renderAlerts() {
   };
   $("alSave").onclick = async () => {
     try { await alApi("PUT", AL); } catch { return toast("저장하지 못했어요. 다시 눌러 주세요"); }
-    AL_SAVED = JSON.stringify(AL);
+    AL_SAVED = JSON.stringify(AL); AL_NEW = false;
     toast(AL.on ? "알림 설정을 저장했어요" : "알림을 꺼 두었어요");
     renderAlerts();
     if (AL.on && AL.how === "browser" && !AL_LINK.here) alPushOn();   // 처음 저장할 때 이 기기를 등록한다
