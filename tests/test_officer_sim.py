@@ -45,7 +45,7 @@ CONDS = "const CONDS = []; for (const dir of D.dirs) for (const speed of D.speed
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
 class CalcTest(unittest.TestCase):
     def test_before_equals_forecast(self):
-        """바꾸기 전 = 예보: 48개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
+        """바꾸기 전 = 예보: 64개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
         out = node(CONDS + """
 const unrle = s => { const a = new Uint8Array(NC); let p = 0; for (const t of s.split(',')) { const n = parseInt(t.slice(1), 36); a.fill(t.charCodeAt(0) - 48, p, p + n); p += n; } return a; };
 let cells = 0, zones = 0, n = 0;
@@ -55,7 +55,7 @@ for (const c of CONDS) {
   S.zones.forEach((id, z) => { n++; if (r.zl[z] !== D.zoneLevels[k][id]) zones++; });
 }
 console.log(JSON.stringify({ cells, zones, n, conds: CONDS.length }));""")
-        self.assertEqual(out["conds"], 48)
+        self.assertEqual(out["conds"], 64)
         self.assertEqual(out["zones"], 0)
         self.assertEqual(out["cells"], 0)
 
@@ -109,7 +109,7 @@ console.log(JSON.stringify({ a, ratio: b.sum / a.sum, off: off.sum, kernels: Obj
         self.assertAlmostEqual(out["ratio"], 2.0, places=6)
         self.assertGreater(out["a"]["cx"], -1000)  # 냄새 무게중심이 배출 자리보다 동쪽
         self.assertEqual(out["off"], 0)
-        self.assertEqual(out["kernels"], 48)
+        self.assertEqual(out["kernels"], 64)
 
 
 class DataTest(unittest.TestCase):

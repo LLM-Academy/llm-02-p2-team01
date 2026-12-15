@@ -57,12 +57,12 @@ class RulesTest(unittest.TestCase):
             self.assertEqual(const(JS3D, name), const(INDEX, name), name)
 
     def test_calm_only_with_forecast_wind(self):
-        """잔잔한지는 기상청 바람의 실제 풍속(ws)으로 가른다. 직접 고른 바람은 1m/s 이상이라 잔잔하지 않다."""
+        """잔잔한지는 기상청 바람의 실제 풍속(ws)으로 가른다. 직접 고른 바람은 모두 CALM(0.3m/s) 이상이라 잔잔하지 않다."""
         self.assertIn("const calmOf = t => t.ws < CALM;", SIM)
         self.assertIn("ws: t.ws ?? t.speed", SIM)
         self.assertIn("ws: W.speed", SIM)
         speeds = [float(v) for v in re.findall(r"\[([\d.]+), \"", SIM[SIM.index("const SPEEDS"):].split("\n", 1)[0])]
-        self.assertTrue(speeds and min(speeds) >= 1, speeds)
+        self.assertTrue(speeds and min(speeds) >= 0.3, speeds)
 
     def test_numbers_stay_drawing_changes(self):
         """잔잔해도 동 단계 숫자(이름표·표·요약)는 계산 그대로다. 평면과 3D 는 같은 고인 색 그림을 쓴다."""
