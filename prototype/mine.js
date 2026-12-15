@@ -105,6 +105,7 @@ function renderMine() {
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
   const picked = live.filter(r => MY.sel.has(r.id));
+  const mixed = new Set(picked.map(r => myGu(r.zone))).size > 1;   // 서구·북구 기록이 섞이면 민원을 따로 내야 해서 막는다
   // 동 거르기: 고른 동의 기록만 보여 준다(고르기는 목록 체크에서만 한다)
   const zcnt = {}; live.forEach(r => zcnt[r.zone] = (zcnt[r.zone] || 0) + 1);
   if (MY.zone && !all.some(r => r.zone === MY.zone)) MY.zone = "";
@@ -148,10 +149,10 @@ function renderMine() {
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
       ${live.length ? `<div class="mypick" role="region" aria-label="첨부 자료 만들기"><div class="mypickbox">
-        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>
+        ${picked.length ? `<span><b>${picked.length}건 선택</b>${mixed ? "<small>한 구의 기록만 골라 주세요</small>" : ""}</span>
         <button class="mypickx" id="myClear">선택 풀기</button>`
         : `<span><b>첨부 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>첨부 자료 만들기</button></div></div>` : ""}
+        <button class="cta mygo" id="myGo" ${picked.length && !mixed ? "" : "disabled"}>첨부 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
@@ -251,8 +252,13 @@ function renderDoc() {
     el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
     return;
   }
+  // 민원은 구청마다 따로 내므로 한 구의 기록만 받는다(제보 내역에서도 막는다)
+  if (new Set(rows.map(r => myGu(r.zone))).size > 1) {
+    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>한 구의 기록만 골라 주세요</h1><p class="muted">서구와 북구 기록은 민원을 따로 내야 해요. 제보 내역에서 다시 골라 주세요.</p></div>`;
+    return;
+  }
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
-  const guTxt = gus.join("·"), office = gus.length === 1 ? `대구광역시 ${gus[0]}` : "대구광역시 해당 구";
+  const guTxt = gus[0], office = `대구광역시 ${guTxt}`;
   const area = `대구광역시 ${guTxt} ${dongs.join(", ")}`;
   // 기간: 고른 기록의 실제 날짜 범위만 적는다(예: 2026.12.14 ~ 12.15 (2건))
   const a0 = myParts(Math.min(...rows.map(x => x.at))), a1 = myParts(Math.max(...rows.map(x => x.at)));
