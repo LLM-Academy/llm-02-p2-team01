@@ -7,6 +7,7 @@
 - 채점(코드): 예보 3단계 이상을 "냄새 예보"로 보고 적중률·헛경보율·정확도, 단계 자체로 AUC를 낸다. 단계 오차(예보 단계 - 실제 단계)도 낸다.
   기준 예측 둘과 비교한다: "늘 냄새 없음", "그대로 예측"(발표 시각에 냄새 의심이었으면 계속 그렇다고 봄).
 - 평가(AI): 코드 숫자로 등급(좋음·보통·나쁨·판단 보류)과 요약, 조건별 주장(예: 서풍일 때 과대 예측)을 쓴다. 숫자는 만들지 않는다.
+  지난 7일 채점표로 하루 한 번만 쓴다. 나머지 시간의 줄은 content 가 비어 있다.
 - 검증의 검증(코드): AI 등급이 코드 규칙 등급과 같은지, 주장마다 그 조건에서 정말 과대·과소였는지 맞춰 적중 비율을 낸다.
 - 운영: 매시 7분 Supabase pg_cron 이 /api/cron/verify 를 부른다(supabase/migrations/20261212210000_schedule_verify.sql). GitHub Actions 는 예비다. 예보를 새로 만들고(오래됐으면), 시각이 지난 예보 칸을 채점한다.
 """
@@ -176,10 +177,10 @@ def evaluate(m: dict) -> dict | None:
     return a and {k: a[k] for k in ("grade", "summary", "claims", "advice")}
 
 
-def run(rows: list[dict], kind: str, start: datetime, end: datetime) -> dict:
-    """채점 → AI 평가 → 검증의 검증. 저장할 한 줄을 돌려준다."""
+def run(rows: list[dict], kind: str, start: datetime, end: datetime, ask: bool = True) -> dict:
+    """채점 → AI 평가(ask 일 때만) → 검증의 검증. 저장할 한 줄을 돌려준다."""
     m = metrics(rows)
-    content = evaluate(m) if rows else None
+    content = evaluate(m) if rows and ask else None
     return {"kind": kind, "period_start": start.isoformat(), "period_end": end.isoformat(),
             "metrics": m, "content": content, "meta": meta_check(content, m)}
 
@@ -234,6 +235,13 @@ def score_live(db, now: datetime, ref: dict, since: datetime | None = None) -> l
     return new
 
 
+def evaluated_today(db, now: datetime) -> bool:
+    """오늘(한국 시간) AI 평가 글을 이미 받았나. 채점은 매시간 하지만 AI 평가는 무료 호출 수를 아껴 하루 한 번만 받는다(실패하면 다음 시간에 다시)."""
+    day = now.astimezone(wind.KST).replace(hour=0, minute=0, second=0, microsecond=0)
+    return bool(db.table("verification_runs").select("id").eq("kind", "live").not_.is_("content", "null")
+                .gte("created_at", day.isoformat()).limit(1).execute().data)
+
+
 @router.get("/cron/verify")
 def cron_verify(authorization: str | None = Header(None)):
     """1시간마다(GitHub Actions). 예보 새로 만들기 → 센서 받기 → 지난 예보 칸 채점 → 지난 7일로 검증 에이전트 실행 → 주민 알림."""
@@ -254,7 +262,7 @@ def cron_verify(authorization: str | None = Header(None)):
     checks = pages(db.table("forecast_checks").select("*").eq("kind", "live").gte("target_at", start.isoformat())
                    .order("target_at").order("zone_id").order("issued_at"))  # 7일이면 1000줄을 넘는다
     rows = [{**c, "target_at": datetime.fromisoformat(c["target_at"]).astimezone(wind.KST)} for c in checks]
-    result = run(rows, "live", start, now)
+    result = run(rows, "live", start, now, ask=not evaluated_today(db, now))
     db.table("verification_runs").insert(result).execute()
     try:  # 새 예보로 주민 알림을 보낸다(backend/alerts.py). 알림이 실패해도 검증 결과는 남긴다
         from backend.alerts import send_due

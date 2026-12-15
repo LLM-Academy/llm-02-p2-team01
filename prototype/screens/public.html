@@ -16,6 +16,7 @@
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
     --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #66707d; --line: #e4e8ec; --chip: #eef2f5;
@@ -39,9 +40,9 @@
   /* 헤더는 스크롤해도 늘 화면 맨 위에 붙어 있다. 높이는 넓은 화면·좁은 화면 모두 60px 로 같다 */
   html { scroll-padding-top: 72px; }  /* 건너뛰기 링크로 옮겨 간 곳이 헤더에 가리지 않게 */
   .top { position: sticky; top: 0; z-index: 40; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
-  .brand b { font-size: 18px; }
-  .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .brand img { display: block; height: 38px; width: auto; }
+  .brand span { color: var(--sub); font-family: "Pretendard Variable", Pretendard, sans-serif; font-size: 13px; font-weight: 700; padding-left: 10px; border-left: 1px solid var(--line); }
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
   .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
@@ -93,7 +94,6 @@
 
   main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
   #panel { display: grid; gap: 16px; min-width: 0; }  /* 탭 내용 칸. main 과 같은 간격 */
-  .banner { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fdf3d3; border: 1px solid #f0dc9a; color: #6b5200; font-size: 13px; }
   .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
   h1 { font-size: 20px; margin: 0; }
   .sub { color: var(--sub); font-size: 13px; }
@@ -109,6 +109,16 @@
   button.kpi:hover { border-color: #b9c3cc; }
   button.kpi[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
   .kpi .go { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  /* 화면 위 요약 칸(#kpis)은 가로 한 줄 띠다: 칸마다 작은 이름 · 큰 값 · 작은 설명, 칸 사이는 세로줄(2026-12-15 윤가언 요청). 리포트 문서 안의 요약 칸은 카드 그대로다 */
+  #kpis { gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; }
+  #kpis .kpi { border: 0; border-radius: 0; padding: 14px 18px; }
+  #kpis .kpi .h { justify-content: flex-start; gap: 4px; font-weight: 700; }
+  #kpis .kpi b { font-size: 20px; margin: 4px 0 2px; }
+  #kpis .tag { padding: 0; background: none; color: inherit; font-weight: 400; }
+  #kpis .tag::before { content: "· "; }
+  #kpis .tag.pred { display: none; }
+  #kpis button.kpi:hover { background: #f7f9fa; }
+  #kpis button.kpi[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
   .zonecard .go { display: inline-block; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; }
   .zonecard .go:hover { text-decoration: underline; }
   /* 칸 배치: 넓은 화면은 위에 요약 칸, 왼쪽에 본문, 오른쪽에 3D 지도와 동 설명.
@@ -120,13 +130,24 @@
   .grid > .mapcard { grid-area: map; min-width: 0; }
   .grid > #mainCard { grid-area: main; min-width: 0; }
   .grid > .side { grid-area: side; }
-  /* 넓은 화면의 지도 탭: 지도는 오른쪽 가로 3/4, 요약 칸은 왼쪽 1/4에 세로로 쌓는다(2026-12-14 이찬영 요청: 모든 탭의 지도는 오른쪽). 두 칸은 높이를 맞춘다.
-     아래 줄도 같은 1:3 줄이라 동 설명은 왼쪽, 동별 표는 오른쪽이다. 좁은 화면(1100px 이하)은 지도 → 요약 칸(2칸씩) → 본문 순서 그대로 */
-  .grid.mapfirst { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); grid-template-areas: "kpis map" "side main"; grid-template-rows: auto; }
-  .grid.mapfirst > .mapcard { align-self: stretch; display: flex; flex-direction: column; }
-  .grid.mapfirst > .mapcard iframe { flex: 1; height: auto; min-height: clamp(320px, 34vw, 480px); }
-  .grid.mapfirst > .kpis { align-self: stretch; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+  /* 넓은 화면의 지도 탭: 요약 칸은 맨 위 가로 한 줄, 그 아래 왼쪽에 동별 표와 동 설명, 오른쪽에 3D 지도다(2026-12-15 윤가언 요청).
+     지도는 표를 내려 봐도 따라 내려온다. 좁은 화면(1100px 이하)은 지도 → 요약 칸(2칸씩) → 본문 순서 그대로 */
+  .grid.mapfirst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "kpis kpis" "main map" "side map"; grid-template-rows: auto auto 1fr; }
+  .grid.mapfirst > .mapcard { align-self: start; position: sticky; top: 76px; }
+  .grid.mapfirst > .mapcard iframe { height: clamp(360px, 40vw, 560px); }
+  .grid.mapfirst > .kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .side { display: grid; gap: 16px; min-width: 0; }
+  /* 실시간 악취 현황(body.fit): 넓은 화면에서는 스크롤 없이 한 화면에 다 들어온다. 동별 표는 칸 안에서만 내려 보고, 지도는 남은 높이를 다 쓴다(2026-12-15 윤가언 요청).
+     동 설명은 이 탭에 두지 않는다. 표의 동을 누르면 동 상세 화면(address_detail.html)으로 간다 */
+  body.fit .grid > .side, body.fit .mapcard > .cardhead { display: none; }  /* 이 탭은 지도 칸의 제목(3D 지도)과 시각 표시도 두지 않는다. 악취 예보 전망은 지도가 보여 주는 시각을 알려야 해서 그대로 둔다 */
+  @media (min-width: 1101px) {
+    body.fit main { height: calc(100dvh - 60px); padding-bottom: 20px; grid-template-rows: minmax(0, 1fr); }
+    body.fit #panel { grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+    body.fit .grid { grid-template-areas: "kpis kpis" "main map"; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+    body.fit .grid > #mainCard { align-self: stretch; overflow: auto; min-height: 0; }
+    body.fit .grid > .mapcard { align-self: stretch; position: static; display: flex; flex-direction: column; min-height: 0; }
+    body.fit .grid > .mapcard iframe { flex: 1; height: auto; min-height: 0; }
+  }
   .card { padding: 16px 18px; }
   .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
   .cardhead .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -380,8 +401,9 @@
     .sgrid > .mapcol, .sumrow figure { order: 0; }
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "main" "map" "side"; grid-template-rows: auto; }
     .grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "side"; }
-    .grid.mapfirst > .kpis { grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; }
-    .grid.mapfirst > .mapcard iframe { flex: none; height: clamp(320px, 36vw, 460px); min-height: 0; }
+    .grid.mapfirst > .kpis { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
+    .grid.mapfirst > .mapcard { position: static; }
+    .grid.mapfirst > .mapcard iframe { height: clamp(320px, 36vw, 460px); }
     .grid.full { grid-template-areas: "main"; } }
   @media print {
     .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
@@ -393,7 +415,7 @@
 <body>
 <a class="skip" href="#panel">본문 바로가기</a>
 <header class="top">
-  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
+  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 환경관제</span></a>
   <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
@@ -404,12 +426,10 @@
     <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션</a>
   </div></nav>
   <div class="right">
-    <span class="tag" id="roTag">보기 전용</span><span class="tag pred">예측</span>
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
 <main>
-  <p class="banner" id="banner" role="status" hidden></p>
   <div id="panel" role="tabpanel" aria-labelledby="tab-live" tabindex="-1">
   <div class="titlerow"><h1 id="title"></h1><span class="sub" id="sub"></span></div>
   <div class="grid" id="grid">
@@ -491,6 +511,7 @@ const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
 const S = { kpi: null, rTitle: "", retitle: null, view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, park: null, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
 { const v = new URLSearchParams(location.search).get("view"); if (["live", "hourly", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
+{ const z = new URLSearchParams(location.search).get("zone"); if (D.zones.some(q => q.id === z)) S.zone = z; }  // 동 상세 화면의 「의심 구역에서 역추적 보기」로 들어올 때 그 동을 고른다
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
@@ -522,15 +543,15 @@ function situation(b, zs = zonesShown()) {
 function renderSituation() {
   const b = base(), s = situation(b), isNow = b.live && s.cur.now;
   $("title").textContent = "실시간 악취 현황";
-  $("sub").textContent = `기준 시각 ${isNow ? s.cur.t.label : bare(s.cur.full)} · ${windText(s.cur.t)}`;
+  $("sub").textContent = "";  // 제목 옆 기준 시각 글은 두지 않는다(2026-12-15 윤가언 요청). 시각은 3D 지도 칸 오른쪽 위에 있다
   const high = s.rows.filter(r => r.l >= HIGH), top = s.rows.length ? maxBy(s.rows, r => r.peak || 0) : null;
   const mid = s.rows.filter(r => r.l === WATCH), rising = s.rows.filter(r => r.peak && r.peak > r.l && r.peak >= WATCH);
   // 칸마다 지도에 보여 줄 동과 색 단계: 지금 칸은 지금 단계, 앞으로 칸은 그 동이 오를 최고 단계. 1단계(냄새 거의 없음)는 칠하지 않는다
   KZ = [high.map(r => [r.z.id, r.l]), mid.map(r => [r.z.id, r.l]), rising.map(r => [r.z.id, r.peak]), top && top.peak >= 2 ? [[top.z.id, top.peak]] : []];
   if (S.kpi != null && !KZ[S.kpi].length) S.kpi = null;
   $("kpis").innerHTML = [
-    kpiPick(0, KZ[0], `${isNow ? "지금" : "그 시각"} 4단계 이상인 동`, TAG.pred, `${high.length}곳`, high.length ? high.map(r => r.z.name).join(" · ") : "짙음 이상인 동이 없어요"),
     kpiPick(1, KZ[1], `${isNow ? "지금" : "그 시각"} 3단계(보통)인 동`, TAG.pred, `${mid.length}곳`, mid.length ? mid.slice(0, 5).map(r => r.z.name).join(" · ") : "보통 단계인 동이 없어요"),
+    kpiPick(0, KZ[0], `${isNow ? "지금" : "그 시각"} 4단계 이상인 동`, TAG.pred, `${high.length}곳`, high.length ? high.map(r => r.z.name).join(" · ") : "짙음 이상인 동이 없어요"),
     kpiPick(2, KZ[2], `앞으로 ${s.fut.length}시간 안에 짙어지는 동`, TAG.pred, `${rising.length}곳`, rising.length ? rising.slice(0, 4).map(r => `${r.z.name}(${r.peakAt.head} ${r.peak}단계)`).join(" · ") : "보통 이상으로 오르는 동이 없어요"),
     kpiPick(3, KZ[3], `앞으로 ${s.fut.length}시간 최고 단계`, TAG.pred, top && top.peak ? `${top.peak}단계` : "자료 없음", top && top.peak ? `${top.z.name} ${top.peakAt.head} 예상 · ${WORD[top.peak]}` : "그 뒤 자료가 없어요"),
   ].join("");
@@ -538,7 +559,7 @@ function renderSituation() {
   const watch = s.rows.filter(r => r.l >= 2 || (r.peak || 0) >= WATCH), rest = s.rows.filter(r => !watch.includes(r));
   const rows = S.all ? s.rows : watch;
   $("mainCard").innerHTML =
-    `<div class="cardhead"><h2>동별 악취 단계 (${isNow ? "지금" : "그 시각"}) ${TAG.pred}</h2><span class="r">${guSeg()}</span></div>` +
+    `<div class="cardhead"><h2>동별 악취 단계</h2><span class="r">${guSeg()}</span></div>` +
     `<div class="scroll"><table class="list"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "지금" : "그 시각"} 단계</th><th scope="col">앞으로 ${s.fut.length}시간 최고</th>` +
     `<th scope="col">1시간 뒤</th></tr></thead><tbody>` +
     (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${r.z.id === S.zone}">${r.z.name}</button><small>${r.z.gu}${sensorTag(r.z.id)}</small></td><td>${chipW(r.l)}</td>` +
@@ -1166,12 +1187,11 @@ $("kpis").addEventListener("click", e => {
 
 function render() {
   if (S.view !== "live") S.kpi = null;
+  document.body.classList.toggle("fit", S.view === "live");
   // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
   document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
   const usesLive = ["live", "hourly"].includes(S.view) || S.view === "suspect";
-  $("banner").hidden = !(usesLive && !live);
-  $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
   $("grid").classList.toggle("full", ["suspect", "weekly"].includes(S.view));
   $("grid").classList.toggle("mapfirst", ["live", "hourly"].includes(S.view));  // 실시간 악취 현황·악취 예보 전망은 지도를 맨 앞에 넓게
@@ -1179,7 +1199,7 @@ function render() {
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "suspect") renderSuspect();
   else renderWeekly();
-  if (live && usesLive) $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
+  if (live && usesLive && S.view !== "live") $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
   renderZone();
   syncMap();
   sendZones(false);
@@ -1289,6 +1309,7 @@ document.addEventListener("click", e => {
   else if (d.h != null) S.hSel = +d.h;
   else if (d.cand != null) { S.cand = +d.cand; S.syncPark = true; }
   else if (el.id === "more") S.all = !S.all;
+  else if (d.z && S.view === "live") { location.href = `/screens/address_detail.html?zone=${encodeURIComponent(d.z)}`; return; }  // 실시간 악취 현황의 동 → 동 상세 화면(2026-12-15 윤가언 확인)
   else if (d.z) { S.zone = d.z; S.cand = 0; S.syncPark = true; }
   const keep = focusSel(document.activeElement);
   render(); refocus(keep);
