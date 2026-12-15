@@ -459,7 +459,7 @@ function renderDetail() {
         <div class="dsumt"><small>${at() === "지금" ? `지금 ${hourOf(S.idx)}시` : `${at()} 예측`} · <b style="color:${T[x.l]}">${WORD[x.l]}</b></small><p>${head}</p></div>
         <div class="drank"><small>${grpName(grp)} ${r.total}개 동 가운데</small><b>${r.pos}번째로 짙어요</b></div>
       </section>
-      <section class="card dtodo">
+      <section class="card dgraph">
         <h2>시간대별 예보 <small>점을 누르면 그 시각으로 바뀌어요</small></h2>
         <div class="dchart">
           <div class="dy" aria-hidden="true">${[1, 2, 3, 4, 5].map(l => `<span style="--l:${l - 1};color:${T[l]}">${l}</span>`).join("")}</div>
@@ -472,7 +472,9 @@ function renderDetail() {
           <div class="axis dax num" style="grid-template-columns:repeat(${n},1fr)">${S.timeline.map((_, k) => `<span>${k === x.ni ? `<b>${hourOf(k)}시</b>` : (k - x.ni) % 3 === 0 ? hourOf(k) + "시" : ""}</span>`).join("")}</div>
         </div>
         <div class="dline" aria-hidden="true">${S.idx ? `<span style="flex:${S.idx}"></span>` : ""}${rows.map(g => `<i class="${ACT[g.c][1]}" style="flex:${g.b - g.s + 1}" title="${span(g)} ${ACT[g.c][0]}"></i>`).join("")}</div>
-        <h2 class="dtodo-h">오늘 이렇게 하세요 <small>같은 할 일끼리 묶었어요</small></h2>
+      </section>
+      <section class="card dtodo">
+        <h2>오늘 이렇게 하세요 <small>같은 할 일끼리 묶었어요</small></h2>
         <ul class="dacts">${rows.slice(0, 4).map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b><small>${g.s === g.b ? "" : "최고 "}${g.top}단계 ${WORD[g.top]}</small></span>
           <i class="ddot ${ACT[g.c][1]}"></i><span class="dt-do"><b>${ACT[g.c][0]}</b>${subOf(g, i) ? `<small>${subOf(g, i)}</small>` : ""}</span></li>`).join("")}</ul>
       </section>
