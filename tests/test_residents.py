@@ -143,5 +143,25 @@ class ResidentsTest(unittest.TestCase):
         self.assertIsNone(db.table.return_value.upsert.call_args.args[0]["home_zone_id"])
 
 
+class LoginCheckTest(unittest.TestCase):
+    def check(self, *results):
+        db = MagicMock()
+        db.auth.get_user.side_effect = results
+        with patch.object(residents, "get_db", return_value=db):
+            try:
+                return residents.current_user_id("Bearer t"), db.auth.get_user.call_count
+            except residents.HTTPException as e:
+                return e.status_code, db.auth.get_user.call_count
+
+    def test_only_a_rejected_token_is_expired(self):
+        from supabase_auth.errors import AuthApiError, AuthRetryableError
+        ok = MagicMock(**{"user.id": "u1"})
+        cut, busy = AuthRetryableError("connection reset", 0), AuthApiError("too many", 429, None)
+        self.assertEqual(self.check(cut, ok), ("u1", 2))        # 잠깐 끊기면 다시 물어 통과
+        self.assertEqual(self.check(cut, cut), (503, 2))        # 계속 안 되면 '만료'라고 하지 않는다
+        self.assertEqual(self.check(busy, busy), (503, 2))
+        self.assertEqual(self.check(AuthApiError("bad jwt", 403, "bad_jwt")), (401, 1))
+
+
 if __name__ == "__main__":
     unittest.main()
