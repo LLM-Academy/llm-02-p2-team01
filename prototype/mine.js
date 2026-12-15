@@ -108,7 +108,9 @@ function renderMine() {
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
-  if (!MY.sel) MY.sel = new Set();  // 민원 첨부 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다
+  // 민원 첨부 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '다시 고르기'로 돌아오면
+  // 그때 고른 기록(DOC_KEY)과 기간을 되살려 한두 건만 빼거나 더할 수 있게 한다
+  if (!MY.sel) { const p = myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
@@ -170,6 +172,7 @@ function renderMine() {
   if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
   if ($("myClear")) $("myClear").onclick = () => { MY.sel.clear(); renderMine(); };
 }
+function myPick() { try { const p = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); return p && Array.isArray(p.ids) ? p : null; } catch { return null; } }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
   location.href = "/screens/report-doc.html";
@@ -252,8 +255,7 @@ function renderDoc() {
   if (!el) return;
   if (!S.logged) return myNeed(el, "민원 첨부 자료");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
-  let pick = null;
-  try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
+  const pick = myPick();
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   if (!rows.length) {
     el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
