@@ -6,7 +6,7 @@
 // 신고 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
 const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
-const MY = { days: 30, sel: null, news: null, filter: "all" };
+const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
 // 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
 const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "확인 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
@@ -84,23 +84,6 @@ function myNeed(el, title) {
 
 // 고른 기록이 있는 동을 칠한 작은 지도(동 단위). 단계 색이 아니라 고른 동만 표시한다
 // 기록이 있는 동을 그린다. 고른 기록이 있는 동은 진하게, 기록만 있는 동은 테두리만. 동을 누르면 그 동 기록을 한꺼번에 고르거나 푼다
-function myMap(all, picked) {
-  // 기록이 있는 구만 그린다(서구 27170, 북구 27230). 보통 한 구라 지금 크기 그대로이고, 두 구에 다 기록이 있을 때만 함께 그린다
-  const gu = id => id.slice(0, 5), grps = new Set(all.map(gu));
-  if (!grps.size) grps.add(gu(HOME.zone || "27170"));
-  const zs = D.zones.filter(z => z.poly && grps.has(gu(z.id)));
-  const pts = zs.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);  // more: 강·산단에 잘려 떨어진 나머지 덩어리
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
-  const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";
-  const cnt = (arr, id) => arr.filter(z => z === id).length;
-  const has = zs.filter(z => cnt(all, z.id));
-  return `<svg class="mymap" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="기록이 있는 동. 누르면 그 동 기록을 고르거나 풀어요">
-    ${zs.map(z => { const n = cnt(all, z.id), p = cnt(picked, z.id);
-      return `<path class="${p ? "on" : n ? "has" : ""}" ${n ? `data-mz="${z.id}" tabindex="0" role="button" aria-pressed="${p === n}"` : ""} fill-rule="evenodd" d="${[z.poly, ...(z.holes || []), ...(z.more || [])].map(ring).join("")}"><title>${z.name}${n ? ` ${p}/${n}건 골랐어요` : ""}</title></path>`; }).join("")}
-    ${has.map(z => { const [lx, ly] = z.labelAt || z.poly[0], fs = (x1 - x0) / 24;
-      return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${fs / 4}px">${z.name} ${cnt(picked, z.id)}/${cnt(all, z.id)}</text>`; }).join("")}</svg>`;
-}
-
 function renderMine() {
   const el = $("my");
   if (!el) return;
@@ -114,15 +97,18 @@ function renderMine() {
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
   const picked = live.filter(r => MY.sel.has(r.id));
-  const count = f => all.filter(r => myIn(r, f)).length;
+  // 동 거르기: 고른 동의 기록만 보여 준다(고르기는 목록 체크에서만 한다)
+  const zcnt = {}; live.forEach(r => zcnt[r.zone] = (zcnt[r.zone] || 0) + 1);
+  const zids = Object.keys(zcnt).sort((a, b) => zcnt[b] - zcnt[a]);
+  if (MY.zone && !all.some(r => r.zone === MY.zone)) MY.zone = "";
+  const inZone = all.filter(r => !MY.zone || r.zone === MY.zone);
+  const count = f => inZone.filter(r => myIn(r, f)).length;
   if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
-  const list = all.filter(r => myIn(r, MY.filter));
-  // 요약: 가장 많이 제보한 3시간 구간과 냄새, 그리고 지도에 반영된 건수
-  const byH = Array(24).fill(0); live.forEach(r => byH[myParts(r.at).h]++);
-  let best = 0, bh = 0;
-  for (let h = 0; h < 24; h++) { const s = byH[h] + byH[(h + 1) % 24] + byH[(h + 2) % 24]; if (s > best) { best = s; bh = h; } }
-  const kinds = {}; live.forEach(r => kinds[r.kind] = (kinds[r.kind] || 0) + 1);
-  const topKind = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
+  const list = inZone.filter(r => myIn(r, MY.filter));
+  const pickZ = {}; picked.forEach(r => pickZ[r.zone] = (pickZ[r.zone] || 0) + 1);
+  // 동 고르기 칸: 예보 동 22곳을 구별로 모두 보이고, 이 기간에 제보가 없는 동은 (0)으로 흐리게 둔다(옛 동 번호 제보는 '모든 동'에서만 보인다)
+  const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""} ${zcnt[z] ? "" : "disabled"}>${esc(zoneName(z))} (${zcnt[z] || 0})</option>`;
+  const zoneOpts = GRPS.map(([p, g]) => `<optgroup label="${g}">${D.zones.filter(d => d.id.startsWith(p)).map(d => opt(d.id)).join("")}</optgroup>`).join("");
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
@@ -141,44 +127,33 @@ function renderMine() {
 
 
   el.innerHTML = `
-    <aside class="myaside">
-      <section class="mysec">
-        <h1>제보 내역</h1>
-        ${live.length ? `<p class="mysum">총 ${live.length}건 · 지도에 반영 ${count("on")}건 · ${bh}~${(bh + 3) % 24}시 ${esc(topKind[0].replace(/ 냄새$/, ""))}</p>` : `<p class="mysum">아직 제보가 없어요</p>`}
-      </section>
-      <section class="mysec">
-        <h3>동별 기록 위치 <small>동을 누르면 한꺼번에 골라요</small></h3>
-        ${myMap(live.map(r => r.zone), picked.map(r => r.zone))}
-      </section>
-      <section class="mysec">
-        <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택</span></h3>
-        <p class="muted">시각·냄새·바람을 1장으로 정리해요</p>
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>${picked.length ? `선택 ${picked.length}건 · 신고 자료 만들기` : "기록을 골라 주세요"}</button>
-        <p class="muted mycap">신고는 직접 해 주세요</p>
-      </section>
-    </aside>
     <div class="mycol">
+      <div class="myhead"><h1>제보 내역</h1>
+        <p class="mysum">${live.length ? `총 ${live.length}건 · 지도에 반영 ${live.filter(r => myGroup(r) === "on").length}건 · 가장 많은 동 ${esc(zoneName(zids[0]))} ${zcnt[zids[0]]}건` : "아직 제보가 없어요"}</p></div>
       <div class="mybar">
         ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
         <div class="mytools">
+          ${all.length ? `<select id="myZone" aria-label="동"><option value="">모든 동 (${live.length})</option>${zoneOpts}</select>` : ""}
           <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
           <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
       </div>
+      ${all.length ? `<p class="myhint">☑ 신고 자료에 넣을 기록을 체크해 주세요</p>` : ""}
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
+      ${picked.length ? `<div class="mypick" role="region" aria-label="고른 기록"><div class="mypickbox">
+        <span><b>${picked.length}건 선택</b><small>${Object.entries(pickZ).map(([z, n]) => `${esc(zoneName(z))} ${n}`).join(" · ")}</small></span>
+        <button class="mypickx" id="myClear">선택 풀기</button>
+        <button class="cta mygo" id="myGo">신고 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
-  // 지도의 동: 그 동 기록이 다 골라져 있으면 풀고, 아니면 다 고른다
-  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = live.filter(r => r.zone === pz.dataset.mz).map(r => r.id), every = ids.every(id => MY.sel.has(id));
-    ids.forEach(id => every ? MY.sel.delete(id) : MY.sel.add(id)); renderMine(); };
-    pz.onclick = flip; pz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }; });
-  $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
+  if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
+  if ($("myGo")) { $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length); $("myClear").onclick = () => { MY.sel.clear(); renderMine(); }; }
 }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
