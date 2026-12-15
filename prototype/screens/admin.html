@@ -40,7 +40,6 @@
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
         <select class="days" id="order" aria-label="정렬"><option value="new" selected>최신순</option><option value="old">과거순</option></select></span></div>
     <div class="rtabs" id="rf"></div>
-    <p class="lvscale" aria-label="주민 체감 색 척도"><b>주민 체감</b><span><i style="background:var(--l1)"></i>거의 없음</span><span><i style="background:var(--l2)"></i>약함</span><span><i style="background:var(--l3)"></i>보통</span><span><i style="background:var(--l4)"></i>짙음</span><span><i style="background:var(--l5)"></i>매우 짙음</span></p>
     <div class="bulk" id="bulk" hidden></div>
     <div id="rlist"></div>
   </section>
@@ -50,7 +49,7 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const R = { f: "open", order: "new", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
+const R = { f: "all", order: "new", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
 window.render = function () {
   const all = REPS.rows.filter(inView), grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
     applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
@@ -64,7 +63,7 @@ window.render = function () {
     kpi("제보 반영", ap.length + "<small>건</small>", "") +
     kpi("제보 거절", n("dismissed") + "<small>건</small>", "");
   if (late.length) $("kpis").children[1].classList.add("warn");
-  $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "제보 거절"], ["canceled", "취소된 제보"], ["all", "전체"]]
+  $("rf").innerHTML = [["all", "전체"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["dismissed", "제보 거절"], ["canceled", "취소된 제보"], ["applied", "반영됨"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} <i>${n(k)}</i></button>`).join("");
   const list = all.filter(grp[R.f]).sort((a, b) => (R.order === "old" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));  // 최신순: 새 제보가 위
   // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다

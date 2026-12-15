@@ -410,7 +410,7 @@ main.wide { max-width: 1320px; padding: 48px 40px 60px; gap: 44px; }
 .dstat .tag { font-size: 16px; font-weight: 700; }
 
 /* 상태 글자색으로 구분 */
-.tag.ok { color: #2f7d4f; }
+#rlist .tag.ok { color: inherit; font-size: inherit; font-weight: 400; }
 .tag.bad, .tag.filt, .tag.late { color: #c2410c; }
 .tag.hold { color: #a15c00; }
 .tag.on, .tag.rep { color: #1d5a78; }
@@ -420,3 +420,63 @@ main.wide { max-width: 1320px; padding: 48px 40px 60px; gap: 44px; }
 .listhead select.days:hover { border-color: #1b2430; }
 .listhead select.days:focus { outline: 0; border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
 .listhead .r { display: flex; align-items: center; gap: 8px; }
+
+/* ===== 관리자 콘솔 모양: 흰 패널 + 촘촘한 표 ===== */
+:root { --bg: #eef1f5; }
+main.wide { max-width: 1480px; padding: 28px 32px 56px; gap: 16px; }
+main.wide section.flat, main.wide .dwrap .hsteps { background: #fff; border: 1px solid #dde3ea; border-radius: 5px; padding: 24px 28px; }
+main.wide .dwrap .hsteps { padding: 22px 28px; gap: 8px; }
+.act.panel { background: #fff; border: 1px solid #dde3ea; border-radius: 5px; padding: 24px 28px; }
+.act.panel .atabs { border-bottom-color: #dde3ea; }
+/* 제목·요약 */
+.sumc.flat .sumhead { padding: 0 0 18px; }
+.sumc.flat .sumhead h1 { font-size: 26px; letter-spacing: -.5px; margin: 0; }
+.sumc.flat .sumrow { padding: 20px 0 4px; border-top: 1px solid #dde3ea; border-bottom: 0; }
+.sumc.flat .sumrow .kpi { padding: 0 28px; }
+.sumc.flat .sumrow .kpi .h { font-size: 14px; font-weight: 600; }
+.sumc.flat .sumrow .kpi b { font-size: 38px; letter-spacing: -1px; margin: 8px 0 4px; }
+.sumc.flat .sumrow .kpi b small { font-size: 15px; }
+.sumc.flat .sumrow .kpi + .kpi { border-left-color: #dde3ea; }
+.flat h2, .flat.rc h2, .flat.aic h2, .listhead h2 { font-size: 18px; letter-spacing: -.3px; }
+.listhead { margin-bottom: 14px; }
+.flat.rc h2, .flat.aic h2 { margin-bottom: 14px; }
+/* 표 */
+#rlist table { font-size: 14px; border: 1px solid #dde3ea; }
+#rlist th { background: #f1f4f8; font-size: 13px; font-weight: 700; padding: 12px 12px; border-bottom: 1px solid #dde3ea; }
+#rlist td { padding: 14px 12px; border-bottom: 1px solid #edf0f4; }
+#rlist tr.pick:hover td { background: #f6f9fc; }
+.rtabs { border-bottom: 1px solid #dde3ea; margin-bottom: 14px; }
+.rtabs button { font-size: 15px; }
+.lvscale { padding: 0 0 14px; font-size: 13px; }
+/* 제보 내용 칸·상자 */
+.flat .rc4 { background: #f1f4f8; }
+.flat .rc4 div + div { border-left-color: #cfd7e0; }
+.dwrap .dtitle h1 { font-size: 30px; letter-spacing: -.8px; }
+.act.panel h2 { font-size: 18px; letter-spacing: -.3px; }
+
+/* 주민 체감: 글자 왼쪽 색 원 */
+.lvt i { border-radius: 50%; width: 11px; height: 11px; }
+
+/* 모서리 둥글기 3px로 통일 (글자·원·점은 그대로) */
+main.wide section.flat, main.wide .dwrap .hsteps, .act.panel, .flat .rc4, .kpi, .card, .empty, .why, .alert, .repline, .bulk, .sbanner, .fc, .rcmemo, .seg, .atabs,
+.btn, .btn.line, .obtn, .act .btn.big,
+select.days, .listhead select.days, .form input, .form select, .login input, .acts2 input, .acts2 select, .act select, .act input, .oform input, .oform select, .pwform input { border-radius: 3px; }
+.act.panel .atabs, .act.panel .atabs button { border-radius: 0; }
+@media (min-width: 1001px) { header.top:has(#nav) nav.tabs a, header.top:has(#nav) .right a { border-radius: 3px; } }
+#rlist { border: 1px solid #dde3ea; border-radius: 3px; overflow: hidden; }
+#rlist table { border: 0; }
+
+/* 표 머리글 색을 더 진하게 */
+#rlist th { background: #dbe2ea; border-bottom-color: #c3ccd7; }
+
+/* 바탕색: 푸른 파스텔 대신 차분한 중성 회색 */
+:root { --bg: #e2e4e8; }
+
+/* 바탕도 흰색 (패널은 테두리로 구분) */
+:root { --bg: #fff; }
+
+
+/* 표 머리글: 파스텔 대신 진한 푸른색 + 흰 글자 */
+#rlist th { background: #1d4f7a; color: #fff; border-bottom: 0; }
+#rlist th:nth-child(n+3)::before { background: rgba(255,255,255,.35); }
+
