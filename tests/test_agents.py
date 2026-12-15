@@ -122,10 +122,9 @@ class CoachTest(unittest.TestCase):
         self.assertFalse(coach.action_of(3)["mask"])
         self.assertEqual(coach.action_of(1)["window"], "환기하기 좋음")
 
-    def test_message_fallback_without_llm(self):
+    def test_message(self):
         hours = [{"at": "2026-12-10T21:00:00+09:00", "risk": 4}, {"at": "2026-12-10T22:00:00+09:00", "risk": 2}]
-        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
-            m = coach.message(hours, coach.best_vent(hours), [])
+        m = coach.message(hours, coach.best_vent(hours))
         self.assertIn("창문을 닫아", m["now"])
         self.assertIn("마스크", m["now"])
         self.assertIn("22시", m["tip"])
