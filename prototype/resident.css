@@ -650,7 +650,8 @@ body[data-view="history"] .left { background: var(--paper); border-right: 0; pad
 .hsdays .hsd { font-size: 14.5px; color: var(--sub); }
 .hsdays b { font-size: 17px; font-weight: 700; display: flex; align-items: center; justify-content: center; gap: 6px; white-space: nowrap; }
 .hsdays small { font-size: 14px; color: var(--sub); }
-.hsdays .hsw { margin-top: -4px; font-size: 14px; font-weight: 600; white-space: nowrap; }  /* 고른 날의 단계 이름: 칸이 좁아 "1단계" 아래 줄에 둔다(예: 냄새 거의 없음) */
+.hsdays .hsw { margin-top: -4px; font-size: 14px; font-weight: 600; white-space: nowrap; }  /* 날마다 단계 이름: 칸이 좁아 "1단계" 아래 줄에 둔다(예: 냄새 거의 없음) */
+.hsdays button:not([aria-current="true"]) .hsw { color: var(--sub); font-weight: 500; }
 .hsdays button[aria-current="true"] { background: var(--accent); color: #fff; }
 .hsdays button[aria-current="true"] .hsd, .hsdays button[aria-current="true"] small { color: rgba(255, 255, 255, .75); }
 /* 날짜 칸 사이 가는 세로줄. 고른 칸 양옆은 진한 칸이 이미 나눠 줘서 줄을 숨긴다 */
