@@ -512,6 +512,37 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
 .rfbar { display: flex; align-items: center; gap: 12px; } .rfbar .rpstat { flex: 1; margin: 0; }
 #rp .rfbar .cta { width: auto; min-height: 46px; padding: 0 36px; font-size: 16px; white-space: nowrap; }
+/* 제보하기 칸: 시안(흰 둥근 카드 · 회색으로 채운 단추 · 줄마다 옅은 구분선 · 세기 칸 위 색 띠) */
+.rpform:not(.done) { background: #fff; border: 0; border-radius: 20px; box-shadow: 0 1px 3px rgba(25, 31, 40, .04); }
+#rp .rp-head h2 { font-size: 20px; font-weight: 800; }
+#rp .rp-ico { width: 40px; height: 40px; border-radius: 12px; }
+#rp .rfrow { border-top-color: #eef0f2; }
+#rp .rflb { font-size: 14px; font-weight: 600; color: #4e5968; }
+#rp .rfwhere .where b { font-size: 15.5px; }
+#rp .chips { gap: 8px; }
+#rp .chips button { border: 0; background: #f2f4f6; color: #4e5968; padding: 6px 14px; font-size: 13.5px; font-weight: 600; }
+#rp .chips button:hover { background: #e8ebee; }
+#rp .chips button[aria-pressed="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 700; }
+#rp .rfnote.rp-hint { display: none; }
+#rp .rffill { gap: 8px; }
+#rp .rffill button { border: 0; background: #f2f4f6; color: #4e5968; font-weight: 600; border-radius: 12px; height: clamp(38px, 5.4vh, 46px); transition: background .12s; }
+#rp .rffill button:hover { background: #e8ebee; }
+#rp .rffill button[aria-pressed="true"] { background: var(--accent); color: #fff; font-weight: 700; }
+#rp .rfwhen { font-size: 13.5px; font-weight: 600; margin-top: 10px; }
+#rp .rftiles { gap: 10px; }
+#rp .rftiles button { border: 0; background: #f2f4f6; border-radius: 14px; transition: background .12s, box-shadow .12s; }
+#rp .rftiles button:hover { background: #e8ebee; }
+#rp .rftiles i { height: 6px; }
+#rp .rftiles b { font-size: 17px; font-weight: 800; color: var(--ink); }
+#rp .rftiles button[aria-pressed="true"] { background: #fff; box-shadow: 0 0 0 2px var(--accent), 0 6px 16px rgba(30, 90, 122, .12); }
+#rp .rfsay { background: #f2f4f6; border-radius: 12px; padding: 10px 14px; font-size: 14px; }
+#rp .pwmore { text-decoration: none; font-size: 13px; font-weight: 700; }
+#rp .pwmore:hover { text-decoration: underline; }
+#rp .rfmemo { border: 1px solid #e5e8eb; background: #f9fafb; border-radius: 12px; }
+#rp .rffoot { border-top-color: #eef0f2; }
+#rp .rpstat { background: #f2f4f6; border-radius: 12px; padding: 12px 16px; }
+#rp .rfbar .cta { border-radius: 14px; min-height: 50px; }
+#rp .cta:disabled { background: #c9d4da; color: #fff; }
 #rpMapNote { margin: 0; font-size: 15.5px; font-weight: 700; color: var(--ink); }
 @media screen and (max-width: 720px) {
   .rfrow { grid-template-columns: minmax(0, 1fr); gap: 6px; } .rfline { flex-wrap: wrap; }
