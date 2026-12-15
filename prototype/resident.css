@@ -293,8 +293,8 @@ body[data-view="compare"] .left { background: var(--paper); }
 .cmpwind .sp { flex: 1; }
 .cmpwhere { font-size: 13px; text-align: right; }
 .cmpmap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; padding: 20px; align-items: stretch; }
-.cmpmapbox { background: #f2f4f6; border-radius: 16px; padding: 10px; display: grid; place-items: center; min-height: 150px; }
-.cmpmapbox .mini { width: 100%; height: clamp(120px, 18vh, 170px); }
+.cmpmapbox { position: relative; background: #f2f4f6; border-radius: 16px; min-height: 200px; overflow: hidden; }
+.cmpmapbox .mini { position: absolute; inset: 6px; width: calc(100% - 12px); height: calc(100% - 12px); }
 .cmpmapside { display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 0 0; min-width: 0; }
 .cmpmapside h2 { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
 .cmpmapside h2 .vtag { font-size: 11px; font-weight: 600; }
