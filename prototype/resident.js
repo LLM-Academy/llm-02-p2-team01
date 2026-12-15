@@ -848,7 +848,7 @@ async function loadAccount() {
     S.token = data.session.access_token;
     setLogged(true, START_ZONE);
     // 내 제보: 새 소식 점과 제보 내역·신고 자료 화면이 쓴다
-    SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; render(); });
+    SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; S.mineErr = true; render(); });  // 못 받으면 '없어요' 대신 '불러오지 못했어요'를 보이고 20초 뒤 다시 받는다
     setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
   finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts", "mypage"].includes(S.view)) render(); }
@@ -862,13 +862,14 @@ async function refreshMine() {
     if (!data.session) return;
     S.token = data.session.access_token;
     const rows = await SUMGIL_PROGRESS.mine(S.token);
-    S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length;
+    const wasErr = S.mineErr;
+    S.mine = rows; S.mineErr = false; S.news = SUMGIL_PROGRESS.news(rows).length;
     const x = R && R.result;  // 제보 화면이 아니면 R 이 없다
     if (x && x.rec) {
       const now = rows.find(r => r.id === x.rec.id);
       if (now) { const st = SUMGIL_PROGRESS.mineState(now).state; x.rec = now; x.held = st === "hold"; x.off = st === "off"; if (st === "on") x.now = true; }
     }
-    if ((S.view === "report" && S.mode === "done") || ["mine", "doc"].includes(S.view)) render();
+    if (wasErr || (S.view === "report" && S.mode === "done") || ["mine", "doc"].includes(S.view)) render();
   } catch { /* 다음 차례에 다시 받는다 */ }
 }
 async function logout() {
