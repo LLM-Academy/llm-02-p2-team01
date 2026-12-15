@@ -493,10 +493,13 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rfface { flex: none; width: clamp(22px, 3.6vh, 32px); height: clamp(22px, 3.6vh, 32px); margin: 6px 0 3px; }
 .rftiles small { font-size: 12px; font-weight: 600; color: var(--faint); } .rftiles b { font-size: 16px; }
 .rfsay { display: flex; align-items: center; gap: 10px; margin: 0; padding: 8px 14px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; white-space: nowrap; }
-.rfsay b { flex: none; border-radius: 999px; padding: 1px 11px; font-size: 13px; color: #fff; } .rfsay b.l1, .rfsay b.l2 { color: var(--ink); }
-.rfsay span { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
+.rfsayt b { flex: none; border-radius: 999px; padding: 1px 11px; font-size: 13px; color: #fff; } .rfsayt b.l1, .rfsayt b.l2 { color: var(--ink); }
+.rfsayt span { overflow: hidden; text-overflow: ellipsis; font-weight: 400; }
 .pwmore { flex: none; margin-left: auto; border: 0; background: none; padding: 0; font-size: 12.5px; font-weight: 600; color: var(--accent); cursor: pointer; text-decoration: underline; text-underline-offset: 3px; }
-.pwall { list-style: none; margin: 0; padding: 0; font-size: 13px; }
+.rfsay { position: relative; }
+.rfsayt { display: flex; align-items: center; gap: 10px; min-width: 0; }
+/* 기준 한눈에 보기: 칸을 밀어내거나 아래로 넘쳐 스크롤을 만들지 않게, 세기 안내 줄 위쪽(세기 칸 위)에 겹쳐 뜨는 작은 창 */
+.pwall { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 15; margin: 0; padding: 8px 14px; list-style: none; font-size: 13px; background: var(--white); border-radius: 12px; box-shadow: 0 0 0 1px #e5e8eb, 0 12px 28px rgba(22,32,42,.14); }
 .pwall li { display: grid; grid-template-columns: 10px 3.2em 5.2em 1fr; gap: 10px; align-items: center; padding: 4px 0; border-top: 1px solid var(--rule); white-space: nowrap; }
 .pwall li:first-child { border-top: 0; } .pwall li i { width: 10px; height: 10px; border-radius: 50%; } .pwall li span { color: var(--sub); }
 .rftiles button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }

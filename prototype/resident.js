@@ -597,9 +597,9 @@ function renderReport() {
     <div class="rfrow big">
       <span class="rflb">냄새 세기</span>
       <div class="rfpw"><div class="rftiles">${POWERS.map(([n, t, d]) => `<button type="button" data-p="${n}" title="${d}" aria-pressed="${n === R.level}"><i style="background:var(--l${n})"></i>${face(n)}<small>${n}단계</small><b>${t}</b></button>`).join("")}</div>
-        <p class="rfsay" aria-live="polite">${pw ? `<b class="l${pw[0]}" style="background:var(--l${pw[0]})">${pw[0]}단계</b><span>${pw[2]}</span>` : `<span class="muted">냄새가 얼마나 강했는지 하나를 골라 주세요.</span>`}
-          <button type="button" class="pwmore" data-r="pwall" aria-expanded="${!!R.pwOpen}">${R.pwOpen ? "기준 접기" : "기준 한눈에 보기"}</button></p>
-        ${R.pwOpen ? `<ul class="pwall">${POWERS.map(([n, t, d]) => `<li><i style="background:var(--l${n})"></i><span>${n}단계</span><b>${t}</b><span>${d}</span></li>`).join("")}</ul>` : ""}</div>
+        <div class="rfsay"><span class="rfsayt" aria-live="polite">${pw ? `<b class="l${pw[0]}" style="background:var(--l${pw[0]})">${pw[0]}단계</b><span>${pw[2]}</span>` : `<span class="muted">냄새가 얼마나 강했는지 하나를 골라 주세요.</span>`}</span>
+          <button type="button" class="pwmore" data-r="pwall" aria-expanded="${!!R.pwOpen}">${R.pwOpen ? "기준 접기" : "기준 한눈에 보기"}</button>
+        ${R.pwOpen ? `<ul class="pwall">${POWERS.map(([n, t, d]) => `<li><i style="background:var(--l${n})"></i><span>${n}단계</span><b>${t}</b><span>${d}</span></li>`).join("")}</ul>` : ""}</div></div>
     </div>
     <div class="rfrow">
       <span class="rflb">느낀 곳 · 메모</span>
@@ -621,6 +621,12 @@ function renderReport() {
   el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum, R.redo)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
 }
+// 기준 한눈에 보기 창은 겹쳐 뜨는 창이라 바깥을 누르거나 Esc 를 누르면 닫는다(듣는 곳은 한 번만 단다)
+const pwShut = e => {
+  if (!R || !R.pwOpen || S.mode !== "rp") return;
+  if (e.type === "keydown" ? e.key === "Escape" : !e.target.closest(".pwall, [data-r=pwall]")) { R.pwOpen = false; renderReport(); }
+};
+document.addEventListener("pointerdown", pwShut, true); document.addEventListener("keydown", pwShut);
 // 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "다시 고르기"는 보내지 않는다
 function rpAsk(sum, redo) {
   keepInputs();
