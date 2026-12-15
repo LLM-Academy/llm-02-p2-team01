@@ -215,9 +215,9 @@ function myOpen(r, from) {
 // "취소할까요?" 확인 창. 취소하면 true. Esc 로 닫으면 취소하지 않는다
 function myAsk() {
   const d = document.createElement("dialog");
-  d.className = "myask"; d.setAttribute("aria-labelledby", "myAskT");
-  d.innerHTML = `<form method="dialog"><h3 id="myAskT">제보를 취소할까요?</h3><p class="muted">취소하면 사람 수에서 빠지고, 되돌릴 수 없어요.</p>
-    <div class="btnrow"><button class="sub-btn" value="no" autofocus>아니요</button><button class="cta" value="yes">네, 취소할게요</button></div></form>`;
+  d.className = "myask askc"; d.setAttribute("aria-labelledby", "myAskT");
+  d.innerHTML = `<form method="dialog"><h3 id="myAskT">제보를 취소할까요?</h3><p>취소한 제보는 되돌릴 수 없어요.</p>
+    <div class="askc-btns"><button class="askc-no" value="no" autofocus>닫기</button><button class="askc-yes" value="yes">취소하기</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }
