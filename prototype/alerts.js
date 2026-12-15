@@ -205,7 +205,7 @@ function renderAlerts() {
       </header>
       <div class="alwide"><div class="alprow"><h2 class="alt">관심 동네</h2>
           <div class="alpls">${places.map(p => `<span class="alpl ${p.fixed ? "home" : ""} ${p.on ? "" : "dim"} ${AL_UI.adding && AL_UI.edit === p.id ? "editing" : ""}">
-            ${p.fixed ? `<button class="alpt alhome" data-home title="우리 집은 하루 종일 알려요">${esc(p.name)} · ${esc(zoneName(p.zone))} <small class="alptime">${alTimeText(p)}</small></button>`
+            ${p.fixed ? `<button class="alpt alhome" data-home title="우리 집은 하루 종일 알려요">${esc(p.name)} · ${esc(zoneName(p.zone))}</button>`
               : `<button class="alon ${p.on ? "on" : ""}" data-pon="${p.id}" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)} 알림 ${p.on ? "끄기" : "켜기"}" title="${p.on ? "알림 받는 중 · 눌러서 끄기" : "알림 꺼 둠 · 눌러서 켜기"}"></button><button class="alpt" data-pt="${p.id}" title="눌러서 고치기">${esc(p.name)} · ${esc(zoneName(p.zone))} <small class="alptime">${alTimeText(p)}</small></button><button class="alx" data-del="${p.id}" aria-label="${esc(p.name)} 지우기">✕</button>`}</span>`).join("")}
             ${!AL_UI.adding && places.length === 1 ? `<span class="alhint">자주 가는 곳을 더하면 함께 알려 드려요</span>` : ""}</div>
           ${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>(${places.length - 1}/${AL_MAX - 1})</small></button>` : ""}</div>
