@@ -4,7 +4,7 @@
   위쪽 「대상 동」 칩은 「서구·북구 하단 전체」와 그 시각 냄새가 닿는(2단계 이상) 동이고, 동을 고르면 지도가 그 동으로 확대된다.
   지도에서 냄새가 닿는 동을 눌러도 그 동으로 확대된다. 지도 위 「전체 보기」는 다시 전체로 돌아간다.
   동 설명 칸이나 동 상세 화면의 「의심 구역에서 역추적 보기」로 오면 그 동이 바로 열린다.
-- 전체일 때 후보·산단 몫은 냄새가 닿는 동마다의 예측 냄새 몫(suspects.js)을 평균한 값이다. 새 점수를 만들지 않는다.
+- 전체일 때 후보·산단 몫은 냄새가 닿는 동마다의 예측 냄새 몫(backend/suspects.json)을 평균한 값이다. 새 점수를 만들지 않는다.
   동 하나를 고르면 의심 후보는 전처럼 그 동의 모델 몫 상위 3곳이다(test_officer_trace.py).
 - 배치: 왼쪽은 카드(의심되는 산업단지 · 의심되는 사업장 / 대기배출시설 종별 · 후보가 의심되던 시간 / 의심 후보 목록 /
   등록 공장 생산품 · 과거 점검 이력), 오른쪽은 화면 높이를 다 쓰는 역추적 지도다.
@@ -26,7 +26,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "prototype" / "screens" / "public.html").read_text(encoding="utf-8")
 LEVELS = (ROOT / "prototype" / "levels.css").read_text(encoding="utf-8")
-SUS_JS = ROOT / "prototype" / "data" / "suspects.js"
+SUS_JS = ROOT / "backend" / "suspects.json"
 NODE = shutil.which("node") or next((p for p in [os.path.expanduser("~/.local/node/bin/node")] if os.path.exists(p)), None)
 
 
@@ -38,11 +38,12 @@ def body(name: str) -> str:
 def run(js: str):
     """구청 화면의 의심 구역 계산(traceable ~ parksAll)을 지도 자료와 함께 node 로 돌린다. 단계는 확산 단계(diffLv)."""
     code = PAGE[PAGE.index("const REACH_LV"):PAGE.index("function suspectMap(")]
-    req = "".join(f"require({json.dumps(str(ROOT / 'prototype' / 'data' / f))}); " for f in ["data.js", "emitters.js", "parks.js", "suspects.js"])
+    req = "".join(f"require({json.dumps(str(ROOT / 'prototype' / 'data' / f))}); " for f in ["data.js", "emitters.js", "parks.js"])
+    sus = f"\nsetSus(require({json.dumps(str(SUS_JS))}));\n"
     key_of = re.search(r"const keyOf = .*;", PAGE).group(0)
     diff_lv = re.search(r"const diffLv = .*;", PAGE).group(0)
     pre = f"global.window = {{}}; {req}const D = window.SUMGIL_DATA; {key_of}\n{diff_lv}\nconst lvOf = diffLv;\n"
-    return json.loads(subprocess.run([NODE, "-e", pre + code + "\n" + js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run([NODE, "-e", pre + code + sus + js], capture_output=True, text=True, check=True).stdout)
 
 
 class DefaultAllTest(unittest.TestCase):
