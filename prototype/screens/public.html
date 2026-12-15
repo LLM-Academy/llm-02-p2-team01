@@ -122,7 +122,9 @@
   #kpis .tag::before { content: "· "; }
   #kpis .tag.pred { display: none; }
   #kpis button.kpi:hover { background: #f7f9fa; }
-  #kpis button.kpi[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
+  /* 누른 칸은 남색으로 채우고 글자는 흰색(2026-12-15 윤가언 요청). 단계 색 글자는 남색 위에서 잘 안 보여 같이 흰색으로 바꾼다 */
+  #kpis button.kpi[aria-pressed="true"] { background: var(--navy); color: #fff; box-shadow: none; }
+  #kpis button.kpi[aria-pressed="true"] .klv { color: #fff !important; }
   .zonecard .go { display: inline-block; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; }
   .zonecard .go:hover { text-decoration: underline; }
   /* 칸 배치: 넓은 화면은 위에 요약 칸, 왼쪽에 본문, 오른쪽에 3D 지도와 동 설명.
