@@ -125,6 +125,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   gx.strokeStyle = "#b9d3e2"; gx.lineWidth = 4; (D.river || []).forEach(([[x0, y0], [x1, y1]]) => { gx.beginPath(); gx.moveTo(PX(x0), PY(y0)); gx.lineTo(PX(x1), PY(y1)); gx.stroke(); });
   gx.strokeStyle = "rgba(27,36,48,.45)"; gx.lineWidth = 2.5;  // 강·산단에 잘려 떨어진 덩어리(more)도 긋는다
   D.zones.forEach(z => [z.poly, ...(z.more || [])].forEach(r => { gx.beginPath(); ring(r); gx.closePath(); gx.stroke(); }));
+  const gBase = document.createElement("canvas"); gBase.width = GW; gBase.height = GH; gBase.getContext("2d").drawImage(gcv, 0, 0);  // 고른 동 테두리를 지울 때 되돌릴 바닥
   const gtex = new THREE.CanvasTexture(gcv); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
   // 땅: 꼭짓점 하나가 칸 하나(남쪽 행부터 한 행 NX 칸). 그물 행은 북쪽부터라 뒤집어 읽는다. 화면 좌표는 x 동, -z 북
@@ -233,7 +234,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   });
   Z.forEach((L, i) => { L.nm.textContent = zones[i].name; });
   const areas = zones.map(z => z.area || 0);
-  let marks = [], order = Z.map((_, i) => i);
+  let marks = [], order = Z.map((_, i) => i), selZ = null;
   const pv = new THREE.Vector3();
   function placeLabels() {
     const w = host.clientWidth, h = host.clientHeight, boxes = [];
@@ -250,7 +251,8 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       L.el.style.transform = `translate(${(sx - L.w / 2).toFixed(1)}px, ${(sy - L.h + dy).toFixed(1)}px)`;  // 글자 아래 가운데가 그 자리
     };
     marks.forEach(L => put(L, true));
-    order.forEach(i => put(Z[i], false));
+    if (selZ != null) put(Z[selZ], true);  // 고른 동 이름표는 겹쳐도 보인다
+    order.forEach(i => { if (i !== selZ) put(Z[i], false); });
   }
   // 바람 화살표와 북쪽 표시는 카메라가 도는 만큼 같이 돈다
   let windDir = 0;
@@ -261,7 +263,8 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   }
 
   // ---- 그리기: 움직이거나 색이 바뀌는 동안만 그린다(가만히 있으면 쉬어 노트북 전기를 아낀다)
-  let raf = 0, alive = true, fade = null, cur = null, shown = new Float32Array(NX * NY * 4), tintLv = null;
+  const FLY_MS = 700;  // 고른 동으로 다가가는 시간
+  let fly = null, raf = 0, alive = true, fade = null, cur = null, shown = new Float32Array(NX * NY * 4), tintLv = null;
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const pmOf = new WeakMap();  // 같은 칸 단계 그림은 한 번만 칠한다
   const PM = lv => { if (!pmOf.has(lv)) pmOf.set(lv, paintPM(lv, NX, NY, cols)); return pmOf.get(lv); };
@@ -277,7 +280,12 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   }
   function loop(now) {
     raf = 0;
-    let busy = controls.update();  // 손을 뗀 뒤 천천히 멈추는 동안 true
+    if (fly) {  // 고른 동으로 다가가기: 보는 방향은 그대로 두고 자리와 거리만 바꾼다
+      const u = Math.min(1, (now - fly.t0) / FLY_MS), e = u * u * (3 - 2 * u);
+      controls.target.lerpVectors(fly.t1, fly.t2, e); camera.position.lerpVectors(fly.p1, fly.p2, e);
+      if (u >= 1) fly = null;
+    }
+    let busy = controls.update() || !!fly;  // 손을 뗀 뒤 천천히 멈추는 동안 true
     if (fade) {  // 두 그림 사이를 FADE_MS 동안 부드럽게 바꾼다. 건물 색은 절반쯤에서 바꾼다
       const u = Math.min(1, (now - fade.t0) / FADE_MS), e = u * u * (3 - 2 * u);
       fade.e = e; mixTo(bytes, fade.from, fade.to, e); otex.needsUpdate = true;
@@ -292,6 +300,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     if (busy) kick();
   }
   controls.addEventListener("change", kick);
+  controls.addEventListener("start", () => { fly = null; });  // 끌기 시작하면 다가가기를 멈춘다
   // 휠 줌은 직접 한다. three.js r160 OrbitControls 의 휠 줌은 화면 배율에 따라 한 번에 끝까지 가 버린다(첫 화면 index.html 과 같은 방법)
   host.addEventListener("wheel", e => {
     if (e.target !== canvas) return;
@@ -320,6 +329,27 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     controls.target.set(fx, gz, -fy);
     camera.position.set(fx, gz + r * Math.cos(phi), -fy + r * Math.sin(phi));
     controls.update(); kick();
+  }
+  // ---- 동 고르기(동별 표와 잇기): 바닥에 그 동 테두리를 굵게 긋고, 이름표를 늘 보이게 하고, 그 동이 칸에 들어오게 다가간다.
+  //      i 가 null 이면 풀기만 하고 자리는 그대로 둔다
+  function selectZone(i) {
+    selZ = i == null ? null : i;
+    gx.drawImage(gBase, 0, 0);
+    if (selZ != null) {
+      const z = zones[selZ], rings = [z.poly, ...(z.more || [])];
+      gx.fillStyle = "rgba(29,90,120,.10)"; gx.beginPath(); rings.forEach(r => { ring(r); gx.closePath(); }); gx.fill("evenodd");
+      gx.strokeStyle = "#1d5a78"; gx.lineWidth = 9; rings.forEach(r => { gx.beginPath(); ring(r); gx.closePath(); gx.stroke(); });
+      const xs = [], ys = []; rings.forEach(r => r.forEach(([x, y]) => { xs.push(x); ys.push(y); }));
+      const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+      const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), span = Math.max(y1 - y0, (x1 - x0) / Math.max(camera.aspect, 1e-3));
+      const r = THREE.MathUtils.clamp(span * 1.6 / 2 / half, controls.minDistance * 3, controls.maxDistance);  // 동 둘레가 조금 보이게 1.6배
+      const t2 = new THREE.Vector3(cx, zAt(cx, cy), -cy), off = camera.position.clone().sub(controls.target).normalize().multiplyScalar(r);
+      fly = { t0: performance.now(), t1: controls.target.clone(), t2, p1: camera.position.clone(), p2: t2.clone().add(off) };
+      if (reduce) { controls.target.copy(fly.t2); camera.position.copy(fly.p2); fly = null; }
+    }
+    gtex.needsUpdate = true;
+    Z.forEach((L, k) => L.el.classList.toggle("sel", k === selZ));
+    kick();
   }
   // 화면 점(clientX, clientY)이 가리키는 땅 자리(지도 좌표 m). 땅 밖이면 null. 배출원 자리 고르기에 쓴다
   const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
@@ -351,7 +381,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       const t = zoneTag(f.zl[i], f.zb ? f.zb[i] : null, f.mode);
       L.dot.style.background = `var(--l${Math.max(1, f.zl[i])})`;
       if (L.lv.textContent !== t.txt) { L.lv.textContent = t.txt; L.w = 0; }
-      L.el.className = `zl3 ${t.cls}`;
+      L.el.className = `zl3 ${t.cls}${i === selZ ? " sel" : ""}`;
     });
     posts.forEach((m, j) => { if (!m) return; const on = f.siteOn ? f.siteOn[j] : 1; m.material.opacity = on ? 1 : 0.3; });
     marks.forEach(L => L.el.remove());
@@ -363,7 +393,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     kick();
   }
   return {
-    show, home, pickAt,
+    show, home, pickAt, selectZone,
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     resume() { alive = true; lastT = 0; fit(); kick(); },
   };
