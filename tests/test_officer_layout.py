@@ -1,6 +1,6 @@
-"""구청 화면(public.html) 칸 배치: 실시간 악취 현황·악취 예보 전망은 요약 칸 띠와 3D 지도를 맨 앞에 둔다(화면 코드의 약속 확인).
+"""구청 화면(public.html) 칸 배치: 실시간 악취 현황은 요약 칸 띠와 3D 지도를 맨 앞에 둔다(화면 코드의 약속 확인).
 
-- 실시간 악취 현황·악취 예보 전망: 제목 → 요약 칸(가로 한 줄 띠) → 왼쪽 본문·동 설명, 오른쪽 3D 지도 (2026-12-15 윤가언 요청)
+- 실시간 악취 현황: 제목 → 요약 칸(가로 한 줄 띠) → 왼쪽 본문·동 설명, 오른쪽 3D 지도 (2026-12-15 윤가언 요청)
 - 요약 칸 띠는 칸 수만큼 같은 너비로 나누고 칸 사이에 세로줄을 둔다. 좁은 화면은 지도 아래에 두 칸씩 둔다 (2026-12-15 윤가언 요청)
 - 모든 탭의 지도는 오른쪽에 둔다: 지도 탭의 3D 지도, 의심 구역의 역추적 지도, 리포트 요약의 지도 그림.
   좁은 화면(1100px 이하)은 한 줄로 쌓고 지도를 먼저 둔다 (2026-12-14 이찬영 요청)
@@ -18,9 +18,9 @@ PAGE = (Path(__file__).resolve().parents[1] / "prototype" / "screens" / "public.
 
 class MapFirstLayoutTest(unittest.TestCase):
     def test_live_and_hourly_tabs_put_map_first(self):
-        self.assertIn('.grid.mapfirst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "kpis kpis" "main map" "side map";', PAGE)  # 넓은 화면: 요약 칸 띠 아래 왼쪽 표, 오른쪽 지도
-        self.assertIn('.grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "side"; }', PAGE)  # 좁은 화면
-        self.assertIn('$("grid").classList.toggle("mapfirst", ["live", "hourly"].includes(S.view));', PAGE)
+        self.assertIn('.grid.mapfirst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "kpis kpis" "main map" "acc map" "side map";', PAGE)  # 넓은 화면: 요약 칸 띠 아래 왼쪽 표, 오른쪽 지도
+        self.assertIn('.grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "acc" "side"; }', PAGE)  # 좁은 화면
+        self.assertIn('$("grid").classList.toggle("mapfirst", S.view === "live");', PAGE)
 
     def test_wide_screen_puts_summary_strip_above_map(self):
         wide = PAGE[:PAGE.index("@media (max-width: 1100px)")]
