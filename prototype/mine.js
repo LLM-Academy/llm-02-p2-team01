@@ -134,7 +134,7 @@ function renderMine() {
       <div class="mybar">
         ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
         <div class="mytools">
-          ${all.length ? `<select id="myZone" aria-label="동"><option value="">모든 동 (${live.length})</option>${zoneOpts}</select>` : ""}
+          ${all.length ? `<select id="myZone" aria-label="동"><option value="">모든 동</option>${zoneOpts}</select>` : ""}
           <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
           <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
