@@ -194,8 +194,7 @@
   table.list tr.sel td { background: var(--accent-soft); }
   .dash { color: var(--sub); }
   /* 예보 정확도 칸: 지표마다 이름 · 큰 값 · 전체에 대한 비율 막대 · 무엇 가운데인지 */
-  /* 지표 탭 넷 가운데 누른 것 하나의 값만 보여 준다(2026-12-15 윤가언 요청) */
-  .acctab { display: flex; margin-bottom: 8px; } .acctab button { flex: 1; padding: 6px 4px; }
+  /* 지표 탭 넷은 칸 제목 줄 오른쪽 위에 두고(동별 표의 전체·서구·북구와 같은 자리), 누른 것 하나의 값만 보여 준다(2026-12-15 윤가언 요청) */
   .acc { border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
   .acc .t { background: var(--panel); padding: 8px 12px; min-width: 0; }
   .acc b { display: block; font-size: 24px; margin: 2px 0 5px; }
@@ -1668,7 +1667,7 @@ const pct = x => x == null ? "—" : `${+(x * 100).toFixed(1)}%`;
 // 예보 정확도(실시간 악취 현황의 동별 표 아래): 예측 검증(/api/verification, backend/verify.py)이 지난 7일 예보를 서구청 센서와 맞춰 채점한 값 가운데 네 가지만 보여 준다.
 // 적중률·헛경보율은 3단계 이상을 '냄새'로 본 값, 단계 일치율·평균 오차는 예보 단계와 센서 실제 단계를 견준 값이다. 숫자는 모두 서버가 계산했고 화면은 만들지 않는다
 function accHtml(v) {
-  const box = t => `<div class="cardhead"><h2>예보 정확도</h2></div>${t}<p class="src">출처: 대구광역시 서구청 대기정보시스템</p>`;
+  const box = (t, r = "") => `<div class="cardhead"><h2>예보 정확도</h2>${r && `<span class="r">${r}</span>`}</div>${t}<p class="src">출처: 대구광역시 서구청 대기정보시스템</p>`;
   if (v === undefined) return box(`<div class="empty">검증 결과를 불러오고 있어요.</div>`);
   if (!v) return box(`<div class="empty">검증 결과를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>`);
   const m = v.live && v.live.metrics;
@@ -1680,8 +1679,8 @@ function accHtml(v) {
     ["단계 일치율", pct(le && le.exact), le ? le.exact * 100 : 0],
     ["평균 오차", le && le.mae != null ? `${(+le.mae).toFixed(2)}단계` : "—", le ? le.mae / 4 * 100 : 0]];
   const [, b, w] = items[S.acc];
-  return box(`<div class="seg small acctab" role="tablist" aria-label="예보 정확도 지표">${items.map((x, i) => `<button type="button" role="tab" data-acc="${i}" aria-selected="${i === S.acc}">${x[0]}</button>`).join("")}</div>` +
-    `<div class="acc" role="tabpanel"><div class="t"><b>${b}</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, w || 0))}%"></i></div></div></div>`);
+  return box(`<div class="acc" role="tabpanel"><div class="t"><b>${b}</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, w || 0))}%"></i></div></div></div>`,
+    `<div class="seg small" role="tablist" aria-label="예보 정확도 지표">${items.map((x, i) => `<button type="button" role="tab" data-acc="${i}" aria-selected="${i === S.acc}">${x[0]}</button>`).join("")}</div>`);
 }
 // 지표 탭을 누르면 이 칸만 다시 그린다
 $("accCard").addEventListener("click", e => {
