@@ -581,7 +581,7 @@ function renderReport() {
       <span class="rflb">제보 위치</span>
       <div><div class="rfwhere"><p class="where">${PIN}<span>${whereText}</span></p>
           <div class="chips">${[["home", "우리 집"], ["gps", "현재 위치"]].map(([v, t]) => `<button type="button" data-w="${v}" aria-pressed="${R.where === v}">${t}</button>`).join("")}</div></div>
-        <p class="rfnote${picked ? " warn" : " rp-hint"}">${picked ? "냄새를 직접 맡은 곳만 골라 주세요. 지금 있는 곳이면 '현재 위치'를 눌러 주세요."
+        <p class="rfnote${picked ? " warn" : " rp-hint"}">${picked ? "냄새를 직접 느낀 곳만 골라 주세요. 지금 있는 곳이면 '현재 위치'를 눌러 주세요."
           : "지도를 눌러 다른 곳으로 바꿀 수 있어요. 위치는 동과 약 100m 단위로만 저장하고, 예보에 반영되면 지도에 그 부근을 표시해요."}</p></div>
     </div>
     <div class="rfrow">
