@@ -77,9 +77,10 @@ class ReachZonesTest(unittest.TestCase):
 
     def test_suspect_tab(self):
         b = body("renderSuspect")
-        self.assertIn("if (!traceable(z.id, t)) return noTrace(z, b);", b)
-        self.assertIn("    zoneSel(z, t) +", b)
-        self.assertIn('<select id="zoneSel" class="sel">${D.zones.map(q =>', PAGE)  # 대상 동은 모든 동, 단계를 함께 적는다
+        self.assertIn("const reach = all ? zs.length > 0 : traceable(z.id, t), traced =", b)  # 동 하나면 그 동이 냄새가 닿을 때만, 전체면 닿는 동이 있을 때만
+        self.assertIn("noTrace(z, t, zs)", b)
+        self.assertIn("${zoneChips(t, zs)}", b)  # 대상 동: 전체 + 그 시각 냄새가 닿는 동
+        self.assertIn('aria-label="${q.name} ${l}단계"><i style="background:var(--l${l})"', PAGE)  # 단계를 함께 적는다
 
     def test_map_click_only_where_odor_reaches(self):
         self.assertIn('${lq >= REACH_LV ? `data-z="${q.id}" style="cursor:pointer"` : ""}', body("suspectMap"))

@@ -2,7 +2,7 @@
 
 - AGENTS.md: 고요하면(0.3m/s 미만, 보퍼트 풍력 0) 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인 색으로 보인다.
   첫 화면 3D 지도(index.html calmVents·ventPaint·risePts)와 같은 값을 쓴다.
-- 그림만 바꾸고 동 단계 숫자는 그대로다(예보와 같은 계산). 기상청 예보 바람에서만 잔잔할 수 있다(직접 고른 바람은 1m/s 이상).
+- 그림만 바꾸고 동 단계 숫자는 그대로다(예보와 같은 계산). 기상청 예보 바람에서만 잔잔할 수 있다(직접 고른 바람은 0.5m/s 이상).
 - 시뮬레이션에서 끈 배출원은 피어오르지 않고, 옮기거나 새로 놓은 배출원은 그 자리에서 피어오른다.
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -66,10 +66,10 @@ class RulesTest(unittest.TestCase):
 
     def test_numbers_stay_drawing_changes(self):
         """잔잔해도 동 단계 숫자(이름표·표·요약)는 계산 그대로다. 평면과 3D 는 같은 고인 색 그림을 쓴다."""
-        self.assertIn('const cf = calmOf(t) ? calmFrame(R, t, mapMode === "after" ? SC : null) : null;', SIM)
-        self.assertIn('if (view === "3d" && v3) v3.show(frame3d(R, t, cf)); else drawMap(R, t, cf);', SIM)
+        self.assertIn('const cf = calmOf(t) ? calmFrame(R, t, m.mode === "after" ? SC : null) : null;', SIM)  # 바꾼 뒤 지도만 바꾼 배출원 기준
+        self.assertIn('if (view === "3d" && m.v3) m.v3.show(frame3d(m.mode, R, t, cf)); else drawMap(m, R, t, cf);', SIM)
         self.assertIn("const cells = cf ? cf.g : R.lv;", SIM)
-        self.assertIn("lv: cf ? cf.g : R.lv, mode: mapMode, zl: R.zl.map(disp)", SIM)
+        self.assertIn("lv: cf ? cf.g : R.lv, mode, zl: R.zl.map(disp)", SIM)
         self.assertIn("${z.name} ${disp(R.zl[i])}", SIM)  # 평면 지도 동 이름표는 계산한 동 단계
         self.assertEqual(SIM.count("calmFrame(R, t"), 2)   # 만드는 곳과 그리는 곳(drawView)뿐이다
 
@@ -86,6 +86,9 @@ class RulesTest(unittest.TestCase):
         """잔잔한 시각에는 지도 위 글로 까닭을 알리고 '가정'으로 적는다. 그리지 않는 배출원(제3산단·서대구산단)도 밝힌다."""
         self.assertIn('id="calmNote"', SIM)
         self.assertIn("고인 색으로 그려요(가정)", SIM)
+        self.assertIn("바람이 거의 없어요(${CALM}m/s 미만)", SIM)  # 기준 숫자는 계산과 같은 값(CALM)을 읽어 적는다
+        for page in (SIM, JS3D):
+            self.assertNotIn("0.5m/s 미만", page)  # 옛 기준(0.5m/s 미만)이 설명에 남지 않게
         self.assertIn("제3산단·서대구산단은 실제 자리가 없어 그리지 않아요", SIM)
         for w in ("무조건", "100%", "확실히", "보장"):
             self.assertFalse(w in JS3D, w)

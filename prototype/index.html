@@ -405,7 +405,8 @@
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
   body.embed .panel, body.embed .top { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
-  body.embed.compact .banner, body.embed.compact .wx { display: none; }  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
+  body.embed.compact .banner, body.embed.compact:not(.wxon) .wx { display: none; }
+  body.embed.compact .wxCard { display: none !important; } body.embed.compact .wxBtn { pointer-events: none; }  /* 작은 칸에서는 바람 카드를 눌러도 시간대별 바람 창을 열지 않는다(칸이 좁아 창이 깨진다) */  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
   body.embed .ctrl { transform: scale(0.85); transform-origin: bottom right; }
   body.embed .wx { transform: scale(0.85); transform-origin: bottom left; }
   /* 주민 동네 상세에서 시설 종류를 고르면 그 종류 기호만 남색으로 깜빡이고 종류 글자가 뜬다 */
@@ -3659,6 +3660,7 @@ if (EMBED) {
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
     const { view: v, idx, zone, focus } = e.data;
+    document.body.classList.toggle("wxon", !!e.data.wx);  // wx: 작은 칸이어도 나침반·바람 카드는 보인다(구청 화면. 지도 각도가 달라도 바람 방향을 알 수 있게, 2026-12-15 윤가언 요청)
     document.body.classList.toggle("compact", !!e.data.compact);  // 바깥 화면이 작은 칸에 끼웠다고 알려 주면 지도 안 카드를 숨긴다
     if (zone && zoneOf(zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
     // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다

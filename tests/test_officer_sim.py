@@ -162,7 +162,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn("건물·지형 효과는 없다고 보고 계산한 모양을 옮겨 붙인 근사예요(가정)", SIM)
 
     def test_inputs_for_emission_hours_and_place(self):
-        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 자리 고르기", "천 OU·m³/분"):
+        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):
             self.assertIn(w, SIM)
 
     def test_nothing_sent_or_saved(self):
@@ -182,7 +182,7 @@ class RulesTest(unittest.TestCase):
         # 구청 화면과 시뮬레이션 화면은 헤더에 같은 탭 줄을 둔다. 시뮬레이션에서 다른 탭을 누르면 구청 화면의 그 탭으로 간다
         self.assertIn('<a href="/screens/public-sim.html" aria-label="시뮬레이션">', PUBLIC)
         self.assertIn('<a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">', SIM)
-        for v in ("live", "hourly", "suspect", "weekly"):
+        for v in ("live", "suspect", "weekly"):
             self.assertIn(f'<a href="/screens/public.html?view={v}"', SIM)
             self.assertIn(f'data-view="{v}"', PUBLIC)
         self.assertIn('new URLSearchParams(location.search).get("view")', PUBLIC)
@@ -206,8 +206,8 @@ class RulesTest(unittest.TestCase):
 
     def test_big_and_small_menu_use_the_same_tab_names(self):
         # 넓은 화면의 탭 줄과 좁은 화면의 메뉴는 같은 단추라 이름이 같다(줄임 이름을 따로 두지 않는다)
-        # 순서: 실시간 악취 현황 → 의심 구역 → 악취 예보 전망 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청)
-        names = ["실시간 악취 현황", "의심 구역", "악취 예보 전망", "리포트", "시뮬레이션"]
+        # 순서: 실시간 악취 현황 → 의심 구역 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청). 악취 예보 전망 탭은 없앴다(2026-12-15 윤가언 요청)
+        names = ["실시간 악취 현황", "의심 구역", "리포트", "시뮬레이션"]
         for page in (PUBLIC, SIM):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
             self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', menu), names)

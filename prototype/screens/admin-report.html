@@ -18,11 +18,11 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-wordmark.webp" alt="숨길" width="43" height="24"><span>관리자용</span></a>
+  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 관리자용</span></a>
   <nav class="seg tabs" id="nav" aria-label="화면 고르기"></nav>
   <div class="right">
-    <a href="/">주민 화면</a>
-    <a href="/screens/public.html">구청 화면</a>
+    <a href="/" target="_blank" rel="noopener">주민 화면</a>
+    <a href="/screens/public.html" target="_blank" rel="noopener">구청 화면</a>
   </div>
 </header>
 
@@ -46,19 +46,18 @@ window.render = function () {
   if (!cur) { el.innerHTML = `<p class="empty">${REPS.err ? esc(REPS.err) : "이 제보를 찾지 못했어요. 최근 90일 안의 제보만 볼 수 있어요."}</p>`; return; }
   const d0 = cur.report_details, d = (Array.isArray(d0) ? d0[0] : d0) || {}, open = OPEN.includes(cur.status);
   // 제보 내용: 위 네 칸(냄새 · 주민 세기 · 제보 당시 예보 · 불쾌한 정도 또는 장소) + 아래 한 줄(장소 · 냄새가 난 시각 · 접수)
-  const dot = n => `<span class="lvd"><i style="background:var(--l${n})"></i>${n} ${STRENGTH[n]}</span>`;
   const place = d.place === "out" ? "실외" : d.place === "in" ? "실내 유입" : "";
   const top = [["냄새", `${esc(smell(cur))}${d.other_smell ? `<small>${esc(d.other_smell)}</small>` : ""}`],
-    ["주민 체감", cur.strength ? dot(cur.strength) : "-"],
-    ["제보 당시 예보", cur.forecast_risk ? `${dot(cur.forecast_risk)} <span class="inl">예측</span>` : "-"],
-    d.score ? ["불쾌한 정도", `${d.score}/10`] : ["장소", place || "-"]];  // 불쾌한 정도는 예전 제보에만 있다
+    d.score ? ["불쾌한 정도", `${d.score}/10`] : ["장소", place || "-"],  // 불쾌한 정도는 예전 제보에만 있다
+    ["주민 체감", cur.strength ? lvTag(cur.strength) : "-"],
+    ["제보 당시 예보", cur.forecast_risk ? `${lvTag(cur.forecast_risk)}` : "-"]];
   const meta = [d.score && place ? ["장소", place] : null, ["냄새가 난 시각", when(cur.occurred_at)], ["접수", when(cur.created_at)]].filter(Boolean);
   const ai = cur.ai_verdict || cur.ai_reason || cur.ai_facts, w = waited(cur), dis = R.busy ? "disabled" : "";
   const lvSel = `<label>반영할 단계 <select id="level">${[["", `제보 세기에 맞춰 정하기${cur.strength ? ` (${cur.strength}단계)` : ""}`], ...[1, 2, 3, 4, 5].map(l => [String(l), `${l}단계 ${STRENGTH[l]}`])].map(([v, t]) => `<option value="${v}" ${R.level === v ? "selected" : ""}>${t}</option>`).join("")}</select></label>`;
   // 처리할 제보: 위 탭으로 '제보 반영'과 '제보 거절'을 나눠 한 번에 하나만 보여 준다
   const tabs = `<div class="atabs" role="tablist">${[["apply", "제보 반영"], ["dismiss", "제보 거절"]].map(([k, t]) => `<button role="tab" data-tab="${k}" aria-selected="${R.tab === k}">${t}</button>`).join("")}</div>`;
   const restore = ["held", "filtered"].includes(cur.status) ? `<p class="arest"><button class="linkbtn" data-do="restore" ${dis}>대기로 돌리기</button></p>` : "";
-  const act = open ? `<section class="act panel"><h2>이 제보 처리</h2>${tabs}
+  const act = open ? `<section class="act panel"><h2>제보 처리</h2>${tabs}
       ${R.tab === "apply" ? `${lvSel}
       <button class="btn big" data-do="apply" ${dis}>제보 반영</button>`
       : `<label>제보 거절 이유 <select id="reason"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -66,7 +65,7 @@ window.render = function () {
       <p class="note">구청 리포트에는 이유 종류별 건수만 가요. 메모는 구청에 보내지 않아요.</p>
       <button class="btn big" data-do="dismiss" ${dis}>제보 거절</button>`}
       ${restore}<p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p></section>`
-    : `<section class="act panel"><h2>이 제보 처리</h2>${cur.status === "dismissed" ? `<p class="note">거절한 제보예요${REASONS[cur.reason_code] ? ` (이유: ${esc(REASONS[cur.reason_code])})` : ""}. 다시 보니 반영해야 하면 누르세요.</p>${lvSel}
+    : `<section class="act panel"><h2>제보 처리</h2>${cur.status === "dismissed" ? `<p class="note">거절한 제보예요${REASONS[cur.reason_code] ? ` (이유: ${esc(REASONS[cur.reason_code])})` : ""}. 다시 보니 반영해야 하면 누르세요.</p>${lvSel}
         <button class="btn big" data-do="apply" ${dis}>제보 반영</button>`
       : cur.status === "canceled" ? `<p class="note">주민이 취소한 제보라 처리할 수 없어요.</p>` : cur.status === "applied" ? `<p class="note">예보에 반영된 제보예요. 잘못 반영됐으면 철회하세요. 그 동 예보를 제보 전 단계로 되돌리고, 지도의 '제보 반영' 표시도 사라져요.</p>
         <label>철회 이유 <select id="reason"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, t]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${t}</option>`).join("")}</select></label>
@@ -74,21 +73,20 @@ window.render = function () {
         <button class="btn big" data-do="withdraw" ${dis}>제보 반영 철회</button>`
       : `<p class="note">처리할 수 없는 제보예요.</p>`}
       ${cur.handle_note ? `<p class="note">관리자 메모: ${esc(cur.handle_note)}</p>` : ""}<p class="msg ${R.ok ? "ok" : ""}" role="status">${esc(R.msg)}</p></section>`;
+  // 제보 내용 + AI 판단을 한 표로: 두 쌍씩 나란히, AI 판단과 메모는 한 줄 전체
+  const cell = (h, v, w) => `<div class="th${w ? " w" : ""}">${h}</div><div class="td${w ? " w" : ""}">${v}</div>`;
+  const kv = [...top, ...meta].map(([h, v]) => cell(h, v));
+  if (kv.length % 2) kv.push(`<div class="th"></div><div class="td"></div>`);
+  if (d.memo) kv.push(cell("메모", `<span class="plain">${esc(d.memo)}</span>`, 1));
+  const reason = cur.ai_reason && cur.ai_reason !== NO_ANSWER ? `<em>${esc(cur.ai_reason)}</em>` : "";
   el.innerHTML = `
-    <div class="dhead2"><a class="back" href="/screens/admin.html">‹ 제보 목록</a>
-      <div class="dtitle"><p class="dz">${esc(zoneOf(cur))}</p><h1>${esc(smell(cur))}</h1>
-        <span class="sub">접수 ${when(cur.created_at)} · 위치는 동까지만 표시해요.</span></div>
-      <div class="dstat">${stTag(cur)}</div></div>
+    <div class="d1head"><div><a class="back" href="/screens/admin.html">‹ 제보 목록</a>
+      <p class="dz">${esc(zoneOf(cur))}</p><h1>${esc(smell(cur))}</h1></div>
+      <span class="sub mono">접수 ${when(cur.created_at)}</span></div>
     ${hstepsHtml(cur)}
-    <div class="two2">
-      <div class="dcol">
-        <section class="flat rc"><h2>제보 내용</h2>
-          <dl class="rc4">${[...top, ...meta].map(([h, v]) => `<div><dt>${h}</dt><dd>${v}</dd></div>`).join("")}</dl>
-          ${d.memo ? `<div class="rcmemo"><span>메모</span>${esc(d.memo)}</div>` : ""}</section>
-        <section class="flat aic"><div class="aihead"><h2>AI 판단</h2>${vTag(cur)}${cur.ai_reason && cur.ai_reason !== NO_ANSWER ? `<p class="reason">${esc(cur.ai_reason)}</p>` : ""}</div>
-          ${ai ? `${cur.status === "filtered" && REASONS[cur.reason_code] ? `<p class="sub">걸러 낸 이유 종류: ${esc(REASONS[cur.reason_code])}</p>` : ""}${factsHtml(cur.ai_facts)}
-            <p class="note">AI는 자료를 읽고 판단과 이유만 써요. 숫자(센서·바람·예보)는 서버가 계산한 값이에요.</p>`
-            : `<p class="sub">AI가 확인한 기록이 없어요.</p>`}</section>
+    <div class="d1cols">
+      <div class="d1left">
+        <div class="d1tbl">${kv.join("")}${cell("AI 판단", ai ? `${aiCell(cur, reason)}${cur.status === "filtered" && REASONS[cur.reason_code] ? `<small>걸러 낸 이유 종류: ${esc(REASONS[cur.reason_code])}</small>` : ""}` : `<span class="plain">AI가 확인한 기록이 없어요.</span>`, 1)}</div>
       </div>
       ${act}
     </div>`;
