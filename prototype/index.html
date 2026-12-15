@@ -2884,7 +2884,7 @@ function renderSchedule() {
       return `<section class="ccard${shut ? " w" : open ? " g" : ""}"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
         + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
         + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
-    todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ACC.logged && COACH ? ' <span class="aitag">AI 생활 코치</span>' : "");
+    todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ACC.logged && COACH ? ' <span class="aitag">생활 코치</span>' : "");
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
     document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`

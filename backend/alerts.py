@@ -48,7 +48,7 @@ class AlertWhat(BaseModel):
 class AlertSettings(BaseModel):
     on: bool
     places: list[AlertPlace] = Field(max_length=3)  # 우리 집 + 3곳. 우리 집은 계정의 집을 따라가서 저장하지 않는다
-    lv: Literal[2, 3, 4, 5]
+    lv: Literal[1, 2, 3, 4, 5]
     what: AlertWhat
     lead: Literal[30, 60, 120]
     how: Literal["browser", "kakao"]
@@ -286,7 +286,8 @@ def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: 
         return []
     places = ([{"zone": home_zone, "time": "always"}] if home_zone else []) + [p for p in st.get("places", []) if p.get("on")]
     zones = list(dict.fromkeys(p["zone"] for p in places if in_window(p["time"], now)))
-    lv, what, hour = st["lv"], st["what"], now.replace(minute=0, second=0, microsecond=0)
+    # 1단계는 "냄새 거의 없음"이라 다가온다고 알릴 일이 없다. 1을 고르면 2단계부터와 똑같이 보낸다
+    lv, what, hour = max(st["lv"], 2), st["what"], now.replace(minute=0, second=0, microsecond=0)
     today = sum(1 for s in sent if s["sent_at"] >= now.replace(hour=0, minute=0, second=0, microsecond=0))
     room = st["max"] - today if st["max"] else 99
     quiet = st.get("quiet") and (now.hour >= 23 or now.hour < 7)
