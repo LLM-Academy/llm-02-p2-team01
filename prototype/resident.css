@@ -544,13 +544,16 @@ body[data-view="history"] .left { background: #f2f4f6; border-right: 0; padding:
 .hsnav:disabled { opacity: .3; cursor: default; }
 /* 날짜 7칸 */
 .hsdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; padding: 10px; }
-.hsdays button { border: 0; background: none; border-radius: 14px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer; color: var(--ink); font: inherit; }
+.hsdays button { border: 0; background: none; position: relative; border-radius: 14px; padding: 12px 14px; text-align: left; display: flex; flex-direction: column; gap: 6px; cursor: pointer; color: var(--ink); font: inherit; }
 .hsdays button:hover { background: #f2f4f6; }
 .hsdays .hsd { font-size: 13px; color: var(--sub); }
 .hsdays b { font-size: 15px; font-weight: 700; display: flex; align-items: center; gap: 6px; white-space: nowrap; }
 .hsdays small { font-size: 13px; color: var(--sub); }
 .hsdays button[aria-current="true"] { background: var(--accent); color: #fff; }
 .hsdays button[aria-current="true"] .hsd, .hsdays button[aria-current="true"] small { color: rgba(255, 255, 255, .75); }
+/* 날짜 칸 사이 가는 세로줄. 고른 칸 양옆은 진한 칸이 이미 나눠 줘서 줄을 숨긴다 */
+.hsdays button + button::before { content: ""; position: absolute; left: -4px; top: 14px; bottom: 14px; width: 1px; background: #e5e8eb; }
+.hsdays button[aria-current="true"]::before, .hsdays button[aria-current="true"] + button::before, .hsdays button:hover::before, .hsdays button:hover + button::before { display: none; }
 .hssq { display: inline-block; width: 10px; height: 10px; border-radius: 2px; flex: none; }
 /* 고른 날 요약 */
 .hssum { display: flex; align-items: center; gap: 28px; padding: 22px 28px; }
@@ -566,11 +569,13 @@ body[data-view="history"] .left { background: #f2f4f6; border-right: 0; padding:
 /* 오전 · 오후 */
 .hshalves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
 .hshalf { padding: 22px 20px 16px; }
-.hshalf h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 12px; font-size: 17px; font-weight: 800; }
+.hshalf h3 { display: flex; justify-content: space-between; align-items: baseline; margin: 0 4px 8px; padding-bottom: 12px; border-bottom: 1px solid #e5e8eb; font-size: 17px; font-weight: 800; }
 .hshalf h3 .num { font-size: 13px; font-weight: 500; color: var(--sub); }
-.hshalf ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
-.hshalf li { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 12px; padding: 12px; border-radius: 12px; font-size: 14px; }
-.hshalf li.rep { background: var(--accent-soft); font-weight: 700; }
+.hshalf ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 0; }
+.hshalf li { display: grid; grid-template-columns: 120px 1fr auto; align-items: center; gap: 12px; padding: 12px; font-size: 14px; }
+.hshalf li + li { border-top: 1px solid #eef0f2; }  /* 3시간 칸 사이 가는 줄. 제보가 든 칸(옅은 바탕)은 바탕으로 나눠 줄을 숨긴다 */
+.hshalf li.rep, .hshalf li.rep + li { border-top-color: transparent; }
+.hshalf li.rep { background: var(--accent-soft); font-weight: 700; border-radius: 12px; }
 .hshalf li.nodata { color: var(--faint); }
 .hslv { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .hsppl { color: var(--sub); }
