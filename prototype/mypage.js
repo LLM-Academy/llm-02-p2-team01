@@ -21,7 +21,6 @@ const MP_RULES = [
   "다른 사람에게 넘길 수 없고, 탈퇴하면 사라져요.",
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
-const MP_LV = { 1: "거의 없음(1단계) 이상", 2: "약함(2단계) 이상", 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
 // pts: 서버의 포인트·출석 자료(GET /api/me/points). 받기 전이나 못 받으면 null 이고, 그동안은 "불러오는 중…"(못 받으면 다시 시도 단추)으로 그린다. 모양은 아래와 같다
 //   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스(연속 출석, 화면에서는 출석에 합친다)·제보로 나눈 값
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
@@ -33,7 +32,7 @@ const MP = { user: null, alert: null, busy: {}, err: {}, pts: null, tab: "all", 
 const MP_COUPON = 1000, MP_MONTH_MAX = 450, ATTEND_P = 10;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
-// 이메일·가입 방법은 로그인 세션에서, 알림 단계는 알림 설정 서버(/api/me/alerts)에서, 포인트는 /api/me/points 에서 받는다.
+// 이메일·가입 방법은 로그인 세션에서, 알림 켜짐·꺼짐은 알림 설정 서버(/api/me/alerts)에서, 포인트는 /api/me/points 에서 받는다.
 // 셋을 따로 받는다: 받는 중(busy)이거나, 이미 받았거나, 못 받았으면(err) 다시 부르지 않는다. 못 받은 칸은 "다시 시도"를 누르면(retry) 다시 받는다
 const MP_GET = path => fetch(path, { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject());
 function mpLoad(retry) {
@@ -46,7 +45,7 @@ function mpLoad(retry) {
   };
   go("user", MP.user, () => sb ? sb.auth.getUser().then(({ data }) => data.user || Promise.reject()) : Promise.reject(), u => { MP.user = u; }, renderMypage);
   go("alert", MP.alert, () => MP_GET("/api/me/alerts"),
-    j => { MP.alert = j.settings ? (j.settings.on === false ? "꺼짐" : MP_LV[j.settings.lv] || MP_LV[4]) : "설정 전"; }, renderMypage);
+    j => { MP.alert = j.settings ? (j.settings.on === false ? "꺼짐" : "켜짐") : "설정 전"; }, renderMypage);  // 켜짐·꺼짐만 보인다(기준·장소는 알림 화면에서)
   go("pts", MP.pts, () => MP_GET("/api/me/points"), j => { MP.pts = j; }, render);  // render: 오른쪽 위 포인트 칩도 같이 고친다
 }
 // 못 받은 칸에 붙이는 "다시 시도" 단추(renderMypage 가 data-mpretry 에 연결한다)
