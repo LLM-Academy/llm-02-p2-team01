@@ -110,13 +110,13 @@ const out = [];
 for (const k of Object.keys(SUS.share)) { const m = k.match(/^d(\\d+)_s([\\d.]+)_(\\w+?)_b1_t1$/), t = { dir: +m[1], speed: +m[2], period: m[3] };
   out.push({ k, got: traceZones(t).map(q => [q.id, lvOf(t, q.id)]), want: D.zones.filter(q => lvOf(t, q.id) >= 2).map(q => q.id).sort() }); }
 console.log(JSON.stringify(out));""")
-        self.assertEqual(len(rows), 48)
+        self.assertEqual(len(rows), 64)
         for r in rows:
             with self.subTest(k=r["k"]):
                 self.assertEqual(sorted(i for i, _ in r["got"]), r["want"])  # 2단계 이상인 동은 모두, 1단계인 동은 빼고
                 lv = [v for _, v in r["got"]]
                 self.assertEqual(lv, sorted(lv, reverse=True))  # 짙은 동부터
-        self.assertGreater(sum(len(r["got"]) for r in rows), 5 * 48 // 2)  # 센서 동 5곳보다 넓다
+        self.assertGreater(sum(len(r["got"]) for r in rows), 5 * 64 // 2)  # 센서 동 5곳보다 넓다
 
     def test_every_reached_zone_has_a_source(self):
         """냄새가 닿는 동(2단계 이상)이면 의심 후보나 의심되는 산업단지가 꼭 있다."""
@@ -127,7 +127,7 @@ console.log(JSON.stringify(out));""")
                 self.assertGreater(r["n"], 0)
 
     def test_candidates_are_the_models_top_three(self):
-        """센서 동 × 예보 조건 48개 모두: 후보는 모델 몫이 가장 큰 후보 점 3곳이고, 몫이 큰 순서다(방향·거리로 거르지 않는다)."""
+        """센서 동 × 예보 조건 64개 모두: 후보는 모델 몫이 가장 큰 후보 점 3곳이고, 몫이 큰 순서다(방향·거리로 거르지 않는다)."""
         rows = run("""
 const area = new Set(Object.keys(SUS.areaParks));
 const row = (k, t, z) => ({ k, z: z.name, got: suspects(t, z).map(c => [c.id, c.share]),

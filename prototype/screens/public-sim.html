@@ -515,7 +515,7 @@ function levelsOf(ou) {
 // ---- 잔잔할 때 그림 (화면과 tests/test_officer_sim_calm.py 가 같이 쓴다) ----
 // 바람이 거의 없으면(0.3m/s 미만, 낮밤 같음) 냄새가 흘러가지 않는다고 보고, 흐름 모양 대신 단계 2 이상인 실제 배출원 자리에 고인 색으로 그린다.
 // 첫 화면 index.html 의 calmVents·ventPaint 와 같은 값이다(한쪽을 바꾸면 다른 쪽도 바꾼다). 그림만 바꾸고 동 단계 숫자는 그대로 둔다
-// (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 1m/s 확산, backend/forecast.py snap).
+// (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 0.5m/s 확산, backend/forecast.py snap).
 const CALM = 0.3, VENT_GRID = 250, POOL_R = 250, RISE_R = 60;
 const calmOf = t => t.ws < CALM;
 // 실제 배출원 자리: 염색산단 등록 공장(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
@@ -595,7 +595,7 @@ function boxOf(pts, pad) {
 const $ = id => document.getElementById(id);
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민·구청 화면과 같은 말
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
-const SPEEDS = [[1, "약한 바람"], [2.5, "보통 바람"], [5, "강한 바람"]];
+const SPEEDS = [[0.5, "아주 약한 바람"], [1, "약한 바람"], [2.5, "보통 바람"], [5, "강한 바람"]];
 const ZONES = S.zones.map(id => D.zones.find(z => z.id === id));
 const MAX_ADD = 5;
 const emitOf = s => Math.round(s.weight * OER);
@@ -637,7 +637,7 @@ const chip = l => `<span class="lv" style="background:var(--l${l});color:${l <= 
 const pair = (b, a) => `${chip(b)} → ${chip(a)}${a > b ? ` <span class="up">↑${a - b}</span>` : a < b ? ` <span class="dn">↓${b - a}</span>` : ""}`;
 const isDefault = o => o.on === 100 && always(o);
 
-// dir·speed 는 계산에 쓰는 그림 칸(잔잔하면 직전 풍향, 1m/s), ws 는 실제 풍속(잔잔한지 가르는 데만 쓴다). 직접 고른 바람은 1m/s 이상이라 잔잔하지 않다
+// dir·speed 는 계산에 쓰는 그림 칸(잔잔하면 직전 풍향, 0.5m/s), ws 는 실제 풍속(잔잔한지 가르는 데만 쓴다). 직접 고른 바람은 0.5m/s 이상이라 잔잔하지 않다
 function hoursOf() {
   const hs = W.mode === "fcst" && live
     ? live.timeline.map(t => ({ hour: t.hour, dir: t.dir, speed: t.speed, ws: t.ws ?? t.speed, period: t.period, head: t.kind === "obs" ? "지금" : `${t.hour}시`,

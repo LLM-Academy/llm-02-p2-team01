@@ -11,7 +11,7 @@
   확률을 단계로 나누는 가정 경계는 쓰지 않는다. 센서는 공인 측정이 아닌 간이 측정이라 참고용 정답이다.
 - 입력: 그 시각 846 관측소 바람으로 고른 확산 단계(그 위치), 염색산단까지 거리, 풍속, 풍향, 시각, 달,
   기온·습도·비·하늘(ASOS 143 대구, 서버에서는 기상청 단기예보), 센서의 최근 값(log10 OU)과 그때부터 몇 시간 뒤인지(lead_h).
-  확산은 다시 계산하지 않고 data.js 에 미리 계산된 8방위 × 3풍속 × 낮·밤 결과에서 고른다(서버와 같은 방법).
+  확산은 다시 계산하지 않고 data.js 에 미리 계산된 8방위 × 4풍속 × 낮·밤 결과에서 고른다(서버와 같은 방법).
 - 센서 입력: 표본마다 앞 시간(LEADS 중 하나)의 같은 센서 값(log10 OU)을 넣는다. 서버는 예보 시각마다 "마지막 센서 값에서 몇 시간 뒤"를 넣는다.
   센서가 없는 동도 예측해야 해서 표본의 DROP 만큼은 센서 입력을 비워(NaN) 학습한다.
 - 자료: 저장소에 올린 1년치에 매일 모은 날을 더한다(.github/workflows/train.yml 이 매일 모으고 다시 학습한다).
@@ -133,6 +133,21 @@ def damp_tables(data: dict, keys: list[str], nearby: list[dict]) -> tuple[dict, 
                           for p, c in cells.items() if c.size and p not in sens}
         upwind[str(d)] = {p: v for p, v in upwind[str(d)].items() if v}
     return zone_ou, upwind
+
+
+def ridges(data: dict, zones: list[dict]) -> dict:
+    """{센서 동: {동: 땅 높이 m}}: 센서에서 그 동까지 곧게 갈 때 넘어야 하는 가장 높은 땅(점이 여럿이면 가장 낮은 길).
+    밤에 공기가 못 넘는 높이(data.js meta.climb)보다 높으면 서버가 냄새를 잇지 않는다(backend/forecast.py predict, 지도 index.html hillOpen 과 같다)."""
+    from backend.forecast import sensor_points
+    x0, y0, nx, ny, res = grid_of(data["meta"])
+    Z = np.array(data["terrain"], float).reshape(ny, nx)
+
+    def top(a, b) -> float:
+        n = int(math.hypot(b[0] - a[0], b[1] - a[1]) / res) + 2
+        x, y = np.linspace(a[0], b[0], n), np.linspace(a[1], b[1], n)
+        return float(Z[np.clip(((y - y0) // res).astype(int), 0, ny - 1), np.clip(((x - x0) // res).astype(int), 0, nx - 1)].max())
+    pts = {z["id"]: z.get("pts") or ([z["xy"]] if z.get("xy") else []) for z in zones}
+    return {s: {z: round(min(top(a, b) for a in ps for b in q), 1) for z, q in pts.items() if q and z != s} for s, ps in sensor_points().items() if ps}
 
 
 def parse_tm(t: str) -> datetime:
@@ -286,6 +301,8 @@ def main() -> None:
         "zone_levels": levels,
         "zone_ou": zone_ou,  # 센서 실측으로 줄기를 묽히는 계산용(damp_tables)
         "upwind": upwind,
+        "ridge": ridges(data, zones),
+        "climb": data["meta"]["climb"],  # 풍속 칸마다 밤공기가 못 넘는 땅 높이(m)
         "zone_sources": {k: data["zoneSources"][k] for k in keys},  # 동네 냄새의 배출원 종류별 비율(%)
         "groups": [g["label"] for g in data["meta"]["groups"]],  # 종류 이름만. 사업장 이름은 없다
         "trees": model.booster_.dump_model()["tree_info"],

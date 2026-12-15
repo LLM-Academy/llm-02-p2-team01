@@ -2,7 +2,7 @@
 
 - AGENTS.md: 고요하면(0.3m/s 미만, 보퍼트 풍력 0) 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에서 피어오르고 둘레에 고인 색으로 보인다.
   첫 화면 3D 지도(index.html calmVents·ventPaint·risePts)와 같은 값을 쓴다.
-- 그림만 바꾸고 동 단계 숫자는 그대로다(예보와 같은 계산). 기상청 예보 바람에서만 잔잔할 수 있다(직접 고른 바람은 1m/s 이상).
+- 그림만 바꾸고 동 단계 숫자는 그대로다(예보와 같은 계산). 기상청 예보 바람에서만 잔잔할 수 있다(직접 고른 바람은 0.5m/s 이상).
 - 시뮬레이션에서 끈 배출원은 피어오르지 않고, 옮기거나 새로 놓은 배출원은 그 자리에서 피어오른다.
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -57,12 +57,12 @@ class RulesTest(unittest.TestCase):
             self.assertEqual(const(JS3D, name), const(INDEX, name), name)
 
     def test_calm_only_with_forecast_wind(self):
-        """잔잔한지는 기상청 바람의 실제 풍속(ws)으로 가른다. 직접 고른 바람은 1m/s 이상이라 잔잔하지 않다."""
+        """잔잔한지는 기상청 바람의 실제 풍속(ws)으로 가른다. 직접 고른 바람은 모두 CALM(0.3m/s) 이상이라 잔잔하지 않다."""
         self.assertIn("const calmOf = t => t.ws < CALM;", SIM)
         self.assertIn("ws: t.ws ?? t.speed", SIM)
         self.assertIn("ws: W.speed", SIM)
         speeds = [float(v) for v in re.findall(r"\[([\d.]+), \"", SIM[SIM.index("const SPEEDS"):].split("\n", 1)[0])]
-        self.assertTrue(speeds and min(speeds) >= 1, speeds)
+        self.assertTrue(speeds and min(speeds) >= 0.3, speeds)
 
     def test_numbers_stay_drawing_changes(self):
         """잔잔해도 동 단계 숫자(이름표·표·요약)는 계산 그대로다. 평면과 3D 는 같은 고인 색 그림을 쓴다."""
@@ -88,7 +88,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn("고인 색으로 그려요(가정)", SIM)
         self.assertIn("바람이 거의 없어요(${CALM}m/s 미만)", SIM)  # 기준 숫자는 계산과 같은 값(CALM)을 읽어 적는다
         for page in (SIM, JS3D):
-            self.assertNotIn("0.5m/s", page)  # 옛 기준(0.5m/s)이 설명에 남지 않게
+            self.assertNotIn("0.5m/s 미만", page)  # 옛 기준(0.5m/s 미만)이 설명에 남지 않게
         self.assertIn("제3산단·서대구산단은 실제 자리가 없어 그리지 않아요", SIM)
         for w in ("무조건", "100%", "확실히", "보장"):
             self.assertFalse(w in JS3D, w)
