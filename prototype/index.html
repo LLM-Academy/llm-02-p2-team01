@@ -9,6 +9,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="숨길">
 <title>숨길 냄새 예보</title>
+<link rel="icon" href="/brand/detective-icon.png">
 <link rel="stylesheet" href="/levels.css">
 <link rel="preconnect" href="https://cdn.jsdelivr.net">
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -181,8 +182,6 @@
   .pop .chip { border: 0; background: none; border-radius: 8px; text-align: left; padding: 9px 10px; font-size: 16px; font-weight: 600; }
   .pop .chip:hover { background: var(--paper); }
   .pop .chip[aria-pressed="true"] { background: var(--soft); color: var(--accent); font-weight: 800; }
-  .pop .addrlnk { display: block; text-align: right; margin: -6px 2px 10px; color: var(--accent); font-size: 14px; font-weight: 600; }
-  .pop .addrlnk[hidden] { display: none; }
   .pop .popnote { font-size: 13px; color: var(--sub); margin-top: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .top .sp { flex: 1; }
   /* 페이지 탭: 예보(이 화면) · 동네별 비교(screens/compare.html) · 동네 상세(screens/detail.html) */
@@ -476,7 +475,6 @@
       <button id="pickBtn" aria-pressed="false">지도에서 위치 찍기</button>
       <button id="homeBtn" hidden>🏠 우리 집 보기</button>
     </div>
-    <a class="addrlnk" id="addrLink" href="/screens/account.html?edit" hidden>우리 집 주소 바꾸기</a>
     <div class="grid" id="zoneChips"></div>
     <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span></p>
   </div>
@@ -645,7 +643,7 @@
 <!-- 배출원별 농도(data/sim.js)는 지도가 뜬 뒤에 받는다(아래 지도 코드 끝 loadSim) -->
 <script src="/auth.js"></script>
 <script src="/progress.js"></script>
-<script src="/usermenu.js"></script>
+<script src="/usermenu.js?v=1215b"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -2278,6 +2276,8 @@ function toLocal(lat, lon) {  // 위경도 → 지도 좌표(m). 모델의 정�
   return { x: GEO.ax * dl + GEO.bx * dp, y: GEO.ay * dl + GEO.by * dp };
 }
 const zoneAt = (x, y) => D.zones.find(z => z.poly && inZone(z, x, y));
+// 우리 집 동: 약 100m로 줄인 좌표가 동 경계 틈에 걸리면 경계로는 못 찾으니, 서버가 준 동 번호(/api/me 의 zone_id)를 쓴다
+const homeZone = h => h && (zoneAt(h.x, h.y) || (h.zone && D.zones.find(z => z.id === h.zone && z.poly)) || null);
 function inDomain(x, y) { return x > X0 && x < X1 && y > Y0 && y < Y1; }
 // 지도에 그리는 곳 = 계산 범위. 지도만 넓혔던 옆 칸(다사읍)을 2026-12-13 계산 범위에 넣어 둘이 같아졌다
 function inMap(x, y) { return inDomain(x, y); }
@@ -2306,12 +2306,12 @@ const pickedDong = () => state.me && isPickName(state.meHow) && state.meZone;  /
 // 우리 집은 로그인한 주민만: 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다. 로그인 전에는 기억하지 않는다.
 const ACC = { logged: false, real: false, session: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
 const readHome = () => ACC.logged ? ACC.home : null;
-function renderHome() { homeBtn.hidden = !readHome(); document.getElementById("addrLink").hidden = !ACC.session; }  // 주소 바꾸기는 로그인한 주민 누구나(집이 서비스 지역 밖이어도)
+function renderHome() { homeBtn.hidden = !readHome(); }  // 주소 바꾸기는 나의 포인트 화면에서 한다
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;
   meLabel.v.set(x, zAt(x, y) + 330, -y); meLabel.hidden = false;
-  const z = zoneAt(x, y);
+  const z = how === "home" ? homeZone({ x, y, zone: ACC.home && ACC.home.zone }) : zoneAt(x, y);
   meLabel.el.textContent = isPickName(how) && z ? z.name : WHO[how][0];
   state.meZone = z ? z.id : null;
   if (z) state.zone = z.id;
@@ -2786,7 +2786,7 @@ const STEP = 6;
   document.getElementById(id).onclick = () => {
     stop();
     if (byDay) { dayIdx = Math.min(6, Math.max(0, dayIdx + d)); return update(); }
-    state.idx = Math.min(D.timeline.length - 1, Math.max(0, state.idx + d * STEP)); shownIdx = state.idx; update(); flyHere();
+    state.idx = Math.min(lastIdx(), Math.max(0, state.idx + d * STEP)); shownIdx = state.idx; update(); flyHere();
     const strip = document.getElementById("strip"), c = document.getElementById("bar").children[state.idx - barLo];
     if (c) strip.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - strip.clientWidth / 2, behavior: "smooth" });
   };
@@ -2816,7 +2816,7 @@ function renderSchedule() {
   bar.classList.remove("days"); hours.classList.remove("days");
   const dots = !byDay, n0 = D.timeline.length;
   barLo = dots ? Math.max(0, NOW - HOUR_SPAN) : 0;
-  const barHi = dots ? Math.min(n0 - 1, NOW + HOUR_SPAN) : n0 - 1, n = barHi - barLo + 1;
+  const E = lastIdx(), barHi = dots ? Math.min(E, NOW + HOUR_SPAN) : n0 - 1, n = barHi - barLo + 1;
   bar.classList.toggle("dots", dots); document.getElementById("band").classList.toggle("dots", dots);
   bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;  // 긴 글씨(지금 11시)가 제 칸을 넓혀 막대와 어긋나지 않게
   const strip = document.getElementById("strip"), stripIn = document.getElementById("stripIn");
@@ -2865,11 +2865,11 @@ function renderSchedule() {
   if (byDay) drawDays(bar, hours, strip, stripIn);
   const at = byDay ? dayIdx : state.idx;
   document.getElementById("stepPrev").disabled = at <= 0;
-  document.getElementById("stepNext").disabled = at >= (byDay ? 7 : D.timeline.length) - 1;
+  document.getElementById("stepNext").disabled = byDay ? at >= 6 : at >= lastIdx();
   // 할 일(창문·환기·가장 짙은 때)은 지금부터 앞으로만 본다. 지난 시간은 막대로만 보여 준다
-  const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW ? i : -1).filter(i => i >= 0));
-  const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
-  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW)), NOW);
+  const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW && i <= E ? i : -1).filter(i => i >= 0));
+  const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW && i <= E ? i : -1).filter(i => i >= 0));
+  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW, E + 1)), NOW);
   const todoTitle = document.getElementById("todoTitle"); todoTitle.hidden = false;
   // 생활 안내: 로그인 전에는 지금 보는 동, 로그인하면 우리 집 동. 모양과 기준(backend/coach.py action_of)은 같다
   // 로그인 전에 예보 자료가 없으면(서버가 꺼진 시험판) 아래 예전 안내로 보여 준다
@@ -2920,7 +2920,7 @@ function renderSchedule() {
   // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
   let nx = "";
   if (D.timeline.length > 1) {
-    const at = lv1[state.idx], j = lv1.findIndex((v, i) => i > state.idx && v !== at);
+    const at = lv1[state.idx], j = lv1.findIndex((v, i) => i > state.idx && i <= E && v !== at);
     nx = j < 0 ? (REPLAY ? "기록 끝까지 비슷했어요" : "예보 끝까지 지금과 비슷해요")
       : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY || (state.idx < NOW && j <= NOW) ? "졌어요" : "져요"}`;
   }
@@ -3152,8 +3152,8 @@ playBtn.onclick = () => {
   const tick = now => {
     if (!timer) return;
     const t = (now - t0) / PLAY_MS;
-    if (t >= 1) { state.idx = (state.idx + 1) % D.timeline.length; tw = null; update(); t0 = now; }
-    else if (now - last > 50 && state.idx + 1 < D.timeline.length) { last = now; tweenTo(t); }  // 초당 약 20장
+    if (t >= 1) { state.idx = (state.idx + 1) % (lastIdx() + 1); tw = null; update(); t0 = now; }
+    else if (now - last > 50 && state.idx + 1 <= lastIdx()) { last = now; tweenTo(t); }  // 초당 약 20장
     timer = requestAnimationFrame(tick);
   };
   timer = requestAnimationFrame(tick);
@@ -3411,7 +3411,7 @@ function setView(v, idx) {
   D.timeline = TL[v]();
   NOW = v === "live" ? pastRows().length : 0; wantCenter = true;
   REPLAY = v === "past" ? PAST.replay : false;
-  state.idx = Math.min(idx ?? NOW, D.timeline.length - 1);  // 따로 정하지 않으면 지금 칸
+  state.idx = Math.min(idx ?? NOW, lastIdx());  // 따로 정하지 않으면 지금 칸
   schedBox.hidden = v === "now";  // '지금'만 보내 온 끼워 넣은 지도는 한 장뿐이라 시간표를 접는다
   document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람${NOW ? " · 지난 시간 → 지금 → 앞으로" : ""}`;
   update();
@@ -3422,6 +3422,13 @@ function setView(v, idx) {
 const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var AI = null, COACH = null, coachTimer = 0;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+// 서버 예보가 있는 마지막 칸. 그 뒤를 확산 계산으로 채우면 서버와 다른 숫자가 섞이니 시간표·할 일은 여기까지만 본다
+function lastIdx() {
+  const any = AI && view !== "past" && Object.values(AI)[0];
+  if (!any) return D.timeline.length - 1;
+  let e = NOW; while (e + 1 < D.timeline.length && D.timeline[e + 1].hour in any.byHour) e++;
+  return e;
+}
 function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
@@ -3454,6 +3461,7 @@ function useAgent(d) {
     const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
     SPOT_LL = rs;
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
+    state.idx = Math.min(state.idx, lastIdx());  // 서버 예보가 끝난 뒤 칸을 보고 있었으면 마지막 칸으로
     update(); sayMine();
   }
 }
@@ -3485,7 +3493,7 @@ function zonePlan(id, title) {
     message: { now: hs.length ? LEVELS[hs[0].risk].a : "예보를 불러오고 있어요." } };
 }
 function homePlan() {
-  const hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y), id = hz ? hz.id : state.zone;
+  const hz = homeZone(ACC.home), id = hz ? hz.id : state.zone;
   return zonePlan(id, hz ? "" : `${zoneOf(id).name} 생활 안내`);
 }
 // 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
@@ -3561,7 +3569,7 @@ function renderActs() {
 function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
-  const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
+  const hz = ACC.logged && homeZone(ACC.home);
   el.innerHTML = ACC.logged || (ACC.session && !ACC.noConsent)  // session: 이 기기에 로그인 정보가 있어 서버 확인을 기다리는 중
     ? SUMGIL_MENU.html({ email: ACC.email || "", place: hz ? hz.name : "", pts: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.total : null, streak: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.streak : 0, news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료를 받으면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
@@ -3575,7 +3583,7 @@ function setLogin(home, real = false, keepZone = false) {
   const wasHome = state.meHow === "home";
   Object.assign(ACC, { logged: !!home, real: !!home && real, home });
   renderAcct();
-  const hz = home && zoneAt(home.x, home.y);
+  const hz = homeZone(home);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
   else if (!home && wasHome) { clearMe(); selectZone(state.zone, false); }
   else { renderHome(); update(); }
@@ -3600,7 +3608,7 @@ async function loadAccount(keepZone) {
     renderHome();
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
-    const h = toLocal(home.lat, home.lon);
+    const h = { ...toLocal(home.lat, home.lon), zone: home.zone_id || null };
     if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
     else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
     SUMGIL_MENU.load(data.session.access_token, renderAcct);  // 포인트 칩
