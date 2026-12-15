@@ -51,18 +51,21 @@ function mpCalendar(days = [], streak = 0, on = false, off = 0) {
   if (off) on = false;  // 지난달에는 오늘 칸·보너스 날이 없다
   const first = new Date(Date.UTC(y, m, 1)).getUTCDay(), last = new Date(Date.UTC(y, m + 1, 0)).getUTCDate();
   const n7 = on && mpNext(streak, 7, days.includes(today)), n30 = on && mpNext(streak, 30, days.includes(today));
+  // 출석한 날: 날짜는 왼쪽 위에 작게, 가운데에 빨간 '출석' 도장. 오늘 아직이면 별 단추
+  const STAR = `<svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M12 3.2l2.6 5.4 5.9.8-4.3 4.1 1 5.8L12 16.6l-5.2 2.7 1-5.8-4.3-4.1 5.9-.8z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>`;
   const stamp = (d, now) => `<b>${d}</b><em class="mpstamp${now ? " big" : ""}${now && MP.stamp ? " new" : ""}" aria-label="${d}일 출석">출석</em>`;
+  const wd = n => ["sun", "", "", "", "", "", "sat"][(first + n - 1) % 7];
   const cells = [...Array(first).fill('<span class="x"></span>'),
     ...Array.from({ length: last }, (_, i) => {
       const d = i + 1, done = days.includes(d);
       const gift = !done && (n30 && n30.day === d ? 120 : n7 && n7.day === d ? 20 : 0);
       if (d === today) return done ? `<span class="today stamped">${stamp(d, true)}</span>`
-        : `<button class="today" data-mpcheck>${d}<i>${gift ? `🎁 +${gift}` : "출석하기"}</i></button>`;
-      return done ? `<span class="stamped">${stamp(d)}</span>` : `<span class="${gift ? "next" : ""}">${d}${gift ? `<i>🎁 +${gift}</i>` : ""}</span>`;
+        : `<button class="today ${wd(d)}" data-mpcheck aria-label="${d}일 출석하기" title="눌러서 출석하기"><b>${d}</b>${STAR}${gift ? `<i>🎁 +${gift}</i>` : ""}</button>`;
+      return done ? `<span class="stamped ${wd(d)}">${stamp(d)}</span>` : `<span class="${gift ? "next" : ""} ${wd(d)}">${d}${gift ? `<i>🎁 +${gift}</i>` : ""}</span>`;
     })];
   while (cells.length % 7) cells.push('<span class="x"></span>');
   return { title: `${y}년 ${m + 1}월`, rows: cells.length / 7, count: days.length,
-    html: "일월화수목금토".split("").map(d => `<b>${d}</b>`).join("") + cells.join("") };
+    html: "일월화수목금토".split("").map((d, i) => `<b class="${["sun", "", "", "", "", "", "sat"][i]}">${d}</b>`).join("") + cells.join("") };
 }
 
 // 이번 달 내 제보(제보 내역과 같은 자료). 취소한 제보는 세지 않는다
