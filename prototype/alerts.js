@@ -224,7 +224,7 @@ function renderAlerts() {
         ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}</div>
         <div class="alsec"><h3 class="alt">함께 받기</h3>
         ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
-        ${chk("w:daily", AL.what.daily, "내일 예보 (18시)")}
+        ${chk("w:daily", AL.what.daily, "저녁 6시에 내일 예보 받기")}
         ${chk("w:neigh", AL.what.neigh, "이웃 제보 변동")}</div>
       </section>
     </div>
