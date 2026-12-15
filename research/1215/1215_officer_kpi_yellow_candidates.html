@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>구청 화면 요약 칸 — 1단계 노란색 후보 5개</title>
+<!-- 구청 화면(prototype/screens/public.html) 실시간 악취 현황의 요약 칸에서 1단계 노란 글자가 흰 바탕에 잘 안 보여 견주는 후보.
+     색은 prototype/levels.css 값 그대로다. 곳 수는 모양을 보려고 넣은 예시 값이다. -->
+<style>
+  :root { --l1: #fce878; --l2: #f1a852; --l3: #e66024; --l4: #b12e30; --l5: #6d1a6a;
+    --t1: #7a6400; --t2: #9a5a12; --t3: #b4461a; --t4: #b12e30; --t5: #6d1a6a;
+    --ink: #1b2430; --sub: #5b6573; --line: #e4e8ec; }
+  body { margin: 0; padding: 28px; background: #f3f5f7; color: var(--ink); font: 14px/1.5 "Pretendard", "Malgun Gothic", sans-serif; }
+  h1 { font-size: 20px; margin: 0 0 4px; } p.lead { margin: 0 0 24px; color: var(--sub); }
+  section { max-width: 1100px; margin: 0 0 26px; }
+  h2 { font-size: 15px; margin: 0 0 2px; } h2 em { font-style: normal; color: #1f4e8c; margin-left: 6px; font-size: 13px; }
+  section > p { margin: 0 0 8px; color: var(--sub); font-size: 13px; }
+  .kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .kpi { background: #fff; padding: 8px 14px; }
+  .klv { display: inline-flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 800; }
+  .klv i { font-style: normal; font-size: 24px; line-height: 1; }
+  .kpi b { display: block; font-size: 20px; margin-top: 2px; }
+
+  /* 지금 */
+  .now .k1 .klv { color: var(--l1); } .now .k2 .klv { color: var(--l2); } .now .k3 .klv { color: var(--l3); } .now .k4 .klv { color: var(--l4); } .now .k5 .klv { color: var(--l5); }
+  /* 1. 진한 글자 색 */
+  .c1 .k1 .klv { color: var(--t1); } .c1 .k2 .klv { color: var(--t2); } .c1 .k3 .klv { color: var(--t3); } .c1 .k4 .klv { color: var(--t4); } .c1 .k5 .klv { color: var(--t5); }
+  /* 2. 숫자를 색 네모에 */
+  .c2 .klv { align-items: center; } .c2 .klv i { display: inline-grid; place-items: center; width: 30px; height: 30px; border-radius: 7px; font-size: 18px; color: #1f2328; }
+  .c2 .k1 i { background: var(--l1); } .c2 .k2 i { background: var(--l2); } .c2 .k3 i { background: var(--l3); } .c2 .k4 i { background: var(--l4); color: #fff; } .c2 .k5 i { background: var(--l5); color: #fff; }
+  /* 3. 칸 전체를 단계 색으로 */
+  .c3 .k1 { background: var(--l1); } .c3 .k2 { background: var(--l2); } .c3 .k3 { background: var(--l3); } .c3 .k4 { background: var(--l4); color: #fff; } .c3 .k5 { background: var(--l5); color: #fff; }
+  /* 4. 옆 색 띠 */
+  .c4 .kpi { border-left: 8px solid; }
+  .c4 .k1 { border-color: var(--l1); } .c4 .k2 { border-color: var(--l2); } .c4 .k3 { border-color: var(--l3); } .c4 .k4 { border-color: var(--l4); } .c4 .k5 { border-color: var(--l5); }
+  /* 5. 밑 색 띠 */
+  .c5 .kpi { border-bottom: 7px solid; }
+  .c5 .k1 { border-color: var(--l1); } .c5 .k2 { border-color: var(--l2); } .c5 .k3 { border-color: var(--l3); } .c5 .k4 { border-color: var(--l4); } .c5 .k5 { border-color: var(--l5); }
+</style>
+</head>
+<body>
+<h1>요약 칸 1단계 노란색 — 후보 5개</h1>
+<p class="lead">단계 색은 그대로 두고(levels.css) 쓰는 자리만 바꿨어요. 곳 수는 모양을 보려고 넣은 예시 값이에요.</p>
+<div id="out"></div>
+<script>
+const WORD = ["냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"], N = [11, 8, 0, 0, 3];
+const strip = c => `<div class="kpis ${c}">${WORD.map((w, k) => `<div class="kpi k${k + 1}"><span class="klv"><i>${k + 1}</i>${w}</span><b>${N[k]}곳</b></div>`).join("")}</div>`;
+document.getElementById("out").innerHTML = [
+  ["now", "지금", "단계 채움 색을 글자 색으로 써서 노란 글자가 흰 바탕에 묻혀요."],
+  ["c1", "후보 1 · 진한 글자 색", "levels.css 에 이미 있는 흰 바탕용 글자 색(--t1~--t5)을 써요. 주민 화면의 큰 단계 숫자와 같아요. 노랑은 황갈색이 돼요."],
+  ["c2", "후보 2 · 숫자를 색 네모에", "숫자만 단계 색 네모에 넣고 단계 말은 검정이에요. 아래 표의 단계 칩과 같은 방식이에요."],
+  ["c3", "후보 3 · 칸 전체를 단계 색으로", "칸을 단계 색으로 채워요. 아래 범례 띠와 이어져 보이고 가장 눈에 띄어요. 4·5단계는 흰 글자예요."],
+  ["c4", "후보 4 · 옆에 색 띠", "글자는 모두 검정, 칸 왼쪽에 단계 색 띠를 세워요."],
+  ["c5", "후보 5 · 밑에 색 띠", "글자는 모두 검정, 칸 아래에 단계 색 띠를 깔아요. 표 아래 범례 띠와 같은 모양이에요."],
+].map(([c, h, p]) => `<section><h2>${h}</h2><p>${p}</p>${strip(c)}</section>`).join("");
+</script>
+</body>
+</html>

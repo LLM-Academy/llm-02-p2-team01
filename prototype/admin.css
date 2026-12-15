@@ -630,3 +630,26 @@ select.days, .listhead select.days, .form input, .form select, .login input, .ac
 #rlist th:nth-child(6), #rlist td:nth-child(6) { width: 18%; }
 /* 목록이 짧아 스크롤바가 사라져도 화면 폭이 변하지 않게 자리를 항상 남겨 둔다 */
 html { overflow-y: scroll; }
+
+/* 아래 표시("현재 단계", "완료", "거절 완료")는 다른 설명 줄과 같은 크기·색·굵기로 */
+.hflow li em.end { font-size: 14px; font-weight: 400; color: #1b2430; letter-spacing: normal; margin: 4px 0 0; }
+
+/* 관리자 로고: 구청 화면과 같은 숨길 로고(새 마크 + 글자) */
+header.top:has(#nav) .brand img { height: 30px; }
+
+/* 단계 밑 문구는 날짜·AI 판단·처리 상황·완료 모두 같은 크기(14px)·굵기·줄 높이로 (색만 판단별로 다름) */
+.hflow li small, .hflow li em.end { font-size: 14px; font-weight: 400; line-height: 20px; letter-spacing: normal; margin-top: 4px; display: block; }
+.hflow li small .tag { display: inline; padding: 0; font-size: 14px; font-weight: 400; line-height: 20px; letter-spacing: normal; }
+
+/* 제보 목록: AI 판단·상태 태그도 다른 칸과 같은 14px로 */
+#rlist .tag { font-size: 14px; }
+
+/* 제보 목록: 색이 없는 글씨(대기·제보 거절 등)는 동·냄새·신뢰 가능과 같은 굵기·크기로. 색 있는 글씨는 그대로 */
+#rlist .tag:not(.hold):not(.bad):not(.filt):not(.late):not(.on):not(.rep) { font-weight: 400; font-size: 14px; }
+
+/* 중간 크기 화면: 왼쪽 표가 찌그러지지 않게, 오른쪽 '제보 처리' 칸을 아래로 내린다 */
+@media (max-width: 1360px) {
+  .d1cols { grid-template-columns: minmax(0, 1fr); gap: 32px; }
+  .d1cols .act.panel { max-width: 560px; }
+}
+@media (max-width: 1000px) { .d1tbl { grid-template-columns: 136px minmax(0, 1fr); } .d1tbl .th { white-space: nowrap; } }
