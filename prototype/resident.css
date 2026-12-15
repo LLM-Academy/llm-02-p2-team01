@@ -787,7 +787,11 @@ body[data-view="alerts"] .left { background: #f2f4f6; border-right: 0; padding: 
 .alpl { display: inline-flex; align-items: center; gap: 8px; min-height: 52px; background: var(--altrack); border-radius: 14px; padding: 0 18px; font-size: 16px; color: var(--ink); }
 .alpl b { font-weight: 700; }
 .alpl small { font-size: 14px; color: #6b7684; }
-.alpl.dim { opacity: .5; }
+.alpl.dim .alpt, .alpl.dim small { color: #b0b8c1; }  /* 꺼 둔 장소: 글씨만 흐리게 */
+/* 장소 칩 앞 동그라미 체크(켜면 파란 동그라미에 흰 체크). 아래 함께 받기 체크와 같은 모양 */
+.alon { width: 24px; height: 24px; flex: none; border: 0; padding: 0; margin-right: 4px; border-radius: 50%; background: #d1d6db; cursor: pointer; transition: background .15s; }
+.alon.on { background: var(--alb) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 15px no-repeat; }
+.alon:focus-visible { outline: 2px solid var(--alb); outline-offset: 2px; }
 .alpt { border: 0; background: none; padding: 0; font-size: 16px; font-weight: 700; color: inherit; cursor: pointer; }
 .alx { border: 0; background: none; color: var(--alfaint); font-size: 14px; padding: 0 0 0 6px; cursor: pointer; }
 .alx:hover { color: #f04452; }
