@@ -42,9 +42,11 @@ function hsDay(zid, d) {
 }
 
 // 냄새 이름을 짧게(서버 backend/report_check.py SMELL_KO). 끝의 "냄새"만 떼면 "음식물 썩는"·"타는"처럼 어색해 정해 둔 말을 쓴다
-const HS_SHORT = { "하수·분뇨 냄새": "하수·분뇨", "화학약품 냄새": "화학약품", "음식물 썩는 냄새": "음식물", "다림질·탄 냄새": "다림질·탄", "타는 냄새": "타는 냄새" };
-const hsShort = k => HS_SHORT[k] || k;
-const hsKinds = ks => (ks || []).map(hsShort).join(", ");
+// 제보 화면에서 고르는 냄새는 5가지(resident.js KINDS)라 이름도 그 화면에 맞춘다(서버 "하수·분뇨" → "분뇨·하수").
+// 예전에 받던 "타는 냄새"는 지금 고를 수 없어 "다림질·탄"으로 묶고, 묶여서 겹친 이름은 한 번만 쓴다
+const HS_SHORT = { "하수·분뇨 냄새": "분뇨·하수", "화학약품 냄새": "화학약품", "음식물 썩는 냄새": "음식물", "다림질·탄 냄새": "다림질·탄", "타는 냄새": "다림질·탄" };
+const hsList = ks => [...new Set((ks || []).map(k => HS_SHORT[k] || k))];
+const hsKinds = ks => hsList(ks).join(", ");
 
 function renderHistory() {
   const el = $("hs");
@@ -96,7 +98,7 @@ function renderHistory() {
         <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong>
         ${x.recalc ? `<small class="hsrecalc">그날 실제 바람으로 다시 계산한 예측이에요.</small>` : ""}</div>
       <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명</strong></div>
-      <div class="hsstat"><span class="muted">제보된 냄새</span>${x.kinds.length ? `<div class="hschips">${x.kinds.map(k => `<span>${esc(hsShort(k))}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
+      <div class="hsstat"><span class="muted">제보된 냄새</span>${x.kinds.length ? `<div class="hschips">${hsList(x.kinds).map(k => `<span>${esc(k)}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
     </section>
     <div class="hshalves">${half("오전", 0, 12)}${half("오후", 12, 24)}</div>
     <p class="muted hsnote">3시간마다 가장 짙은 예측 단계와, 이 동에서 제보한 주민 수예요.</p>`;

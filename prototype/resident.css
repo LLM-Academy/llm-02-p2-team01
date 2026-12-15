@@ -669,7 +669,7 @@ body[data-view="history"] .left { background: var(--paper); border-right: 0; pad
 .hsstat strong b { font: inherit; margin-right: 1px; }
 .hsstat .hsnone { color: var(--faint); font-size: 18px; font-weight: 600; }
 /* 제보된 냄새: 회색 칩을 모두 한 줄로 보여 준다 */
-.hschips { display: flex; flex-wrap: nowrap; gap: 6px; }  /* 냄새 종류(최대 6가지)를 한 줄에 모두 */
+.hschips { display: flex; flex-wrap: nowrap; gap: 6px; }  /* 냄새 종류(최대 5가지)를 한 줄에 모두 */
 .hschips span { padding: 4px 10px; border-radius: 999px; background: #f2f4f6; color: #4e5968; font-size: 13px; font-weight: 600; white-space: nowrap; }
 /* 오전 · 오후 */
 .hshalves { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; align-items: start; }
