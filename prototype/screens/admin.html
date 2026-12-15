@@ -18,7 +18,7 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-wordmark.webp" alt="숨길" width="43" height="24"><span>관리자</span></a>
+  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-wordmark.webp" alt="숨길" width="43" height="24"><span>관리자용</span></a>
   <nav class="seg tabs" id="nav" aria-label="화면 고르기"></nav>
   <div class="right">
     <a href="/">주민 화면</a>
@@ -31,7 +31,7 @@
 <main class="wide">
   <p class="alert" id="alert" role="status" hidden></p>
   <section class="sumc flat">
-    <div class="sumhead"><h1>제보 관리</h1><p class="sub">주민 제보를 확인하고 예보 반영 여부를 결정해요.</p></div>
+    <div class="sumhead"><h1>제보 관리</h1></div>
     <div class="sumrow" id="kpis"></div>
   </section>
   <section class="flat">
@@ -40,6 +40,7 @@
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
         <select class="days" id="order" aria-label="정렬"><option value="new" selected>최신순</option><option value="old">과거순</option></select></span></div>
     <div class="rtabs" id="rf"></div>
+    <p class="lvscale" aria-label="주민 체감 색 척도"><b>주민 체감</b><span><i style="background:var(--l1)"></i>거의 없음</span><span><i style="background:var(--l2)"></i>약함</span><span><i style="background:var(--l3)"></i>보통</span><span><i style="background:var(--l4)"></i>짙음</span><span><i style="background:var(--l5)"></i>매우 짙음</span></p>
     <div class="bulk" id="bulk" hidden></div>
     <div id="rlist"></div>
   </section>
@@ -57,11 +58,11 @@ window.render = function () {
   const opens = all.filter(grp.open), late = opens.filter(r => waited(r).late), oldest = opens.reduce((m, r) => Math.max(m, waited(r).m), 0);
   $("days").value = REPS.days;
   $("order").value = R.order;
-  $("listNote").textContent = REPS.err || "제보를 선택하면 상세 내용을 볼 수 있어요. 위치는 동까지만 표시해요.";
-  $("kpis").innerHTML = kpi("처리할 제보", opens.length + "<small>건</small>", opens.length ? `대기 ${n("pending")} · 보류 ${n("held")} · AI가 걸러 냄 ${n("filtered")}` : "모두 처리했어요") +
-    kpi("하루 넘게 기다린 제보", late.length + "<small>건</small>", late.length ? `가장 오래된 것 ${waited({ created_at: Date.now() - oldest * 6e4 }).txt}` : "하루를 넘긴 것은 없어요") +
-    kpi("제보 반영", ap.length + "<small>건</small>", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`) +
-    kpi("제보 거절", n("dismissed") + "<small>건</small>", `최근 ${REPS.days}일`);
+  $("listNote").textContent = REPS.err || "";
+  $("kpis").innerHTML = kpi("처리할 제보", opens.length + "<small>건</small>", "") +
+    kpi("하루 넘게 기다린 제보", late.length + "<small>건</small>", "") +
+    kpi("제보 반영", ap.length + "<small>건</small>", "") +
+    kpi("제보 거절", n("dismissed") + "<small>건</small>", "");
   if (late.length) $("kpis").children[1].classList.add("warn");
   $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "제보 거절"], ["canceled", "취소된 제보"], ["all", "전체"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} <i>${n(k)}</i></button>`).join("");
@@ -80,13 +81,11 @@ window.render = function () {
     : `<b>${R.sel.size}건 골랐어요</b>
       <button class="btn ghost small" data-bulk="ask" ${dis}>제보 거절</button>
       <button class="linkbtn r" data-bulk="clear">선택 풀기</button>`;
-  $("rlist").innerHTML = list.length ? `<table><thead><tr><th class="ck">${canPick ? `<input type="checkbox" data-all ${allOn ? "checked" : ""} aria-label="처리할 제보 모두 고르기">` : ""}</th><th>동 · 냄새</th><th>주민이 느낀 세기</th><th>제보 당시 예보</th><th>접수</th><th>기다린 시간</th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x => {
-      const o = OPEN.includes(x.status), w = waited(x);
+  $("rlist").innerHTML = list.length ? `<table><thead><tr><th class="ck">${canPick ? `<input type="checkbox" data-all ${allOn ? "checked" : ""} aria-label="처리할 제보 모두 고르기">` : ""}</th><th>접수</th><th>동</th><th>냄새</th><th>주민 체감</th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x => {
+      const o = OPEN.includes(x.status);
       return `<tr class="pick ${R.sel.has(x.id) ? "sel" : ""}" data-go="${esc(x.id)}" tabindex="0" aria-label="${esc(zoneOf(x))} ${esc(smell(x))} 제보 자세히 보기">
      <td class="ck">${o ? `<input type="checkbox" data-ck="${esc(x.id)}" ${R.sel.has(x.id) ? "checked" : ""} aria-label="고르기">` : ""}</td>
-     <td>${esc(zoneOf(x))}<small>${esc(smell(x))}</small></td><td>${lvTag(x.strength)}</td>
-     <td>${lvTag(x.forecast_risk)} ${x.forecast_risk ? '<span class="inl">예측</span>' : ""}</td>
-     <td>${when(x.created_at)}</td><td>${o ? `<span class="wait${w.late ? " late" : ""}">${w.txt}</span>` : '<span class="sub">-</span>'}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`; }).join("")}</tbody></table>`
+     <td>${when(x.created_at)}</td><td>${esc(zoneOf(x))}</td><td>${esc(smell(x))}</td><td>${lvTag(x.strength)}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`; }).join("")}</tbody></table>`
     : `<p class="empty">${REPS.err ? esc(REPS.err) : R.f === "open" ? "처리할 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보가 없어요."}</p>`;
 };
 async function bulk(action) {
