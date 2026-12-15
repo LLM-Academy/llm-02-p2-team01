@@ -138,14 +138,14 @@ function renderMine() {
           <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
       </div>
-      ${all.length ? `<p class="myhint">☑ 신고 자료에 넣을 기록을 체크해 주세요</p>` : ""}
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
-      ${picked.length ? `<div class="mypick" role="region" aria-label="고른 기록"><div class="mypickbox">
-        <span><b>${picked.length}건 선택</b><small>${Object.entries(pickZ).map(([z, n]) => `${esc(zoneName(z))} ${n}`).join(" · ")}</small></span>
-        <button class="mypickx" id="myClear">선택 풀기</button>
-        <button class="cta mygo" id="myGo">신고 자료 만들기</button></div></div>` : ""}
+      ${live.length ? `<div class="mypick" role="region" aria-label="신고 자료 만들기"><div class="mypickbox">
+        ${picked.length ? `<span><b>${picked.length}건 선택</b><small>${Object.entries(pickZ).map(([z, n]) => `${esc(zoneName(z))} ${n}`).join(" · ")}</small></span>
+        <button class="mypickx" id="myClear">선택 풀기</button>`
+        : `<span><b>신고 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
+        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>신고 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
@@ -153,7 +153,8 @@ function renderMine() {
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
   if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
-  if ($("myGo")) { $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length); $("myClear").onclick = () => { MY.sel.clear(); renderMine(); }; }
+  if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
+  if ($("myClear")) $("myClear").onclick = () => { MY.sel.clear(); renderMine(); };
 }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));

@@ -590,7 +590,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mybar { position: sticky; top: calc(-1 * clamp(14px, 2.4vh, 28px)); z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; background: var(--white); border-bottom: 1px solid var(--rule); }  /* 바깥 칸 위 여백만큼 올려 붙인다 */
 .mytools { display: flex; gap: 8px; flex: none; padding-bottom: 10px; }
 .mytools select, .mytools .sub-btn { height: 34px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 13px; font-weight: 600; width: auto; min-height: 0; }
-.myhint { margin: 12px 2px 0; font-size: 13px; color: var(--sub); }
 .mypick { position: sticky; bottom: calc(-1 * clamp(14px, 2.4vh, 28px)); z-index: 3; display: flex; justify-content: center; padding: 14px 0 18px; margin-bottom: -28px; pointer-events: none; }
 .mypickbox { pointer-events: auto; display: flex; align-items: center; gap: 16px; max-width: 100%; background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 10px 10px 20px; box-shadow: 0 8px 24px rgba(22,32,42,.25); }
 .mypickbox span { font-size: 14px; display: flex; gap: 10px; align-items: baseline; min-width: 0; }
@@ -598,6 +597,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mypickx { border: 0; background: none; color: #fff; opacity: .75; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
 .mypickx:hover { opacity: 1; }
 .mypickbox .mygo { width: auto; min-height: 40px; padding: 0 18px; font-size: 14px; background: #fff; color: var(--ink); white-space: nowrap; }
+.mypickbox .mygo:disabled { opacity: .45; cursor: default; }
 .myfilter { display: flex; flex-wrap: wrap; gap: 22px; }
 .mytab { border: 0; background: none; padding: 6px 0 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--sub); cursor: pointer; }
 .mytab span { margin-left: 2px; }
