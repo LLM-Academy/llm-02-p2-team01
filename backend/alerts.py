@@ -16,7 +16,7 @@ from typing import Literal
 
 import requests
 from fastapi import APIRouter, Header, HTTPException
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, model_validator
 
 from backend.db import get_db, pages
 from backend.residents import current_user_id
@@ -34,8 +34,18 @@ class AlertPlace(BaseModel):
     name: str = Field(min_length=1, max_length=20)
     icon: Literal["school", "work", "house", "pin"]
     zone: str = Field(pattern=r"^\d{8}$")
-    time: Literal["always", "day", "night"]
+    time: Literal["always", "day", "night", "custom"]
+    from_h: int | None = Field(None, ge=0, le=23)  # custom 일 때만: from_h시부터 to_h시 전까지. 끝이 작으면 밤을 넘는다
+    to_h: int | None = Field(None, ge=0, le=23)
     on: bool
+
+    @model_validator(mode="after")
+    def custom_hours(self):
+        if self.time != "custom":
+            self.from_h = self.to_h = None
+        elif self.from_h is None or self.to_h is None or self.from_h == self.to_h:
+            raise ValueError("시작과 끝 시각을 서로 다르게 골라 주세요.")
+        return self
 
 
 class AlertWhat(BaseModel):
@@ -270,8 +280,11 @@ def alerts_test(authorization: str | None = Header(None)):
 
 
 # ── 보낼 알림 고르기 (1시간마다, backend/verify.py 의 /api/cron/verify 가 부른다) ──
-def in_window(time: str, now: datetime) -> bool:
-    h = now.hour
+def in_window(place: dict, now: datetime) -> bool:
+    h, time = now.hour, place["time"]
+    if time == "custom":
+        a, b = place["from_h"], place["to_h"]
+        return a <= h < b if a < b else h >= a or h < b
     if time == "day":
         return now.weekday() < 5 and 8 <= h < 18
     if time == "night":
@@ -285,7 +298,7 @@ def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: 
     if not st.get("on"):
         return []
     places = ([{"zone": home_zone, "time": "always"}] if home_zone else []) + [p for p in st.get("places", []) if p.get("on")]
-    zones = list(dict.fromkeys(p["zone"] for p in places if in_window(p["time"], now)))
+    zones = list(dict.fromkeys(p["zone"] for p in places if in_window(p, now)))
     # 1단계는 "냄새 거의 없음"이라 다가온다고 알릴 일이 없다. 1을 고르면 2단계부터와 똑같이 보낸다
     lv, what, hour = max(st["lv"], 2), st["what"], now.replace(minute=0, second=0, microsecond=0)
     today = sum(1 for s in sent if s["sent_at"] >= now.replace(hour=0, minute=0, second=0, microsecond=0))

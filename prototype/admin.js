@@ -9,6 +9,29 @@ const DAY = 864e5;
 const zname = id => (D.zones.find(z => z.id === id) || {}).name || SUMGIL_PROGRESS.OLD_ZONES[id] || "동 모름";  // 2026-12-13 전 제보는 옛 법정동 번호다(progress.js)
 const kpi = (h, b, s, t) => `<div class="kpi"><div class="h"><span>${h}</span>${t ? `<span class="tag virt">${t}</span>` : ""}</div><b>${b}</b><span class="s">${s}</span></div>`;
 
+// 요약 숫자 카운트업: 처음 열 때는 0에서, 숫자가 바뀌면 이전 숫자에서 올라간다(같으면 그대로). 움직임을 줄인 설정이면 바로 보여 준다
+const KPI_SEEN = {};
+let KPI_RAF = 0;
+function countUp(box) {
+  const reduce = window.matchMedia && matchMedia("(prefers-reduced-motion: reduce)").matches, jobs = [];
+  box.querySelectorAll(".kpi").forEach(k => {
+    const key = k.querySelector(".h span").textContent, b = k.querySelector("b"), node = b.firstChild, to = parseInt(node.textContent, 10);
+    if (isNaN(to)) return;
+    const from = key in KPI_SEEN ? KPI_SEEN[key] : 0;
+    KPI_SEEN[key] = to;
+    if (!reduce && from !== to) { node.textContent = from; jobs.push({ node, from, to }); }
+  });
+  cancelAnimationFrame(KPI_RAF);
+  if (!jobs.length) return;
+  const t0 = performance.now(), dur = 900;
+  const step = now => {
+    const p = Math.min(1, (now - t0) / dur), e = 1 - Math.pow(1 - p, 3);
+    jobs.forEach(j => { j.node.textContent = Math.round(j.from + (j.to - j.from) * e); });
+    if (p < 1) KPI_RAF = requestAnimationFrame(step);
+  };
+  KPI_RAF = requestAnimationFrame(step);
+}
+
 const LOGIN = "/screens/admin-login.html";
 var ADMIN = null;  // 로그인한 관리자의 Supabase 연결
 const token = async () => (await ADMIN.auth.getSession()).data.session?.access_token;  // admin-usage·admin-service 가 progress.js 의 API 도구와 함께 쓴다
@@ -66,7 +89,11 @@ const holds = () => REPS.rows.filter(r => r.status === "held").map(r => ({ ...r,
 const PAGES = [["admin.html", "제보 관리"], ["admin-usage.html", "리포트 이용 현황"], ["admin-service.html", "시스템 관리"]];
 function adminChrome() {
   const page = location.pathname.split("/").pop(), here = page.replace("admin-report.html", "admin.html"), h = holds(), late = h.filter(x => x.days >= 1);
-  $("nav").innerHTML = PAGES.map(([f, w]) => `<a href="/screens/${f}" ${f === here ? 'aria-current="page"' : ""}>${w}${f === "admin.html" && h.length ? `<em title="보류한 제보">${h.length}</em>` : ""}</a>`).join("");
+  // 제보 관리 옆 숫자: 마지막으로 제보 목록을 본 뒤 새로 들어온 제보 수. 제보 목록에 들어오면 사라진다
+  const SEEN = "soomgil_admin_seen_at", seen = +localStorage.getItem(SEEN) || 0, onList = page === "admin.html";
+  const fresh = seen ? (REPS.rows || []).filter(r => new Date(r.created_at).getTime() > seen).length : 0;
+  if (onList || !seen) localStorage.setItem(SEEN, String(Date.now()));  // 목록을 보는 중이거나 처음이면 지금까지를 본 것으로 친다
+  $("nav").innerHTML = PAGES.map(([f, w]) => `<a href="/screens/${f}" ${f === here ? 'aria-current="page"' : ""}>${w}${f === "admin.html" && fresh && !onList ? `<em title="새로 들어온 제보">${fresh}</em>` : ""}</a>`).join("");
   // 보류가 있으면 어느 화면에서든 맨 위에 알린다. 하루를 넘긴 것이 있으면 더 눈에 띄게
   const a = $("alert");
   a.hidden = !h.length || here === "admin.html";  // 제보 목록·상세에서는 탭 숫자와 숫자 칸이 같은 것을 알려 준다
@@ -100,10 +127,12 @@ const when = t => { if (!t) return "-"; const p = Object.fromEntries(KST.formatT
 const smell = r => SMELL[r.smell] || r.smell;
 const zoneOf = r => (r.zones && r.zones.name) || zname(r.zone_id);
 const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status] || esc(r.status)}</span>`;
-const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
+// AI 판단 결과 한 단어. 판단은 없는데 AI 기록(이유·근거)만 있으면 AI가 답하지 못한 것이라 "확인 필요"로 보여 준다
+const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>`
+  : (r.ai_reason || r.ai_facts) ? `<span class="tag hold">확인 필요</span>` : `<span class="sub">-</span>`;
 const lv = n => (n ? `${n}단계` : "-");
 // 세기와 제보 당시 예보를 같은 모양(색 · 숫자 · 이름)으로. 색은 /levels.css
-const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${n} ${STRENGTH[n]}</span>` : "-");
+const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${STRENGTH[n]}</span>` : "-");
 // 처리할 제보가 접수 뒤 얼마나 기다렸는지
 function waited(r) {
   const m = Math.max(0, Math.floor((Date.now() - new Date(r.created_at)) / 6e4));
@@ -131,6 +160,19 @@ function factsHtml(f) {
   if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원 (종류별 비율)", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · "), "w"]);
   return rows.length ? `<dl class="fgrid">${rows.map(([h, v, w]) => `<div${w ? ' class="w"' : ""}><dt>${h}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "";
 }
+// 제보 상세 표의 AI 판단 칸: 판정(크게) + 이유, 근거 칸 3개, 배출원 비율 막대
+const SRC_COLORS = ["#1d4f7a", "#2a9d8f", "#e9a23b", "#c2410c", "#7c5cbf"], SRC_TEXT = ["#fff", "#fff", "#1b2430", "#fff", "#fff"];
+function aiCell(r, reason) {
+  const f = r.ai_facts || {}, sup = f.data_support, src = f.upwind_sources_percent || [];
+  const cells = [["악취 센서", f.sensor], ["제보 당시 바람", f.wind], ["자료와 맞는지", sup, /안 맞/.test(sup || "")]].filter(c => c[1]);
+  // AI가 이유 문장을 못 줬을 때(서버가 답을 못 받은 경우)는 센서·배출원 값으로 한 줄 요약을 만들어 판정 옆에 둔다
+  const sens = f.sensor || "", hi = /^냄새 의심\(/.test(sens), lo = sens === "냄새 의심 아님";
+  const sum = src.length ? (lo ? "센서 수치는 평소 수준이지만 바람 방향이 배출원과 맞아요." : hi ? "센서 수치가 높고 바람 방향도 배출원과 맞아요." : "바람 방향이 배출원과 맞아요.")
+    : lo ? "센서 수치는 평소 수준이고 바람 위쪽에 배출원도 없어요." : hi ? "센서 수치는 높지만 바람 위쪽에 배출원은 없어요." : "";
+  return `<div class="aitop">${vTag(r)}${reason || (sum ? `<em>${sum}</em>` : "")}</div>`
+    + (cells.length ? `<div class="aigrid">${cells.map(([h, v, bad]) => `<div class="c${bad ? " bad" : ""}"><span>${h}</span><b>${esc(v)}</b></div>`).join("")}</div>` : "")
+    + (src.length ? `<div class="aisrc">바람 위쪽 배출원 (종류별 비율)</div><div class="aibar">${src.map(([n, v], k) => `<i style="flex:${Math.max(+v || 0, 8)} 1 0;background:${SRC_COLORS[k % 5]};color:${SRC_TEXT[k % 5]}"><b>${esc(v)}%</b></i>`).join("")}</div><div class="aileg">${src.map(([n], k) => `<u><i style="background:${SRC_COLORS[k % 5]}"></i>${esc(n)}</u>`).join("")}</div>` : "");
+}
 // 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영. 지금 할 단계는 파란 테두리
 function hstepsHtml(r) {
   const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", open = OPEN.includes(r.status), applied = r.status === "applied";
@@ -139,9 +181,11 @@ function hstepsHtml(r) {
     ["접수", true, when(r.created_at)],
     ["AI 확인", ai, ai ? vTag(r) : "기록 없음"],
     ["판정", judged, stTag(r)],
-    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "지금 할 일" : "-"],
-    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : "반영 안 됨"],
+    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "" : "-"],
+    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : ""],
   ];
   const cur = open ? 3 : -1;
-  return `<ol class="hsteps">${S.map(([n, done, sub], i) => `<li class="${done ? "done" : ""} ${i === cur ? "cur" : ""}"><i>${i + 1}</i><b>${n}</b><small>${sub}</small></li>`).join("")}</ol>`;
+  // 지금 어느 단계인지: 처리할 수 있으면 관리자 처리가 현재 단계, 끝난 제보는 마지막으로 끝난 단계에 "완료"를 단다
+  const last = S.map(s => s[1]).lastIndexOf(true), mark = i => i === cur ? "현재 단계" : cur === -1 && i === last ? "완료" : "";
+  return `<ol class="hflow">${S.map(([n, done, sub], i) => `<li class="${i === cur ? "cur" : done ? "done" : "todo"}${mark(i) ? " mark" : ""}">${mark(i) ? `<em>${mark(i)}</em>` : ""}<b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</li>`).join("")}</ol>`;
 }

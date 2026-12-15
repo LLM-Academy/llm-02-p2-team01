@@ -297,6 +297,7 @@
   .guide p { position: relative; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
   .guide p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
   .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
+  .guide p .ai { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.45; }  /* 생활 코치 AI 글: 좁은 화면에서도 보인다 */
   .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
   .guide img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
   @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-2deg); } }
@@ -404,7 +405,7 @@
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
   body.embed .panel, body.embed .top { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
-  body.embed.compact .banner, body.embed.compact .wx { display: none; }  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
+  body.embed.compact .banner, body.embed.compact:not(.wxon) .wx { display: none; }  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
   body.embed .ctrl { transform: scale(0.85); transform-origin: bottom right; }
   body.embed .wx { transform: scale(0.85); transform-origin: bottom left; }
   /* 주민 동네 상세에서 시설 종류를 고르면 그 종류 기호만 남색으로 깜빡이고 종류 글자가 뜬다 */
@@ -2884,10 +2885,11 @@ function renderSchedule() {
       return `<section class="ccard${shut ? " w" : open ? " g" : ""}"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
         + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
         + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
-    todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ACC.logged && COACH ? ' <span class="aitag">생활 코치</span>' : "");
+    const ai = plan.message && plan.message.ai ? `${plan.message.now} ${plan.message.tip}` : "";  // AI가 우리 동 예보로 쓴 글. 없으면 코드가 고른 한 줄만 보여 준다
+    todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ai ? ' <span class="aitag">AI 생활 코치</span>' : "");
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
-    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p title="${esc(plan.message.now)}">${esc(one.text)}</p></section>`
+    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p>${esc(one.text)}${ai ? `<span class="ai">${esc(ai)}</span>` : ""}</p></section>`
       + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span>창문</span><span>마스크</span><span>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
     renderActs();
   } else {
@@ -3489,8 +3491,7 @@ function zonePlan(id, title) {
   const hs = (AI && AI[id] && AI[id].hours) || [];
   return { title,
     schedule: hs.map(h => ({ at: h.target_at, window: h.risk >= 4 ? "창문 닫기" : h.risk === 3 ? "짧게 환기" : "환기하기 좋음",
-      outing: h.risk >= 4 ? "가능하면 더 낮은 시간에" : "평소대로", mask: h.risk >= 4 })),
-    message: { now: hs.length ? LEVELS[hs[0].risk].a : "예보를 불러오고 있어요." } };
+      outing: h.risk >= 4 ? "가능하면 더 낮은 시간에" : "평소대로", mask: h.risk >= 4 })) };
 }
 function homePlan() {
   const hz = homeZone(ACC.home), id = hz ? hz.id : state.zone;
@@ -3629,6 +3630,7 @@ if (EMBED) {
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-view") return;
     const { view: v, idx, zone, focus } = e.data;
+    document.body.classList.toggle("wxon", !!e.data.wx);  // wx: 작은 칸이어도 나침반·바람 카드는 보인다(구청 화면. 지도 각도가 달라도 바람 방향을 알 수 있게, 2026-12-15 윤가언 요청)
     document.body.classList.toggle("compact", !!e.data.compact);  // 바깥 화면이 작은 칸에 끼웠다고 알려 주면 지도 안 카드를 숨긴다
     if (zone && zoneOf(zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
     // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다

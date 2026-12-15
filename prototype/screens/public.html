@@ -11,21 +11,22 @@
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 악취 현황(지금) · 악취 예보 전망(앞으로) · 의심 구역(역추적) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
-  - 의심 구역 탭의 「바람 위쪽 산업단지」는 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
+  - 탭: 실시간 악취 현황(지금) · 악취 예보 전망(앞으로) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
+  - 의심 구역 탭의 「냄새가 온 산업단지」는 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
   shortcut: 리포트 에이전트·사업장 이력은 백엔드가 정해지면 연결한다.
 -->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
     --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #66707d; --line: #e4e8ec; --chip: #eef2f5;
-    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a; --navy: #2b4b7c;
     /* 글자 색은 흰 바탕과 고른 줄 바탕(--accent-soft)에서 대비 4.5:1 이상(웹 접근성). --faint 는 흰 바탕 위 보조 글자에만 쓴다 */
     /* 냄새 단계 색(--l0~--l5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }  /* 주민 화면과 같은 글꼴 */
   html.locked body { visibility: hidden; }  /* 담당자 확인 전에는 아무것도 보이지 않게 */
   button { font: inherit; color: inherit; cursor: pointer; }
   /* 키보드로 옮겨 다닐 때 지금 자리가 보이게(웹 접근성). 마우스로 누를 때는 보이지 않는다 */
@@ -39,9 +40,9 @@
   /* 헤더는 스크롤해도 늘 화면 맨 위에 붙어 있다. 높이는 넓은 화면·좁은 화면 모두 60px 로 같다 */
   html { scroll-padding-top: 72px; }  /* 건너뛰기 링크로 옮겨 간 곳이 헤더에 가리지 않게 */
   .top { position: sticky; top: 0; z-index: 40; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
-  .brand b { font-size: 18px; }
-  .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .brand img { display: block; height: 38px; width: auto; }
+  .brand span { color: var(--sub); font-family: "Pretendard Variable", Pretendard, sans-serif; font-size: 13px; font-weight: 700; padding-left: 10px; border-left: 1px solid var(--line); }
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
   .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
@@ -55,7 +56,7 @@
   /* 탭과 도구 */
   /* 화면 탭: 헤더 안에 둔다. 좁은 화면(1024px 이하)에서는 헤더 오른쪽 끝의 세 줄 메뉴 단추가 되고, 누르면 같은 탭 목록(이름도 같다)이 헤더 바로 밑으로 내려온다 */
   .tabnav { margin-left: 20px; }
-  .tabnav .seg { display: flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
+  .tabnav .seg { display: flex; gap: 2px; padding: 3px; background: var(--chip); border: 0; border-radius: 10px; overflow: visible; }
   .tabnav .tabs { display: flex; gap: 2px; }
   .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
@@ -80,9 +81,11 @@
     .top { padding: 0 12px; gap: 8px; }
     .brand span { display: none; }  /* 아주 좁으면 '서구청 환경관제'를 빼서 헤더가 두 줄이 되지 않게 */
   }
-  .seg { display: inline-flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
-  .seg button { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; color: var(--sub); }
-  .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  /* 고르는 단추 묶음: 각진 테두리 칸을 이어 붙이고 고른 칸은 남색으로 채운다(관리자 제보 관리 화면과 같은 모양, 2026-12-15 윤가언 요청). 헤더 탭(.tabnav .seg)은 위 규칙이 따로 정한다 */
+  .seg { display: inline-flex; border: 1px solid #c3ccd6; border-radius: 3px; overflow: hidden; background: var(--panel); }
+  .seg button { border: 0; border-left: 1px solid #c3ccd6; background: none; padding: 7px 14px; font-weight: 600; color: var(--ink); }
+  .seg button:first-child { border-left: 0; }
+  .seg button[aria-pressed="true"], .seg button[aria-selected="true"] { background: var(--navy); color: #fff; }
   .seg.small button { padding: 4px 10px; font-size: 12px; }
   .tools { margin-left: auto; display: flex; gap: 8px; }
   .tool { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 7px 12px; font-size: 13px; font-weight: 600; }
@@ -93,13 +96,12 @@
 
   main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
   #panel { display: grid; gap: 16px; min-width: 0; }  /* 탭 내용 칸. main 과 같은 간격 */
-  .banner { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fdf3d3; border: 1px solid #f0dc9a; color: #6b5200; font-size: 13px; }
   .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
   h1 { font-size: 20px; margin: 0; }
   .sub { color: var(--sub); font-size: 13px; }
   .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; }
   .kpis:empty { display: none; }
-  .kpi, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; min-width: 0; }
+  .kpi, .card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; min-width: 0; }
   .kpi { padding: 14px 16px; }
   .kpi .h { display: flex; justify-content: space-between; align-items: center; gap: 8px; color: var(--sub); font-size: 12px; }
   .kpi b { display: block; font-size: 26px; margin: 6px 0 2px; }
@@ -108,7 +110,19 @@
   button.kpi { display: block; width: 100%; text-align: left; font: inherit; color: inherit; cursor: pointer; }
   button.kpi:hover { border-color: #b9c3cc; }
   button.kpi[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
-  .kpi .go { display: block; margin-top: 6px; font-size: 12px; font-weight: 600; color: var(--accent); }
+  /* 화면 위 요약 칸(#kpis)은 가로 한 줄 띠다: 칸마다 작은 이름 · 큰 값 · 작은 설명, 칸 사이는 세로줄(2026-12-15 윤가언 요청). 리포트 문서 안의 요약 칸은 카드 그대로다 */
+  #kpis { gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  #kpis .kpi { border: 0; border-radius: 0; padding: 8px 14px; }
+  #kpis .kpi .h { justify-content: flex-start; gap: 4px; font-weight: 700; }
+  #kpis .kpi b { font-size: 20px; margin: 2px 0 0; }
+  /* 요약 칸 이름: 주민 화면처럼 단계 색의 큰 숫자와 단계 말 */
+  #kpis .klv { display: inline-flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 800; }
+  #kpis .klv i { font-style: normal; font-size: 24px; line-height: 1; }
+  #kpis .tag { padding: 0; background: none; color: inherit; font-weight: 400; }
+  #kpis .tag::before { content: "· "; }
+  #kpis .tag.pred { display: none; }
+  #kpis button.kpi:hover { background: #f7f9fa; }
+  #kpis button.kpi[aria-pressed="true"] { background: var(--accent-soft); box-shadow: none; }
   .zonecard .go { display: inline-block; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; }
   .zonecard .go:hover { text-decoration: underline; }
   /* 칸 배치: 넓은 화면은 위에 요약 칸, 왼쪽에 본문, 오른쪽에 3D 지도와 동 설명.
@@ -120,13 +134,24 @@
   .grid > .mapcard { grid-area: map; min-width: 0; }
   .grid > #mainCard { grid-area: main; min-width: 0; }
   .grid > .side { grid-area: side; }
-  /* 넓은 화면의 지도 탭: 지도는 오른쪽 가로 3/4, 요약 칸은 왼쪽 1/4에 세로로 쌓는다(2026-12-14 이찬영 요청: 모든 탭의 지도는 오른쪽). 두 칸은 높이를 맞춘다.
-     아래 줄도 같은 1:3 줄이라 동 설명은 왼쪽, 동별 표는 오른쪽이다. 좁은 화면(1100px 이하)은 지도 → 요약 칸(2칸씩) → 본문 순서 그대로 */
-  .grid.mapfirst { grid-template-columns: minmax(0, 1fr) minmax(0, 3fr); grid-template-areas: "kpis map" "side main"; grid-template-rows: auto; }
-  .grid.mapfirst > .mapcard { align-self: stretch; display: flex; flex-direction: column; }
-  .grid.mapfirst > .mapcard iframe { flex: 1; height: auto; min-height: clamp(320px, 34vw, 480px); }
-  .grid.mapfirst > .kpis { align-self: stretch; grid-template-columns: minmax(0, 1fr); grid-auto-rows: 1fr; }
+  /* 넓은 화면의 지도 탭: 요약 칸은 맨 위 가로 한 줄, 그 아래 왼쪽에 동별 표와 동 설명, 오른쪽에 3D 지도다(2026-12-15 윤가언 요청).
+     지도는 표를 내려 봐도 따라 내려온다. 좁은 화면(1100px 이하)은 지도 → 요약 칸(2칸씩) → 본문 순서 그대로 */
+  .grid.mapfirst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "kpis kpis" "main map" "side map"; grid-template-rows: auto auto 1fr; }
+  .grid.mapfirst > .mapcard { align-self: start; position: sticky; top: 76px; }
+  .grid.mapfirst > .mapcard iframe { height: clamp(360px, 40vw, 560px); }
+  .grid.mapfirst > .kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .side { display: grid; gap: 16px; min-width: 0; }
+  /* 실시간 악취 현황(body.fit): 넓은 화면에서는 스크롤 없이 한 화면에 다 들어온다. 동별 표는 칸 안에서만 내려 보고, 지도는 남은 높이를 다 쓴다(2026-12-15 윤가언 요청).
+     동 설명은 이 탭에 두지 않는다. 표의 동을 누르면 동 상세 화면(address_detail.html)으로 간다 */
+  body.fit .grid > .side, body.fit .mapcard > .cardhead { display: none; }  /* 이 탭은 지도 칸의 제목(3D 지도)과 시각 표시도 두지 않는다. 악취 예보 전망은 지도가 보여 주는 시각을 알려야 해서 그대로 둔다 */
+  @media (min-width: 1101px) {
+    body.fit main { height: calc(100dvh - 60px); padding-bottom: 20px; grid-template-rows: minmax(0, 1fr); }
+    body.fit #panel { grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+    body.fit .grid { grid-template-areas: "kpis kpis" "main map"; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+    body.fit .grid > #mainCard { align-self: stretch; overflow: auto; min-height: 0; }
+    body.fit .grid > .mapcard { align-self: stretch; position: static; display: flex; flex-direction: column; min-height: 0; }
+    body.fit .grid > .mapcard iframe { flex: 1; height: auto; min-height: 0; }
+  }
   .card { padding: 16px 18px; }
   .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
   .cardhead .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -156,7 +181,7 @@
   th.cur button, th.cur { color: var(--accent); font-weight: 700; }
   td.peak, th.peak { background: #fff7ed; }
   table.hourly td, table.hourly th { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
-  .up { color: var(--up); font-weight: 600; } .down { color: var(--down); font-weight: 600; } .dash { color: var(--sub); }
+  .up { color: #c62828; font-weight: 600; } .down { color: #1d5fbf; font-weight: 600; }  /* 오르면 빨강, 내리면 파랑(2026-12-15 윤가언 요청) */ .dash { color: var(--sub); }
   /* 예측 검증(악취 예보 전망 탭 아래) */
   .ver { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
   .ver .vstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
@@ -173,6 +198,15 @@
   .pill.off { background: var(--chip); color: var(--sub); font-weight: 600; }
   .more { margin-top: 10px; border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--sub); margin-top: 12px; align-items: center; }
+  /* 단계 범례: 색 칸 다섯을 틈 없이 이어 붙이고 칸마다 아래에 단계와 말을 가운데로 적는다(2026-12-15 윤가언 요청) */
+  .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 12px; font-size: 12px; line-height: 1.4; color: var(--sub); text-align: center; }
+  .scale i { display: block; height: 10px; margin-bottom: 4px; }
+  .scale b { display: block; color: var(--ink); }
+  /* 실시간 악취 현황 표: 남색 제목 줄과 줄무늬(관리자 제보 관리 화면과 같은 모양). 단계 칸은 말 길이가 달라도 너비가 같다 */
+  table.live th { font-weight: 700; font-size: 13px; color: #fff; background: var(--navy); border-bottom: 0; padding: 10px; }
+  table.live tbody tr:nth-child(even) td { background: #f5f7fa; }
+  table.live .lv.w { min-width: 100px; }
+  table.live th, table.live td { text-align: center; }  /* 제목 줄과 그 아래 칸을 가운데로 맞춘다(2026-12-15 윤가언 요청) */
   .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; }
 
 
@@ -224,13 +258,13 @@
   svg.smap { width: 100%; height: auto; max-height: 560px; display: block; }
   svg.smap .zl { fill: #3b4652; font-weight: 600; }  /* 단계 색으로 옅게 칠한 동 위에서도 대비 4.5:1 이상 */
   svg.smap [data-cand] { cursor: pointer; }
-  /* 바람 위쪽 산업단지: 지도의 빗금은 산단 경계(브이월드). 냄새 단계 색과 헷갈리지 않게 회색 빗금과 선으로만 그린다 */
+  /* 냄새가 온 산업단지: 지도의 빗금은 산단 경계(브이월드). 냄새 단계 색과 헷갈리지 않게 회색 빗금과 선으로만 그린다 */
   svg.smap .pk, svg.smap .pl { pointer-events: none; }  /* 동을 누르는 데 방해되지 않게 */
   svg.smap .pl { font-weight: 700; paint-order: stroke; stroke: #fff; stroke-linejoin: round; }
   .parkcard .seg { display: flex; flex-wrap: wrap; margin-top: 2px; }
   .parkcard h3 { margin: 12px 0 0; font-size: 15px; }
   .parkcard h3 small { font-weight: 400; color: var(--sub); font-size: 12px; margin-left: 4px; }
-  /* 바람 위쪽 산업단지 ↔ 의심 후보 목록 잇기(2026-12-14 이찬영 요청) */
+  /* 냄새가 온 산업단지 ↔ 의심 후보 목록 잇기(2026-12-14 이찬영 요청) */
   .pklink { margin-top: 8px; font-size: 13px; line-height: 1.6; }
   .pklink .go { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
   .pklink .go:hover, .pklink .go[aria-pressed="true"] { text-decoration: underline; }
@@ -380,8 +414,10 @@
     .sgrid > .mapcol, .sumrow figure { order: 0; }
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "main" "map" "side"; grid-template-rows: auto; }
     .grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "side"; }
-    .grid.mapfirst > .kpis { grid-template-columns: repeat(2, 1fr); grid-auto-rows: auto; }
-    .grid.mapfirst > .mapcard iframe { flex: none; height: clamp(320px, 36vw, 460px); min-height: 0; }
+    .grid.mapfirst > .kpis { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
+    #kpis .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }  /* 칸이 홀수면 마지막 칸이 한 줄을 다 쓴다 */
+    .grid.mapfirst > .mapcard { position: static; }
+    .grid.mapfirst > .mapcard iframe { height: clamp(320px, 36vw, 460px); }
     .grid.full { grid-template-areas: "main"; } }
   @media print {
     .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
@@ -389,11 +425,12 @@
     .card, .kpi { border-color: #ccc; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .cols, .barrow, figure, .kpi { break-inside: avoid; } .kpis { grid-template-columns: repeat(4, 1fr); } .doc { border: 0; padding: 0; max-width: none; }
   }
 </style>
+<link rel="stylesheet" href="/officer.css">  <!-- 넓은 화면의 왼쪽 남색 메뉴. <style> 뒤에 둔다 -->
 </head>
 <body>
 <a class="skip" href="#panel">본문 바로가기</a>
 <header class="top">
-  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
+  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 환경관제</span></a>
   <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
@@ -404,12 +441,10 @@
     <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션</a>
   </div></nav>
   <div class="right">
-    <span class="tag" id="roTag">보기 전용</span><span class="tag pred">예측</span>
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
 <main>
-  <p class="banner" id="banner" role="status" hidden></p>
   <div id="panel" role="tabpanel" aria-labelledby="tab-live" tabindex="-1">
   <div class="titlerow"><h1 id="title"></h1><span class="sub" id="sub"></span></div>
   <div class="grid" id="grid">
@@ -458,6 +493,7 @@ window.OFFICER_READY = (async () => {
 <script src="/data/data.js"></script>
 <script src="/data/parks.js"></script>
 <script src="/data/emitters.js"></script>
+<script src="/data/suspects.js"></script>
 <script>
 const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민 화면과 같은 말
@@ -479,17 +515,17 @@ const sensorTag = zid => (FC && FC[zid] && FC[zid].sensor ? " · 센서" : "");
 const pastLabel = t => (t.obs ? t.obs.label : `${t.hour}시`);
 const windText = t => `${DIRNAME[t.dir]}풍 · ${t.speed}m/s 구간` + (t.ws != null ? ` (${t.kind === "obs" ? "실측" : "예보"} ${t.ws}m/s)` : t.obs ? ` (실측 ${t.obs.ws}m/s)` : "");
 const chip = l => `<i class="lv l${l}">${l}</i>`;
-const chipW = l => `<i class="lv w l${l}">${l}단계 · ${WORD[l]}</i>`;
-const lvText = l => `<span class="lvtext">${l}단계 · ${WORD[l]}</span>`;
+const chipW = l => `<i class="lv w l${l}">${WORD[l]}</i>`;  // 단계 색 바탕에 단계 말만 적는다
 const SHORT = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 칸이 좁은 시간별 표에서 쓴다
 const cellLv = l => l >= WATCH ? `<i class="lv w l${l}">${l} ${SHORT[l]}</i>` : `<span class="lvtext">${l} ${SHORT[l]}</span>`;
 const bare = s => s.replace(/ (실측 바람|예보)$/, "");
 const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="tag virt">가상</span>', obs: '<span class="tag obs">실측</span>' };
-const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">↑ ${b - a}단계</span>` : b < a ? `<span class="down">↓ ${a - b}단계</span>` : "유지";
+const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">${b - a}단계 ↑</span>` : b < a ? `<span class="down">${a - b}단계 ↓</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
 const S = { kpi: null, rTitle: "", retitle: null, view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, park: null, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
 { const v = new URLSearchParams(location.search).get("view"); if (["live", "hourly", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
+{ const z = new URLSearchParams(location.search).get("zone"); if (D.zones.some(q => q.id === z)) S.zone = z; }  // 동 상세 화면의 「의심 구역에서 역추적 보기」로 들어올 때 그 동을 고른다
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
 
@@ -499,13 +535,11 @@ const liveCols = () => live.timeline.map(t => ({ t, head: t.kind === "obs" ? "�
 // 기준 시각: 기상청 바람이 있으면 지금, 없으면 지난 기록에서 고른 시각
 const base = (forcePast) => (!forcePast && live) ? { cols: liveCols(), i: 0, live: true } : { cols: pastCols(), i: S.pastCol, live: false };
 const zonesShown = () => D.zones.filter(z => S.gu === "all" || z.gu === S.gu);
-const guSeg = () => `<div class="seg small">${[["all", "전체"], ["서구", "서구"], ["북구", "북구 하단"]].map(([k, w]) => `<button data-gu="${k}" aria-pressed="${S.gu === k}">${w}</button>`).join("")}</div>`;
+const guSeg = () => `<div class="seg small">${[["all", "전체"], ["서구", "서구"], ["북구", "북구"]].map(([k, w]) => `<button data-gu="${k}" aria-pressed="${S.gu === k}">${w}</button>`).join("")}</div>`;
 const kpi = (h, tag, b, s) => `<div class="kpi"><div class="h"><span>${h}</span>${tag}</div><b>${b}</b><span class="s">${s}</span></div>`;
 // 실시간 악취 현황의 요약 칸. zs: 3D 지도에서 보여 줄 동 [[동 id, 단계]…]. 동이 있으면 누를 수 있는 단추로 만든다
-const kpiGo = on => on ? "지도에서 보는 중 · 다시 누르면 걷어요" : "지도에서 보기 ›";
 const kpiPick = (k, zs, h, tag, b, s) => !zs.length ? kpi(h, tag, b, s) :
-  `<button type="button" class="kpi" data-k="${k}" aria-pressed="${S.kpi === k}" title="누르면 3D 지도에서 이 동을 단계 색으로 보여 줘요"><span class="h"><span>${h}</span>${tag}</span><b>${b}</b><span class="s">${s}</span>` +
-  `<span class="go" aria-hidden="true">${kpiGo(S.kpi === k)}</span></button>`;
+  `<button type="button" class="kpi" data-k="${k}" aria-pressed="${S.kpi === k}" title="누르면 3D 지도에서 이 동을 단계 색으로 보여 줘요"><span class="h"><span>${h}</span>${tag}</span><b>${b}</b><span class="s">${s}</span></button>`;
 
 // 기준 시각의 동별 단계, 앞으로 NEAR시간 최고, 1시간 뒤
 function situation(b, zs = zonesShown()) {
@@ -521,34 +555,29 @@ function situation(b, zs = zonesShown()) {
 function renderSituation() {
   const b = base(), s = situation(b), isNow = b.live && s.cur.now;
   $("title").textContent = "실시간 악취 현황";
-  $("sub").textContent = `기준 시각 ${isNow ? s.cur.t.label : bare(s.cur.full)} · ${windText(s.cur.t)}`;
-  const high = s.rows.filter(r => r.l >= HIGH), top = s.rows.length ? maxBy(s.rows, r => r.peak || 0) : null;
-  const mid = s.rows.filter(r => r.l === WATCH), rising = s.rows.filter(r => r.peak && r.peak > r.l && r.peak >= WATCH);
-  // 칸마다 지도에 보여 줄 동과 색 단계: 지금 칸은 지금 단계, 앞으로 칸은 그 동이 오를 최고 단계. 1단계(냄새 거의 없음)는 칠하지 않는다
-  KZ = [high.map(r => [r.z.id, r.l]), mid.map(r => [r.z.id, r.l]), rising.map(r => [r.z.id, r.peak]), top && top.peak >= 2 ? [[top.z.id, top.peak]] : []];
+  $("sub").textContent = "";  // 제목 옆 기준 시각 글은 두지 않는다(2026-12-15 윤가언 요청). 시각은 3D 지도 칸 오른쪽 위에 있다
+  // 요약 칸은 현재 1~5단계인 동 수다. 단계 숫자·말과 곳 수만 적고, 글자 색은 아래 범례와 같은 단계 채움 색이다(2026-12-15 윤가언 요청). 누르면 지도에 그 동을 칠한다(1단계 칸도)
+  const byLv = [1, 2, 3, 4, 5].map(l => s.rows.filter(r => r.l === l));
+  KZ = byLv.map(rs => rs.map(r => [r.z.id, r.l]));
   if (S.kpi != null && !KZ[S.kpi].length) S.kpi = null;
-  $("kpis").innerHTML = [
-    kpiPick(0, KZ[0], `${isNow ? "지금" : "그 시각"} 4단계 이상인 동`, TAG.pred, `${high.length}곳`, high.length ? high.map(r => r.z.name).join(" · ") : "짙음 이상인 동이 없어요"),
-    kpiPick(1, KZ[1], `${isNow ? "지금" : "그 시각"} 3단계(보통)인 동`, TAG.pred, `${mid.length}곳`, mid.length ? mid.slice(0, 5).map(r => r.z.name).join(" · ") : "보통 단계인 동이 없어요"),
-    kpiPick(2, KZ[2], `앞으로 ${s.fut.length}시간 안에 짙어지는 동`, TAG.pred, `${rising.length}곳`, rising.length ? rising.slice(0, 4).map(r => `${r.z.name}(${r.peakAt.head} ${r.peak}단계)`).join(" · ") : "보통 이상으로 오르는 동이 없어요"),
-    kpiPick(3, KZ[3], `앞으로 ${s.fut.length}시간 최고 단계`, TAG.pred, top && top.peak ? `${top.peak}단계` : "자료 없음", top && top.peak ? `${top.z.name} ${top.peakAt.head} 예상 · ${WORD[top.peak]}` : "그 뒤 자료가 없어요"),
-  ].join("");
+  $("kpis").innerHTML = byLv.map((rs, k) => kpiPick(k, KZ[k], `<span class="klv" style="color:var(--l${k + 1})"><i>${k + 1}</i>${WORD[k + 1]}</span>`, TAG.pred, `${rs.length}곳`, "")).join("");
 
   const watch = s.rows.filter(r => r.l >= 2 || (r.peak || 0) >= WATCH), rest = s.rows.filter(r => !watch.includes(r));
   const rows = S.all ? s.rows : watch;
   $("mainCard").innerHTML =
-    `<div class="cardhead"><h2>동별 악취 단계 (${isNow ? "지금" : "그 시각"}) ${TAG.pred}</h2><span class="r">${guSeg()}</span></div>` +
-    `<div class="scroll"><table class="list"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "지금" : "그 시각"} 단계</th><th scope="col">앞으로 ${s.fut.length}시간 최고</th>` +
+    `<div class="cardhead"><h2>동별 악취 단계</h2><span class="r">${guSeg()}</span></div>` +
+    `<div class="scroll"><table class="list live"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">${s.fut.length}시간 후 예측</th>` +
     `<th scope="col">1시간 뒤</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${r.z.id === S.zone}">${r.z.name}</button><small>${r.z.gu}${sensorTag(r.z.id)}</small></td><td>${chipW(r.l)}</td>` +
-      `<td>${r.peak ? `${lvText(r.peak)} <span class="note">(${r.peakAt.head})</span>` : '<span class="dash">—</span>'}</td>` +
+    (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${r.z.id === S.zone}">${r.z.name}</button></td><td>${chipW(r.l)}</td>` +
+      `<td>${r.peak ? chipW(r.peak) : '<span class="dash">—</span>'}</td>` +
       `<td>${change(r.l, r.next)}</td></tr>`).join("")
       : `<tr><td colspan="4" class="note">모든 동이 냄새 거의 없음이에요.</td></tr>`) + `</tbody></table></div>` +
-    (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend();
+    (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend(false);
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
-const legend = () => `<div class="legend">${[1, 2, 3, 4, 5].map(l => `<span>${chip(l)} ${WORD[l]}</span>`).join("")}<span>· 단계는 악취 농도(1·10·15·20 OU 기준, 최소감지·악취방지법 배출허용기준)로 나눈 1~5단계(예측)예요. 센서가 있는 동(「센서」 표시)은 센서로 학습한 모델이 낸 농도를, 나머지 동은 확산 계산 농도(그 동 안에서 높은 쪽 상위 5% 값)를 쓰고, 센서 동에서 잰 냄새는 바람 아래쪽 동에도 반영해요. ` +
-  `${FC ? "지난 기록 칸은" : "지금은 서버 예보를 받지 못해"} 확산 계산만 써요.</span></div>`;
+// note: 단계 기준 설명 글. 실시간 악취 현황에는 두지 않는다(2026-12-15 윤가언 요청)
+const legend = (note = true) => `<div class="scale">${[1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i><b>${l}단계</b>${WORD[l]}</span>`).join("")}</div>` + (!note ? "" : `<p class="note" style="margin:10px 0 0">단계는 악취 농도(1·10·15·20 OU 기준, 최소감지·악취방지법 배출허용기준)로 나눈 1~5단계(예측)예요. 센서가 있는 동(「센서」 표시)은 센서로 학습한 모델이 낸 농도를, 나머지 동은 확산 계산 농도(그 동 안에서 높은 쪽 상위 5% 값)를 쓰고, 센서 동에서 잰 냄새는 바람 아래쪽 동에도 반영해요. ` +
+  `${FC ? "지난 기록 칸은" : "지금은 서버 예보를 받지 못해"} 확산 계산만 써요.</p>`);
 
 /* ── 악취 예보 전망: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
 const HORIZONS = [1, 3, 6];
@@ -594,8 +623,13 @@ function renderHourly() {
 /* ── 의심 구역: 고른 동에서 바람이 불어온 쪽의 배출원을 의심 후보로(원인 확정 아님) ── */
 const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
 const barsHtml = src => src.map(([v, n]) => `<div class="barrow"><span>${n}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join("");
-// 역추적 부채꼴: 고른 동 가운데에서 바람이 불어온 쪽으로 반각 30°, 3.5km 안. 가정값이다
-const WEDGE = { half: 30, reach: 3500 };
+// 역추적은 그 시각 냄새가 닿는 동, 곧 지도가 색을 칠하는 2단계 이상인 동에서 한다(2026-12-15 이찬영 결정, 센서 동만 하던 것을 넓힘).
+// 1단계(1 OU 미만, 못 느끼는 농도)는 지도에 칠하지 않으니 역추적하지 않는다. 단계는 지도·이름표와 같은 lvOf(서버 예보, 못 받으면 확산 단계)다
+const REACH_LV = 2;
+const traceT = () => { const b = base(); return b.cols[b.i].t; };  // 의심 구역 탭이 짚는 시각(실시간이면 지금)
+const traceable = (zid, t = traceT()) => lvOf(t, zid) >= REACH_LV;
+const traceZones = (t = traceT()) => D.zones.filter(q => traceable(q.id, t)).sort((a, b) => lvOf(t, b.id) - lvOf(t, a.id) || a.name.localeCompare(b.name));
+const zoneSel = (z, t) => `<label class="note">대상 동 <select id="zoneSel" class="sel">${D.zones.map(q => `<option value="${q.id}" ${q.id === z.id ? "selected" : ""}>${q.name} (${q.gu}) · ${lvOf(t, q.id)}단계</option>`).join("")}</select></label>`;
 const GROUP = Object.fromEntries(D.meta.groups.map(g => [g.id, g]));
 // 모델이 '다른 산업단지' 냄새를 내보내는 점(서대구산단 섬유 염색·가공 사업장 19곳, scripts/export_emitters.py). 제3산단은 산단 안에 고르게 나눠 계산해 점이 없다
 const EM = window.SUMGIL_EMITTERS || null;
@@ -604,55 +638,59 @@ const CELL = 500;  // 사업장 이름 자료가 없어 공장 점(염색산단 
 const CANDS = (() => {
   const cells = {};
   const add = (group, x, y) => {
-    const c = cells[`${group},${Math.floor(x / CELL)},${Math.floor(y / CELL)}`] ||= { group, n: 0, x: 0, y: 0 };
-    c.n++; c.x += x; c.y += y;
+    const id = `${group}:${Math.floor(x / CELL)},${Math.floor(y / CELL)}`, c = cells[id] ||= { id, group, n: 0, x: 0, y: 0, pts: [] };
+    c.n++; c.x += x; c.y += y; c.pts.push([x, y]);
   };
   D.sources.forEach(([x, y]) => add("dye", x, y));
-  IND_PTS.forEach(q => add("industry", q.x, q.y));  // 점수는 염색산단과 같은 식(묶음 공장 수 × 종류 무게)이라 순서만 대략 정한다
+  IND_PTS.forEach(q => add("industry", q.x, q.y));
   return Object.values(cells).map(c => ({ ...c, x: c.x / c.n, y: c.y / c.n }))
-    .concat(D.facilities.map(f => ({ group: f.group, n: 1, x: f.x, y: f.y })));
+    .concat(D.facilities.map(f => ({ id: `${f.group}:${f.x},${f.y}`, group: f.group, n: 1, x: f.x, y: f.y })));
 })();
+// 후보마다 동 냄새에 보탠 몫(%): 확산 모델에서 입자 꼬리표를 후보로 바꿔 계산한 값이다(/data/suspects.js, scripts/export_suspects.py).
+// 의심 후보 순서는 이 몫으로만 정한다. 예측 모델과 다른 점수를 쓰지 않는다(2026-12-15 이찬영 결정). 후보 id 는 위 CANDS 의 id 와 같다
+const SUS = window.SUMGIL_SUSPECTS || null;
+const SUS_I = Object.fromEntries(((SUS && SUS.cands) || []).map((id, i) => [id, i]));
+const candShare = (t, zid, c) => { const row = SUS && ((SUS.share[keyOf(t)] || {})[zid] || []).find(([i]) => i === SUS_I[c.id]); return row ? row[1] : 0; };
+const pctText = v => (v < 1 ? "1% 미만" : `${Math.round(v)}%`);
 const RANKC = ["#d6423f", "#ee7b30", "#e0a21a"], LETTER = "ABC";
 const centerOf = z => ({ x: z.labelAt[0], y: z.labelAt[1] });
+// 동 가운데에서 본 방향(8방위)과 거리(m). 후보가 그 동 안이면 inside. 거리는 표에서 위치를 알려 주는 데만 쓴다(후보를 거르지 않는다)
+const DIR8 = ["북", "북동", "동", "남동", "남", "남서", "서", "북서"];
+const inZone = (z, x, y) => [z.poly, ...(z.more || [])].some(r => inRing(x, y, r)) && !(z.holes || []).some(r => inRing(x, y, r));
+const placeOf = (z, q) => { const p = centerOf(z), dx = q.x - p.x, dy = q.y - p.y;
+  return { dist: Math.hypot(dx, dy), side: DIR8[Math.round(((Math.atan2(dx, dy) * 180 / Math.PI + 360) % 360) / 45) % 8], inside: inZone(z, q.x, q.y) }; };
+const placeText = (z, x) => (x.inside ? `${z.name} 안` : `${x.side}쪽 ${(x.dist / 1000).toFixed(1)}km`);
 const candName = c => (c.group === "dye" ? "염색산단 사업장 묶음" : c.group === "industry" ? `${c.park || "다른 산업단지"} 사업장 묶음` : GROUP[c.group].label);
 // 산업단지: 지도 경계(D.parks, 이름이 같은 조각은 한 산단)와 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)
 const PK = window.SUMGIL_PARKS || null;
 const PARKS = Object.values(D.parks.reduce((m, pc) => { const k = m[pc.name] ||= { name: pc.name, pieces: [], area: 0 }; k.pieces.push(pc); k.area += pc.area || 0; return m; }, {}));
 const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
-// 의심 후보(점)가 든 산단 이름. 염색산단 공장 묶음과 폐수 처리 시설 하나는 염색산단, 서대구산단 사업장 묶음은 서대구산단 경계 안이다. 두 칸을 잇는 데 쓴다
-CANDS.forEach(c => { c.park = (PARKS.find(k => k.pieces.some(pc => inRing(c.x, c.y, pc.poly))) || {}).name || null; });
-const SRC_PARKS = PARKS.filter(k => k.pieces.some(pc => pc.src)).map(k => k.name);  // 예측의 '다른 산업단지' 배출원(서대구산단은 사업장 점, 제3산단은 산단 전체)
-// 부채꼴과 겹치는 산단: 경계 꼭짓점이 부채꼴 안이거나, 기준점·바람 축 위 점이 산단 안. dist 는 기준점에서 가장 가까운 겹친 자리(m), 가까운 순
-function parksUpwind(t, p) {
-  const a = t.dir * Math.PI / 180, axis = [0, 0.25, 0.5, 0.75, 1].map(k => ({ r: WEDGE.reach * k, x: p.x + WEDGE.reach * k * Math.sin(a), y: p.y + WEDGE.reach * k * Math.cos(a) }));
+// 의심 후보(점)가 든 산단 이름. 염색산단 공장 묶음과 폐수 처리 시설 하나는 염색산단, 서대구산단 사업장 묶음은 서대구산단 경계 안이다. 두 칸을 잇는 데 쓴다.
+// 묶음은 그 안 공장이 가장 많이 든 산단으로 본다. 묶음 가운데 점은 산단 조각 사이 틈에 떨어질 수 있다(염색산단 공장 14곳·11곳 묶음, 2026-12-15 고침)
+const parkAt = (x, y) => (PARKS.find(k => k.pieces.some(pc => inRing(x, y, pc.poly))) || {}).name || null;
+CANDS.forEach(c => { const n = new Map(); (c.pts || [[c.x, c.y]]).forEach(([x, y]) => { const k = parkAt(x, y); n.set(k, (n.get(k) || 0) + 1); }); c.park = [...n].sort((a, b) => b[1] - a[1])[0][0]; });
+// 의심 후보: 예측 계산에서 그 동 냄새에 보탠 몫(suspects.js)이 큰 순서로 3곳까지. 몫이 0인 배출원은 넣지 않는다.
+// 바람 위쪽 부채꼴로 거르지 않는다. 냄새는 바람 따라 휘고 퍼져서, 부채꼴 밖 배출원이 그 동 냄새를 가장 많이 보낸 때가 있다(2026-12-15 이찬영 결정)
+function suspects(t, z) {
+  return CANDS.map(c => ({ ...c, ...placeOf(z, c), share: candShare(t, z.id, c) })).filter(c => c.share > 0)
+    .sort((a, b) => b.share - a.share).slice(0, 3);
+}
+// 산단 전체에 고르게 둔 배출원(제3산단)의 몫. 후보가 아니라 산단 칸에만 쓴다(suspects.js areaParks)
+const areaShare = (t, zid, name) => { const id = Object.keys((SUS && SUS.areaParks) || {}).find(i => SUS.areaParks[i] === name); return id ? candShare(t, zid, { id }) : 0; };
+// 냄새가 온 산업단지: 예측 계산에서 그 동 냄새에 몫이 있는 산단(경계 안 후보 점의 몫 합, 제3산단은 산단 전체 몫), 몫이 큰 순서.
+// dist 는 동 가운데에서 가장 가까운 경계 꼭짓점까지(m), 동 가운데가 산단 안이면 0
+function parksOf(t, z) {
+  const p = centerOf(z);
   return PARKS.map(k => {
-    let dist = Infinity;
-    k.pieces.forEach(pc => {
-      pc.poly.forEach(([x, y]) => { const w = wedgeOf(t, p, { x, y }); if (w.in) dist = Math.min(dist, w.dist); });
-      axis.forEach(q => { if (inRing(q.x, q.y, pc.poly)) dist = Math.min(dist, q.r); });
-    });
-    CANDS.forEach(c => { if (c.park === k.name) { const w = wedgeOf(t, p, c); if (w.in) dist = Math.min(dist, w.dist); } });  // 후보가 든 산단은 빠지지 않게
-    return { ...k, dist };
-  }).filter(k => k.dist < Infinity).sort((x, y) => x.dist - y.dist);
-}
-// q가 p에서 본 바람이 불어온 쪽 부채꼴 안에 드는지. off: 바람 축에서 벗어난 각도
-function wedgeOf(t, p, q) {
-  const dx = q.x - p.x, dy = q.y - p.y, dist = Math.hypot(dx, dy);
-  const off = Math.abs(((Math.atan2(dx, dy) * 180 / Math.PI - t.dir + 540) % 360) - 180);  // 북쪽 0°, 시계 방향
-  return { dist, off, in: dist > 50 && dist <= WEDGE.reach && off <= WEDGE.half };
-}
-// 부채꼴 안의 후보를 순서대로. 점수(배출원 크기 × 종류 무게 × 가까움 × 바람 축과 맞음)는 순서를 정하는 데만 쓴다
-function upwind(t, p) {
-  return CANDS.map(c => ({ ...c, ...wedgeOf(t, p, c) })).filter(c => c.in)
-    .map(c => ({ ...c, score: c.n * GROUP[c.group].weight * (1 - 0.7 * c.dist / WEDGE.reach) * Math.cos(c.off * Math.PI / 180) }))
-    .sort((a, b) => b.score - a.score).slice(0, 3);
+    const share = CANDS.filter(c => c.park === k.name).reduce((a, c) => a + candShare(t, z.id, c), 0) + areaShare(t, z.id, k.name);
+    const dist = k.pieces.some(pc => inRing(p.x, p.y, pc.poly)) ? 0 : Math.min(...k.pieces.flatMap(pc => pc.poly.map(([x, y]) => Math.hypot(x - p.x, y - p.y))));
+    return { ...k, share, dist };
+  }).filter(k => k.share > 0).sort((a, b) => b.share - a.share);
 }
 function suspectMap(z, t, cands, parks = []) {
-  const p = centerOf(z), a = t.dir * Math.PI / 180, h = WEDGE.half * Math.PI / 180;
-  const at = (ang, r) => ({ x: p.x + r * Math.sin(ang), y: p.y + r * Math.cos(ang) });
-  const arc = Array.from({ length: 13 }, (_, k) => at(a - h + 2 * h * k / 12, WEDGE.reach));
-  // 지도 범위: 동 전체(강·산단에 잘려 떨어진 덩어리 more 포함, 관문동)와 의심 부채꼴이 모두 들어오게
-  const pts = [z.poly, ...(z.more || [])].flat().map(([x, y]) => ({ x, y })).concat(arc, [p]), xs = pts.map(q => q.x), ys = pts.map(q => q.y);
+  const p = centerOf(z);
+  // 지도 범위: 동 전체(강·산단에 잘려 떨어진 덩어리 more 포함, 관문동)와 의심 후보가 모두 들어오게
+  const pts = [z.poly, ...(z.more || [])].flat().map(([x, y]) => ({ x, y })).concat(cands, [p]), xs = pts.map(q => q.x), ys = pts.map(q => q.y);
   const x0 = Math.min(...xs) - 300, x1 = Math.max(...xs) + 300, y0 = Math.min(...ys) - 300, y1 = Math.max(...ys) + 300;
   const W = x1 - x0, H = y1 - y0, u = W / 760;  // u: 화면 1px에 해당하는 m
   const X = x => (x - x0).toFixed(0), Y = y => (y1 - y).toFixed(0);
@@ -661,9 +699,9 @@ function suspectMap(z, t, cands, parks = []) {
   let g = "";
   D.zones.forEach(q => {
     const lq = lvOf(t, q.id);
-    g += `<path d="${[q.poly, ...(q.holes || []), ...(q.more || [])].map(ring).join("")}" fill-rule="evenodd" fill="${FILL[lq]}" stroke="#c9d0d6" stroke-width="${u}" data-z="${q.id}" style="cursor:pointer"><title>${q.name} · ${lq}단계 ${WORD[lq]} (예측)</title></path>`;
+    g += `<path d="${[q.poly, ...(q.holes || []), ...(q.more || [])].map(ring).join("")}" fill-rule="evenodd" fill="${FILL[lq]}" stroke="#c9d0d6" stroke-width="${u}" ${lq >= REACH_LV ? `data-z="${q.id}" style="cursor:pointer"` : ""}><title>${q.name} · ${lq}단계 ${WORD[lq]} (예측)${lq >= REACH_LV ? "" : " · 냄새가 거의 닿지 않아 역추적 안 함"}</title></path>`;
   });
-  const near = new Set(parks.map(k => k.name));  // 부채꼴과 겹치는 산단은 선을 진하게, 고른 산단은 파란 실선으로
+  const near = new Set(parks.map(k => k.name));  // 냄새가 온 산단은 선을 진하게, 고른 산단은 파란 실선으로
   g += `<defs><pattern id="pkh" patternUnits="userSpaceOnUse" width="${9 * u}" height="${9 * u}" patternTransform="rotate(45)"><line x1="0" y1="0" x2="0" y2="${9 * u}" stroke="#8b95a1" stroke-width="${1.3 * u}" opacity=".5"/></pattern></defs>`;
   PARKS.forEach(k => {
     const sel = k.name === S.park, on = near.has(k.name);
@@ -671,7 +709,8 @@ function suspectMap(z, t, cands, parks = []) {
   });
   g += `<path d="${[z.poly, ...(z.more || [])].map(ring).join("")}" fill="none" stroke="#1b2430" stroke-width="${2.5 * u}"/>`;  // more: 강·산단에 잘려 떨어진 나머지 덩어리
   D.sources.concat(IND_PTS.map(q => [q.x, q.y])).forEach(([x, y]) => { g += `<circle cx="${X(x)}" cy="${Y(y)}" r="${1.8 * u}" fill="#8b95a1" opacity=".5"/>`; });
-  g += `<path d="M${X(p.x)} ${Y(p.y)}L${arc.map(q => `${X(q.x)} ${Y(q.y)}`).join("L")}Z" fill="rgba(214,66,63,.12)" stroke="#d6423f" stroke-width="${1.5 * u}"/>`;
+  // 후보에서 동 가운데까지 점선: 어느 후보를 보고 있는지 잇는 표시다. 냄새가 지나간 길은 아니다
+  cands.forEach((c, i) => { g += `<line x1="${X(c.x)}" y1="${Y(c.y)}" x2="${X(p.x)}" y2="${Y(p.y)}" stroke="${RANKC[i]}" stroke-width="${1.5 * u}" stroke-dasharray="${6 * u} ${4 * u}" opacity=".8"/>`; });
   D.zones.forEach(q => {
     const [lx, ly] = q.labelAt;
     if (lx < x0 || lx > x1 || ly < y0 || ly > y1 || q.id === z.id) return;
@@ -690,7 +729,7 @@ function suspectMap(z, t, cands, parks = []) {
   g += `<circle cx="${X(p.x)}" cy="${Y(p.y)}" r="${6 * u}" fill="#1b2430" stroke="#fff" stroke-width="${2 * u}"/>` +
     `<rect x="${+X(p.x) + 10 * u}" y="${+Y(p.y) - 11 * u}" width="${lw}" height="${22 * u}" rx="${11 * u}" fill="#1d5a78"/>` +
     `<text x="${+X(p.x) + 10 * u + lw / 2}" y="${Y(p.y)}" dy="${4 * u}" text-anchor="middle" font-size="${12 * u}" font-weight="700" fill="#fff">기준 · ${z.name} 가운데</text>`;
-  return `<svg class="smap" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${z.name}에서 바람이 불어온 쪽 의심 구역">${g}</svg>`;
+  return `<svg class="smap" viewBox="0 0 ${W.toFixed(0)} ${H.toFixed(0)}" role="img" aria-label="${z.name} 냄새를 보낸 의심 후보 지도">${g}</svg>`;
 }
 // 용도지역: 산단 지정면적을 공업·주거·상업·녹지·기타로 나눈 막대(국토교통부 표, scripts/export_park_info.py)
 const LU_C = ["#1d5a78", "#5f8fb0", "#9aa9b8", "#6f9a72", "#d5dbe1"];
@@ -702,25 +741,26 @@ function luHtml(lu) {
   return h + `<div class="lubar" role="img" aria-label="${escH("용도지역 비율: " + parts.map(x => `${x.n} ${pct(x)}`).join(", "))}">${parts.map(x => `<i style="width:${x.pct}%;background:${x.c}"></i>`).join("")}</div>` +
     `<ul class="lulist">${parts.map(x => `<li><i style="background:${x.c}" aria-hidden="true"></i>${x.n} <b>${pct(x)}</b><span class="note">${x.v >= 1e4 ? `${(x.v / 1e4).toFixed(1)}만 ㎡` : `${x.v.toLocaleString()} ㎡`}</span></li>`).join("")}</ul>`;
 }
-// 바람 위쪽 산업단지 칸: 부채꼴과 겹치는 산단을 고르면 공개 자료 집계를 보여 준다(원인 확정 아님, 회사 이름 없음)
+// 냄새가 온 산업단지 칸: 예측 계산에서 그 동 냄새에 몫이 있는 산단을 고르면 공개 자료 집계를 보여 준다(원인 확정 아님, 회사 이름 없음)
 // 고른 산단과 의심 후보 목록 잇기: 이 산단 안에 든 후보, 없으면 후보로 나오지 않는 까닭
-function parkLink(k, cands, shareOf) {
+function parkLink(k, cands, { t, z }) {
   const inK = cands.map((x, i) => [x, i]).filter(([x]) => x.park === k.name);
   if (inK.length) return `<div class="pklink">의심 후보 목록의 ${inK.map(([, i]) => `<button type="button" class="go" data-cand="${i}" aria-pressed="${i === S.cand}">후보 ${LETTER[i]}</button>`).join(", ")}가 이 산단 안이에요.</div>`;
-  if (CANDS.some(x => x.park === k.name)) return `<div class="pklink note">이 산단 안의 배출원 점은 빨간 부채꼴 밖이라 의심 후보에 들지 않았어요.</div>`;
-  if (SRC_PARKS.includes(k.name)) return `<div class="pklink note">예측은 이 산단 전체에 냄새를 고르게 나눠 계산해요. 공장 하나하나의 자리를 쓰지 않아 의심 후보 목록에는 나오지 않아요(이 동 냄새 몫 '다른 산업단지' ${SRC_PARKS.join("·")} 합계 ${shareOf("industry")}%).</div>`;
-  return `<div class="pklink note">배출원 자료가 없어 예측과 의심 후보 목록에 넣지 않은 산단이에요. 경계와 공개 자료만 보여 줘요.</div>`;
+  const top = Math.max(0, ...CANDS.filter(x => x.park === k.name).map(x => candShare(t, z.id, x)));
+  if (top > 0) return `<div class="pklink note">이 산단 안 배출원 점의 예측 냄새 몫(가장 큰 묶음 ${pctText(top)})이 의심 후보 3곳보다 작아 목록에 들지 않았어요.</div>`;
+  if (Object.values((SUS && SUS.areaParks) || {}).includes(k.name)) return `<div class="pklink note">예측은 이 산단 전체에 냄새를 고르게 나눠 계산해요. 공장 하나하나의 자리를 쓰지 않아 의심 후보 목록에는 나오지 않아요.</div>`;
+  return `<div class="pklink note">이 시각 예측 계산에서 ${z.name} 냄새에 닿지 않는 산단이에요.</div>`;
 }
-function parkCard(parks, cands, shareOf) {
-  const head = `<div class="cardhead"><h2>바람 위쪽 산업단지</h2><span class="r note">공개 자료</span></div>`;
-  if (!parks.length) return `<section class="card parkcard">${head}<div class="empty">빨간 부채꼴 안에 산업단지가 없어요.${cands.length ? " 의심 후보는 모두 산업단지 경계 밖에 있어요." : ""}</div></section>`;
-  const k = parks.find(x => x.name === S.park) || parks[0], info = PK && PK.parks[k.name], link = parkLink(k, cands, shareOf);
+function parkCard(parks, cands, ctx) {
+  const head = `<div class="cardhead"><h2>냄새가 온 산업단지</h2><span class="r note">공개 자료</span></div>`;
+  if (!parks.length) return `<section class="card parkcard">${head}<div class="empty">이 시각 예측 계산에서 ${ctx.z.name} 냄새를 보낸 산업단지가 없어요.${cands.length ? " 의심 후보는 모두 산업단지 경계 밖에 있어요." : ""}</div></section>`;
+  const k = parks.find(x => x.name === S.park) || parks[0], info = PK && PK.parks[k.name], link = parkLink(k, cands, ctx);
   const seg = `<div class="seg small" role="group" aria-label="산업단지 고르기">${parks.map(x =>
-    `<button type="button" data-park="${escH(x.name)}" aria-pressed="${x === k}">${escH(x.name)}</button>`).join("")}</div>`;
+    `<button type="button" data-park="${escH(x.name)}" aria-pressed="${x === k}">${escH(x.name)} ${pctText(x.share)}</button>`).join("")}</div>`;
   if (!info) return `<section class="card parkcard">${head}${seg}${link}<div class="empty" style="margin-top:10px">이 산업단지의 공개 자료를 불러오지 못했어요(자료 없음).</div></section>`;
   const f = info.factories, e = info.emitters, big = e ? e.grade.slice(0, 3).reduce((a, n) => a + n, 0) : 0, top = e && e.industry.length ? e.industry[0][1] : 1;
   return `<section class="card parkcard">${head}${seg}` +
-    `<h3>${escH(info.official || k.name)} <small>${escH(info.type)} · 경계 면적 약 ${Math.round(k.area / 1e4).toLocaleString()}만 ㎡ · ${k.dist > 0 ? `기준점에서 ${(k.dist / 1000).toFixed(1)}km` : "기준점이 산단 안"}</small></h3>` + link +
+    `<h3>${escH(info.official || k.name)} <small>${escH(info.type)} · 경계 면적 약 ${Math.round(k.area / 1e4).toLocaleString()}만 ㎡ · ${k.dist > 0 ? `${ctx.z.name} 가운데에서 ${(k.dist / 1000).toFixed(1)}km` : `${ctx.z.name} 가운데가 산단 안`} · ${ctx.z.name} 예측 냄새 몫 ${pctText(k.share)}</small></h3>` + link +
     `<div class="pkpis"><div><span>등록 공장</span><b>${f ? `${f.factories.toLocaleString()}곳` : "자료 없음"}</b>${f && f.shared ? `<small>${escH(f.shared)}</small>` : ""}</div>` +
       `<div><span>대기배출시설</span><b>${e ? `${e.total.toLocaleString()}곳` : "자료 없음"}</b></div>` +
       `<div><span>그중 1~3종(큰 시설)</span><b>${e ? `${big}곳` : "자료 없음"}</b></div></div>` +
@@ -734,46 +774,59 @@ function parkCard(parks, cands, shareOf) {
     `<p class="note" style="margin:10px 0 0;line-height:1.6">출처: ${PK.meta.sources.map(x => `${escH(x.label)}(${escH(x.asof)})`).join(" · ")}. ` +
     `생산품 낱말은 등록 공장의 생산품 글을 나눠 센 것이라 업종 분류와 다를 수 있어요. 종별은 연간 대기오염물질 발생량 기준이에요(1종 80톤 이상 ~ 5종 2톤 미만).</p></section>`;
 }
+// 냄새가 거의 닿지 않는(1단계) 동은 역추적하지 않고, 그 시각 냄새가 닿는 동을 고르게 한다
+function noTrace(z, b) {
+  const t = b.cols[b.i].t, zs = traceZones(t);
+  $("title").textContent = "의심 구역과 사업장 이력";
+  $("sub").textContent = `기준 ${b.live && b.cols[b.i].now ? `지금 · ${t.label}` : bare(b.cols[b.i].full)} · ${windText(t)} · 구청 화면에만 보여요`;
+  $("kpis").innerHTML = "";
+  $("mainCard").innerHTML = `<section class="card"><div class="cardhead"><h2>역추적 의심 구역</h2><span class="r">${zoneSel(z, t)}</span></div>` +
+    `<div class="empty">이 시각 ${z.name}은 ${lvOf(t, z.id)}단계라 냄새가 거의 닿지 않아요(지도에 칠하지 않는 농도). 역추적은 냄새가 닿는 동(2단계 이상)에서 해요.</div>` +
+    (zs.length ? `<div class="pklink">냄새가 닿는 동 ${zs.length}곳: ${zs.map(q => `<button type="button" class="go" data-z="${q.id}">${q.name} ${lvOf(t, q.id)}단계</button>`).join(" ")}</div>`
+      : `<div class="pklink note">이 시각에는 냄새가 닿는 동(2단계 이상)이 없어요.</div>`) +
+    `</section>`;
+  M = { cols: b.cols, idx: b.i, live: b.live };
+}
 function renderSuspect() {
-  const b = base(), cur = b.cols[b.i], t = cur.t, z = D.zones.find(q => q.id === S.zone), p = centerOf(z);
-  const cands = upwind(t, p), parks = parksUpwind(t, p);
+  const b = base(), cur = b.cols[b.i], t = cur.t, z = D.zones.find(q => q.id === S.zone);
+  if (!traceable(z.id, t)) return noTrace(z, b);
+  const cands = suspects(t, z), parks = parksOf(t, z);
   // 두 칸 잇기: 산단을 고르면 그 안의 첫 후보를, 후보를 고르면(동을 바꾸면 후보 A) 그 후보가 든 산단을 같이 고른다
   if (S.syncCand) { const j = cands.findIndex(x => x.park === S.park); if (j >= 0) S.cand = j; }
   S.cand = Math.min(S.cand, Math.max(0, cands.length - 1));
   const c = cands[S.cand];
   if (S.syncPark && c && c.park) S.park = c.park;
   S.syncCand = S.syncPark = false;
-  if (!parks.some(k => k.name === S.park)) S.park = c && c.park ? c.park : parks.length ? parks[0].name : null;  // 바람·동이 바뀌어 빠지면 고른 후보가 든 산단, 없으면 가장 가까운 산단
-  const share = ((D.zoneSources[keyOf(t)] || {})[z.id] || []);
-  const shareOf = g => share[D.meta.groups.findIndex(x => x.id === g)] || 0;
+  if (!parks.some(k => k.name === S.park)) S.park = c && c.park ? c.park : parks.length ? parks[0].name : null;  // 바람·동이 바뀌어 빠지면 고른 후보가 든 산단, 없으면 몫이 가장 큰 산단
   const ws = t.ws != null ? t.ws : t.obs ? t.obs.ws : t.speed, isObs = (b.live && cur.now) || !b.live;
   $("title").textContent = "의심 구역과 사업장 이력";
   $("sub").textContent = `기준 ${b.live && cur.now ? `지금 · ${t.label}` : bare(cur.full)} · ${windText(t)} · 구청 화면에만 보여요`;
   $("kpis").innerHTML = "";
-  // 지난 기록에서 이 후보가 고른 동의 바람 위쪽에 들고, 그 동이 보통 이상이던 시간
-  const hist = D.timeline.map(tt => ({ tt, lv: lvOf(tt, z.id), on: !!c && wedgeOf(tt, p, c).in && lvOf(tt, z.id) >= WATCH }));
+  // 지난 기록에서 그 동이 보통 이상이고, 이 후보가 그 시각 의심 후보 3곳(예측 냄새 몫 순서) 안에 들던 시간
+  const hist = D.timeline.map(tt => ({ tt, lv: lvOf(tt, z.id), on: !!c && lvOf(tt, z.id) >= WATCH && suspects(tt, z).some(x => x.id === c.id) }));
   const hits = hist.filter(x => x.on).length;
   $("mainCard").innerHTML =
     `<div class="card notice"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 8v5M12 16h.01"/></svg>의심 후보는 원인을 확정한 것이 아니에요. 점검 판단을 돕는 참고 자료예요.</div>` +
     `<div class="sgrid"><div class="scol mapcol"><section class="card"><div class="cardhead"><h2>역추적 의심 구역 ${TAG.pred}</h2><span class="r">` +
-    `<label class="note">대상 동 <select id="zoneSel" class="sel">${D.zones.map(q => `<option value="${q.id}" ${q.id === z.id ? "selected" : ""}>${q.name} (${q.gu})</option>`).join("")}</select></label>` +
+    zoneSel(z, t) +
     `<span class="tag ${isObs ? "obs" : ""}">${DIRNAME[t.dir]}풍 ${ws}m/s · 역방향</span></span></div>` +
     suspectMap(z, t, cands, parks) +
-    `<p class="note" style="margin:8px 0 0">빨간 부채꼴은 ${z.name} 가운데에서 바람이 불어온 쪽 ±${WEDGE.half}°, ${WEDGE.reach / 1000}km 안이에요(가정값). 회색 점은 염색산단 등록 공장과 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지 경계(브이월드), 동 색은 그 시각 예측 단계예요. 동을 누르면 그 동으로 바뀌어요.</p></section>` +
-    parkCard(parks, cands, shareOf) + `</div>` +
+    `<p class="note" style="margin:8px 0 0">번호는 의심 후보 순서(예측 냄새 몫이 큰 순서)이고, 점선은 후보와 ${z.name} 가운데를 이어 둔 표시예요. 냄새는 바람 따라 휘고 퍼져서, 바람 위쪽 부채꼴로 거르지 않고 예측 계산이 고른 순서를 그대로 보여 줘요. 회색 점은 염색산단 등록 공장과 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지 경계(브이월드), 동 색은 그 시각 예측 단계예요. 냄새가 닿는(2단계 이상) 동을 누르면 그 동으로 바뀌어요.</p></section>` +
+    parkCard(parks, cands, { t, z }) + `</div>` +
     `<div class="scol"><section class="card"><div class="cardhead"><h2>의심 후보 목록</h2><span class="r">${TAG.pred}</span></div>` +
-    (cands.length ? `<table class="list"><thead><tr><th scope="col">후보 · 종류</th><th scope="col">근거</th><th scope="col">이 동 냄새 몫</th></tr></thead><tbody>` +
+    (cands.length ? `<table class="list"><thead><tr><th scope="col">후보 · 종류</th><th scope="col">근거</th><th scope="col">예측 냄새 몫</th></tr></thead><tbody>` +
       cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}" aria-hidden="true">${i + 1}</i><button type="button" class="rowbtn" aria-pressed="${i === S.cand}">후보 ${LETTER[i]} · ${candName(x)}</button></td>` +
-        `<td style="white-space:nowrap">바람 위쪽 · ${(x.dist / 1000).toFixed(1)}km${x.group === "dye" ? ` · 공장 ${x.n}곳` : x.group === "industry" ? ` · 사업장 ${x.n}곳` : ""}${x.park ? `<br><span class="note">${escH(x.park)} 경계 안</span>` : ""}</td><td style="white-space:nowrap">${GROUP[x.group].label} ${shareOf(x.group)}%</td></tr>`).join("") + `</tbody></table>`
-      : `<div class="empty">바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안에 위치를 아는 배출원(염색산단 등록 공장·서대구산단 염색·가공 사업장·처리 시설·매립장)이 없어요. ` +
-        (parks.length ? `부채꼴에 걸친 ${parks.map(k => escH(k.name)).join("·")}은 「바람 위쪽 산업단지」 칸에서 공개 자료로 볼 수 있어요.` : `다른 산업단지처럼 위치를 점으로 알 수 없는 배출원일 수 있어요.`) + `</div>`) +
-    `<p class="note" style="margin:8px 0 0">"이 동 냄새 몫"은 그 시각 이 동 냄새를 배출원 종류별로 나눈 예측 비율이에요. 다른 산업단지는 서대구산단·제3산단 합계예요.</p></section>` +
+        `<td style="white-space:nowrap">${placeText(z, x)}${x.group === "dye" ? ` · 공장 ${x.n}곳` : x.group === "industry" ? ` · 사업장 ${x.n}곳` : ""}${x.park ? `<br><span class="note">${escH(x.park)} 경계 안</span>` : ""}</td><td style="white-space:nowrap">${pctText(x.share)}</td></tr>`).join("") + `</tbody></table>`
+      : `<div class="empty">${!SUS ? "후보 몫 자료 없음. 예측 계산 결과(/data/suspects.js)를 불러오지 못해 의심 후보를 고를 수 없어요."
+        : parks.length ? `이 시각 ${z.name} 냄새는 위치를 점으로 알 수 없는 배출원(${parks.map(k => escH(k.name)).join("·")} 전체에 고르게 둔 가정)에서만 와요. 「냄새가 온 산업단지」 칸에서 공개 자료로 볼 수 있어요.`
+        : `이 시각 예측 계산에서 ${z.name}에 닿는 배출원 냄새가 없어요.`}</div>`) +
+    `<p class="note" style="margin:8px 0 0">"예측 냄새 몫"은 그 시각 ${z.name} 냄새(확산 계산) 가운데 이 후보에서 온 비율이에요. 후보 순서도 이 몫이 큰 순서예요. 거리는 ${z.name} 가운데에서 잰 값이에요.</p></section>` +
     (c ? `<section class="card"><div class="cardhead"><h2>의심 후보 ${LETTER[S.cand]} · ${candName(c)} 이력</h2><span class="r note">지난 기록</span></div>` +
       `<div class="note">인허가: 구청 자료 연결 전${c.group === "dye" ? ` · 이 묶음은 등록 공장 ${c.n}곳의 가운데 위치예요` : c.group === "industry" ? ` · 이 묶음은 대기배출시설 염색·가공 사업장 ${c.n}곳의 가운데 위치예요` : ""}</div>` +
       `<h3>시간별 의심 횟수 <span class="note">· ${D.meta.timelineTitle} 중 ${hits}시간</span></h3>` +
-      `<div class="hbars" role="img" aria-label="${escH(`${D.meta.timelineTitle} 동안 시간별 의심 여부 막대, 의심 ${hits}시간`)}">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 바람 위쪽에 있었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
+      `<div class="hbars" role="img" aria-label="${escH(`${D.meta.timelineTitle} 동안 시간별 의심 여부 막대, 의심 ${hits}시간`)}">${hist.map(x => `<i style="height:${x.on ? x.lv * 20 : 10}%;background:${x.on ? `var(--l${x.lv})` : "#e4e8ec"}" data-tip="${pastLabel(x.tt)} · ${z.name} ${x.lv}단계 ${WORD[x.lv]}<br>${x.on ? "이 후보가 의심 후보 3곳 안이었어요" : "의심 시간 아님"}"></i>`).join("")}</div>` +
       `<div class="hlabels"><span>${pastLabel(D.timeline[0])}</span><span>${pastLabel(D.timeline.at(-1))}</span></div>` +
-      `<p class="note" style="margin:6px 0 0">색 막대는 이 후보가 ${z.name}의 바람 위쪽에 있고 ${z.name}이 보통(3단계) 이상이던 시간이에요.</p>` +
+      `<p class="note" style="margin:6px 0 0">색 막대는 ${z.name}이 보통(3단계) 이상이고, 이 후보가 예측 냄새 몫으로 의심 후보 3곳 안에 들던 시간이에요.</p>` +
       `<h3 style="display:flex;justify-content:space-between">과거 점검 이력 <span class="note">구청 연계 확인 필요</span></h3>` +
       `<div class="empty">구청 점검 자료가 연결되면 날짜별 점검 내용과 결과가 여기에 보여요.</div></section>` : "") +
     `</div></div>`;
@@ -1107,7 +1160,8 @@ function renderZone() {
     (src.length ? `<div class="bars">${barsHtml(src)}</div>` : `<div class="empty">이 시각에는 냄새가 거의 없어 원인 비율을 계산하지 않았어요.</div>`) +
     // 실시간 악취 현황 → 의심 구역(2026-12-14 이찬영 확인): 같은 동·같은 기준 시각으로 바람이 불어온 쪽을 거꾸로 짚는다.
     // 악취 예보 전망(앞으로 시각)에는 두지 않는다. 의심 구역은 지금 시각 바람으로 짚기 때문이다
-    (S.view === "live" ? `<button type="button" class="go" data-view="suspect" data-trace>의심 구역에서 역추적 보기 ›</button>` : "") +
+    (S.view === "live" ? (traceable(z.id) ? `<button type="button" class="go" data-view="suspect" data-trace>의심 구역에서 역추적 보기 ›</button>`
+      : `<p class="note">이 시각 ${z.name}은 냄새가 거의 닿지 않아(1단계) 역추적하지 않아요. 역추적은 냄새가 닿는 동(2단계 이상)에서 해요.</p>`) : "") +
     `<p>${z.cover && z.cover < 95 ? `이 동은 지도 범위에 든 ${z.cover}%만 계산했어요. ` : ""}표의 줄을 누르면 이 칸과 지도가 그 동으로 바뀌어요.</p>`;
 }
 // 지도(주민 화면과 같은 3D)에 보던 시점과 동네를 알려 준다
@@ -1115,7 +1169,7 @@ function syncMap() {
   if (!M) return;
   let view = "past", idx = M.idx;
   if (M.live) { const hasNow = M.cols[0].now, cur = M.cols[M.idx]; view = cur.now ? "now" : "next"; idx = cur.now ? 0 : M.idx - (hasNow ? 1 : 0); }
-  $("map").contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, compact: true }, location.origin);  // compact: 작은 칸이라 지도 안 찾기·시각·색 단계·바람 카드를 숨긴다
+  $("map").contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, compact: true, wx: true }, location.origin);  // compact: 작은 칸이라 지도 안 찾기·시각·색 단계를 숨긴다. wx: 나침반·바람 카드는 보인다
   $("mapWhen").textContent = M.live && M.cols[M.idx].now ? `지금 · ${M.cols[M.idx].t.label}` : bare(M.cols[M.idx].full);
 }
 
@@ -1133,19 +1187,18 @@ $("kpis").addEventListener("click", e => {
   if (!b) return;
   const k = +b.dataset.k;
   S.kpi = S.kpi === k ? null : k;
-  $("kpis").querySelectorAll("button.kpi").forEach(x => { const on = +x.dataset.k === S.kpi; x.setAttribute("aria-pressed", on); x.querySelector(".go").textContent = kpiGo(on); });
+  $("kpis").querySelectorAll("button.kpi").forEach(x => x.setAttribute("aria-pressed", +x.dataset.k === S.kpi));
   sendZones(true);
   if (S.kpi != null) $("mapCard").scrollIntoView({ block: "nearest", behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth" });
 });
 
 function render() {
   if (S.view !== "live") S.kpi = null;
+  document.body.classList.toggle("fit", S.view === "live");
   // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
   document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
   const usesLive = ["live", "hourly"].includes(S.view) || S.view === "suspect";
-  $("banner").hidden = !(usesLive && !live);
-  $("banner").textContent = lost ? `기상청 바람이 연결되지 않아 지난 기록(${D.meta.timelineTitle})의 고른 시각으로 보여 줘요.` : "기상청 바람을 불러오고 있어요. 잠시 지난 기록으로 보여 줘요.";
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
   $("grid").classList.toggle("full", ["suspect", "weekly"].includes(S.view));
   $("grid").classList.toggle("mapfirst", ["live", "hourly"].includes(S.view));  // 실시간 악취 현황·악취 예보 전망은 지도를 맨 앞에 넓게
@@ -1153,7 +1206,7 @@ function render() {
   else if (S.view === "hourly") renderHourly();
   else if (S.view === "suspect") renderSuspect();
   else renderWeekly();
-  if (live && usesLive) $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
+  if (live && usesLive && S.view !== "live") $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
   renderZone();
   syncMap();
   sendZones(false);
@@ -1175,13 +1228,13 @@ async function officerApi(path, method = "GET", body = null) {
 }
 // 리포트에 쓸 지금 바람과 의심 구역을 모은다(작성 시점에 고정). 단계와 시간은 서버 집계를 쓴다
 function curData(ids = []) {
-  const b = base(), s = situation(b, ids.length ? D.zones.filter(z => ids.includes(z.id)) : D.zones), focus = s.rows[0] && s.rows[0].l >= WATCH ? s.rows[0] : null;  // 의심 구역은 리포트 범위 안에서 가장 짙은 동 기준
+  const b = base(), s = situation(b, ids.length ? D.zones.filter(z => ids.includes(z.id)) : D.zones), focus = s.rows.find(r => r.l >= WATCH) || null;  // 의심 구역은 리포트 범위 안에서 가장 짙은 동(보통 이상) 기준
   return { live: b.live, basis: b.live && s.cur.now ? s.cur.t.label : bare(s.cur.full), wind: windText(s.cur.t), focus,
-    cands: focus ? upwind(s.cur.t, centerOf(focus.z)) : [], src: focus ? sourcesOf(s.cur.t, focus.z.id).slice(0, 3) : [] };
+    cands: focus ? suspects(s.cur.t, focus.z) : [], src: focus ? sourcesOf(s.cur.t, focus.z.id).slice(0, 3) : [] };
 }
 // 의심 구역 절의 문장. 화면과 글 복사가 같은 문장을 쓴다
-const susPts = d => [`${d.focus.z.name} 기준, 바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안의 의심 후보는 ${d.cands.length}곳입니다.`,
-  ...d.cands.map((c, i) => `의심 후보 ${LETTER[i]}: ${candName(c)}, 약 ${(c.dist / 1000).toFixed(1)}km`),
+const susPts = d => [`${d.focus.z.name} 기준, 예측 냄새 몫이 큰 의심 후보는 ${d.cands.length}곳입니다.`,
+  ...d.cands.map((c, i) => `의심 후보 ${LETTER[i]}: ${candName(c)}, ${placeText(d.focus.z, c)}, 예측 냄새 몫 ${pctText(c.share)}`),
   ...(d.src.length ? [`배출원 종류별 비율: ${d.src.map(([v, n]) => `${n} ${v}%`).join(", ")}`] : [])];
 // 3D 지도 칸에서 지금 냄새 흐름 그림을 받는다. 리포트 탭에서는 숨겨져 있어 화면 밖에서 잠깐 편다. 9초 안에 못 받으면 그림 없이 만든다
 const snapMap = () => new Promise(res => {
@@ -1263,13 +1316,14 @@ document.addEventListener("click", e => {
   else if (d.h != null) S.hSel = +d.h;
   else if (d.cand != null) { S.cand = +d.cand; S.syncPark = true; }
   else if (el.id === "more") S.all = !S.all;
+  else if (d.z && S.view === "live") { location.href = `/screens/address_detail.html?zone=${encodeURIComponent(d.z)}`; return; }  // 실시간 악취 현황의 동 → 동 상세 화면(2026-12-15 윤가언 확인)
   else if (d.z) { S.zone = d.z; S.cand = 0; S.syncPark = true; }
   const keep = focusSel(document.activeElement);
   render(); refocus(keep);
   if (d.trace != null) { scrollTo({ top: 0 }); $("tab-suspect").focus({ preventScroll: true }); }  // 동 설명 칸(아래쪽)에서 의심 구역으로 가면 맨 위부터 보고, 초점은 「의심 구역」 탭
 });
 
-// 의심 구역: 바람 위쪽 산업단지 고르기
+// 의심 구역: 냄새가 온 산업단지 고르기
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-park]"); if (!el) return;
   S.park = el.dataset.park; S.syncCand = true; render(); refocus(`[data-park="${CSS.escape(el.dataset.park)}"]`);

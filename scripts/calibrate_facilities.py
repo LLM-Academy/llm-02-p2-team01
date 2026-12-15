@@ -6,7 +6,7 @@
 경계 값에는 그 시설 자기 몫만 넣는다(이웃 시설과 염색산단 공장 몫은 빼고 본다. 실측이 그 시설을 잰 값이라서).
 
     .venv/Scripts/python -X utf8 scripts/calibrate_facilities.py      (약 6분, data/processed/odor_sources_extra.csv 의 weight 를 고친다)
-그 뒤 odor_model_v1.py → build_sim_fields.py 를 다시 돌린다.
+그 뒤 odor_model_v1.py → build_sim_fields.py → export_suspects.py 를 다시 돌린다.
 """
 import sys
 import time
