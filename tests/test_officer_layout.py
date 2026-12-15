@@ -2,7 +2,7 @@
 
 - 실시간 악취 현황·악취 예보 전망: 제목 → 요약 칸(가로 한 줄 띠) → 왼쪽 본문·동 설명, 오른쪽 3D 지도 (2026-12-15 윤가언 요청)
 - 요약 칸 띠는 칸 수만큼 같은 너비로 나누고 칸 사이에 세로줄을 둔다. 좁은 화면은 지도 아래에 두 칸씩 둔다 (2026-12-15 윤가언 요청)
-- 모든 탭의 지도는 오른쪽에 둔다: 지도 탭의 3D 지도, 의심 구역의 역추적 지도, 리포트 요약의 지도 그림.
+- 모든 탭의 지도는 오른쪽에 둔다: 지도 탭의 3D 지도, 의심 구역의 역추적 지도(화면 높이를 다 쓴다), 리포트 요약의 지도 그림.
   좁은 화면(1100px 이하)은 한 줄로 쌓고 지도를 먼저 둔다 (2026-12-14 이찬영 요청)
 - 시뮬레이션은 바꾸기 전 지도를 왼쪽, 바꾼 뒤 지도를 오른쪽에 나란히 둔다 (2026-12-15 이찬영 요청)
 - 의심 구역·리포트: 지도를 숨기고, 리포트에 넣을 지도 그림을 받을 때만 화면 밖에서 편다
@@ -42,9 +42,10 @@ class MapOnRightTest(unittest.TestCase):
 
     def test_suspect_map_column_on_right(self):
         wide = PAGE[:PAGE.index("@media (max-width: 1100px)")]
-        self.assertIn(".sgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.35fr);", wide)
-        self.assertIn(".sgrid > .mapcol { order: 2; }", wide)
-        self.assertIn('<div class="sgrid"><div class="scol mapcol"><section class="card"><div class="cardhead"><h2>역추적 의심 구역', PAGE)  # 산업단지 칸도 같은 칸에
+        self.assertIn(".susgrid { display: grid; grid-template-columns: minmax(0, 1.36fr) minmax(360px, 1fr);", wide)  # 왼쪽 카드, 오른쪽 지도
+        self.assertIn(".smapbox { position: sticky; top: 76px; height: calc(100dvh - 96px);", wide)  # 카드를 내려 봐도 지도가 화면 높이로 따라온다
+        i = PAGE.index('$("mainCard").innerHTML = `<div class="susgrid"><div class="suscol">')
+        self.assertLess(i, PAGE.index('<section class="smapbox" id="smapBox" aria-label="역추적 지도">', i))  # 지도 칸은 카드 칸 뒤(오른쪽)
 
     def test_report_summary_map_on_right(self):
         wide = PAGE[:PAGE.index("@media (max-width: 1100px)")]
@@ -53,7 +54,8 @@ class MapOnRightTest(unittest.TestCase):
 
     def test_narrow_screen_puts_map_first(self):
         narrow = PAGE[PAGE.index("@media (max-width: 1100px)"):]
-        self.assertIn(".sgrid > .mapcol, .sumrow figure { order: 0; }", narrow)
+        self.assertIn(".sumrow figure { order: 0; }", narrow)
+        self.assertIn(".susgrid > .smapbox { order: -1;", narrow)  # 의심 구역도 지도부터
 
     def test_simulation_before_on_left_after_on_right(self):
         """시뮬레이션은 바꾸기 전 지도(왼쪽)와 바꾼 뒤 지도(오른쪽)를 같은 너비로 나란히 둔다. 좁은 화면은 한 줄로 쌓는다."""
@@ -87,7 +89,7 @@ class LiveFitsOneScreenTest(unittest.TestCase):
         self.assertIn('<html lang="ko" class="locked">', detail)  # 담당자 확인 전에는 보이지 않는다
         self.assertIn('fetch("/api/officer/me"', detail)  # 의심 후보는 구청 담당자에게만
         self.assertIn('href="/screens/public.html?view=suspect&zone=${encodeURIComponent(Z.id)}"', detail)
-        self.assertIn('if (D.zones.some(q => q.id === z)) S.zone = z;', PAGE)  # 역추적 보기로 돌아오면 같은 동
+        self.assertIn('if (D.zones.some(q => q.id === z)) { S.zone = z; S.sAll = false; }', PAGE)  # 역추적 보기로 돌아오면 같은 동(대상 동 전체가 아니라)
 
     def test_detail_screen_looks_like_live_tab(self):
         """동 상세는 실시간 악취 현황과 같은 모양이다: 요약 칸 띠, 시간별 예측 그래프, 냄새가 온 쪽, 그 동을 비추는 3D 지도. 넓은 화면은 스크롤 없이 한 화면 (2026-12-15 윤가언 요청)"""

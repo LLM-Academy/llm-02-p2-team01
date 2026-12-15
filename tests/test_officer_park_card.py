@@ -25,7 +25,7 @@ class ParkCardTest(unittest.TestCase):
         self.assertIn('"자료 없음"', PAGE)
         self.assertIn("function luHtml(lu)", PAGE)  # 용도지역 막대, 자료가 없으면 '자료 없음'
         self.assertIn("자료 없음(국토교통부 표가 대구 단지만 담고 있어요)", PAGE)
-        self.assertIn("이 시각 예측 계산에서 ${ctx.z.name} 냄새를 보낸 산업단지가 없어요.", PAGE)
+        self.assertIn("이 시각 예측 계산에서 ${ctx.where} 냄새를 보낸 산업단지가 없어요.", PAGE)
 
     def test_parks_drawn_with_grey_hatch_and_selectable_by_button(self):
         self.assertIn('<pattern id="pkh"', PAGE)

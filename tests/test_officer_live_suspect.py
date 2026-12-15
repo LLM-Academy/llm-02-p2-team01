@@ -46,7 +46,7 @@ class TraceLinkTest(unittest.TestCase):
         self.assertIn('if (d.trace != null) { scrollTo({ top: 0 }); $("tab-suspect").focus({ preventScroll: true }); }', PAGE)
 
     def test_both_tabs_share_time_and_zone(self):
-        self.assertIn("const b = base(), cur = b.cols[b.i], t = cur.t, z = D.zones.find(q => q.id === S.zone)", PAGE)  # 의심 구역
+        self.assertIn("const b = base(), cur = b.cols[b.i], t = cur.t, zs = traceZones(t), all = S.sAll, z = all ? null : D.zones.find(q => q.id === S.zone);", PAGE)  # 의심 구역(전체면 동 없음)
         self.assertIn("function renderSituation() {\n  const b = base()", PAGE)  # 실시간 악취 현황
 
 
