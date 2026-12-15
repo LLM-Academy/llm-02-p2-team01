@@ -100,12 +100,12 @@ function mpNext(streak, every, todayDone) {
 function mpHero(real, mon) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
-  // 위: 내 포인트 · 쿠폰까지 남은 포인트(알약) · 큰 숫자 · 쿠폰 막대. 가운데 흰 칸: 적립·소멸·이번 달 제보. 아래: 쿠폰 단추
+  // 위 진한 머리(mphead): 내 포인트 · 쿠폰까지 남은 포인트(알약) · 큰 숫자 · 쿠폰 막대. 아래 흰 바탕: 적립·소멸·이번 달 제보와 쿠폰 단추
   const row = (k, v) => `<li><span>${k}</span><b class="num">${v}</b></li>`;
-  return `<section class="mpcard mphero" aria-label="내 포인트">
+  return `<section class="mpcard mphero" aria-label="내 포인트"><div class="mphead">
     <div class="mprow"><b>내 포인트</b><span class="mppill">${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b>` : "쿠폰으로 바꿀 수 있어요"}</span></div>
     <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
-    <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
+    <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div></div>
     <ul class="mpbox">
       ${row("출석 적립", mpP((pt.att || 0) + (pt.bonus || 0)))}
       <li class="mpmonth"><span>제보 적립</span><b class="num">${mpP(pt.report || 0)}</b>

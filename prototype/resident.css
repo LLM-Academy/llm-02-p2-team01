@@ -1183,7 +1183,8 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpgrow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .mprow { display: flex; align-items: center; gap: 8px; }
 .mptag { margin-left: auto; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.2); white-space: nowrap; }
-.mphero { flex: 1; display: flex; flex-direction: column; background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; border: 0; }
+.mphero { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }  /* 위는 진한 머리, 아래는 흰 바탕 */
+.mphead { flex: none; padding: clamp(14px, 2.2vh, 20px) 22px clamp(14px, 2.2vh, 20px); background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
 .mphero .mpbtn { margin-top: auto; }
 .mphero .mpline:last-of-type { margin-bottom: 16px; }
 .mpbig { font-size: 40px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 4px; }
@@ -1214,7 +1215,7 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpretry { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mpretry:hover { color: #154a5f; }
 .mphero .mpbig { margin: clamp(2px, .6vh, 6px) 0 clamp(6px, 1.2vh, 12px); font-size: clamp(30px, 4.4vh, 40px); }
-.mpbox { list-style: none; margin: clamp(10px, 1.8vh, 16px) 0 clamp(10px, 1.8vh, 16px); padding: 4px 18px; background: #fff; border-radius: 14px; color: var(--ink); }
+.mpbox { list-style: none; margin: 0; padding: clamp(2px, .6vh, 6px) 22px; color: var(--ink); }
 .mpbox li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: clamp(7px, 1.3vh, 13px) 0; font-size: 14.5px; color: var(--sub); }
 .mpbox li + li { border-top: 1px solid #eef1f1; }
 .mpbox li > b { font-size: 17px; color: var(--ink); }
@@ -1223,11 +1224,11 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpbox .mpsub em { font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--accent); }
 .mpbox .mpbar.sm { flex: 0 0 100%; height: 8px; background: #eef1f1; }
 .mpbox .mpbar.sm i { background: var(--accent); }
-.mphero .mpbtn { margin-top: auto; height: clamp(40px, 5.6vh, 50px); border-radius: 14px; flex: none; }
+.mphero .mpbtn { width: auto; margin: auto 22px clamp(14px, 2.2vh, 20px); height: clamp(40px, 5.6vh, 50px); border-radius: 14px; flex: none; background: var(--accent); color: #fff; }
 /* 화면이 낮으면(노트북 768px 등) 카드 여백을 줄여 스크롤이 생기지 않게 한다 */
-@media (max-height: 820px) { .mphero { padding-top: 14px; padding-bottom: 14px; } .mpme .mprows li { padding: 8px 0; } .mpme .mpwho { padding-bottom: 8px; } }
-@media (max-height: 740px) { .mpcard.mpme { padding-top: 12px; padding-bottom: 6px; } .mpme .mprows li { padding: 6px 0; } .mphero .mprow { min-height: 0; } .mpbox li { font-size: 13.5px; padding: 5px 0; } .mpbox li > b { font-size: 15px; } .mphero .mpbig { font-size: 28px; margin: 0 0 6px; } .mpbox { margin: 8px 0; } }
-.mphero .mpbtn:disabled { background: rgba(0, 0, 0, .18); color: #fff; }
+@media (max-height: 820px) { .mpme .mprows li { padding: 8px 0; } .mpme .mpwho { padding-bottom: 8px; } }
+@media (max-height: 740px) { .mpcard.mpme { padding-top: 12px; padding-bottom: 6px; } .mpme .mprows li { padding: 6px 0; } .mphero .mprow { min-height: 0; } .mpbox li { font-size: 13.5px; padding: 5px 0; } .mpbox li > b { font-size: 15px; } .mphero .mpbig { font-size: 28px; margin: 0 0 6px; } }
+.mphero .mpbtn:disabled { background: #1e4a62; color: #fff; opacity: 1; }
 .mpempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px; }
 .mpempty span { font-size: 34px; }
 .mpempty p { margin: 0; font-size: 13.5px; }
