@@ -233,7 +233,12 @@ async function myCancel(r) {
 const ICON_OUT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg>`;
 const DOC_SITES = [["두드리소 열기", "대구시 민원", "https://dudeuriso.daegu.go.kr/"], ["국민신문고 열기", "", "https://www.epeople.go.kr/"]];
 const docDay = ms => { const p = myParts(ms); return `${p2(p.mo)}.${p2(p.d)}(${p.w})`; };
-const docTag = l => `<em class="doctag" style="color:${T[l] || "var(--sub)"};background:color-mix(in srgb, ${F[l] || "#ccc"} 22%, #fff)">${l}단계 ${POWERS[l - 1] ? POWERS[l - 1][1] : ""}</em>`;
+const docTag = l => `<em class="doctag" style="color:${T[l] || "var(--sub)"};background:color-mix(in srgb, ${F[l] || "#ccc"} 22%, #fff)">${POWERS[l - 1] ? POWERS[l - 1][1] : ""}</em>`;
+// 민원 글·PDF용 말. 구청은 숨길 단계 기준을 모르니 세기는 말로 쓰고, PDF에만 "(5단계 중 N)"을 붙인다
+const DOC_ADV = ["", "아주 약하게", "약하게", "어느 정도", "짙게", "매우 짙게"];   // 세기 1~5 → "냄새가 짙게 났습니다"
+const DOC_PLACE = { out: "밖에서", in: "집 안에서(밖에서 들어온 냄새)" };
+const docSmell = k => /냄새$/.test(k) ? k : `${k} 냄새`;
+const docLv = r => r.level ? `${r.power} (5단계 중 ${r.level})` : r.power || "";
 function renderDoc() {
   const el = $("doc");
   if (!el) return;
@@ -249,14 +254,24 @@ function renderDoc() {
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
   const guTxt = gus.join("·"), office = gus.length === 1 ? `대구광역시 ${gus[0]}` : "대구광역시 해당 구";
   const area = `대구광역시 ${guTxt} ${dongs.join(", ")}`;
-  const per = MY_PERIODS.find(p => p[0] === pick.days);
-  const period = `${pick.days === 0 ? "전체 기간" : per ? per[1] : "최근"} (전체 ${pick.total}건 중 ${rows.length}건)`;
+  // 기간: 고른 기록의 실제 날짜 범위만 적는다(예: 2026.12.14 ~ 12.15 (2건))
+  const a0 = myParts(Math.min(...rows.map(x => x.at))), a1 = myParts(Math.max(...rows.map(x => x.at)));
+  const ymd = p => `${p.y}.${p2(p.mo)}.${p2(p.d)}`, sameDay = ymd(a0) === ymd(a1);
+  const period = `${ymd(a0)}${sameDay ? "" : ` ~ ${a1.y === a0.y ? `${p2(a1.mo)}.${p2(a1.d)}` : ymd(a1)}`} (${rows.length}건)`;
   const p0 = myParts(Date.now()), file = `악취기록_대구${gus.join("")}_${p2(p0.mo)}${p2(p0.d)}`;
   const old = [...rows].sort((a, b) => a.at - b.at);
-  const line = r => { const p = myParts(r.at); return `· ${p.mo}월 ${p.d}일(${p.w}) ${p.h}시 ${p.mi}분, ${zoneName(r.zone)} ${PLACE_TXT[r.place] || "실외"}에서 ${r.kind}${r.level ? `(${r.level}단계 ${r.power})` : ""}`; };
-  const title = `대구 ${guTxt} ${dongs.join("·")} 악취 확인 요청`;
-  const body = [`대구 ${guTxt}에 사는 주민입니다.`, `${pick.days ? `최근 ${pick.days}일 동안` : "그동안"} 악취를 ${rows.length}번 기록했습니다.`, "",
-    ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."].join("\n");
+  const when = r => { const p = myParts(r.at); return `${p.mo}월 ${p.d}일(${p.w}) ${p.h}시 ${p.mi}분, ${zoneName(r.zone)} ${DOC_PLACE[r.place] || DOC_PLACE.out}`; };
+  const line = r => `· ${when(r)} ${docSmell(r.kind)}${r.power ? `(${r.power})` : ""}`;
+  const md = p => `${p.mo}월 ${p.d}일`;
+  // 제목: 동은 2곳까지만 적고 나머지는 "외 N곳"
+  const title = `대구 ${guTxt} ${dongs.slice(0, 2).join("·")}${dongs.length > 2 ? ` 외 ${dongs.length - 2}곳` : ""} 악취 확인 요청`;
+  // 1건이면 한 문장, 여러 건이면 날짜 범위 + 목록
+  const one = rows.length === 1 && rows[0];
+  const body = (one
+    ? [`대구 ${guTxt}에 사는 주민입니다.`, `${when(one)} ${docSmell(one.kind)}가 ${DOC_ADV[one.level] ? `${DOC_ADV[one.level]} ` : ""}났습니다.`, "",
+      "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]
+    : [`대구 ${guTxt}에 사는 주민입니다.`, `${sameDay ? `${md(a0)}에` : `${md(a0)}부터 ${md(a1)}까지`} 악취를 ${rows.length}번 기록했습니다.`, "",
+      ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]).join("\n");
   el.innerHTML = `
     <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
       <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html">다시 고르기</a></p></header>
@@ -276,8 +291,8 @@ function renderDoc() {
     </div>
     <article class="docprint" aria-hidden="true"><h1>악취 기록</h1><p>대상 지역: ${esc(area)} · 기간: ${esc(period)}</p>
       <table class="doctable"><thead><tr><th>제보 시각</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
-        <tbody>${rows.map(r => `<tr><td>${myFull(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${r.level ? `${r.level}단계 ` : ""}${esc(r.power)}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))} (기상청 예보)</td></tr>`).join("")}</tbody></table>
-      <p>주민이 직접 느낀 냄새를 적은 기록이에요. 위치는 동까지만 적었고, 특정 사업장을 지목하지 않아요.</p></article>`;
+        <tbody>${rows.map(r => `<tr><td>${myFull(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
+      <p>주민이 직접 느낀 냄새를 적은 기록이에요. 위치는 동까지만 적었고, 특정 사업장을 지목하지 않아요. 그때 바람은 기상청 예보예요.</p></article>`;
   const texts = { docTitle: title, docBody: body };
   el.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     try { await navigator.clipboard.writeText(texts[b.dataset.copy]); toast(b.dataset.copy === "docTitle" ? "제목을 복사했어요" : "내용을 복사했어요"); }
