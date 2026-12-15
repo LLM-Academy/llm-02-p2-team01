@@ -61,7 +61,7 @@ class MapOnRightTest(unittest.TestCase):
         """시뮬레이션은 바꾸기 전 지도(왼쪽)와 바꾼 뒤 지도(오른쪽)를 같은 너비로 나란히 둔다. 좁은 화면은 한 줄로 쌓는다."""
         self.assertIn(".cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);", self.SIM)
         self.assertLess(self.SIM.index('id="map_before"'), self.SIM.index('id="map_after"'))
-        self.assertIn("@media (max-width: 1100px) { .cmp, .ctlrow { grid-template-columns: 1fr; } }", self.SIM)
+        self.assertIn("@media (max-width: 1100px) { .cmp { grid-template-columns: 1fr; } }", self.SIM)
 
 
 class OtherTabsLayoutTest(unittest.TestCase):

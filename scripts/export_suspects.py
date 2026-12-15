@@ -1,7 +1,7 @@
 """구청 화면 '의심 구역'의 후보마다 동 냄새에 보탠 몫(%)을 확산 모델로 계산한다.
 
 실행: .venv/bin/python -X utf8 scripts/export_suspects.py      (약 4분 걸린다)
-결과: prototype/data/suspects.js  (window.SUMGIL_SUSPECTS)
+결과: backend/suspects.json (구청 담당자 API만 준다. 직접 고치지 않는다), prototype/data/stems.js (window.SUMGIL_STEMS, 첫 화면 지도 줄기의 시작점)
 
 왜 만드나
 - 의심 후보 순서는 예측 모델과 같아야 한다(2026-12-15 이찬영 결정).
@@ -9,8 +9,8 @@
   확산 모델(odor_model_v1.py)은 종류별 몫(data.js zoneSources)만 저장해서, 같은 종류 안의 후보끼리는 견줄 수 없다.
 
 어떻게 만드나
-- build_sim_fields.py 와 같은 방법이다. odor_model_v1.py 를 그대로 불러 main() 과 같은 순서·같은 난수로 192개 조건을 다시 계산한다.
-  예보와 같은 조건(건물·지형 효과 켬, b1_t1) 48개에서만 입자 꼬리표를 '종류'에서 '후보'로 바꿔 후보별로 따로 쌓는다(난수와 입자 움직임은 같다).
+- build_sim_fields.py 와 같은 방법이다. odor_model_v1.py 를 그대로 불러 main() 과 같은 64개 조건을 같은 난수(조건마다 정해져 있다)로 다시 계산한다.
+  입자 꼬리표를 '종류'에서 '후보'로 바꿔 후보별로 따로 쌓는다(난수와 입자 움직임은 같다).
 - 후보별 합으로 낸 단계가 data.js 단계(frames, zoneLevels)와 같은지, 종류별로 더한 몫이 data.js zoneSources 와 같은지(정수 반올림 ±0.5%p) 확인한다.
 - 몫(%) = 동 안 농도 합 가운데 그 후보 몫이다(zoneSources 와 같은 기준, 같은 동 경계 odor_model_v1.zone_mask).
 - 제3산단은 산단 안에 고르게 둔 배출원이라 후보가 아니다. 몫은 따로 담아(areaParks) 화면의 「냄새가 온 산업단지」 칸에 쓴다.
@@ -32,7 +32,8 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import odor_model_v1 as M  # noqa: E402  불러오면 실제 지리(배출원·동 경계)를 읽는다
 from build_sim_fields import levels, unrle  # noqa: E402
 
-OUT = ROOT / "prototype" / "data" / "suspects.js"
+OUT = ROOT / "backend" / "suspects.json"  # 구청 담당자에게만 준다(/api/officer/suspects)
+STEMS = ROOT / "prototype" / "data" / "stems.js"  # 첫 화면 지도 줄기의 시작점(stems)
 CELL = 500  # prototype/screens/public.html CELL 과 같다(공장 점을 500m 칸으로 묶어 후보 하나로 본다)
 KST = timezone(timedelta(hours=9))
 
@@ -62,6 +63,26 @@ def cand_ids(D: dict, E: dict):
     return ids, np.array(idx)
 
 
+def stems(D: dict, E: dict, S: dict, zones: set) -> dict:
+    """첫 화면 지도 줄기의 시작점: 조건 → 센서 동 → 배출원 자리(points 번호)들, 그 동 냄새에 보탠 몫이 큰 순서(1% 이상).
+    공장 묶음은 묶음 가운데에서 가장 가까운 실제 공장 자리를 쓴다. 몫과 종류는 담지 않는다(의심 후보는 구청 화면에만 보인다)."""
+    pts = {}
+    for g, rows in (("dye", D["sources"]), ("industry", [(q["x"], q["y"]) for q in E["industry"]])):
+        for x, y in rows:
+            pts.setdefault(f"{g}:{math.floor(x / CELL)},{math.floor(y / CELL)}", []).append([x, y])
+    for f in D["facilities"]:
+        pts[f"{f['group']}:{f['x']},{f['y']}"] = [[f["x"], f["y"]]]
+    use = [i for i, c in enumerate(S["cands"]) if c not in S["areaParks"]]  # 산단 전체에 고르게 둔 배출원은 자리가 없다
+    points = []
+    for i in use:
+        ps = pts[S["cands"][i]]
+        cx, cy = (sum(p[k] for p in ps) / len(ps) for k in (0, 1))
+        points.append(min(ps, key=lambda p: math.hypot(p[0] - cx, p[1] - cy)))
+    rank = {k: {z: [use.index(i) for i, v in sorted(row, key=lambda r: -r[1]) if i in use and v >= 1] for z, row in sh.items() if z in zones}
+            for k, sh in S["share"].items()}
+    return {"points": points, "rank": rank}
+
+
 def zone_masks(D: dict) -> dict:
     """data.js 동 경계(poly·holes·more)로 화면 격자 마스크를 만든다. 동 단계가 data.js zoneLevels 와 같은지 확인하는 데 쓴다."""
     import shapely
@@ -84,28 +105,21 @@ def main():
     Z = M.terrain()
     masks = zone_masks(D)
     ZX, ZY = np.meshgrid(*M.G.grid(M.OUT_RES))
-    # 몫은 예측 모델이 zoneSources 를 셀 때와 같은 동 경계(odor_model_v1.zone_mask)로 센다. data.js 에 저장한 동 경계는 단계 확인에만 쓴다
+    # 몫과 단계는 예측 모델과 같은 동 경계(odor_model_v1.zone_mask)로 센다. data.js 에 저장한 동 경계는 좌표를 반올림해 가장자리 칸이 다를 수 있다
     mz = {z["id"]: M.zone_mask(z, ZX, ZY) for z in M.ZONES if z["id"] in masks}
     groups0, sources0 = M.GROUPS, M.SOURCES
     tagged = [(x, y, w, int(k)) for (x, y, w, _), k in zip(sources0, tidx)]
     parts, parts_m, raw_g = {}, {}, {}  # 조건 → 동 → 후보별 농도 합(동 안 칸 합)
-    combos = [(d, s, p, b, t) for d in M.DIRS for s in M.SPEEDS for p in M.PERIODS for b in (0, 1) for t in (0, 1)]
-    for i, (d, s, p, b, t) in enumerate(combos):  # main() 과 같은 순서 = 같은 난수
-        if b and t:
-            M.GROUPS, M.SOURCES = [{"id": x} for x in ids], tagged
-            c = M.simulate(H, Z, d, s, p, b, t)
-            M.GROUPS, M.SOURCES = groups0, sources0
-            k = M.key(d, s, p, b, t)
-            parts[k] = {zid: c[:, m].sum(1) for zid, m in masks.items()}
-            parts_m[k] = {zid: c[:, m].sum(1) for zid, m in mz.items()}
-            raw_g[k] = np.stack([c[to_group == g].sum(0) for g in range(len(groups0))])
-        else:
-            M.simulate(H, Z, d, s, p, b, t)  # 저장하지 않지만 난수 순서를 main() 과 같게 하려고 돌린다
-        if (i + 1) % 12 == 0:
-            print(f"  {i + 1}/{len(combos)} 조건 ({time.time() - t0:.0f}초)", flush=True)
+    M.GROUPS, M.SOURCES = [{"id": x} for x in ids], tagged
+    for c5, c in M.simulate_many(H, Z, M.conditions()):
+        k = M.key(*c5)
+        parts[k] = {zid: c[:, m].sum(1) for zid, m in masks.items()}
+        parts_m[k] = {zid: c[:, m].sum(1) for zid, m in mz.items()}
+        raw_g[k] = np.stack([c[to_group == g].sum(0) for g in range(len(groups0))])
+    M.GROUPS, M.SOURCES = groups0, sources0
 
     hmix, _ = M.mix_height(raw_g)
-    ou_per = M.DYE_OER * 10.0 / (150 * M.RES * M.RES * hmix)
+    ou_per = M.DYE_OER * 10.0 / (M.PER * M.RES * M.RES * hmix)
     NC = M.ONX * M.ONY
     bad = sum(int((levels(cg.sum(0) * ou_per).ravel() != unrle(D["frames"][k], NC)).sum()) for k, cg in raw_g.items())
     print(f"data.js 와 다른 칸: {bad} / {len(raw_g) * NC}", flush=True)
@@ -120,7 +134,7 @@ def main():
         lv = levels(cg.sum(0) * ou_per).ravel()
         sk = {}
         for zid, m in masks.items():
-            zbad += int(int(np.percentile(lv[m.ravel()], 95)) != D["zoneLevels"][k][zid])
+            zbad += int(int(np.percentile(lv[mz.get(zid, m).ravel()], 95)) != D["zoneLevels"][k][zid])
             part = parts[k][zid]
             tot = float(part.sum())
             want = D["zoneSources"].get(k, {}).get(zid)
@@ -168,8 +182,10 @@ def main():
         "areaParks": area_parks,
         "share": share,
     }
-    OUT.write_text("// scripts/export_suspects.py 가 만든 파일이다. 직접 고치지 않는다. 사업장 이름 없이 후보 번호와 몫만 담는다.\n"
-                   "window.SUMGIL_SUSPECTS = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+    ref = json.loads((ROOT / "backend" / "sensor_ref.json").read_text(encoding="utf-8"))["nodes"]
+    STEMS.write_text("// scripts/export_suspects.py 가 만든 파일이다. 직접 고치지 않는다.\nwindow.SUMGIL_STEMS = " +
+                     json.dumps(stems(D, E, out, {v["zone_id"] for v in ref.values()}), separators=(",", ":")) + ";\n", encoding="utf-8")
     print(f"저장: {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1e3:.0f}KB, {time.time() - t0:.0f}초)")
 
 
