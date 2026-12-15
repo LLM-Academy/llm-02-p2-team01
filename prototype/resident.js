@@ -229,7 +229,7 @@ const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
   <span class="cur num">${at()}</span>
   <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button></div>`;
 function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
-// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 지난 예보(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 신고 자료(report-doc.html) · 알림 설정(alerts.html).
+// 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 지난 예보(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 민원 첨부 자료(report-doc.html) · 알림 설정(alerts.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
   : v === "detail" ? `/screens/detail.html?dong=${zid}`
@@ -821,7 +821,7 @@ function act(a, t) {
     gotoView("report");
   }
   else if (a === "alerts") S.logged ? location.href = "/screens/alerts.html" : modal("로그인하면 우리 집 주변에 냄새가 짙어지기 전에 알려 드려요.");
-  else if (a === "mine") S.logged ? location.href = "/screens/myreports.html" : modal("로그인하면 내가 제보한 냄새를 모아 보고 신고 자료를 만들 수 있어요.");
+  else if (a === "mine") S.logged ? location.href = "/screens/myreports.html" : modal("로그인하면 내가 제보한 냄새를 모아 보고 민원 첨부 자료를 만들 수 있어요.");
   else if (a === "need") S.logged ? alert(t) : modal(t);
 }
 // 로그인은 했지만 위치정보 동의가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
@@ -869,14 +869,14 @@ async function loadAccount() {
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { S.noConsent = data.session.user.id; return; }
     S.token = data.session.access_token;
     setLogged(true, START_ZONE);
-    // 내 제보: 새 소식 점과 제보 내역·신고 자료 화면이 쓴다
+    // 내 제보: 새 소식 점과 제보 내역·민원 첨부 자료 화면이 쓴다
     SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; S.mineErr = true; render(); });  // 못 받으면 '없어요' 대신 '불러오지 못했어요'를 보이고 20초 뒤 다시 받는다
     setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
   finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts", "mypage"].includes(S.view)) render(); }
 }
 // 관리자가 처리하면 새로 고치지 않아도 보이게 20초마다 내 제보를 다시 받는다.
-// 입력 중인 제보 화면은 지우지 않으려고 완료 화면·내 제보·신고 자료일 때만 다시 그린다
+// 입력 중인 제보 화면은 지우지 않으려고 완료 화면·내 제보·민원 첨부 자료일 때만 다시 그린다
 async function refreshMine() {
   if (!S.token || document.hidden) return;
   try {

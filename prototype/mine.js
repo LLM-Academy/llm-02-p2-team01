@@ -1,10 +1,10 @@
-// 제보 내역(screens/myreports.html)과 신고 자료 미리보기(screens/report-doc.html).
+// 제보 내역(screens/myreports.html)과 민원 첨부 자료(screens/report-doc.html).
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, DIR, HOME, zoneName, esc, modal, $ 는 resident.js 에 있다.
 //
 // 기록은 서버(/api/me/reports)에서 받는다. resident.js 가 로그인을 확인하면 S.mine 에 채운다.
 // 개인정보 규칙: 주소·좌표는 담지 않고 동, 시각, 냄새, 세기만 둔다.
-// 신고 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
-const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
+// 민원 첨부 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
+const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
 const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
 // 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
@@ -14,7 +14,7 @@ const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
 
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
 const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key, rid: r.id })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를, 서버에는 번호(rid)를 쓴다
-const myLive = rows => rows.filter(r => r.status !== "canceled");   // 취소한 제보는 목록에만 보이고 요약·지도·신고 자료에는 넣지 않는다
+const myLive = rows => rows.filter(r => r.status !== "canceled");   // 취소한 제보는 목록에만 보이고 요약·지도·민원 첨부 자료에는 넣지 않는다
 const MY_REFLECT_MS = 2 * 3600e3;   // 반영한 예보가 지도에 남아 있는 시간(서버 backend/odor_reports.py 의 AHEAD 와 같다)
 const MY_CANCEL = ["pending", "held", "filtered"];   // 취소할 수 있는 상태(서버 규칙과 같다)
 
@@ -65,7 +65,7 @@ const myDayName = ms => { const k = myDayKey(ms); return k === myDayKey(Date.now
 const myFull = ms => { const p = myParts(ms); return `${p.y}-${p2(p.mo)}-${p2(p.d)} ${p2(p.h)}:${p2(p.mi)}`; };
 const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
-const PLACE_TXT = { out: "실외", in: "실내 유입" };   // 신고 자료(문서)용 말
+const PLACE_TXT = { out: "실외", in: "실내 유입" };   // 민원 첨부 자료(문서)용 말
 // 내가 맡은 세기와 제보 당시 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
 // 냄새 눈금 하나에 '나'(내가 맡은 세기)와 '예보'(제보 당시 예측)를 찍어 얼마나 떨어져 있는지 보여 준다
 function myCompare(r) {
@@ -86,7 +86,7 @@ function myCompare(r) {
 function myNeed(el, title) {
   el.classList.add("need");
   el.innerHTML = `<div class="card mycard myneed"><h1>${title}</h1>
-    <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "제보 내역과 신고 자료는 로그인해야 볼 수 있어요."}</p>
+    <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "제보 내역과 민원 첨부 자료는 로그인해야 볼 수 있어요."}</p>
     ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
 }
 
@@ -100,7 +100,7 @@ function renderMine() {
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
-  if (!MY.sel) MY.sel = new Set();  // 신고 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다
+  if (!MY.sel) MY.sel = new Set();  // 민원 첨부 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
@@ -121,7 +121,7 @@ function renderMine() {
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
   // 한 줄 = 표 한 행: 체크 · 시각 · 동·장소 · 냄새·세기 · 상태
   const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
-        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
+        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 첨부 자료에 넣기"></label>
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
           <b class="mytime num">${myTime(r.at)}</b>
           <span class="myplace"><b>${esc(zoneName(r.zone))}</b><small>${PLACE_TXT[r.place] || "실외"}</small></span>
@@ -147,11 +147,11 @@ function renderMine() {
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
-      ${live.length ? `<div class="mypick" role="region" aria-label="신고 자료 만들기"><div class="mypickbox">
+      ${live.length ? `<div class="mypick" role="region" aria-label="첨부 자료 만들기"><div class="mypickbox">
         ${picked.length ? `<span><b>${picked.length}건 선택</b></span>
         <button class="mypickx" id="myClear">선택 풀기</button>`
-        : `<span><b>신고 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>신고 자료 만들기</button></div></div>` : ""}
+        : `<span><b>첨부 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
+        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>첨부 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
@@ -242,13 +242,13 @@ const docLv = r => r.level ? `${r.power} (5단계 중 ${r.level})` : r.power || 
 function renderDoc() {
   const el = $("doc");
   if (!el) return;
-  if (!S.logged) return myNeed(el, "신고 자료");
+  if (!S.logged) return myNeed(el, "민원 첨부 자료");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   let pick = null;
   try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   if (!rows.length) {
-    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 신고 자료를 만들어 주세요.</p></div>`;
+    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
     return;
   }
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
