@@ -77,7 +77,7 @@ window.SUMGIL_MENU = (() => {
     if (!token || tried === token) return;
     tried = token;
     fetch("/api/me/points", { headers: { Authorization: `Bearer ${token}` } }).then(r => r.ok ? r.json() : Promise.reject())
-      .then(j => { pts = j; then && then(); }).catch(() => { });
+      .then(j => { pts = j; then && then(); }).catch(() => { tried = null; });  // 못 받으면 다음에 그릴 때 다시 받는다
   }
   const clear = () => { pts = null; tried = null; };
   return { html, bind, load, clear, get pts() { return pts; } };
