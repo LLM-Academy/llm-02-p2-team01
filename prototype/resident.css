@@ -501,11 +501,11 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rffoot { border-top: 1px solid var(--rule); padding-top: clamp(8px, 1.4vh, 13px); }
 /* 제보 확인 창: 문장이 한 줄에 들어가게 창 너비를 글 길이에 맞춘다(화면보다 길면 줄을 바꾼다) */
 /* 제보 확인 창: 제보 취소 확인 창(.askc)과 같은 카드. 캐릭터는 위 가운데, 받아 적은 문장은 회색 칸, 제보하기는 파란 단추 */
-.myask.askc.rpask { width: 460px; }  /* 받아 적은 문장이 두 줄 안에 들어가게 */
+.myask.askc.rpask { width: max-content; min-width: 400px; max-width: calc(100vw - 32px); }  /* 받아 적은 문장이 한 줄에 들어가게 창 폭을 문장에 맞춘다 */
 .rpask-char { display: block; width: 84px; height: auto; margin: -4px auto 10px; }
-.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; word-break: keep-all; }
+.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; white-space: nowrap; }
 .rpask-sum em { font-style: normal; font-weight: 700; }
-.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; }
+.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; contain: inline-size; word-break: keep-all; }  /* 긴 안내는 창 폭을 넓히지 않고 문장 폭 안에서 줄바꿈 */
 .askc-btns .rpask-go { background: var(--accent); }
 .rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
 .rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
