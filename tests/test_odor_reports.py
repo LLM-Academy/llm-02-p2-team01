@@ -335,6 +335,17 @@ class OdorReportsTest(unittest.TestCase):
         self.assertEqual((d0["top"], d0["total"], d0["kind"]), (4, 1, "하수·분뇨 냄새"))
         self.assertIsNone(d0["blocks"][0]["lv"])  # 예보가 없는 칸
         self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 1, 1))
+        self.assertFalse(d0["recalc"])  # 발표 시각이 없는(그때 낸) 예보
+
+    def test_history_days_marks_recalculated_day(self):
+        """예보 시각이 지난 뒤 다시 계산해 채운 줄(발표 시각 > 예보 시각)이 있는 날만 recalc 로 표시한다."""
+        from datetime import datetime
+        start = datetime(2026, 11, 20, tzinfo=rep.wind.KST)
+        fc = [{"target_at": "2026-11-20T09:00:00+09:00", "issued_at": "2026-12-15T16:00:00+09:00", "risk": 2},  # 나중에 다시 계산
+              {"target_at": "2026-11-21T09:00:00+09:00", "issued_at": "2026-11-21T08:00:00+09:00", "risk": 3}]  # 미리 낸 예보
+        d0, d1 = rep.history_days(fc, [], start, 2)
+        self.assertEqual((d0["top"], d0["recalc"]), (2, True))
+        self.assertEqual((d1["top"], d1["recalc"]), (3, False))
 
 
 if __name__ == "__main__":
