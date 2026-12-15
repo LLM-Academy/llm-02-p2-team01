@@ -2789,7 +2789,7 @@ const STEP = 6;
   document.getElementById(id).onclick = () => {
     stop();
     if (byDay) { dayIdx = Math.min(6, Math.max(0, dayIdx + d)); return update(); }
-    state.idx = Math.min(D.timeline.length - 1, Math.max(0, state.idx + d * STEP)); shownIdx = state.idx; update(); flyHere();
+    state.idx = Math.min(lastIdx(), Math.max(0, state.idx + d * STEP)); shownIdx = state.idx; update(); flyHere();
     const strip = document.getElementById("strip"), c = document.getElementById("bar").children[state.idx - barLo];
     if (c) strip.scrollTo({ left: c.offsetLeft + c.offsetWidth / 2 - strip.clientWidth / 2, behavior: "smooth" });
   };
@@ -2819,7 +2819,7 @@ function renderSchedule() {
   bar.classList.remove("days"); hours.classList.remove("days");
   const dots = !byDay, n0 = D.timeline.length;
   barLo = dots ? Math.max(0, NOW - HOUR_SPAN) : 0;
-  const barHi = dots ? Math.min(n0 - 1, NOW + HOUR_SPAN) : n0 - 1, n = barHi - barLo + 1;
+  const E = lastIdx(), barHi = dots ? Math.min(E, NOW + HOUR_SPAN) : n0 - 1, n = barHi - barLo + 1;
   bar.classList.toggle("dots", dots); document.getElementById("band").classList.toggle("dots", dots);
   bar.style.gridTemplateColumns = hours.style.gridTemplateColumns = `repeat(${n}, minmax(0, 1fr))`;  // 긴 글씨(지금 11시)가 제 칸을 넓혀 막대와 어긋나지 않게
   const strip = document.getElementById("strip"), stripIn = document.getElementById("stripIn");
@@ -2868,11 +2868,11 @@ function renderSchedule() {
   if (byDay) drawDays(bar, hours, strip, stripIn);
   const at = byDay ? dayIdx : state.idx;
   document.getElementById("stepPrev").disabled = at <= 0;
-  document.getElementById("stepNext").disabled = at >= (byDay ? 7 : D.timeline.length) - 1;
+  document.getElementById("stepNext").disabled = byDay ? at >= 6 : at >= lastIdx();
   // 할 일(창문·환기·가장 짙은 때)은 지금부터 앞으로만 본다. 지난 시간은 막대로만 보여 준다
-  const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW ? i : -1).filter(i => i >= 0));
-  const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW ? i : -1).filter(i => i >= 0));
-  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW)), NOW);
+  const bad = ranges(lvls.map((l, i) => l >= 4 && i >= NOW && i <= E ? i : -1).filter(i => i >= 0));
+  const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW && i <= E ? i : -1).filter(i => i >= 0));
+  const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW, E + 1)), NOW);
   const todoTitle = document.getElementById("todoTitle"); todoTitle.hidden = false;
   // 생활 안내: 로그인 전에는 지금 보는 동, 로그인하면 우리 집 동. 모양과 기준(backend/coach.py action_of)은 같다
   // 로그인 전에 예보 자료가 없으면(서버가 꺼진 시험판) 아래 예전 안내로 보여 준다
@@ -2923,7 +2923,7 @@ function renderSchedule() {
   // 다음 변화: 지금 보고 있는 칸 뒤로 처음 단계가 바뀌는 때
   let nx = "";
   if (D.timeline.length > 1) {
-    const at = lv1[state.idx], j = lv1.findIndex((v, i) => i > state.idx && v !== at);
+    const at = lv1[state.idx], j = lv1.findIndex((v, i) => i > state.idx && i <= E && v !== at);
     nx = j < 0 ? (REPLAY ? "기록 끝까지 비슷했어요" : "예보 끝까지 지금과 비슷해요")
       : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY || (state.idx < NOW && j <= NOW) ? "졌어요" : "져요"}`;
   }
@@ -3155,8 +3155,8 @@ playBtn.onclick = () => {
   const tick = now => {
     if (!timer) return;
     const t = (now - t0) / PLAY_MS;
-    if (t >= 1) { state.idx = (state.idx + 1) % D.timeline.length; tw = null; update(); t0 = now; }
-    else if (now - last > 50 && state.idx + 1 < D.timeline.length) { last = now; tweenTo(t); }  // 초당 약 20장
+    if (t >= 1) { state.idx = (state.idx + 1) % (lastIdx() + 1); tw = null; update(); t0 = now; }
+    else if (now - last > 50 && state.idx + 1 <= lastIdx()) { last = now; tweenTo(t); }  // 초당 약 20장
     timer = requestAnimationFrame(tick);
   };
   timer = requestAnimationFrame(tick);
@@ -3414,7 +3414,7 @@ function setView(v, idx) {
   D.timeline = TL[v]();
   NOW = v === "live" ? pastRows().length : 0; wantCenter = true;
   REPLAY = v === "past" ? PAST.replay : false;
-  state.idx = Math.min(idx ?? NOW, D.timeline.length - 1);  // 따로 정하지 않으면 지금 칸
+  state.idx = Math.min(idx ?? NOW, lastIdx());  // 따로 정하지 않으면 지금 칸
   schedBox.hidden = v === "now";  // '지금'만 보내 온 끼워 넣은 지도는 한 장뿐이라 시간표를 접는다
   document.getElementById("tlTitle").textContent = v === "past" ? PAST.title : `${D.timeline[0].label} ~ ${D.timeline.at(-1).label} 기상청 바람${NOW ? " · 지난 시간 → 지금 → 앞으로" : ""}`;
   update();
@@ -3425,6 +3425,13 @@ function setView(v, idx) {
 const KST_H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
 const esc = t => String(t).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 var AI = null, COACH = null, coachTimer = 0;  // var: 초기화 중 update()가 먼저 불려도 null 로 읽히게
+// 서버 예보가 있는 마지막 칸. 그 뒤를 확산 계산으로 채우면 서버와 다른 숫자가 섞이니 시간표·할 일은 여기까지만 본다
+function lastIdx() {
+  const any = AI && view !== "past" && Object.values(AI)[0];
+  if (!any) return D.timeline.length - 1;
+  let e = NOW; while (e + 1 < D.timeline.length && D.timeline[e + 1].hour in any.byHour) e++;
+  return e;
+}
 function aiLevel(zid, i) {
   if (!AI || view === "past" || i < NOW || !AI[zid] || !D.timeline[i]) return null;  // 지난 시간은 확산 결과 그대로
   return AI[zid].byHour[D.timeline[i].hour] ?? null;  // 시간표는 20칸이라 같은 시(hour)가 두 번 나오지 않는다
@@ -3457,6 +3464,7 @@ function useAgent(d) {
     const rs = IS_OFFICER ? {} : d.report_spots || {};  // 구청 지도는 제보 자리를 받지 않는다
     SPOT_LL = rs;
     SPOTS = Object.fromEntries(D.zones.filter(z => rs[z.id]).map(z => [z.id, spotCells(z, rs[z.id])]));
+    state.idx = Math.min(state.idx, lastIdx());  // 서버 예보가 끝난 뒤 칸을 보고 있었으면 마지막 칸으로
     update(); sayMine();
   }
 }
