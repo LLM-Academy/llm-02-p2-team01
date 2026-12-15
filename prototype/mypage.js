@@ -16,7 +16,7 @@ const MP_RULES = [
   "같은 냄새를 30분 안에 다시 보내면 한 번으로 세요.",
   "제보 보상은 하루 2건, 한 달 450P까지예요.",
   "거짓 제보로 확인되면 포인트가 취소돼요.",
-  "적립한 날부터 1년 뒤 사라져요.<br>사라지기 30일 전에 알려 드려요.",
+  "적립한 날부터 1년 뒤 사라져요.<br>사라지기 30일 전부터 '30일 내 소멸'에 보여요.",
   "1,000P부터 쿠폰으로 바꿔요.<br>현금으로는 바꿀 수 없어요.",
   "다른 사람에게 넘길 수 없고, 탈퇴하면 사라져요.",
   "만 14세 미만은 포인트를 받을 수 없어요.",
@@ -121,7 +121,7 @@ function mpHistList(pt) {
   const rows = pt.history.filter(h => MP.tab === "all" || MP_KIND[h.kind][1] === tabs.find(t => t[0] === MP.tab)[1]);
   return `<div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}</button>`).join("")}</div>
     <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>
-    <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전에 알려 드려요.</p>`;
+    <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전부터 '30일 내 소멸'에 보여요.</p>`;
 }
 function mpEarn() {
   return `<ul class="mpearn">${MP_EARN.map(([i, t, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><b>${t}</b><em>${p}</em></li>`).join("")}</ul>
