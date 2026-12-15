@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="ko" class="locked">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>숨길 · 서구청 환경관제 · 동 상세</title>
+<link rel="stylesheet" href="/levels.css">
+<!--
+  숨길 구청 화면 > 동 상세. 구청 담당자만 연다(로그인 확인은 public.html 과 같다).
+  - 흐름: 구청 화면(public.html) 실시간 악취 현황의 동별 표에서 동을 누름 → 이 화면(?zone=동 id) (2026-12-15 윤가언 확인)
+          「의심 구역에서 역추적 보기」 → public.html 의 의심 구역 탭, 같은 동(?view=suspect&zone=동 id)
+          「실시간 악취 현황으로」와 위쪽 탭 → public.html 의 그 탭
+  - 내용은 실시간 악취 현황에 있던 동 설명 칸 그대로다: 지금 단계, 바람, 냄새가 온 쪽(배출원 종류별 비율).
+  - 숫자는 public.html 과 같은 곳에서 온다: 미리 계산된 값(data.js), 기상청 바람(wind.json), 서버 예보(/api/forecast). 이 화면은 값을 새로 만들지 않는다.
+  - 기상청 바람을 못 받으면 public.html 처럼 지난 기록의 처음 고른 시각으로 보여 준다.
+  - 머리줄과 칸 스타일은 public.html 에서 그대로 가져왔다. 그쪽을 고치면 여기도 같이 고친다.
+-->
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+<style>
+  :root {
+    --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #66707d; --line: #e4e8ec; --chip: #eef2f5;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a;
+    /* 글자 색은 흰 바탕과 고른 줄 바탕(--accent-soft)에서 대비 4.5:1 이상(웹 접근성). --faint 는 흰 바탕 위 보조 글자에만 쓴다 */
+    /* 냄새 단계 색(--l0~--l5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
+  html.locked body { visibility: hidden; }  /* 담당자 확인 전에는 아무것도 보이지 않게 */
+  button { font: inherit; color: inherit; cursor: pointer; }
+  /* 키보드로 옮겨 다닐 때 지금 자리가 보이게(웹 접근성). 마우스로 누를 때는 보이지 않는다 */
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  #panel:focus { outline: none; }  /* 본문 바로가기로 온 자리. 누르는 곳이 아니라 테두리는 그리지 않는다 */
+  /* 본문 바로가기: 평소에는 숨기고, 키보드로 처음 들어오면 맨 위에 보인다 */
+  .skip { position: absolute; left: 12px; top: -60px; z-index: 20; padding: 8px 14px; border-radius: 8px; background: var(--ink); color: #fff; font-weight: 700; text-decoration: none; }
+  .skip:focus { top: 8px; }
+
+  /* 맨 위 */
+  /* 헤더는 스크롤해도 늘 화면 맨 위에 붙어 있다. 높이는 넓은 화면·좁은 화면 모두 60px 로 같다 */
+  html { scroll-padding-top: 72px; }  /* 건너뛰기 링크로 옮겨 간 곳이 헤더에 가리지 않게 */
+  .top { position: sticky; top: 0; z-index: 40; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .brand img { display: block; height: 38px; width: auto; }
+  .brand span { color: var(--sub); font-family: "Pretendard Variable", Pretendard, sans-serif; font-size: 13px; font-weight: 700; padding-left: 10px; border-left: 1px solid var(--line); }
+  .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
+  .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
+  .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; vertical-align: middle; }
+  .tag[hidden] { display: none; }
+  .tag.pred { background: var(--accent-soft); color: var(--accent); }
+  .tag.virt { background: #fff; color: var(--sub); border: 1px solid var(--line); }
+  .tag.obs { background: #eceafd; color: #4338ca; }
+  /* 화면 탭: 헤더 안에 둔다. 좁은 화면(1024px 이하)에서는 헤더 오른쪽 끝의 세 줄 메뉴 단추가 되고, 누르면 같은 탭 목록(이름도 같다)이 헤더 바로 밑으로 내려온다 */
+  .tabnav { margin-left: 20px; }
+  .tabnav .seg { display: flex; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
+  .tabnav .tabs { display: flex; gap: 2px; }
+  .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
+  .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
+  /* 실시간 악취 현황 | 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶고 세로줄로 나눈다(2026-12-14 이찬영 요청) */
+  .tabnav .tgroup { display: flex; align-items: center; gap: 0; margin: -1px 2px -1px -1px; border: 1px solid #cfd8e0; border-radius: 9px; }
+  .tabnav .tsep { flex: none; width: 1px; height: 16px; margin: 0 2px; background: #b9c3cd; }
+  .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
+  .menubtn { display: none; }
+  @media (max-width: 1024px) {
+    .tabnav { order: 3; position: relative; margin-left: 4px; }  /* 로그아웃 오른쪽, 헤더 안 */
+    .menubtn { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid var(--line); border-radius: 10px; background: var(--panel); color: var(--ink); cursor: pointer; }
+    .menubtn:hover, .tabnav.open .menubtn { background: var(--chip); }
+    .tabnav .seg { display: none; position: absolute; top: calc(100% + 11px); right: 0; min-width: 168px; flex-direction: column; padding: 6px; background: var(--panel); border: 1px solid var(--line); box-shadow: 0 8px 24px rgba(27,36,48,.18); }  /* 헤더 밑줄 바로 아래 */
+    .tabnav.open .seg { display: flex; }
+    .tabnav .tabs { flex-direction: column; }
+    .tabnav .tgroup { flex-direction: column; align-items: stretch; margin: 0 0 4px; padding: 2px; }  /* 메뉴에서도 두 탭을 한 테두리로 */
+    .tabnav .tsep { display: none; }
+    .tabnav .seg button, .tabnav .seg a { display: block; width: 100%; text-align: left; padding: 10px 12px; }
+    .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--chip); box-shadow: none; }
+  }
+  @media (max-width: 560px) {
+    .top { padding: 0 12px; gap: 8px; }
+    .brand span { display: none; }  /* 아주 좁으면 '서구청 환경관제'를 빼서 헤더가 두 줄이 되지 않게 */
+  }
+  .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
+  .cardhead .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  h2 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
+  h2 small, .note { font-weight: 400; color: var(--sub); font-size: 12px; }
+  h3 { font-size: 13px; margin: 16px 0 8px; color: var(--sub); }
+  .lv { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 6px; font-weight: 700; font-size: 12px; font-style: normal; color: var(--ink); white-space: nowrap; }
+  .lv.w { border-radius: 999px; padding: 0 10px; font-weight: 600; }
+  .lv.l1 { background: var(--l1); } .lv.l2 { background: var(--l2); } .lv.l3 { background: var(--l3); } .lv.l4 { background: var(--l4); color: #fff; } .lv.l5 { background: var(--l5); color: #fff; }
+  .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; }
+  .lvline { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; }
+  .lvline .lv { min-width: 38px; height: 38px; border-radius: 9px; font-size: 18px; }
+  .lvline b { font-size: 16px; }
+  .bars { display: grid; gap: 7px; }
+  .barrow { display: grid; grid-template-columns: 120px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
+  .barrow .track { height: 10px; background: var(--chip); border-radius: 0 4px 4px 0; }
+  .barrow .fill { height: 10px; background: var(--accent); border-radius: 0 4px 4px 0; }
+  .barrow span:last-child { text-align: right; color: var(--sub); }
+  main { max-width: 760px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  #panel:focus { outline: none; }
+  h1 { font-size: 20px; margin: 0; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+  .back, .go { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
+  .back:hover, .go:hover { text-decoration: underline; }
+  .go { display: inline-block; margin-top: 10px; }
+  .card p { font-size: 13px; color: var(--sub); margin: 10px 0 0; }
+</style>
+</head>
+<body>
+<a class="skip" href="#panel">본문 바로가기</a>
+<header class="top">
+  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 환경관제</span></a>
+  <!-- 화면 탭: 구청 화면(public.html)과 같은 줄. 누르면 구청 화면의 그 탭으로 간다 -->
+  <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
+    <div class="tabs">
+      <span class="tgroup"><a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a><span class="tsep" aria-hidden="true"></span><a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a></span>
+      <a href="/screens/public.html?view=hourly" aria-label="악취 예보 전망">악취 예보 전망</a>
+      <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
+    </div>
+    <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션</a>
+  </div></nav>
+  <div class="right">
+    <button class="link" id="logout">로그아웃</button>
+  </div>
+</header>
+<main id="panel" tabindex="-1">
+  <a class="back" href="/screens/public.html?view=live">‹ 실시간 악취 현황으로</a>
+  <h1>동 상세</h1>
+  <section class="card" id="zoneCard" aria-live="polite"><div class="empty">불러오고 있어요.</div></section>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script>
+// 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
+var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에이전트 API를 부를 때 토큰을 꺼낸다
+// 로그인 확인이 끝나면 풀리는 약속. 담당자 API(officerApi)는 이것을 기다린 뒤 부른다.
+// 주소로 리포트 탭을 바로 열면(?view=weekly, 시뮬레이션 화면의 탭 줄) 첫 그리기가 로그인 확인보다 먼저라 목록이 비어 보였다(2026-12-14)
+window.OFFICER_READY = (async () => {
+  try {
+    const c = await (await fetch("/api/config")).json();
+    const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
+    const { data } = await sb.auth.getSession();
+    const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
+    if (!ok) return location.replace("/screens/login.html?officer&need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
+    OFFICER = sb;
+    document.documentElement.classList.remove("locked");
+    document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/login.html?officer"); };
+  } catch { location.replace("/screens/login.html?officer"); }
+})();
+</script>
+<script src="/data/data.js"></script>
+<script>
+// 아래 계산은 public.html 의 동 설명 칸과 같다(같은 자료, 같은 식)
+const D = window.SUMGIL_DATA;
+const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
+const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
+const PAST_COL = 6;  // 기상청 바람이 없을 때 보여 줄 지난 기록 칸(public.html 의 처음 값)
+const keyOf = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
+const diffLv = (t, zid) => Math.max(1, (D.zoneLevels[keyOf(t)] || {})[zid] || 0);
+let live = null, FC = null;
+const lvOf = (t, zid) => { const f = live && live.timeline.includes(t) && FC && FC[zid] ? FC[zid][t.hour] : null; return f != null ? f : diffLv(t, zid); };
+const windText = t => `${DIRNAME[t.dir]}풍 · ${t.speed}m/s 구간` + (t.ws != null ? ` (${t.kind === "obs" ? "실측" : "예보"} ${t.ws}m/s)` : t.obs ? ` (실측 ${t.obs.ws}m/s)` : "");
+const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
+const zid = new URLSearchParams(location.search).get("zone");
+const Z = D.zones.find(q => q.id === zid) || D.zones.find(q => q.id === D.meta.defaultZone) || D.zones[0];
+
+function render() {
+  const t = live ? live.timeline[0] : D.timeline[PAST_COL], when = live ? t.label : (t.obs ? t.obs.label : `${t.hour}시`);
+  const l = lvOf(t, Z.id), src = sourcesOf(t, Z.id);
+  document.title = `숨길 · 서구청 환경관제 · ${Z.name}`;
+  document.getElementById("zoneCard").innerHTML = `<div class="cardhead"><h2>${Z.name} <small>${Z.gu}</small></h2><span class="r"><span class="tag pred">예측</span></span></div>` +
+    `<div class="lvline"><i class="lv l${l}">${l}</i><div><b>${l}단계 · ${WORD[l]}</b><div class="note">${when} · ${windText(t)}</div></div></div>` +
+    `<h3>냄새가 온 쪽 <span class="note">· 의심 후보 · 배출원 종류</span></h3>` +
+    (src.length ? `<div class="bars">${src.map(([v, n]) => `<div class="barrow"><span>${n}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join("")}</div>`
+      : `<div class="empty">이 시각에는 냄새가 거의 없어 원인 비율을 계산하지 않았어요.</div>`) +
+    `<a class="go" href="/screens/public.html?view=suspect&zone=${encodeURIComponent(Z.id)}">의심 구역에서 역추적 보기 ›</a>` +
+    (Z.cover && Z.cover < 95 ? `<p>이 동은 지도 범위에 든 ${Z.cover}%만 계산했어요.</p>` : "");
+}
+async function loadLive() {
+  try { const d = await (await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) })).json(); if (d.timeline.length) live = d; } catch { /* 지난 기록 그대로 */ }
+  render();
+}
+// 서버 예보(동별 단계). 구청 지도처럼 제보 반영 전 단계(base_risk)를 쓴다. 못 받으면 확산 단계 그대로 둔다
+async function loadFc() {
+  try {
+    const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
+    if (!r.ok) throw new Error("예보 " + r.status);
+    const H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
+    FC = Object.fromEntries(((await r.json()).zones || []).map(z => [z.zone_id, Object.fromEntries((z.hours || []).map(h => [+H.format(new Date(h.target_at)), h.base_risk != null ? h.base_risk : h.risk]))]));
+  } catch { /* 확산 단계 그대로 */ }
+  render();
+}
+render(); loadLive(); loadFc();
+</script>
+<script>
+// 좁은 화면의 세 줄 메뉴: 누르면 탭 목록을 열고 닫는다. 탭을 고르거나, 바깥을 누르거나, Esc 를 누르면 닫는다
+(() => {
+  const nav = document.querySelector(".tabnav"), btn = document.getElementById("menuBtn");
+  const set = on => { nav.classList.toggle("open", on); btn.setAttribute("aria-expanded", on); };
+  btn.addEventListener("click", () => { const on = !nav.classList.contains("open"); set(on); if (on) (nav.querySelector('[aria-selected="true"],[aria-current="page"]') || nav.querySelector("#tabMenu button, #tabMenu a")).focus(); });
+  // 고른 뒤 닫히면 초점은 메뉴 단추로 돌린다(닫힌 목록 안에 초점이 남지 않게)
+  nav.addEventListener("click", e => { if (e.target.closest("#tabMenu button, #tabMenu a") && nav.classList.contains("open")) { set(false); setTimeout(() => btn.focus()); } });
+  document.addEventListener("click", e => { if (!nav.contains(e.target)) set(false); });
+  document.addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); } });
+})();
+</script>
+</body>
+</html>
