@@ -66,6 +66,14 @@ class PlanAlertsTest(unittest.TestCase):
         self.assertEqual(al.plan_alerts(st(places=[place]), None, fc(self.now, [2, 2, 4]), self.now, [], NAMES), [])
         self.assertEqual(al.plan_alerts(st(on=False), Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES), [])
 
+    def test_window_hours(self):
+        hours = lambda **p: [h for h in range(24) if al.in_window(p, self.now.replace(hour=h))]  # noqa: E731
+        self.assertEqual(hours(time="custom", from_h=7, to_h=9), [7, 8])
+        self.assertEqual(hours(time="custom", from_h=22, to_h=6), [0, 1, 2, 3, 4, 5, 22, 23])  # 밤을 넘는 구간
+        self.assertEqual(hours(time="custom", from_h=20, to_h=0), [20, 21, 22, 23])
+        self.assertEqual(hours(time="always"), list(range(24)))  # 전에 저장한 설정에는 from_h 가 없다
+        self.assertEqual(hours(time="night"), [*range(8), *range(18, 24)])
+
     def test_neighbour_reports_raise(self):
         s = st(what={"before": False, "clear": False, "daily": False, "neigh": True})
         out = al.plan_alerts(s, Z, fc(self.now, [4, 4], start=0, adjusted=self.now - timedelta(minutes=20)), self.now, [], NAMES)
@@ -158,6 +166,18 @@ class AlertApiTest(unittest.TestCase):
         with patch.object(al, "current_user_id", return_value="u1"), patch.object(al, "get_db", return_value=MagicMock()):
             got = [c.put("/api/me/alerts", json={**self.ok, "lv": lv}).status_code for lv in (0, 1, 2, 3, 4, 5, 6)]
         self.assertEqual(got, [422, 200, 200, 200, 200, 200, 422])
+
+    def test_custom_hours(self):
+        c, db = TestClient(server.app), MagicMock()
+        old = self.ok["places"][0]
+        with patch.object(al, "current_user_id", return_value="u1"), patch.object(al, "get_db", return_value=db):
+            put = lambda **p: c.put("/api/me/alerts", json={**self.ok, "places": [{**old, **p}]}).status_code  # noqa: E731
+            self.assertEqual(put(), 200)  # 예전 모양 그대로
+            self.assertEqual(put(time="custom", from_h=22, to_h=6), 200)
+            saved = db.table().upsert.call_args[0][0]["settings"]["places"][0]
+            self.assertEqual((saved["time"], saved["from_h"], saved["to_h"]), ("custom", 22, 6))
+            for bad in ({}, {"from_h": 7}, {"from_h": 7, "to_h": 24}, {"from_h": -1, "to_h": 9}, {"from_h": 7.5, "to_h": 9}, {"from_h": 7, "to_h": 7}):
+                self.assertEqual(put(time="custom", **bad), 422, bad)
 
     def test_shape(self):
         c = TestClient(server.app)
