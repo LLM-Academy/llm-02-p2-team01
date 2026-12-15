@@ -59,9 +59,9 @@
   .tabnav .tabs { display: flex; gap: 2px; }
   .tabnav .seg button, .tabnav .seg a { border: 0; background: none; border-radius: 8px; padding: 7px 14px; font-weight: 600; font-size: 14px; color: var(--sub); text-decoration: none; white-space: nowrap; }
   .tabnav .seg a:hover { color: var(--ink); text-decoration: none; }
-  /* 실시간 악취 현황 › 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶는다(2026-12-14 이찬영 요청) */
+  /* 실시간 악취 현황 | 의심 구역은 같은 시각·같은 동을 보는 한 흐름이라 한 칸에 묶고 세로줄로 나눈다(2026-12-14 이찬영 요청) */
   .tabnav .tgroup { display: flex; align-items: center; gap: 0; margin: -1px 2px -1px -1px; border: 1px solid #cfd8e0; border-radius: 9px; }
-  .tabnav .tsep { color: var(--sub); font-size: 14px; line-height: 1; padding: 0 1px; }
+  .tabnav .tsep { flex: none; width: 1px; height: 16px; margin: 0 2px; background: #b9c3cd; }
   .tabnav .seg [aria-selected="true"], .tabnav .seg [aria-current="page"] { background: var(--panel); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.08); }
   .menubtn { display: none; }
   @media (max-width: 1024px) {
@@ -230,6 +230,10 @@
   .parkcard .seg { display: flex; flex-wrap: wrap; margin-top: 2px; }
   .parkcard h3 { margin: 12px 0 0; font-size: 15px; }
   .parkcard h3 small { font-weight: 400; color: var(--sub); font-size: 12px; margin-left: 4px; }
+  /* 바람 위쪽 산업단지 ↔ 의심 후보 목록 잇기(2026-12-14 이찬영 요청) */
+  .pklink { margin-top: 8px; font-size: 13px; line-height: 1.6; }
+  .pklink .go { padding: 0; border: 0; background: none; font: inherit; font-weight: 600; color: var(--accent); cursor: pointer; }
+  .pklink .go:hover, .pklink .go[aria-pressed="true"] { text-decoration: underline; }
   .parkcard h4 { font-size: 13px; margin: 14px 0 6px; }
   .pkpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; margin-top: 10px; }
   .pkpis div { background: var(--chip); border-radius: 10px; padding: 8px 10px; min-width: 0; }
@@ -393,7 +397,7 @@
   <!-- 화면 탭. 시뮬레이션은 다른 화면(public-sim.html)이라 탭이 아니라 링크로 같은 줄에 둔다. 그 화면에도 같은 줄이 있다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
-      <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true">›</span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
+      <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true"></span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
       <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="악취 예보 전망">악취 예보 전망</button>
       <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
     </div>
@@ -609,6 +613,9 @@ const candName = c => (c.group === "dye" ? "염색산단 사업장 묶음" : GRO
 const PK = window.SUMGIL_PARKS || null;
 const PARKS = Object.values(D.parks.reduce((m, pc) => { const k = m[pc.name] ||= { name: pc.name, pieces: [], area: 0 }; k.pieces.push(pc); k.area += pc.area || 0; return m; }, {}));
 const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
+// 의심 후보(점)가 든 산단 이름. 염색산단 공장 묶음과 폐수 처리 시설 하나가 염색산단 경계 안이다. 두 칸을 잇는 데 쓴다
+CANDS.forEach(c => { c.park = (PARKS.find(k => k.pieces.some(pc => inRing(c.x, c.y, pc.poly))) || {}).name || null; });
+const SRC_PARKS = PARKS.filter(k => k.pieces.some(pc => pc.src)).map(k => k.name);  // 예측의 '다른 산업단지' 배출원(서대구·제3산단)
 // 부채꼴과 겹치는 산단: 경계 꼭짓점이 부채꼴 안이거나, 기준점·바람 축 위 점이 산단 안. dist 는 기준점에서 가장 가까운 겹친 자리(m), 가까운 순
 function parksUpwind(t, p) {
   const a = t.dir * Math.PI / 180, axis = [0, 0.25, 0.5, 0.75, 1].map(k => ({ r: WEDGE.reach * k, x: p.x + WEDGE.reach * k * Math.sin(a), y: p.y + WEDGE.reach * k * Math.cos(a) }));
@@ -618,6 +625,7 @@ function parksUpwind(t, p) {
       pc.poly.forEach(([x, y]) => { const w = wedgeOf(t, p, { x, y }); if (w.in) dist = Math.min(dist, w.dist); });
       axis.forEach(q => { if (inRing(q.x, q.y, pc.poly)) dist = Math.min(dist, q.r); });
     });
+    CANDS.forEach(c => { if (c.park === k.name) { const w = wedgeOf(t, p, c); if (w.in) dist = Math.min(dist, w.dist); } });  // 후보가 든 산단은 빠지지 않게
     return { ...k, dist };
   }).filter(k => k.dist < Infinity).sort((x, y) => x.dist - y.dist);
 }
@@ -689,16 +697,24 @@ function luHtml(lu) {
     `<ul class="lulist">${parts.map(x => `<li><i style="background:${x.c}" aria-hidden="true"></i>${x.n} <b>${pct(x)}</b><span class="note">${x.v >= 1e4 ? `${(x.v / 1e4).toFixed(1)}만 ㎡` : `${x.v.toLocaleString()} ㎡`}</span></li>`).join("")}</ul>`;
 }
 // 바람 위쪽 산업단지 칸: 부채꼴과 겹치는 산단을 고르면 공개 자료 집계를 보여 준다(원인 확정 아님, 회사 이름 없음)
-function parkCard(parks) {
+// 고른 산단과 의심 후보 목록 잇기: 이 산단 안에 든 후보, 없으면 후보로 나오지 않는 까닭
+function parkLink(k, cands, shareOf) {
+  const inK = cands.map((x, i) => [x, i]).filter(([x]) => x.park === k.name);
+  if (inK.length) return `<div class="pklink">의심 후보 목록의 ${inK.map(([, i]) => `<button type="button" class="go" data-cand="${i}" aria-pressed="${i === S.cand}">후보 ${LETTER[i]}</button>`).join(", ")}가 이 산단 안이에요.</div>`;
+  if (CANDS.some(x => x.park === k.name)) return `<div class="pklink note">이 산단 안의 배출원 점은 빨간 부채꼴 밖이라 의심 후보에 들지 않았어요.</div>`;
+  if (SRC_PARKS.includes(k.name)) return `<div class="pklink note">공장 위치 점 자료가 없어 의심 후보 목록에는 나오지 않아요. 예측은 이 산단을 '다른 산업단지' 배출원으로 넣어 계산해요(이 동 냄새 몫 ${SRC_PARKS.join("·")} 합계 ${shareOf("industry")}%).</div>`;
+  return `<div class="pklink note">배출원 자료가 없어 예측과 의심 후보 목록에 넣지 않은 산단이에요. 경계와 공개 자료만 보여 줘요.</div>`;
+}
+function parkCard(parks, cands, shareOf) {
   const head = `<div class="cardhead"><h2>바람 위쪽 산업단지</h2><span class="r note">공개 자료</span></div>`;
-  if (!parks.length) return `<section class="card parkcard">${head}<div class="empty">빨간 부채꼴 안에 산업단지가 없어요.</div></section>`;
-  const k = parks.find(x => x.name === S.park) || parks[0], info = PK && PK.parks[k.name];
+  if (!parks.length) return `<section class="card parkcard">${head}<div class="empty">빨간 부채꼴 안에 산업단지가 없어요.${cands.length ? " 의심 후보는 모두 산업단지 경계 밖에 있어요." : ""}</div></section>`;
+  const k = parks.find(x => x.name === S.park) || parks[0], info = PK && PK.parks[k.name], link = parkLink(k, cands, shareOf);
   const seg = `<div class="seg small" role="group" aria-label="산업단지 고르기">${parks.map(x =>
     `<button type="button" data-park="${escH(x.name)}" aria-pressed="${x === k}">${escH(x.name)}</button>`).join("")}</div>`;
-  if (!info) return `<section class="card parkcard">${head}${seg}<div class="empty" style="margin-top:10px">이 산업단지의 공개 자료를 불러오지 못했어요(자료 없음).</div></section>`;
+  if (!info) return `<section class="card parkcard">${head}${seg}${link}<div class="empty" style="margin-top:10px">이 산업단지의 공개 자료를 불러오지 못했어요(자료 없음).</div></section>`;
   const f = info.factories, e = info.emitters, big = e ? e.grade.slice(0, 3).reduce((a, n) => a + n, 0) : 0, top = e && e.industry.length ? e.industry[0][1] : 1;
   return `<section class="card parkcard">${head}${seg}` +
-    `<h3>${escH(info.official || k.name)} <small>${escH(info.type)} · 경계 면적 약 ${Math.round(k.area / 1e4).toLocaleString()}만 ㎡ · ${k.dist > 0 ? `기준점에서 ${(k.dist / 1000).toFixed(1)}km` : "기준점이 산단 안"}</small></h3>` +
+    `<h3>${escH(info.official || k.name)} <small>${escH(info.type)} · 경계 면적 약 ${Math.round(k.area / 1e4).toLocaleString()}만 ㎡ · ${k.dist > 0 ? `기준점에서 ${(k.dist / 1000).toFixed(1)}km` : "기준점이 산단 안"}</small></h3>` + link +
     `<div class="pkpis"><div><span>등록 공장</span><b>${f ? `${f.factories.toLocaleString()}곳` : "자료 없음"}</b>${f && f.shared ? `<small>${escH(f.shared)}</small>` : ""}</div>` +
       `<div><span>대기배출시설</span><b>${e ? `${e.total.toLocaleString()}곳` : "자료 없음"}</b></div>` +
       `<div><span>그중 1~3종(큰 시설)</span><b>${e ? `${big}곳` : "자료 없음"}</b></div></div>` +
@@ -715,9 +731,14 @@ function parkCard(parks) {
 function renderSuspect() {
   const b = base(), cur = b.cols[b.i], t = cur.t, z = D.zones.find(q => q.id === S.zone), p = centerOf(z);
   const cands = upwind(t, p), parks = parksUpwind(t, p);
+  // 두 칸 잇기: 산단을 고르면 그 안의 첫 후보를, 후보를 고르면(동을 바꾸면 후보 A) 그 후보가 든 산단을 같이 고른다
+  if (S.syncCand) { const j = cands.findIndex(x => x.park === S.park); if (j >= 0) S.cand = j; }
   S.cand = Math.min(S.cand, Math.max(0, cands.length - 1));
-  if (!parks.some(k => k.name === S.park)) S.park = parks.length ? parks[0].name : null;  // 바람·동이 바뀌어 빠지면 가장 가까운 산단
-  const c = cands[S.cand], share = ((D.zoneSources[keyOf(t)] || {})[z.id] || []);
+  const c = cands[S.cand];
+  if (S.syncPark && c && c.park) S.park = c.park;
+  S.syncCand = S.syncPark = false;
+  if (!parks.some(k => k.name === S.park)) S.park = c && c.park ? c.park : parks.length ? parks[0].name : null;  // 바람·동이 바뀌어 빠지면 고른 후보가 든 산단, 없으면 가장 가까운 산단
+  const share = ((D.zoneSources[keyOf(t)] || {})[z.id] || []);
   const shareOf = g => share[D.meta.groups.findIndex(x => x.id === g)] || 0;
   const ws = t.ws != null ? t.ws : t.obs ? t.obs.ws : t.speed, isObs = (b.live && cur.now) || !b.live;
   $("title").textContent = "의심 구역과 사업장 이력";
@@ -733,12 +754,13 @@ function renderSuspect() {
     `<span class="tag ${isObs ? "obs" : ""}">${DIRNAME[t.dir]}풍 ${ws}m/s · 역방향</span></span></div>` +
     suspectMap(z, t, cands, parks) +
     `<p class="note" style="margin:8px 0 0">빨간 부채꼴은 ${z.name} 가운데에서 바람이 불어온 쪽 ±${WEDGE.half}°, ${WEDGE.reach / 1000}km 안이에요(가정값). 회색 점은 염색산단 등록 공장 위치, 빗금은 산업단지 경계(브이월드), 동 색은 그 시각 예측 단계예요. 동을 누르면 그 동으로 바뀌어요.</p></section>` +
-    parkCard(parks) + `</div>` +
+    parkCard(parks, cands, shareOf) + `</div>` +
     `<div class="scol"><section class="card"><div class="cardhead"><h2>의심 후보 목록</h2><span class="r">${TAG.pred}</span></div>` +
     (cands.length ? `<table class="list"><thead><tr><th scope="col">후보 · 종류</th><th scope="col">근거</th><th scope="col">이 동 냄새 몫</th></tr></thead><tbody>` +
       cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]}" aria-hidden="true">${i + 1}</i><button type="button" class="rowbtn" aria-pressed="${i === S.cand}">후보 ${LETTER[i]} · ${candName(x)}</button></td>` +
-        `<td style="white-space:nowrap">바람 위쪽 · ${(x.dist / 1000).toFixed(1)}km${x.group === "dye" ? ` · 공장 ${x.n}곳` : ""}</td><td style="white-space:nowrap">${GROUP[x.group].label} ${shareOf(x.group)}%</td></tr>`).join("") + `</tbody></table>`
-      : `<div class="empty">바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안에 알려진 배출원이 없어요. 다른 산업단지처럼 위치를 점으로 알 수 없는 배출원일 수 있어요.</div>`) +
+        `<td style="white-space:nowrap">바람 위쪽 · ${(x.dist / 1000).toFixed(1)}km${x.group === "dye" ? ` · 공장 ${x.n}곳` : ""}${x.park ? `<br><span class="note">${escH(x.park)} 경계 안</span>` : ""}</td><td style="white-space:nowrap">${GROUP[x.group].label} ${shareOf(x.group)}%</td></tr>`).join("") + `</tbody></table>`
+      : `<div class="empty">바람이 불어온 쪽 ${WEDGE.reach / 1000}km 안에 위치를 아는 배출원(염색산단 등록 공장·처리 시설·매립장)이 없어요. ` +
+        (parks.length ? `부채꼴에 걸친 ${parks.map(k => escH(k.name)).join("·")}은 「바람 위쪽 산업단지」 칸에서 공개 자료로 볼 수 있어요.` : `다른 산업단지처럼 위치를 점으로 알 수 없는 배출원일 수 있어요.`) + `</div>`) +
     `<p class="note" style="margin:8px 0 0">"이 동 냄새 몫"은 그 시각 이 동 냄새를 배출원 종류별로 나눈 예측 비율이에요.</p></section>` +
     (c ? `<section class="card"><div class="cardhead"><h2>의심 후보 ${LETTER[S.cand]} · ${candName(c)} 이력</h2><span class="r note">지난 기록</span></div>` +
       `<div class="note">인허가: 구청 자료 연결 전${c.group === "dye" ? ` · 이 묶음은 등록 공장 ${c.n}곳의 가운데 위치예요` : ""}</div>` +
@@ -1197,6 +1219,7 @@ const focusSel = el => {
   if (!el || !el.dataset) return null;
   const row = el.classList.contains("rowbtn") && el.closest("[data-z],[data-cand]");
   if (row) return row.dataset.z ? `tr[data-z="${row.dataset.z}"] .rowbtn` : `tr[data-cand="${row.dataset.cand}"] .rowbtn`;
+  if (el.closest(".pklink") && el.dataset.cand != null) return `.pklink [data-cand="${el.dataset.cand}"]`;
   for (const a of ["view", "gu", "hz", "h", "rep", "rkind"]) if (el.dataset[a] != null) return `[data-${a}="${el.dataset[a]}"]`;
   return el.id ? `#${el.id}` : null;
 };
@@ -1232,9 +1255,9 @@ document.addEventListener("click", e => {
   else if (d.gu) S.gu = d.gu;
   else if (d.hz != null) { S.horizon = +d.hz; S.hSel = null; }
   else if (d.h != null) S.hSel = +d.h;
-  else if (d.cand != null) S.cand = +d.cand;
+  else if (d.cand != null) { S.cand = +d.cand; S.syncPark = true; }
   else if (el.id === "more") S.all = !S.all;
-  else if (d.z) { S.zone = d.z; S.cand = 0; }
+  else if (d.z) { S.zone = d.z; S.cand = 0; S.syncPark = true; }
   const keep = focusSel(document.activeElement);
   render(); refocus(keep);
   if (d.trace != null) { scrollTo({ top: 0 }); $("tab-suspect").focus({ preventScroll: true }); }  // 동 설명 칸(아래쪽)에서 의심 구역으로 가면 맨 위부터 보고, 초점은 「의심 구역」 탭
@@ -1243,7 +1266,7 @@ document.addEventListener("click", e => {
 // 의심 구역: 바람 위쪽 산업단지 고르기
 document.addEventListener("click", e => {
   const el = e.target.closest("[data-park]"); if (!el) return;
-  S.park = el.dataset.park; render(); refocus(`[data-park="${CSS.escape(el.dataset.park)}"]`);
+  S.park = el.dataset.park; S.syncCand = true; render(); refocus(`[data-park="${CSS.escape(el.dataset.park)}"]`);
 });
 
 // 현황 리포트 범위: 구 단추는 그 구의 동을 모두 담고(전체는 비운다), 동 칸은 하나씩 넣고 뺀다
@@ -1356,7 +1379,7 @@ $("tabs").addEventListener("keydown", e => {
 });
 
 // 지도가 준비됐다고 알리면 보던 시점을 다시 보낸다
-document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { const id = e.target.id; S[id === "rFrom" ? "from" : "to"] = e.target.value; render(); refocus(`#${id}`); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; render(); refocus("#zoneSel"); } });
+document.addEventListener("change", e => { if (e.target.id === "rFrom" || e.target.id === "rTo") { const id = e.target.id; S[id === "rFrom" ? "from" : "to"] = e.target.value; render(); refocus(`#${id}`); return; } if (e.target.id === "zoneSel") { S.zone = e.target.value; S.cand = 0; S.syncPark = true; render(); refocus("#zoneSel"); } });
 
 // 그림의 시간대에 마우스를 올리면 설명
 const tip = $("tip");
