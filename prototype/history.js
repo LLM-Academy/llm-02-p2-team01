@@ -91,7 +91,7 @@ function renderHistory() {
     <section class="card hssum">
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
         <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong>
-        ${x.recalc ? `<small class="hsrecalc">그날 관측한 바람으로 나중에 계산한 예측이에요.</small>` : ""}</div>
+        ${x.recalc ? `<small class="hsrecalc">그날 실제 바람으로 다시 계산한 예측이에요.</small>` : ""}</div>
       <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명${x.total && x.kind ? ` <em>${x.total > 1 ? "주로 " : ""}${esc(x.kind)}</em>` : ""}</strong></div>
       <div class="hsstat"><span class="muted">제보 들어온 때</span><strong class="num">${repSpan || "제보 없음"}</strong></div>
     </section>
