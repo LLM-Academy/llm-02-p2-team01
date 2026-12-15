@@ -131,7 +131,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   const geo = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1); geo.rotateX(-Math.PI / 2);
   { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, terr[(NY - 1 - Math.floor(i / NX)) * NX + i % NX] * EXAG); }
   geo.computeVertexNormals(); geo.translate(CX, 0, -CY);
-  scene.add(new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: gtex })));
+  const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: gtex })); scene.add(ground);
 
   // 냄새 단계 색: 땅 3m 위에 칸 그림을 덮는다(텍스처 0번 줄이 남쪽)
   const bytes = new Uint8Array(NX * NY * 4), otex = new THREE.DataTexture(bytes, NX, NY, THREE.RGBAFormat);
@@ -311,13 +311,24 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     rMat.uniforms.uScale.value = renderer.domElement.height / 2;  // 연기 입자 크기의 원근(첫 화면과 같은 식)
   }
   new ResizeObserver(() => { fit(); kick(); }).observe(host);
-  // 처음 보기: 동과 배출원을 담은 네모(focus)를 남쪽에서 비스듬히 내려다본다
+  // 처음 보기: 예전 평면 지도와 같은 범위(focus 네모)를 바로 위에서 북쪽이 위로 오게 내려다본다(2026-12-15 이찬영 요청).
+  // 똑바로 위(0)에서는 북쪽을 정할 수 없어 아주 조금(0.001) 남쪽으로 기울인다. 네모가 칸에 꼭 들어가는 거리로 둔다
   const F = focus || { x0: X0, y0: Y0, x1: X1, y1: Y1 };
   function home() {
-    const fx = (F.x0 + F.x1) / 2, fy = (F.y0 + F.y1) / 2, span = Math.max(F.x1 - F.x0, F.y1 - F.y0), r = span * 1.08, phi = 0.8, gz = zAt(fx, fy);
+    const fx = (F.x0 + F.x1) / 2, fy = (F.y0 + F.y1) / 2, gz = zAt(fx, fy), half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const r = Math.max((F.y1 - F.y0) / 2 / half, (F.x1 - F.x0) / 2 / half / Math.max(camera.aspect, 1e-3)), phi = 0.001;
     controls.target.set(fx, gz, -fy);
     camera.position.set(fx, gz + r * Math.cos(phi), -fy + r * Math.sin(phi));
     controls.update(); kick();
+  }
+  // 화면 점(clientX, clientY)이 가리키는 땅 자리(지도 좌표 m). 땅 밖이면 null. 배출원 자리 고르기에 쓴다
+  const ray = new THREE.Raycaster(), ndc = new THREE.Vector2();
+  function pickAt(cx, cy) {
+    const b = canvas.getBoundingClientRect();
+    ndc.set((cx - b.left) / b.width * 2 - 1, -((cy - b.top) / b.height) * 2 + 1);
+    ray.setFromCamera(ndc, camera);
+    const hit = ray.intersectObject(ground, false)[0];
+    return hit ? { x: hit.point.x, y: -hit.point.z } : null;
   }
   host.querySelector(".home3").onclick = home;
   fit(); home();
@@ -352,7 +363,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     kick();
   }
   return {
-    show, home,
+    show, home, pickAt,
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     resume() { alive = true; lastT = 0; fit(); kick(); },
   };
