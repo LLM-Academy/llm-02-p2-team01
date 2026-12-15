@@ -2,7 +2,7 @@
 
 - 구청 화면(prototype/screens/public.html)은 동 id 와 단계만 보낸다({type:"sumgil-zones", zones:[{id, lv}], blink}).
 - 지도(prototype/index.html, ?embed)는 받은 단계 그대로 단계 색(lvColor)으로 칠한다. 값을 새로 만들지 않는다.
-- 동이 없는 칸(0곳)은 단추가 아니다. 1단계는 칠하지 않는다. 다른 탭으로 가면 걷는다.
+- 동이 없는 칸(0곳)은 단추가 아니다. 1단계 칸도 누르면 칠한다(2026-12-15 윤가언 요청). 다른 탭으로 가면 걷는다.
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -19,13 +19,33 @@ class OfficerSideTest(unittest.TestCase):
     def test_cards_with_zones_are_buttons(self):
         self.assertIn("const kpiPick = (k, zs, h, tag, b, s) => !zs.length ? kpi(h, tag, b, s) :", PUBLIC)  # 0곳이면 그냥 칸
         self.assertIn('<button type="button" class="kpi" data-k="${k}" aria-pressed="${S.kpi === k}"', PUBLIC)
-        for k in range(4):
-            self.assertIn(f"kpiPick({k}, KZ[{k}],", PUBLIC)
+        # 현재 1~5단계 칸: 범례와 같은 단계 채움 색의 숫자·말과 곳 수만 적는다. 동 이름과 안내 글은 두지 않는다
+        self.assertIn('byLv.map((rs, k) => kpiPick(k, KZ[k], `<span class="klv" style="color:var(--l${k + 1})"><i>${k + 1}</i>${WORD[k + 1]}</span>`, TAG.pred, `${rs.length}곳`, ""))', PUBLIC)
+        self.assertNotIn("지도에서 보기", PUBLIC)
 
     def test_card_zones_and_colors(self):
-        # 지금 칸은 지금 단계, 앞으로 칸은 오를 최고 단계로 칠한다. 최고 단계 칸은 카드에 적힌 그 동 하나다
-        self.assertIn("KZ = [high.map(r => [r.z.id, r.l]), mid.map(r => [r.z.id, r.l]), rising.map(r => [r.z.id, r.peak]), "
-                      "top && top.peak >= 2 ? [[top.z.id, top.peak]] : []];", PUBLIC)
+        # 칸마다 그 단계인 동을 지금 단계로 칠한다. 1단계 칸도 칠한다
+        self.assertIn("const byLv = [1, 2, 3, 4, 5].map(l => s.rows.filter(r => r.l === l));", PUBLIC)
+        self.assertIn("KZ = byLv.map(rs => rs.map(r => [r.z.id, r.l]));", PUBLIC)
+        self.assertNotIn("r.peakAt.head})</span>` : '<span class=\"dash\">—", PUBLIC)  # 6시간 후 예측 칸에 시각을 적지 않는다
+
+    def test_live_table_and_legend(self):
+        # 표의 현재·6시간 후 예측은 단계 색 바탕에 단계 말만, 범례는 이어 붙인 색 띠이고 설명 글은 두지 않는다(2026-12-15 윤가언 요청)
+        self.assertIn('const chipW = l => `<i class="lv w l${l}">${WORD[l]}</i>`;', PUBLIC)
+        self.assertIn('<th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">${s.fut.length}시간 후 예측</th>', PUBLIC)
+        self.assertIn("곳도 보기`}</button>` : \"\") + legend(false);", PUBLIC)
+        self.assertIn('["북구", "북구"]].map(([k, w]) => `<button data-gu=', PUBLIC)
+        self.assertIn("table.live .lv.w { min-width: 100px; }", PUBLIC)  # 단계 칸 너비를 맞춘다
+        self.assertIn('aria-pressed="${r.z.id === S.zone}">${r.z.name}</button></td><td>${chipW(r.l)}</td>', PUBLIC)  # 동 이름 옆 작은 글(구·센서)은 두지 않는다
+
+    def test_left_menu_shared_by_three_screens(self):
+        # 넓은 화면은 헤더를 왼쪽 남색 메뉴로 세운다. 세 화면이 /officer.css 를 <style> 뒤에 부른다(2026-12-15 윤가언 요청)
+        css = (ROOT / "prototype" / "officer.css").read_text(encoding="utf-8")
+        self.assertIn("@media screen and (min-width: 1025px)", css)
+        self.assertIn(".top { position: fixed; left: 0; top: 0; bottom: 0; width: 220px;", css)
+        for f in ("public.html", "public-sim.html", "address_detail.html"):
+            page = (ROOT / "prototype" / "screens" / f).read_text(encoding="utf-8")
+            self.assertIn('</style>\n<link rel="stylesheet" href="/officer.css">', page)
 
     def test_sends_only_ids_and_levels(self):
         self.assertIn('postMessage({ type: "sumgil-zones", zones: zs.map(([id, lv]) => ({ id, lv })), blink }, location.origin)', PUBLIC)
