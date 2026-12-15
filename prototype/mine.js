@@ -298,7 +298,7 @@ function renderDoc() {
         <div class="docwhere"><p>처리 기관을 <b>${office}</b>로 골라 직접 내 주세요 · 숨길과 관계없는 사이트예요</p>
           <div class="docsites">${DOC_SITES.map(([t, s, u], i) => `<a class="docsite${i ? "" : " main"}" href="${u}" target="_blank" rel="noopener noreferrer"><b>${t}</b><small>${s}</small>${ICON_OUT}</a>`).join("")}</div></div></section>
     </div>
-    <article class="docprint" aria-hidden="true"><h1>악취 기록</h1>
+    <article class="docprint" aria-hidden="true"><h1>악취 발생 기록</h1>
       <table class="docinfo"><tbody>
         <tr><th>대상 지역</th><td>${esc(area)}</td></tr><tr><th>기간</th><td>${esc(period)}</td></tr>
         <tr><th>기록 수</th><td>${rows.length}건</td></tr><tr><th>작성일</th><td>${ymd(p0)}</td></tr>
