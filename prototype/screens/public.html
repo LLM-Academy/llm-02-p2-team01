@@ -119,7 +119,7 @@
   /* 요약 칸 이름: 주민 화면처럼 단계 색의 큰 숫자와 단계 말 */
   #kpis .klv { color: var(--ink); display: inline-flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 800; }
   #kpis .klv i { font-style: normal; font-size: 24px; line-height: 1; }
-  /* 단계 칸: 노란 글자가 흰 바탕에 안 보여 글자는 검정으로 두고 칸 아래에 단계 색 띠를 깐다(범례 띠와 같은 모양, 2026-12-15 윤가언 요청) */
+  /* 단계 칸: 노란 글자가 흰 바탕에 안 보여 글자는 검정으로 두고 칸 아래에 단계 색 띠를 깐다(2026-12-15 윤가언 요청) */
   #kpis .kpi:has(.klv) { padding-bottom: 13px; }
   #kpis .kpi:has(.klv):nth-child(1) { box-shadow: inset 0 -7px 0 var(--l1); }
   #kpis .kpi:has(.klv):nth-child(2) { box-shadow: inset 0 -7px 0 var(--l2); }
@@ -204,10 +204,6 @@
   .pill.off { background: var(--chip); color: var(--sub); font-weight: 600; }
   .more { margin-top: 10px; border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0; }
   .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; font-size: 12px; color: var(--sub); margin-top: 12px; align-items: center; }
-  /* 단계 범례: 색 칸 다섯을 틈 없이 이어 붙이고 칸마다 아래에 단계와 말을 가운데로 적는다(2026-12-15 윤가언 요청) */
-  .scale { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 12px; font-size: 12px; line-height: 1.4; color: var(--sub); text-align: center; }
-  .scale i { display: block; height: 10px; margin-bottom: 4px; }
-  .scale b { display: block; color: var(--ink); }
   /* 실시간 악취 현황 표: 남색 제목 줄과 줄무늬(관리자 제보 관리 화면과 같은 모양). 단계 칸은 말 길이가 달라도 너비가 같다 */
   table.live th { font-weight: 700; font-size: 13px; color: #fff; background: var(--navy); border-bottom: 0; padding: 10px; }
   table.live tbody tr:nth-child(even) td { background: #f5f7fa; }
@@ -641,11 +637,10 @@ function renderSituation() {
       `<td>${r.next ? chipW(r.next) : '<span class="dash">—</span>'}</td>` +
       `<td>${r.peak ? chipW(r.peak) : '<span class="dash">—</span>'}</td></tr>`).join("")
       : `<tr><td colspan="4" class="note">모든 동이 냄새 거의 없음이에요.</td></tr>`) + `</tbody></table></div>` +
-    (rest.length ? `<button class="more" id="more">${S.all ? "접기" : "전체 보기"}</button>` : "") + legend();
+    (rest.length ? `<button class="more" id="more">${S.all ? "접기" : "전체 보기"}</button>` : "");
   $("accCard").innerHTML = accHtml(VER);
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
-const legend = () => `<div class="scale">${[1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i><b>${l}단계</b>${WORD[l]}</span>`).join("")}</div>`;
 
 /* ── 의심 구역: 고른 동에서 바람이 불어온 쪽의 배출원을 의심 후보로(원인 확정 아님) ── */
 const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
