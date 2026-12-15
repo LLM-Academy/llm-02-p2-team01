@@ -378,11 +378,19 @@ function renderCompare() {
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
   el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; render(); });
   el.querySelector("[data-3d]").onclick = to3d;
-  bindMini(el, goDetail);
+  // 지도 위 동에 마우스를 올리면 그 동을 검은 테두리와 이름으로 보여 준다. 칸을 벗어나면 지금 동으로 돌아온다
+  const box = $("miniBox");
+  const showMini = z => {
+    if (box.dataset.z === z) return;
+    box.dataset.z = z; box.innerHTML = miniMap(grp, z, true); bindMini(box, goDetail);
+    box.querySelectorAll("[data-mz]").forEach(p => p.onmouseenter = () => showMini(p.dataset.mz));
+  };
+  box.dataset.z = ""; showMini(S.zone);
+  box.onmouseleave = () => showMini(S.zone);
   el.querySelectorAll("tr[data-z]").forEach(tr => {
     tr.onclick = e => { if (!e.target.closest(".flowbox")) goDetail(tr.dataset.z); };  // 띠를 누르면 시각만 바꾼다(아래)
     tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goDetail(tr.dataset.z); } };
-    tr.onmouseenter = tr.onfocus = () => { $("miniBox").innerHTML = miniMap(grp, tr.dataset.z, true); bindMini($("miniBox"), goDetail); };
+    tr.onmouseenter = tr.onfocus = () => showMini(tr.dataset.z);
   });
   // 오늘 흐름 띠를 누르거나 끌면 기준 시각이 바뀐다. 놓으면 그 시각으로 다시 그린다
   el.querySelectorAll(".flowbox").forEach(fb => fb.onpointerdown = e => {
@@ -392,7 +400,7 @@ function renderCompare() {
     fb.onpointermove = ev => { k = at(ev); };
     fb.onpointerup = fb.onpointercancel = () => { fb.onpointermove = fb.onpointerup = fb.onpointercancel = null; if (k !== S.idx) { S.idx = k; syncMap(); render(); } };
   });
-  el.querySelector("tbody").onmouseleave = () => { $("miniBox").innerHTML = miniMap(grp, S.zone, true); bindMini($("miniBox"), goDetail); };
+  el.querySelector("tbody").onmouseleave = () => showMini(S.zone);
 }
 
 /* 동네별 비교 '오늘 흐름': 시간마다 막대 대신 한 줄 띠. 색은 단계 색이 시간 따라 이어지고(그라데이션), 높이도 단계만큼(산 모양).
