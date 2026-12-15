@@ -138,7 +138,7 @@ function alForm() {
       ${sel("", "어디", `<input id="alName" maxlength="20" placeholder="장소 이름" value="${esc(AL_UI.name)}" aria-label="어디" autocomplete="off">`)}
       ${sel("", "동", `<input id="alZone" maxlength="20" placeholder="동 이름 치거나 고르기" value="${AL_UI.zone ? esc(zoneName(AL_UI.zone)) : ""}" aria-label="동" autocomplete="off">`)}
       ${sel("", "알릴 때", `<select id="alTime" aria-label="알릴 때">${Object.entries(AL_TIMES).map(([k, t]) => `<option value="${k}" ${AL_UI.time === k ? "selected" : ""}>${t}</option>`).join("")}</select>`)}
-      <button class="cta alsm alok2" id="alAddOk" ${alReady() ? "" : "disabled"}>${AL_UI.edit ? "고치기" : "더하기"}</button>
+      <button class="cta alsm alok2" id="alAddOk" ${alReady() ? "" : "disabled"}>${AL_UI.edit ? "고치기" : "추가"}</button>
     </div>
     ${AL_UI.edit ? `<button class="plain alred" id="alAddDel">이 장소 지우기</button>` : ""}</div>`;
 }
@@ -174,38 +174,40 @@ function renderAlerts() {
     : `<span class="alwarn">${AL_APP ? "이 앱은 아직 앱 알림을 쓸 수 없어요" : "이 브라우저는 알림을 지원하지 않아요"}</span>`;
 
   el.innerHTML = `
-    <section class="card alcard ${AL.on ? "" : "off"}">
+    <div class="alwrap ${AL.on ? "" : "off"}">
+    <section class="card alcard">
       <header class="alhead">
         <h1>악취 알림</h1>
         ${seg("on", AL.on ? 1 : 0, [[1, "켜짐"], [0, "꺼짐"]], "악취 알림 켜고 끄기").replace('class="alseg"', 'class="alseg master"')}
         <span class="alhr"></span>
         <button class="cta alsm" id="alSave" ${dirty || AL_NEW ? "" : "disabled"}>${dirty || AL_NEW ? "저장" : "저장됨"}</button>
       </header>
-      <div class="alsec alwide"><div class="alprow"><h2 class="alt">관심 동네</h2>
+      <div class="alwide"><div class="alprow"><h2 class="alt">관심 동네</h2>
           <div class="alpls">${places.map(p => `<span class="alpl ${p.fixed ? "home" : ""} ${p.on ? "" : "dim"}">
             ${p.fixed ? `<b>${esc(p.name)}</b><small>${esc(zoneName(p.zone))}</small>`
               : `<button class="alpt" data-pt="${p.id}" title="${AL_TIMES[p.time]} 알려요 · 눌러서 고치기">${esc(p.name)} · ${esc(zoneName(p.zone))}</button><button class="alx" data-del="${p.id}" aria-label="${esc(p.name)} 지우기">✕</button>`}</span>`).join("")}
             ${!AL_UI.adding && places.length === 1 ? `<span class="alhint">자주 가는 곳을 더하면 함께 알려 드려요</span>` : ""}</div>
           ${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>(${places.length - 1}/${AL_MAX - 1})</small></button>` : ""}</div>
           ${AL_UI.adding ? alForm() : ""}</div>
-      <div class="albody">
-        <div class="alcol">
-          <div class="alsec"><h2 class="alt">냄새 기준</h2>
-          ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${v === 1 ? "거의 없음" : WORD[v]}`]), "냄새 기준")}
-          <h2 class="alt alt2">미리 알림</h2>
-          ${seg("lead", AL.lead, AL_LEAD, "미리 알림")}</div>
-          <div class="alsec alquiet">${chk("quiet", AL.quiet, "야간 방해 금지")}<span class="altime">23:00~07:00</span></div>
-        </div>
-        <div class="alcol">
-          <div class="alsec"><div class="alth"><h2 class="alt">받는 곳</h2><span class="alnoti">${notiLine}</span></div>
-          ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}</div>
-          <div class="alsec"><h2 class="alt">함께 받기</h2>
-          ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
-          ${chk("w:daily", AL.what.daily, "내일 예보 (18시)")}
-          ${chk("w:neigh", AL.what.neigh, "이웃 제보 변동")}</div>
-        </div>
-      </div>
-    </section>`;
+    </section>
+    <div class="algrid">
+      <section class="card alcard"><h2 class="alh">언제 알릴까요</h2>
+        <div class="alsec"><h3 class="alt">악취 기준</h3>
+        ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${v === 1 ? "거의 없음" : WORD[v]}`]), "악취 기준")}</div>
+        <div class="alsec"><h3 class="alt">미리 알림</h3>
+        ${seg("lead", AL.lead, AL_LEAD, "미리 알림")}</div>
+        <div class="alquiet">${chk("quiet", AL.quiet, "야간 방해 금지")}<span class="altime">23:00~07:00</span></div>
+      </section>
+      <section class="card alcard"><h2 class="alh">어떻게 받을까요</h2>
+        <div class="alsec"><div class="alth"><h3 class="alt">받는 곳</h3><span class="alnoti">${notiLine}</span></div>
+        ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}</div>
+        <div class="alsec"><h3 class="alt">함께 받기</h3>
+        ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
+        ${chk("w:daily", AL.what.daily, "내일 예보 (18시)")}
+        ${chk("w:neigh", AL.what.neigh, "이웃 제보 변동")}</div>
+      </section>
+    </div>
+    </div>`;
 
   const set = fn => { fn(); renderAlerts(); };
   el.querySelectorAll("[data-on]").forEach(b => b.onclick = () => set(() => { AL.on = b.dataset.on === "1"; }));
@@ -219,7 +221,7 @@ function renderAlerts() {
   el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => set(() => { AL.places = AL.places.filter(p => p.id !== b.dataset.del); }));
   if ($("alAdd")) $("alAdd").onclick = () => set(() => alOpen(null));
   el.querySelectorAll("[data-pt]").forEach(b => b.onclick = () => set(() => alOpen(b.dataset.pt)));
-  // 고를 때마다 다시 그리지 않는다(입력 칸이 풀리지 않게). 더하기 단추만 켜고 끈다
+  // 고를 때마다 다시 그리지 않는다(입력 칸이 풀리지 않게). 추가 단추만 켜고 끈다
   const ready = () => { if ($("alAddOk")) $("alAddOk").disabled = !alReady(); };
   const enter = () => { if (alReady()) $("alAddOk").click(); };
   // 어디는 아무 이름이나 직접 쓴다(고르는 목록 없음)
@@ -242,7 +244,7 @@ function renderAlerts() {
       if (p) Object.assign(p, v, { on: true }); else AL.places.push({ id: `p${Date.now()}`, ...v, on: true });
       AL_UI.adding = false;
     });
-    toast(AL_UI.edit ? "장소를 고쳤어요. 저장을 눌러 주세요" : "장소를 더했어요. 저장을 눌러 주세요");
+    toast(AL_UI.edit ? "장소를 고쳤어요. 저장을 눌러 주세요" : "장소를 추가했어요. 저장을 눌러 주세요");
   };
   if ($("alAllow")) $("alAllow").onclick = alPushOn;
   if ($("alHere")) $("alHere").onclick = alPushOn;
