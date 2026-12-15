@@ -1345,7 +1345,16 @@ table.tt td.on { color: #b42318; }
 @media (max-height: 820px) {
   .dmapbox { min-height: 110px; margin: 8px 0; }
   .dfrow { padding: 3px 10px 3px 6px; font-size: 13.5px; }
+  #dt .dtodo .dchart { height: 150px; margin-top: 22px; }
+  .dtodo-h { margin-top: 10px; padding-top: 10px; }
+  .dacts { margin-top: 2px; }
+  .dacts li { padding: 3px 0; line-height: 1.3; }
   .dflist { gap: 3px; }
   #dt .repline { margin-top: 8px; padding: 8px 12px; }
   #dt .dleft, #dt .dright, #dt .dgrid { gap: 12px; }
+}
+/* 더 낮은 화면(720px 등): 할 일 줄의 단계 글을 빼고 그래프를 더 줄인다 */
+@media (max-height: 740px) {
+  #dt .dtodo .dchart { height: 112px; }
+  .dt-time small { display: none; }
 }
