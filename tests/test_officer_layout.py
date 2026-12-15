@@ -88,3 +88,15 @@ class LiveFitsOneScreenTest(unittest.TestCase):
         self.assertIn('fetch("/api/officer/me"', detail)  # 의심 후보는 구청 담당자에게만
         self.assertIn('href="/screens/public.html?view=suspect&zone=${encodeURIComponent(Z.id)}"', detail)
         self.assertIn('if (D.zones.some(q => q.id === z)) S.zone = z;', PAGE)  # 역추적 보기로 돌아오면 같은 동
+
+    def test_detail_screen_looks_like_live_tab(self):
+        """동 상세는 실시간 악취 현황과 같은 모양이다: 요약 칸 띠, 시간별 예측 그래프, 냄새가 온 쪽, 그 동을 비추는 3D 지도. 넓은 화면은 스크롤 없이 한 화면 (2026-12-15 윤가언 요청)"""
+        detail = (Path(__file__).resolve().parents[1] / "prototype" / "screens" / "address_detail.html").read_text(encoding="utf-8")
+        self.assertIn('kpi(isNow ? "현재" : "그 시각", klv(l)) + kpi(isNow ? "현재 바람" : "그 시각 바람", windOf(t))', detail)  # 바람은 현재 값이라 현재 옆 칸
+        self.assertIn('+ chart(t, isNow, l, fut, ls);', detail)  # 주민 화면 시간별 예보와 같은 모양의 그래프
+        self.assertIn('PASTFC = Object.fromEntries(zs.map(z => [z.zone_id, byHour(z.past)]));', detail)  # 지난 시간은 서버가 그때 낸 예보. 지어내지 않는다
+        self.assertIn("main { height: 100dvh; padding-bottom: 20px; grid-template-rows: auto auto auto minmax(0, 1fr); }", detail)
+        self.assertIn("iframe { flex: 1; height: auto; min-height: 0; }", detail)  # 지도가 남은 높이를 쓴다
+        self.assertIn('<iframe id="map" src="/?embed=1&amp;officer=1"', detail)  # 구청 지도(제보 반영 전 단계)
+        self.assertIn('zone: Z.id, focus: true, compact: true, wx: true }', detail)  # 그 동을 가운데로, 바람 카드는 보이게
+        self.assertIn("const lvOf = (t, zid) =>", detail)  # 단계는 public.html 과 같은 서버 예보·확산 값, 새로 만들지 않는다
