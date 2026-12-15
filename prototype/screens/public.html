@@ -375,7 +375,7 @@
   .rlist details.rg { margin-top: 12px; }
   .rlist details.rg > summary { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid var(--line); cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; }
   .rlist details.rg > summary::-webkit-details-marker { display: none; }
-  .rlist details.rg > summary::before { content: "▸"; color: var(--sub); font-size: 11px; transition: transform .15s; }
+  .rlist details.rg > summary::before { content: "▸"; color: var(--sub); font-size: 16px; transition: transform .15s; }
   .rlist details.rg[open] > summary::before { transform: rotate(90deg); }
   .rlist details.rg > summary small { margin-left: auto; font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; }
   @media (prefers-reduced-motion: reduce) { .rlist details.rg > summary::before { transition: none; } }
@@ -466,7 +466,7 @@
   .grid.full.snap > .mapcard { display: block; position: absolute; left: -9999px; top: 0; width: 760px; }  /* 리포트에 넣을 지도 그림을 받을 때만 화면 밖에서 편다 */
   .grid.full.snap iframe { height: 420px; }
   .doc .kpis { margin-bottom: 18px; }
-  .doc h3 { color: var(--ink); font-size: 15px; margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); break-after: avoid; }
+  .doc h3 { color: var(--ink); font-size: 19px; margin: 24px 0 8px; padding-bottom: 6px; border-bottom: 2px solid var(--ink); break-after: avoid; }
   .doc ul.pts { margin: 6px 0 0; padding-left: 18px; line-height: 1.8; }
   /* 결론 형광펜: 방금 만든 리포트에서는 글이 다 써진 뒤 왼쪽부터 칠해진다 */
   .doc mark.hl { color: inherit; padding: 0 2px; border-radius: 2px; background: linear-gradient(transparent 52%, #fff0a6 52%) no-repeat 0 0 / 0% 100%; transition: background-size .7s ease; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
@@ -519,8 +519,35 @@
   .seg button[aria-pressed="true"]:hover, .seg button[aria-selected="true"]:hover { background: #223c66; }
   .rlist details.rg > summary:hover { background: #f7f9fa; }
   .rscope label:hover { color: var(--accent); }
+  /* 왼쪽 작성·목록 칸 숨기기/보이기: 숨기면 리포트가 넓게 보인다 */
+  .rtogbar { margin: 0 0 8px; }
+  .rtog { border: 1px solid #c3ccd6; border-radius: 3px; background: var(--panel); padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--ink); }
+  .rtog:hover { background: var(--chip); }
+  .wgrid.nolist { grid-template-columns: minmax(0, 1fr); }
+  .wgrid.nolist > .rlist { display: none; }
+  /* 시작일·종료일·범위·리포트 제목 이름표: 리포트 본문 "1. 요약" 제목과 같은 크기(15px)·굵기(700). 입력칸 안 글씨는 그대로(2026-12-15) */
+  .rlist .range label, .rlist .rtitle, .rlist #rsLbl { font-size: 15px; font-weight: 700; }
+  .rlist .range input, .rlist .rtitle-in { font-weight: 400; }
+  .rlist .range { grid-template-columns: minmax(0, 1fr); gap: 14px; }  /* 시작일·종료일은 위아래로 크게 */
+  .rlist .range input { font-size: 17px; padding: 11px 12px; margin-top: 6px; }
+  /* 리포트 본문 가독성: 글씨를 키우고 줄 사이를 넓히고, 연한 회색 글씨는 진하게(2026-12-15) */
+  .dochead .r .btn, .dochead .r .btn.ghost, .dochead .r .btn.danger { font-size: 13px; padding: 6px 12px; }
+  .dmeta { font-size: 15px; }
+  .dmeta th, .dmeta td { padding: 9px 14px; }
+  .dmeta th { color: #3f4a58; font-weight: 600; width: 104px; }
+  .doc ul.pts { font-size: 17px; line-height: 1.85; padding-left: 20px; }
+  .doc ul.pts li { margin-bottom: 12px; }
+  .doc h3 { font-size: 24px; margin: 52px 0 16px; padding: 8px 0 10px 14px; border-left: 6px solid var(--navy); background: #f3f6fa; }  /* 절마다 남색 띠와 옅은 바탕으로 구분 */
+  .dochead h2 { font-size: 34px; }
+  .doc h4 { font-size: 16px; margin: 30px 0 12px; }
+  .nums { font-size: 15px; }
+  .nums div { padding: 9px 0; }
+  .sumrow figcaption { font-size: 14px; color: #3f4a58; }
+  .cols em { font-size: 14px; }
+  .cols small { font-size: 13px; color: #3f4a58; }
+  .docfoot { font-size: 14px; color: #3f4a58; }
   /* 글 복사·.xlsx·인쇄·제목 변경·삭제: 범위 선택 단추처럼 한 줄로 붙인 테두리 단추 */
-  .dochead .r { gap: 0; border: 1px solid #c3ccd6; border-radius: 8px; overflow: hidden; background: var(--panel); }
+  .dochead .r { gap: 0; border: 1px solid #c3ccd6; border-radius: 3px; overflow: hidden; background: var(--panel); }
   .dochead .r .btn, .dochead .r .btn.ghost, .dochead .r .btn.danger { background: none; color: var(--ink); border-radius: 0; box-shadow: none; border-left: 1px solid #c3ccd6; padding: 4px 9px; font-size: 11px; font-weight: 600; }
   .dochead .r .btn:first-child { border-left: 0; }
   .dochead .r .btn.danger { color: var(--up); }
@@ -1335,7 +1362,7 @@ function scopePicker() {
   const v = rzView();
   const groups = Object.entries(GU_W).filter(([gu]) => v === "all" || v === gu);
   const pick = v === "all" ? "" : (ids => `<label class="rzall"><input type="checkbox" data-rzall="${v}"${ids.every(id => S.rz.includes(id)) ? " checked" : ""}>전체 선택</label>`)(guIds(v));
-  return `<div class="rscope" role="group" aria-labelledby="rsLbl"><div class="rshead"><span id="rsLbl">범위</span><b>${escH(rzLabel())}</b></div>` +
+  return `<div class="rscope" role="group" aria-labelledby="rsLbl"><div class="rshead"><span id="rsLbl">범위</span>${rzAll() ? "" : `<b>${escH(rzLabel())}</b>`}</div>` +
     `<div class="seg small">${[["all", "전체"], ...Object.entries(GU_W)].map(([k, w]) => `<button type="button" data-rgu="${k}" aria-pressed="${k === v}">${w}</button>`).join("")}</div>` +
     (v === "all" ? "" : `<div class="rzbox">` + pick +
     groups.map(([gu, w]) => `<fieldset><legend>${w}</legend><div class="zgrid">${D.zones.filter(z => z.gu === gu).map(z =>
@@ -1360,7 +1387,7 @@ function renderWeekly() {
   const groupHtml = (g, gi) => { const open = R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel));
     return `<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}><summary><span>${escH(g.label)}</span><small>${g.items.length}건</small></summary>${g.items.map(([r, i]) => item(r, i)).join("")}</details>`; };
   const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 고른 기간으로 바로 만들어요.";
-  $("mainCard").innerHTML = `<div class="wgrid">` +
+  $("mainCard").innerHTML = `<div class="rtogbar noprint"><button type="button" class="rtog" data-rtoggle aria-expanded="${!S.rHide}"><span aria-hidden="true">${S.rHide ? "▶" : "◀"}</span> ${S.rHide ? "작성·목록 칸 보이기" : "작성·목록 칸 숨기기"}</button></div><div class="wgrid${S.rHide ? " nolist" : ""}">` +
     `<aside class="card rlist"><div class="seg" style="display:flex">${[["current", "현황"], ["weekly", "주간"]].map(([k, w]) =>
       `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
       (wk ? "" : `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}${scopePicker()}<label class="rtitle" for="rTitle">리포트 제목</label><input id="rTitle" class="rtitle-in" maxlength="${TITLE_MAX}" autocomplete="off" value="${escH(S.rTitle)}" placeholder="비워 두면 기간·지역으로 정해요"><button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
@@ -1585,6 +1612,7 @@ document.addEventListener("change", e => {
   const ids = guIds(gu), on = new Set(S.rz); ids.forEach(id => e.target.checked ? on.add(id) : on.delete(id));
   S.rz = D.zones.filter(z => on.has(z.id)).map(z => z.id); S.rzOpen = true; render(); refocus(`[data-rzall="${gu}"]`);
 });
+document.addEventListener("click", e => { if (!e.target.closest("[data-rtoggle]")) return; S.rHide = !S.rHide; render(); refocus("[data-rtoggle]"); });  // 왼쪽 칸 숨기기/보이기
 document.addEventListener("toggle", e => { if (e.target.id === "rzBox") S.rzOpen = e.target.open; }, true);  // 동 목록을 펼친 채로 다시 그린다
 document.addEventListener("click", e => { const sm = e.target.closest("details.rg > summary"); if (sm) R_OPEN[sm.parentElement.dataset.rg] = !sm.parentElement.open; });  // 리포트 묶음: 담당자가 직접 펴고 접은 것만 기억한다
 
