@@ -148,12 +148,13 @@ def period_stats(fc: list[dict], reports: list[dict], zones: dict, start: dateti
 def load_period(db, zones: dict, start: datetime, end: datetime, only: list[str] | None = None) -> dict:
     """제보는 주민이 스스로 취소한 것만 뺀다(AI가 걸러 낸 것도 센다). 동, 냄새, 처리 상태, 이유 종류만 읽는다.
     only: 범위를 고른 현황 리포트면 그 동 번호들만 읽는다."""
+    old = {z["id"] for z in db.table("zones").select("id").eq("active", False).execute().data}  # 옛 법정동 예보는 옛 단계 기준이라 뺀다. 같은 때의 새 동 예보가 있다
     fc = db.table("latest_forecasts").select("zone_id,target_at,risk").gte("target_at", start.isoformat()).lt("target_at", end.isoformat())
     reps = (db.table("reports").select("zone_id,smell,status,reason_code").gte("occurred_at", start.isoformat()).lt("occurred_at", end.isoformat())
             .eq("is_virtual", False).neq("status", "canceled"))
     if only:
         fc, reps = fc.in_("zone_id", only), reps.in_("zone_id", only)
-    return period_stats(pages(fc.order("target_at").order("zone_id")), pages(reps.order("id")), zones, start, end)
+    return period_stats([f for f in pages(fc.order("target_at").order("zone_id")) if f["zone_id"] not in old], pages(reps.order("id")), zones, start, end)
 
 
 def next_day(db, zones: dict, now: datetime) -> dict:
