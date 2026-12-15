@@ -225,7 +225,7 @@ function renderAlerts() {
         <div class="alsec"><h3 class="alt">함께 받기</h3>
         ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
         ${chk("w:daily", AL.what.daily, "저녁 6시에 내일 예보 받기")}
-        ${chk("w:neigh", AL.what.neigh, "이웃 제보 변동")}</div>
+        ${chk("w:neigh", AL.what.neigh, "이웃 제보로 예보가 오를 때")}</div>
       </section>
     </div>
     </div>`;
