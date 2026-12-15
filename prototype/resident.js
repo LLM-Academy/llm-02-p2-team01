@@ -566,7 +566,7 @@ function renderReport() {
     : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}명</b></span>
        <span class="${prev ? "warn" : "muted"}">${dup ? "이미 예보에 반영된 제보라 바꿀 수 없어요"
          : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보를 고쳐요`
-         : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "숨길 AI가 믿을 만한 제보로 보면 바로 예보에 반영돼요"}</span>`;
+         : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "30분 안에 같은 동 이웃 3명이 모이면 예보에 반영돼요"}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
   // '제보하기'를 누르면 확인 창에서 고른 내용을 한 문장으로 다시 보여 준다
