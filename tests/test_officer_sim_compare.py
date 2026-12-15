@@ -2,9 +2,11 @@
 
 - 바꾸기 전(왼쪽)·바꾼 뒤(오른쪽) 3D 지도를 나란히 두고, 지도마다 아래에 현황을 둔다 (2026-12-15 이찬영 요청)
 - 「배출량 바꾸기 →」·「동별 표로 이동 →」은 왼쪽 칸에 열리고, 오른쪽 바꾼 뒤 지도는 늘 보인다.
-- 두 지도는 한쪽을 움직이면 다른 쪽도 같이 움직인다. 지도 오른쪽 위에 염색산단 둘레 작은 그림을 둔다.
+- 두 지도는 한쪽을 움직이면 다른 쪽도 같이 움직인다. 지도 왼쪽 아래에 염색산단 둘레 작은 그림을 둔다.
+- 지도 아래는 두 카드다(2026-12-15 이찬영 요청): 왼쪽 1/3 「바꿔 보기」(배출량 바꾸기, 바람, 재생),
+  오른쪽 2/3 「동별 시간별 단계」(동을 골라 시각마다 바꾸기 전·바꾼 뒤 단계를 점으로 본다. 겹치면 겉선을 굵게).
 - 바람 「직접 고르기」는 단추 아래 작은 창이다.
-- 현황에 적는 숫자(가장 높은 단계, 3단계 이상 동 수, 보여 줄 동 6곳, 시간 띠 요약)를 node 로 돌려 본다.
+- 현황에 적는 숫자(가장 높은 단계, 3단계 이상 동 수, 보여 줄 동 6곳, 그래프 위 요약)를 node 로 돌려 본다.
   이 숫자는 계산한 동 단계를 세기만 한다(새로 계산하지 않는다).
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -83,7 +85,7 @@ console.log(JSON.stringify([stripSum([{ zl: [3] }, { zl: [2] }], [{ zl: [2] }, {
         self.assertEqual(out, {"b": 6, "a": 6, "down": [], "up": []})
 
     def test_inset_box_holds_every_dye_source(self):
-        """오른쪽 위 작은 그림(염색산단 둘레): 염색산단 등록 공장 자리를 모두 담는 정사각형이고, 계산 범위 안이다."""
+        """왼쪽 아래 작은 그림(염색산단 둘레): 염색산단 등록 공장 자리를 모두 담는 정사각형이고, 계산 범위 안이다."""
         D = load(ROOT / "prototype" / "data" / "data.js")
         m = D["meta"]
         out = numbers(f"console.log(JSON.stringify(boxOf({json.dumps(D['sources'])}, 300)))")
@@ -99,8 +101,9 @@ console.log(JSON.stringify([stripSum([{ zl: [3] }, { zl: [2] }], [{ zl: [2] }, {
 
 class LayoutTest(unittest.TestCase):
     def test_two_maps_each_with_its_summary(self):
-        """왼쪽 칸: 바꾸기 전 지도와 현황, 오른쪽 칸: 바꾼 뒤 지도와 현황. 그 아래 시간 띠."""
-        order = ['id="map_before"', 'id="sumBefore"', 'id="paneEdit"', 'id="paneTbl"', 'id="map_after"', 'id="sumAfter"', 'id="strip"']
+        """왼쪽 칸: 바꾸기 전 지도와 현황, 오른쪽 칸: 바꾼 뒤 지도와 현황. 그 아래 두 카드(바꿔 보기 · 동별 시간별 단계)."""
+        order = ['id="map_before"', 'id="sumBefore"', 'id="paneEdit"', 'id="paneTbl"', 'id="map_after"', 'id="sumAfter"',
+                 'class="card ctl"', 'id="toEdit"', 'id="windMode"', 'id="play"', 'class="card dong"', 'id="dongSel"', 'id="chart"']
         at = [SIM.index(w) for w in order]
         self.assertEqual(at, sorted(at))
         self.assertIn('const MAPS = ["before", "after"].map(mode =>', SIM)
@@ -110,6 +113,10 @@ class LayoutTest(unittest.TestCase):
     def test_left_pane_opens_edit_panel_or_dong_table(self):
         """「배출량 바꾸기 →」·「동별 표로 이동 →」은 왼쪽 칸에 열리고 「닫기」로 바꾸기 전 지도로 돌아온다. 오른쪽 지도는 그대로다."""
         self.assertIn('id="toEdit" aria-controls="paneEdit" aria-expanded="false">배출량 바꾸기 →</button>', SIM)
+        # 「배출량 바꾸기 →」는 바꾼 뒤 현황 머리가 아니라 지도 아래 「바꿔 보기」 카드에 있다
+        ctl = SIM[SIM.index('<section class="card ctl"'):SIM.index('<section class="card dong"')]
+        self.assertIn('id="toEdit"', ctl)
+        self.assertIn('<div class="sh"><h2>바꾼 뒤 현황 <small id="chgText"></small></h2></div>', SIM)
         self.assertIn('id="toTbl" aria-controls="paneTbl" aria-expanded="false">동별 표로 이동 →</button>', SIM)
         self.assertIn('$("toEdit").onclick = () => setLeft("edit");', SIM)
         self.assertIn('$("toTbl").onclick = () => setLeft("table");', SIM)
@@ -144,17 +151,39 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("/ 최고 ${pk}", SIM)
         self.assertIn("topZones(BEFORE, AFTER, ZONES.map(z => z.name), TOPN)", SIM)  # 동 이름만 쓴다(사업장 이름 없음)
 
-    def test_time_strip_has_before_and_after_rows(self):
-        """시간 띠: 시각마다 바꾸기 전·바꾼 뒤 가장 높은 단계 두 줄, 위에 요약 줄."""
-        self.assertIn("<span>바꾸기 전</span><span>바꾼 뒤</span>", SIM)
-        self.assertIn("${chip(bm)}${chip(am)}", SIM)
-        for w in ("3단계 이상 동·시간", "낮아지는 동", "높아지는 동"):
+    def test_two_cards_split_one_third_two_thirds(self):
+        """지도 아래 두 카드: 왼쪽 「바꿔 보기」 1/3, 오른쪽 「동별 시간별 단계」 2/3. 좁은 화면은 한 줄로 쌓는다."""
+        self.assertIn(".ctlrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);", SIM)
+        self.assertIn("@media (max-width: 1100px) { .cmp, .ctlrow { grid-template-columns: 1fr; } }", SIM)
+        self.assertNotIn('id="strip"', SIM)  # 예전 시간 띠는 그래프로 바꿨다
+
+    def test_dong_chart_shows_before_and_after_per_hour(self):
+        """동별 시간별 단계 그래프: 단계마다 가로줄, 시각마다 바꾸기 전(빈 동그라미)·바꾼 뒤(찬 동그라미).
+        두 단계가 같으면 점이 겹치므로 한 점에 겉선을 굵게 긋는다. 동을 고르지 않으면 동마다 가장 높은 단계를 쓴다."""
+        self.assertIn("const seriesOf = (R, z) => R.map(r => (z == null ? Math.max(...r.zl.map(disp)) : disp(r.zl[z])));", SIM)
+        self.assertIn('if (a[i] === b[i]) s += `<circle cx="${x}" cy="${Y(a[i])}" r="${f1(r + 0.5)}" style="fill:${lc(a[i])};stroke:var(--ink);stroke-width:2.8"></circle>`;', SIM)
+        self.assertIn("style=\"fill:#fff;stroke:${lc(b[i])};stroke-width:2.6\"", SIM)  # 바꾸기 전: 속이 빈 점
+        self.assertIn('<option value="">전체 (동마다 가장 높은 단계)</option>', SIM)
+        for w in ("3단계 이상 동·시간", "낮아지는 동", "높아지는 동", "3단계 이상 시각"):
             self.assertIn(w, SIM)
         self.assertIn("const s = stripSum(BEFORE, AFTER)", SIM)
+        self.assertIn('<span><i class="s"></i>같은 단계(겹친 점)</span>', SIM)
 
-    def test_assumption_note_under_the_strip(self):
+    def test_chart_picks_the_hour(self):
+        """그래프의 시각 칸을 누르거나 좌우 화살표 글쇠로 두 지도가 볼 시각을 고른다. 재생을 멈춘다."""
+        self.assertIn('$("chart").addEventListener("click", e => { const c = e.target.closest("[data-h]"); if (c) { stopPlay(); sel = +c.dataset.h; drawAll(); } });', SIM)
+        self.assertIn('id="chart" tabindex="0" role="slider" aria-label="시각 고르기(그래프)"', SIM)
+        self.assertIn('box.setAttribute("aria-valuenow", sel);', SIM)
+
+    def test_dong_select_syncs_with_maps_and_table(self):
+        """그래프의 「동 고르기」는 지도·동별 표와 같은 동을 고른다. 그래프에서 고를 때는 다가가지 않고 테두리만 긋는다."""
+        self.assertIn('$("dongSel").value = selZ == null ? "" : String(selZ);', SIM)
+        self.assertIn("setSel(v == null ? selZ : v, true, false)", SIM)
+        self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m === AFTER_MAP); });", SIM)
+
+    def test_assumption_note_under_the_cards(self):
         self.assertIn('<p class="footnote" role="note">가정 화면이에요. 실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요.</p>', SIM)
-        self.assertLess(SIM.index('id="strip"'), SIM.index('class="footnote"'))
+        self.assertLess(SIM.index('id="chart"'), SIM.index('class="footnote"'))
 
 
 class TwoMapsTest(unittest.TestCase):
@@ -162,8 +191,8 @@ class TwoMapsTest(unittest.TestCase):
         """한쪽 지도를 끌거나 확대하면 다른 쪽도 같은 자리로 맞춘다. 받은 자리는 되돌려 알리지 않아 서로 주고받으며 돌지 않는다."""
         self.assertIn("a.v3.onView(v => b.v3.setView(v)); b.v3.onView(v => a.v3.setView(v));", SIM)
         self.assertIn("onView(cb) { viewCb = cb; },", JS3D)
-        self.assertIn("show, home, pickAt, selectZone, setView, getView,", JS3D)
-        setv = JS3D[JS3D.index("function setView(v) {"):JS3D.index("// ---- 오른쪽 위 작은 그림(inset)")]
+        self.assertIn("show, home, pickAt, selectZone, setView, getView, setPicking,", JS3D)
+        setv = JS3D[JS3D.index("function setView(v) {"):JS3D.index("// ---- 작은 그림(inset)")]
         self.assertIn("camera.position.copy(v.p); controls.target.copy(v.t); controls.update();", setv)
         self.assertIn("vP.copy(camera.position); vT.copy(controls.target);", setv)
         self.assertNotIn("viewCb(", setv)
@@ -178,6 +207,16 @@ class TwoMapsTest(unittest.TestCase):
         self.assertIn("if (inCam && inDirty) { inDirty = false; drawInset(); }", JS3D)  # 바뀔 때만 다시 그린다
         self.assertLess(JS3D.index("drawInset(); }"), JS3D.index("renderer.render(scene, camera);"))  # 큰 지도를 그리기 바로 앞
 
+    def test_outer_basemap_fills_the_frame(self):
+        """계산 범위 밖 둘레는 첫 화면과 같은 대구 지도 그림(/data/context.webp)을 평평하게 깔아 칸을 채운다(2026-12-15 이찬영 요청).
+        보여 주기만 하고 계산에는 쓰지 않는다. 그림을 받지 못하면 둘레 없이 그린다. 출처를 설명에 적는다."""
+        self.assertIn('im.src = "/data/context.webp";', JS3D)
+        self.assertIn("const CONTEXT_L = 28000", JS3D)
+        self.assertIn("fShape.holes.push(", JS3D)  # 계산 범위(칸) 자리는 비우고 그 둘레만
+        self.assertIn("if (!im) return;", JS3D)
+        self.assertIn("공개 데이터: 브이월드 도로·하천·용도지역, Copernicus DEM GLO-30", SIM)
+        self.assertTrue((ROOT / "prototype" / "data" / "context.webp").exists())
+
     def test_compass_shows_wind_speed(self):
         """지도 왼쪽 위 나침반 아래에 그 시각 풍속을 적는다(잔잔한 시각은 실제 풍속)."""
         self.assertIn("spd: `${cf ? t.ws : t.speed} m/s`", SIM)
@@ -190,7 +229,7 @@ class TwoMapsTest(unittest.TestCase):
             self.assertIn("overflow: hidden; overflow: clip;", rule[:rule.index("}")])
 
     def test_labels_keep_clear_of_overlays(self):
-        """동 이름표는 왼쪽 위 표·나침반, 오른쪽 위 작은 그림, 아래쪽 설명 글과 「처음 보기」를 피해 놓는다."""
+        """동 이름표는 왼쪽 위 표·나침반, 왼쪽 아래 작은 그림, 아래쪽 설명 글과 「처음 보기」를 피해 놓고, 지도 칸 밖으로 나가지 않는다."""
         self.assertIn("RESV = [ov3, cmpEl, inBox, scEl, homeEl].filter(Boolean)", JS3D)
         self.assertIn("boxes = RESV.slice();", JS3D)
 
