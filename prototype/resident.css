@@ -832,6 +832,10 @@ body[data-view="alerts"] .left { background: #f2f4f6; border-right: 0; padding: 
 .alopts li.grp { padding: 10px 12px 4px; font-size: 13px; font-weight: 800; color: var(--ink); cursor: default; background: none; }
 .alopts li.grp ~ li.grp { margin-top: 6px; border-top: 1px solid #eef0f2; padding-top: 12px; border-radius: 0; }
 .aladd .alred { margin-top: 10px; font-size: 14px; }
+/* 알릴 시각: [08시] ~ [18시]. 칸 하나 안에 둘 */
+.alhrs { display: flex; align-items: center; gap: 6px; color: var(--alfaint); }
+.alhrs .alsel { flex: 1; min-width: 0; }
+.alhnote { margin: 10px 0 0; font-size: 14px; color: var(--alfaint); }
 /* 저장 · 추가 단추 */
 .cta.alsm { width: auto; min-height: 46px; padding: 0 24px; font-size: 16px; font-weight: 700; border-radius: 14px; background: var(--alb); color: #fff; }
 .cta.alsm:hover { background: #1b64da; }
