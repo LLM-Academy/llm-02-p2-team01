@@ -47,8 +47,12 @@ let R = null;
 const $ = id => document.getElementById(id);
 const zoneName = id => (D.zones.find(z => z.id === id) || {}).name || SUMGIL_PROGRESS.OLD_ZONES[id] || "알 수 없는 동";  // 옛 법정동 번호: progress.js
 const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
-const lvl = (zid, i) => Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1)
-  + (reflectedAt(zid, i) ? 1 : 0));
+// 동 단계는 서버 예보(/api/forecast: 센서 학습 모델·제보 반영이 들어간 1~5단계)를 쓴다. 첫 화면 지도·시간표와 같은 값.
+// 서버 예보를 아직 못 받았거나 그 시각이 없으면(지난 기록 다시 보기 등) 미리 계산한 확산 단계로 보여 준다
+let SRV = null;  // { 동 번호: { 시(KST): 단계 } }
+const srvLevel = (zid, i) => S.live && SRV && SRV[zid] ? SRV[zid][S.timeline[i].hour] ?? null : null;
+const lvl = (zid, i) => { const v = srvLevel(zid, i);
+  return v != null ? Math.min(5, Math.max(1, v)) : Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1) + (reflectedAt(zid, i) ? 1 : 0)); };
 // 제보 반영: 이 화면에서 방금 낸 제보로 서버가 예보를 올렸으면 지금부터 3칸을 한 단계 올려 보여 준다
 function reflectedAt(zid, i) { return !!(S.reflected && S.reflected.zone === zid && i >= S.reflected.from && i < S.reflected.from + 3); }
 const people = zid => { loadCount(zid); return (COUNT[zid] && COUNT[zid].people) || 0; };
@@ -95,15 +99,34 @@ addEventListener("message", e => { if (e.origin === location.origin && e.data &&
 // 지도가 늦게 준비되면 이미 고른 시설 종류를 다시 알려 준다
 function sendFac() { if (map && S.view === "detail" && S.fac) map.contentWindow.postMessage({ type: "sumgil-fac", group: S.fac, zone: S.zone }, location.origin); }
 if (map) map.addEventListener("load", () => setTimeout(syncMap, 500));
+const KST_HOUR = new Intl.DateTimeFormat("en-US", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
+// 서버 예보가 있는 시간까지만 보여 준다(그 뒤를 확산 표로 채우면 서버와 다른 숫자가 섞인다)
+function trimToServer() {
+  if (!S.live || !SRV || !S.full) return;
+  const hrs = new Set(Object.keys(Object.values(SRV)[0] || {}).map(Number));
+  let n = 0; while (n < S.full.length && hrs.has(S.full[n].hour)) n++;
+  if (!n) return;
+  S.timeline = S.full.slice(0, n); S.idx = Math.min(S.idx, n - 1);
+}
+async function loadForecast() {
+  try {
+    const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
+    if (!r.ok) return;
+    const d = await r.json();
+    SRV = Object.fromEntries((d.zones || []).map(z => [z.zone_id, Object.fromEntries((z.hours || []).map(h => [+KST_HOUR.format(new Date(h.target_at)), h.risk]))]));
+    trimToServer(); render(); syncMap();
+  } catch { /* 확산 단계 그대로 */ }
+}
 // 기상청 바람(wind.json)이 있으면 '지금 + 앞으로', 없으면 지난 밤 실측 바람으로 다시 본 기록
 async function loadLive() {
   try {
     const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     const d = await r.json();
     if (!d.timeline.length) throw new Error();
-    const first = !S.live; S.live = true; S.timeline = d.timeline;
+    const first = !S.live; S.live = true; S.timeline = S.full = d.timeline;
     if (first) S.idx = 0;
     S.idx = Math.min(S.idx, S.timeline.length - 1);
+    trimToServer();
   } catch { /* 지난 기록으로 보여 준다 */ }
   render(); syncMap();
 }
@@ -116,7 +139,7 @@ function render() {
     ${isHome() ? `우리 집 <small>${HOME.zone ? zoneName(S.zone) : HOME.name || "서비스 지역 밖"}</small>` : zoneName(S.zone)}
     <svg class="chev" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></button>`;
   // 오른쪽 위 내 메뉴(usermenu.js): 포인트 칩 + 사람 아이콘 펼침 메뉴. 포인트는 서버 자료(mypage.js MP.pts)가 있을 때만 숫자를 보여 준다
-  // 내 숨길 화면은 자기가 받은 자료(MP.pts)를, 다른 화면은 usermenu.js 가 받아 둔 자료를 쓴다
+  // 나의 포인트 화면은 자기가 받은 자료(MP.pts)를, 다른 화면은 usermenu.js 가 받아 둔 자료를 쓴다
   const pts = (typeof MP !== "undefined" && MP.pts) || SUMGIL_MENU.pts;
   if (S.logged && S.token) SUMGIL_MENU.load(S.token, render);
   $("nav").innerHTML = S.logged
@@ -153,7 +176,7 @@ function render() {
 /* ---------- 동네 고르기 ---------- */
 function openPop() {
   const pop = $("pop"), cell = id => `<button data-z="${id}" aria-current="${id === S.zone}">${zoneName(id)}</button>`;
-  pop.innerHTML = (S.logged ? `<div class="homerow"><button class="homego" data-home>우리 집으로 · ${HOME.addr}</button><a href="/screens/account.html?edit">우리 집 주소 바꾸기</a></div>` : "")
+  pop.innerHTML = (S.logged ? `<div class="homerow"><button class="homego" data-home>우리 집으로 · ${HOME.addr}</button></div>` : "")
     + GRPS.map(([p, g]) => `<h3>${g}</h3><div class="grid">${D.zones.filter(z => z.id.startsWith(p)).map(z => cell(z.id)).join("")}</div>`).join("");
   pop.style.left = ($("pick").getBoundingClientRect().left) + "px";
   pop.hidden = false; $("pick").setAttribute("aria-expanded", "true");
@@ -382,7 +405,7 @@ function renderDetail() {
   const upAt = bad.length ? bad[0][0] : -1;
   const span2 = ([a, b]) => `${a === x.ni ? "지금" : `${hourOf(a)}시`} ~ ${hh(b)}`;
   const shutTxt = bad.length ? span2(bad[0]) : "";
-  const openTxt = !okay.length ? "예보 안에 없어요" : okay[0][0] <= Math.max(S.idx, x.ni) && okay[0][1] === n - 1 ? "내일 아침까지" : span2(okay[0]);
+  const openTxt = !okay.length ? "예보 안에 없어요" : okay[0][0] <= Math.max(S.idx, x.ni) && okay[0][1] === n - 1 ? `${hh(n - 1)}까지` : span2(okay[0]);  // 예보는 서버 예보가 있는 시간까지라 그 끝 시각을 말한다
   const cnt = people(zid), reflected = reflectedAt(zid, nowIdx());
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const peak = Math.max(...x.lv.filter((_, i) => i >= S.idx));
@@ -396,7 +419,7 @@ function renderDetail() {
   const hName = k => k === x.ni ? "지금" : `${hourOf(k)}시`;
   const span = g => `${hName(g.s)} ~ ${hh(g.b)}`;  // 위 카드(창문 닫을 때)와 같은 표기: 끝 시각까지
   const todoFoot = bad.length && bad[0][0] > S.idx ? `빨래는 ${hourOf(bad[0][0])}시 전에 실내로 들여 주세요.`
-    : bad.length ? "창문을 닫아 둘 때는 공기청정기를 켜 두면 좋아요." : "내일 아침까지 냄새 걱정 없어요.";
+    : bad.length ? "창문을 닫아 둘 때는 공기청정기를 켜 두면 좋아요." : `${hh(S.timeline.length - 1)}까지 냄새 걱정 없어요.`;
   $("dt").innerHTML = `
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
       <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보<small>${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요 · 출처: 대구광역시 서구청 대기정보시스템</small></h1></div>
@@ -688,7 +711,7 @@ async function submitReport() {
   let rec = null;
   try { S.mine = await SUMGIL_PROGRESS.mine(S.token); rec = S.mine.find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
   const before = j.before ?? lvl(R.zone, S.idx);
-  if (j.after != null && j.before != null && j.after !== j.before) S.reflected = { zone: R.zone, from: S.idx };
+  if (j.after != null && j.before != null && j.after !== j.before) { S.reflected = { zone: R.zone, from: S.idx }; loadForecast(); }  // 서버 예보가 바뀌었으니 다시 받는다
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
   R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
@@ -825,7 +848,7 @@ async function loadAccount() {
     S.token = data.session.access_token;
     setLogged(true, START_ZONE);
     // 내 제보: 새 소식 점과 제보 내역·신고 자료 화면이 쓴다
-    SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; render(); });
+    SUMGIL_PROGRESS.mine(S.token).then(rows => { S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length; render(); }).catch(() => { S.mine = []; S.mineErr = true; render(); });  // 못 받으면 '없어요' 대신 '불러오지 못했어요'를 보이고 20초 뒤 다시 받는다
     setInterval(refreshMine, 20e3);
   } catch { /* 서버나 키가 없으면 로그인 전 화면 그대로 둔다 */ }
   finally { S.checking = false; if (S.noConsent || (S.view === "report" && S.mode === "fc") || ["mine", "doc", "alerts", "mypage"].includes(S.view)) render(); }
@@ -839,13 +862,14 @@ async function refreshMine() {
     if (!data.session) return;
     S.token = data.session.access_token;
     const rows = await SUMGIL_PROGRESS.mine(S.token);
-    S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length;
-    const x = R.result;
+    const wasErr = S.mineErr;
+    S.mine = rows; S.mineErr = false; S.news = SUMGIL_PROGRESS.news(rows).length;
+    const x = R && R.result;  // 제보 화면이 아니면 R 이 없다
     if (x && x.rec) {
       const now = rows.find(r => r.id === x.rec.id);
       if (now) { const st = SUMGIL_PROGRESS.mineState(now).state; x.rec = now; x.held = st === "hold"; x.off = st === "off"; if (st === "on") x.now = true; }
     }
-    if ((S.view === "report" && S.mode === "done") || ["mine", "doc"].includes(S.view)) render();
+    if (wasErr || (S.view === "report" && S.mode === "done") || ["mine", "doc"].includes(S.view)) render();
   } catch { /* 다음 차례에 다시 받는다 */ }
 }
 async function logout() {
@@ -858,5 +882,5 @@ async function logout() {
 const QS = new URLSearchParams(location.search);
 const START_ZONE = D.zones.some(z => z.id === QS.get("dong")) ? QS.get("dong") : null;
 if (START_ZONE) S.zone = START_ZONE;
-render(); loadLive(); if (S.view === "report") loadAddrPts();  // 공개 주소 자료(약 2MB)를 미리 받아 둔다
+render(); loadLive(); if (["compare", "detail", "report"].includes(S.view)) loadForecast(); if (S.view === "report") loadAddrPts();  // 공개 주소 자료(약 2MB)를 미리 받아 둔다
 loadAccount();

@@ -1,8 +1,9 @@
 """세 에이전트가 함께 쓰는 LLM 호출(Groq 무료 API). LLM을 바꾸면 이 파일만 고친다.
 
 - 답은 JSON으로 받고, 코드가 검사한다. 틀리면 한 번만 다시 부르고, 또 틀리면 None → 부른 쪽이 정해진 문장을 쓴다.
+- 첫 모델이 한도를 다 쓰면(429) 같은 키로 FALLBACK_MODELS 를 차례로 부른다(제보 확인은 첫 모델만).
 - 키가 없거나 Groq가 멈춰도 서비스는 멈추지 않는다(None).
-- 보낸 글과 받은 글은 로그에 남기지 않는다(생활 코치의 외출 계획 문장이 들어갈 수 있다).
+- 보낸 글과 받은 글은 로그에 남기지 않는다(주민이 쓴 제보 메모가 들어갈 수 있다).
 """
 import json
 import os
@@ -11,6 +12,7 @@ import re
 import requests
 
 URL = "https://api.groq.com/openai/v1/chat/completions"
+FALLBACK_MODELS = ("qwen/qwen3.8-27b", "openai/gpt-oss-20b")  # 무료 한도는 모델마다 하루 100번씩 따로다(2026-12-15 응답 헤더로 확인)
 FORBIDDEN = ("무조건", "100%", "확실히", "보장", "반드시 안전")
 STYLE = ("쉬운 한국어 '~해요'체로 짧게 쓴다. '~하세요'로 끝내지 말고 '~해 주세요', '~하는 게 좋아요'처럼 쓴다. "
          "예측은 '예측돼요', '보여요'처럼 쓴다. ")
@@ -38,27 +40,31 @@ def text_ok(text: str, allowed: set[str]) -> bool:
             and numbers_ok(text, allowed) and haeyo_ok(text))
 
 
-def ask_json(task: str, data: dict, check, style: str = STYLE) -> dict | None:
+def ask_json(task: str, data: dict, check, style: str = STYLE, fallback: bool = True) -> dict | None:
     """task: 할 일과 답 모양. data: 입력 자료. check(answer) → bool."""
     key = os.getenv("GROQ_API_KEY")
     if not key:
         return None
     messages = [{"role": "system", "content": RULES + style + "\n\n" + task},
                 {"role": "user", "content": json.dumps(data, ensure_ascii=False)}]
-    for _ in range(2):
-        try:
-            model = os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b"
-            r = requests.post(URL, timeout=25, headers={"Authorization": f"Bearer {key}"}, json={
-                "model": model, "messages": messages, "response_format": {"type": "json_object"}, "temperature": 0.3,
-                # 생각 글자도 분당 토큰 한도에 들어가서 짧게 생각하게 한다(gpt-oss 모델만 받는 값)
-                **({"reasoning_effort": "low"} if "gpt-oss" in model else {})})
-            r.raise_for_status()
-            answer = json.loads(r.json()["choices"][0]["message"]["content"])
-        except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
-            continue
-        try:
-            if check(answer):
-                return answer
-        except (KeyError, TypeError, AttributeError):
-            pass
+    for model in (os.getenv("GROQ_MODEL") or "openai/gpt-oss-120b", *(FALLBACK_MODELS if fallback else ())):
+        for _ in range(2):
+            try:
+                r = requests.post(URL, timeout=25, headers={"Authorization": f"Bearer {key}"}, json={
+                    "model": model, "messages": messages, "response_format": {"type": "json_object"}, "temperature": 0.3,
+                    # 생각 글자도 분당 토큰 한도에 들어가서 짧게 생각하게 한다(gpt-oss 모델만 받는 값)
+                    **({"reasoning_effort": "low"} if "gpt-oss" in model else {})})
+                if r.status_code == 429:
+                    break  # 한도를 다 썼다 → 다음 모델
+                r.raise_for_status()
+                answer = json.loads(r.json()["choices"][0]["message"]["content"])
+            except (requests.RequestException, ValueError, KeyError, IndexError, TypeError):
+                continue
+            try:
+                if check(answer):
+                    return answer
+            except (KeyError, TypeError, AttributeError):
+                pass
+        else:
+            return None  # 한도가 아니라 답이 틀렸거나 연결이 안 된 것이면 모델을 바꾸지 않는다
     return None

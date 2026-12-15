@@ -6,9 +6,9 @@
 // 신고 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
 const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
-const MY = { days: 30, sel: null, news: null, filter: "all" };
+const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
 // 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
-const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "확인 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
+const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "대기 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
 const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
 
@@ -31,18 +31,19 @@ function mySteps(r) {
     return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "now" ? myWait(st) : "-"}</small></div>`; }).join("")}</div>
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
-// 목록 줄: 점 4개와 지금 상태
+// 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
+const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "반영 안 됨", on: "지도에 반영", off: "반영 안 됨", canceled: "취소한 제보" };
 function myChip(r) {
-  const st = myGet(r), s = st.step;
-  return `<span class="pgdots" aria-hidden="true">${MY_STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${st.state === "on" ? "end" : ["wait", "few", "off", "canceled"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${myLabel(st)}</span>`;
+  const st = myGet(r);
+  return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
 }
 // 상세 창: 지금 상태 제목과 쉬운 설명 한 줄(상태마다 하나만 말한다)
 function myStatus(r) {
   const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
   const [t, say] = {
     wait: ["확인하고 있어요", "숨길이 내용을 확인한 뒤 지도에 반영해요."],
-    few: ["지도에는 반영되지 않았어요", "기록은 그대로 남아 있어요."],
-    hold: ["숨길이 내용을 확인하고 있어요", "확인이 끝나면 여기에서 알려 드려요."],
+    few: ["지도에는 반영되지 않았어요", "30분 안에 같은 동 이웃 3명의 제보가 모이지 않았어요. 기록은 그대로 남아 있어요."],
+    hold: ["숨길이 확인 중이에요. 끝나면 여기서 알려 드려요", ""],
     on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
       : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
     off: ["지도에는 반영하지 않았어요", "숨길이 확인한 뒤 반영하지 않기로 했어요."],
@@ -60,18 +61,21 @@ const myDayName = ms => { const k = myDayKey(ms); return k === myDayKey(Date.now
 const myFull = ms => { const p = myParts(ms); return `${p.y}-${p2(p.mo)}-${p2(p.d)} ${p2(p.h)}:${p2(p.mi)}`; };
 const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
-const myBadge = v => !v ? `<span class="muted">예보 없음</span>` : `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 const PLACE_TXT = { out: "실외", in: "실내 유입" };   // 신고 자료(문서)용 말
-const PLACE_EASY = { out: "밖에서", in: "집 안으로 들어옴" };   // 상세 창용 쉬운 말
-// 내가 맡은 세기와 그때 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
+// 내가 맡은 세기와 제보 당시 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
+// 냄새 눈금 하나에 '나'(내가 맡은 세기)와 '예보'(제보 당시 예측)를 찍어 얼마나 떨어져 있는지 보여 준다
 function myCompare(r) {
-  const me = r.level, fc = r.lv == null ? null : Math.max(r.lv, 1);
-  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "그때 예보 자료가 없어 비교할 수 없어요"
-    : me > fc ? "예보보다 냄새가 더 심했어요" : me < fc ? "예보보다 냄새가 덜했어요" : "예보와 비슷했어요";
-  return `<div class="mdcmp"><div class="mdvs"><div><small>내가 맡은 냄새</small>${me ? myBadge(me) : `<span class="muted">자료 없음</span>`}</div>
-    <span aria-hidden="true">vs</span>
-    <div><small>그때 예보 <span class="ptag">예측</span></small>${myBadge(r.lv)}</div></div>
-    <p>${say}</p></div>`;
+  const me = r.level || null, fc = r.lv == null ? null : Math.max(r.lv, 1);
+  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "제보 당시 예보 자료가 없어요"
+    : me > fc ? "예보보다 냄새가 더 났어요" : me < fc ? "예보보다 냄새가 덜 났어요" : "예보와 비슷했어요";
+  const tag = (v, cls, t, pos) => `<em class="mdtag ${cls}" style="left:${pos}%">${t}</em>`;
+  const seg = v => {
+    const both = me === v && fc === v;
+    return `<div class="mdseg">${fc === v ? tag(v, "fc", "예보", both ? 30 : 50) : ""}${me === v ? tag(v, "me", "나", both ? 70 : 50) : ""}
+      <span style="background:${F[v]}"></span><small>${v === 1 ? "거의 없음" : WORD[v]}</small></div>`;
+  };
+  return `<div class="mdcmp"><h3>${say}</h3><div class="mdbar">${[1, 2, 3, 4, 5].map(seg).join("")}</div>
+    <p>'예보'는 제보한 때의 예측이에요. 제보가 모이면 예보를 고쳐요.</p></div>`;
 }
 
 // 로그인 전·확인 중
@@ -84,28 +88,11 @@ function myNeed(el, title) {
 
 // 고른 기록이 있는 동을 칠한 작은 지도(동 단위). 단계 색이 아니라 고른 동만 표시한다
 // 기록이 있는 동을 그린다. 고른 기록이 있는 동은 진하게, 기록만 있는 동은 테두리만. 동을 누르면 그 동 기록을 한꺼번에 고르거나 푼다
-function myMap(all, picked) {
-  // 기록이 있는 구만 그린다(서구 27170, 북구 27230). 보통 한 구라 지금 크기 그대로이고, 두 구에 다 기록이 있을 때만 함께 그린다
-  const gu = id => id.slice(0, 5), grps = new Set(all.map(gu));
-  if (!grps.size) grps.add(gu(HOME.zone || "27170"));
-  const zs = D.zones.filter(z => z.poly && grps.has(gu(z.id)));
-  const pts = zs.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);  // more: 강·산단에 잘려 떨어진 나머지 덩어리
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), pad = 60;
-  const ring = r => "M" + r.map(([x, y]) => `${x - x0 + pad},${y1 - y + pad}`).join("L") + "Z";
-  const cnt = (arr, id) => arr.filter(z => z === id).length;
-  const has = zs.filter(z => cnt(all, z.id));
-  return `<svg class="mymap" viewBox="0 0 ${x1 - x0 + pad * 2} ${y1 - y0 + pad * 2}" preserveAspectRatio="xMidYMid meet" role="group" aria-label="기록이 있는 동. 누르면 그 동 기록을 고르거나 풀어요">
-    ${zs.map(z => { const n = cnt(all, z.id), p = cnt(picked, z.id);
-      return `<path class="${p ? "on" : n ? "has" : ""}" ${n ? `data-mz="${z.id}" tabindex="0" role="button" aria-pressed="${p === n}"` : ""} fill-rule="evenodd" d="${[z.poly, ...(z.holes || []), ...(z.more || [])].map(ring).join("")}"><title>${z.name}${n ? ` ${p}/${n}건 골랐어요` : ""}</title></path>`; }).join("")}
-    ${has.map(z => { const [lx, ly] = z.labelAt || z.poly[0], fs = (x1 - x0) / 24;
-      return `<text x="${lx - x0 + pad}" y="${y1 - ly + pad}" text-anchor="middle" style="font-size:${fs}px;stroke-width:${fs / 4}px">${z.name} ${cnt(picked, z.id)}/${cnt(all, z.id)}</text>`; }).join("")}</svg>`;
-}
-
 function renderMine() {
   const el = $("my");
   if (!el) return;
   if (!S.logged) return myNeed(el, "제보 내역");
-  if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
+  if (!S.mine) { el.classList.add("need"); el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
@@ -114,68 +101,63 @@ function renderMine() {
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
   const picked = live.filter(r => MY.sel.has(r.id));
-  const count = f => all.filter(r => myIn(r, f)).length;
+  // 동 거르기: 고른 동의 기록만 보여 준다(고르기는 목록 체크에서만 한다)
+  const zcnt = {}; live.forEach(r => zcnt[r.zone] = (zcnt[r.zone] || 0) + 1);
+  if (MY.zone && !all.some(r => r.zone === MY.zone)) MY.zone = "";
+  const inZone = all.filter(r => !MY.zone || r.zone === MY.zone);
+  const count = f => inZone.filter(r => myIn(r, f)).length;
   if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
-  const list = all.filter(r => myIn(r, MY.filter));
-  // 요약: 가장 많이 제보한 3시간 구간과 냄새, 그리고 지도에 반영된 건수
-  const byH = Array(24).fill(0); live.forEach(r => byH[myParts(r.at).h]++);
-  let best = 0, bh = 0;
-  for (let h = 0; h < 24; h++) { const s = byH[h] + byH[(h + 1) % 24] + byH[(h + 2) % 24]; if (s > best) { best = s; bh = h; } }
-  const kinds = {}; live.forEach(r => kinds[r.kind] = (kinds[r.kind] || 0) + 1);
-  const topKind = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
-  const onN = count("on");
+  const list = inZone.filter(r => myIn(r, MY.filter));
+  const pickZ = {}; picked.forEach(r => pickZ[r.zone] = (pickZ[r.zone] || 0) + 1);
+  // 동 고르기 칸: 이 기간에 제보한 예보 동만 구별로 묶어 보인다(옛 동 번호 제보는 '모든 동'에서만 보인다)
+  const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""}>${esc(zoneName(z))} (${zcnt[z]})</option>`;
+  const zoneOpts = GRPS.map(([p, g]) => [g, D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id])]).filter(([, zs]) => zs.length)
+    .map(([g, zs]) => `<optgroup label="${g}">${zs.map(d => opt(d.id)).join("")}</optgroup>`).join("");
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
+  // 한 줄 = 표 한 행: 체크 · 시각 · 동·장소 · 냄새·세기 · 상태
   const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
         <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
-        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myTime(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
-          <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
-        <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`;
-  const empty = !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
+        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
+          <b class="mytime num">${myTime(r.at)}</b>
+          <span class="myplace"><b>${esc(zoneName(r.zone))}</b><small>${PLACE_TXT[r.place] || "실외"}</small></span>
+          <span class="mykind">${r.level ? `<i class="mylv" style="background:${F[r.level]};color:${r.level >= 4 ? "#fff" : "#1f2328"}" title="${r.level}단계 ${WORD[r.level]}">${r.level}</i>` : ""}<b>${esc(r.kind)}</b>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}</span>
+          <span class="myside">${myChip(r)}${CHEV}</span></button></li>`;
+  const empty = !all.length && S.mineErr ? `<div class="card mycard myempty"><p>제보 내역을 불러오지 못했어요. 잠시 뒤 다시 보여 드려요.</p></div>`
+    : !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
     : !list.length ? `<p class="muted">이 상태의 제보가 없어요.</p>` : "";
   const hidden = MY.filter === "all" ? count("canceled") : 0;
 
+
   el.innerHTML = `
     <div class="mycol">
-      <section class="card mycard">
-        <div class="myhead">
-          <div><h1>제보 내역</h1><p class="muted">내가 제보한 냄새가 날짜별로 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
-          <div class="mytools">
-            <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
-            <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
-          </div>
+      <div class="myhead"><h1>제보 내역</h1></div>
+      <div class="mybar">
+        ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
+        <div class="mytools">
+          ${all.length ? `<select id="myZone" aria-label="동"><option value="">모든 동</option>${zoneOpts}</select>` : ""}
+          <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
-        ${live.length ? `<p class="mysum"><b>총 ${live.length}건 제보</b><b class="myon">그중 ${onN}건 지도에 반영</b><span>주요 시간대 ${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</span></p>` : ""}
-        ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="chip" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : ""}
-      </section>
+      </div>
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
-    </div>
-    <aside class="myaside">
-      <section class="card mycard">
-        <h3>고른 기록 위치 <span class="muted">동 단위</span></h3>
-        ${myMap(live.map(r => r.zone), picked.map(r => r.zone))}
-        <p class="muted mycap">동을 누르면 그 동 기록을 한꺼번에 고르거나 풀어요. 기록 하나씩은 목록의 네모 칸으로 골라요. 위치는 동까지만 보여 줘요.</p>
-      </section>
-      <section class="card mycard">
-        <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택됨</span></h3>
-        <p class="muted">고른 기록의 시각·냄새·바람을 한 장으로 정리해요.<br>구청에 신고할 때 첨부해 주세요.</p>
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>${picked.length ? `선택 ${picked.length}건 · 신고 자료 만들기` : "기록을 골라 주세요"}</button>
-        <p class="muted mycap">숨길이 대신 신고하지 않아요.</p>
-      </section>
-    </aside>`;
+      ${live.length ? `<div class="mypick" role="region" aria-label="신고 자료 만들기"><div class="mypickbox">
+        ${picked.length ? `<span><b>${picked.length}건 선택</b><small>${Object.entries(pickZ).map(([z, n]) => `${esc(zoneName(z))} ${n}`).join(" · ")}</small></span>
+        <button class="mypickx" id="myClear">선택 풀기</button>`
+        : `<span><b>신고 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
+        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>신고 자료 만들기</button></div></div>` : ""}
+    </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
-  // 지도의 동: 그 동 기록이 다 골라져 있으면 풀고, 아니면 다 고른다
-  el.querySelectorAll("[data-mz]").forEach(pz => { const flip = () => { const ids = live.filter(r => r.zone === pz.dataset.mz).map(r => r.id), every = ids.every(id => MY.sel.has(id));
-    ids.forEach(id => every ? MY.sel.delete(id) : MY.sel.add(id)); renderMine(); };
-    pz.onclick = flip; pz.onkeydown = e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); flip(); } }; });
-  $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
+  if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
+  if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
+  if ($("myClear")) $("myClear").onclick = () => { MY.sel.clear(); renderMine(); };
 }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
@@ -201,16 +183,15 @@ function myOpen(r, from) {
     ${myCompare(r)}
     <div class="mdfacts">
       <div><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
-      <div><small>맡은 곳</small><b>${PLACE_EASY[r.place] || "밖에서"}</b></div>
-      <div><small>그때 바람 · 기상청 예보</small><b>${myWind(r)}</b></div>
+      <div><small>맡은 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
+      <div><small>제보 당시 풍향·풍속</small><b>${myWind(r)}</b></div>
     </div>
     <section class="mdstat ${ms.met ? "met" : ""}"><div class="mdst-h"><b>${ms.t}</b>
         ${ms.met ? `<a href="${nowZone ? `/?dong=${encodeURIComponent(r.zone)}` : "/"}">지도에서 보기</a>` : "" /* 반영이 이어지는 동안만. 첫 화면 3D 지도의 그 동으로 간다 */}</div>
       ${mySteps(r).replace(/<p class="pgsay[^]*$/, "")}
-      <p>${ms.say}</p>
+      ${ms.say ? `<p>${ms.say}</p>` : ""}
       ${ms.st.memo ? `<p class="mdnote"><small>숨길이 남긴 말</small>${esc(ms.st.memo)}</p>` : ""}</section>
     ${r.memo ? `<p class="mdmemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small>${esc(r.memo)}</p>` : ""}
-    <p class="muted mycap">정확한 위치는 남기지 않고, 동과 약 100m 범위만 저장해요.</p>
     <footer class="mydf">
       ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
       <button class="cta" data-d="fc">${nowZone ? `${esc(zn)} 예보 보기` : "지도 보기"}</button>

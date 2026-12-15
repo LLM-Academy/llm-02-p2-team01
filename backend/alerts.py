@@ -18,7 +18,7 @@ import requests
 from fastapi import APIRouter, Header, HTTPException
 from pydantic import BaseModel, Field
 
-from backend.db import get_db
+from backend.db import get_db, pages
 from backend.residents import current_user_id
 from scripts.live_server import KST
 
@@ -48,7 +48,7 @@ class AlertWhat(BaseModel):
 class AlertSettings(BaseModel):
     on: bool
     places: list[AlertPlace] = Field(max_length=3)  # 우리 집 + 3곳. 우리 집은 계정의 집을 따라가서 저장하지 않는다
-    lv: Literal[3, 4, 5]
+    lv: Literal[1, 2, 3, 4, 5]
     what: AlertWhat
     lead: Literal[30, 60, 120]
     how: Literal["browser", "kakao"]
@@ -280,13 +280,14 @@ def in_window(time: str, now: datetime) -> bool:
 
 
 def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: list[dict], names: dict) -> list[dict]:
-    """한 사람에게 지금 보낼 알림. 짙어지기 전 미리 알림은 설정과 상관없이 늘 보낸다(미리 알아야 창문을 닫을 수 있다). fc: 동 → [{t(KST), risk, adjusted_at}] 시각순. sent: 지난 24시간 보낸 기록(zone_id, kind, sent_at).
+    """한 사람에게 지금 보낼 알림. 짙어지기 전 미리 알림은 설정과 상관없이 늘 보낸다(미리 알아야 창문을 닫을 수 있다). fc: 동 → [{t(KST), risk, base_risk, adjusted_at}] 시각순. sent: 지난 24시간 보낸 기록(zone_id, kind, sent_at).
     밤(23~07시) 조용히면 5단계만 보낸다. 하루 최대 횟수를 넘기지 않는다."""
     if not st.get("on"):
         return []
     places = ([{"zone": home_zone, "time": "always"}] if home_zone else []) + [p for p in st.get("places", []) if p.get("on")]
     zones = list(dict.fromkeys(p["zone"] for p in places if in_window(p["time"], now)))
-    lv, what, hour = st["lv"], st["what"], now.replace(minute=0, second=0, microsecond=0)
+    # 1단계는 "냄새 거의 없음"이라 다가온다고 알릴 일이 없다. 1을 고르면 2단계부터와 똑같이 보낸다
+    lv, what, hour = max(st["lv"], 2), st["what"], now.replace(minute=0, second=0, microsecond=0)
     today = sum(1 for s in sent if s["sent_at"] >= now.replace(hour=0, minute=0, second=0, microsecond=0))
     room = st["max"] - today if st["max"] else 99
     quiet = st.get("quiet") and (now.hour >= 23 or now.hour < 7)
@@ -298,15 +299,15 @@ def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: 
         cur, prev = at.get(hour), at.get(hour - timedelta(hours=1))
         ahead = [r for r in rows if now < r["t"] <= now + timedelta(minutes=st["lead"] + 60)]
         n = names.get(z, "우리 동네")
-        peak = next((r for r in ahead if r["risk"] >= lv), None)
-        if peak and (cur is None or cur["risk"] < lv) and not recent(z, "before"):
+        peak = next((r for r in ahead if r["risk"] >= max(lv, cur["risk"] + 1 if cur else 0)), None)  # 이미 고른 단계여도 더 짙어지면 알린다
+        if peak and not recent(z, "before"):
             out.append({"zone_id": z, "kind": "before", "risk": peak["risk"],
                         "text": f"[{n}] {peak['t'].hour}시쯤 {peak['risk']}단계 {WORD[peak['risk']]}으로 예측돼요. 창문을 미리 닫아 두세요."})
         if what.get("clear") and cur and prev and prev["risk"] >= lv > cur["risk"] and not recent(z, "clear"):
             out.append({"zone_id": z, "kind": "clear", "risk": cur["risk"],
                         "text": f"[{n}] 냄새가 옅어질 것으로 예측돼요. 지금 10분 정도 환기하기 좋아요."})
         if what.get("neigh") and not recent(z, "neigh"):
-            up = next((r for r in rows if r.get("adjusted_at") and r["t"] >= hour and r["risk"] >= lv
+            up = next((r for r in rows if r.get("adjusted_at") and r["t"] >= hour and r["risk"] >= lv and r["risk"] > r["base_risk"]  # 제보로 내린 예보는 뺀다
                        and now - r["adjusted_at"] < timedelta(hours=1)), None)
             if up:
                 out.append({"zone_id": z, "kind": "neigh", "risk": up["risk"],
@@ -333,11 +334,11 @@ def send_due(now: datetime) -> dict:
     homes = {p["id"]: p["home_zone_id"] for p in db.table("profiles").select("id,home_zone_id").in_("id", ids).execute().data}
     names = {z["id"]: z["name"] for z in db.table("zones").select("id,name").execute().data}
     fc = {}
-    for r in (db.table("latest_forecasts").select("zone_id,target_at,risk,adjusted_at")
-              .gte("target_at", (now - timedelta(hours=2)).isoformat()).lte("target_at", (now + timedelta(hours=30)).isoformat())
-              .order("target_at").limit(5000).execute().data):
+    for r in pages(db.table("latest_forecasts").select("zone_id,target_at,risk,base_risk,adjusted_at")
+                   .gte("target_at", (now - timedelta(hours=2)).isoformat()).lte("target_at", (now + timedelta(hours=30)).isoformat())
+                   .order("target_at").order("zone_id")):  # 49개 동이면 1000줄을 넘는다
         fc.setdefault(r["zone_id"], []).append({"t": datetime.fromisoformat(r["target_at"]).astimezone(KST), "risk": r["risk"],
-                                                "adjusted_at": datetime.fromisoformat(r["adjusted_at"]) if r.get("adjusted_at") else None})
+                                                "base_risk": r["base_risk"], "adjusted_at": datetime.fromisoformat(r["adjusted_at"]) if r.get("adjusted_at") else None})
     log = {}
     for s in (db.table("alert_log").select("user_id,zone_id,kind,sent_at").in_("user_id", ids)
               .gte("sent_at", (now - timedelta(days=1)).isoformat()).execute().data):

@@ -22,10 +22,10 @@ def st(**kw):
     return {**base, **kw}
 
 
-def fc(now, risks, start=-1, adjusted=None):
+def fc(now, risks, start=-1, adjusted=None, base=1):
     """now 의 시(hour) 기준 start 시간 전부터 한 시간마다 risk."""
     h = now.replace(minute=0, second=0, microsecond=0)
-    return {Z: [{"t": h + timedelta(hours=start + i), "risk": r, "adjusted_at": adjusted} for i, r in enumerate(risks)]}
+    return {Z: [{"t": h + timedelta(hours=start + i), "risk": r, "base_risk": base, "adjusted_at": adjusted} for i, r in enumerate(risks)]}
 
 
 class PlanAlertsTest(unittest.TestCase):
@@ -70,6 +70,27 @@ class PlanAlertsTest(unittest.TestCase):
         s = st(what={"before": False, "clear": False, "daily": False, "neigh": True})
         out = al.plan_alerts(s, Z, fc(self.now, [4, 4], start=0, adjusted=self.now - timedelta(minutes=20)), self.now, [], NAMES)
         self.assertEqual([m["kind"] for m in out], ["neigh"])
+
+    def test_reports_that_lower_the_forecast_are_not_called_a_raise(self):
+        s = st(lv=2, what={"before": False, "clear": False, "daily": False, "neigh": True})
+        low = fc(self.now, [2, 2], start=0, adjusted=self.now - timedelta(minutes=20), base=4)
+        self.assertEqual(al.plan_alerts(s, Z, low, self.now, [], NAMES), [])
+
+    def test_level_two(self):
+        kinds = lambda risks: [(m["kind"], m["risk"]) for m in al.plan_alerts(st(lv=2), Z, fc(self.now, risks), self.now, [], NAMES)]  # noqa: E731
+        self.assertEqual(kinds([1, 1, 2]), [("before", 2)])
+        self.assertEqual(kinds([2, 1, 1]), [("clear", 1)])
+        self.assertEqual(kinds([2, 2, 2]), [])               # 종일 2단계인 동에 되풀이해 보내지 않는다
+        self.assertEqual(kinds([2, 2, 4]), [("before", 4)])  # 그래도 더 짙어지면 알린다
+
+    def test_level_one_same_as_two(self):
+        daily = {"before": True, "clear": True, "daily": True, "neigh": True}
+        evening = self.now.replace(hour=18)
+        for risks in ([1] * 30, [1, 1, 2], [2, 1, 1], [2, 2, 4]):
+            one, two = (al.plan_alerts(st(lv=lv, what=daily), Z, fc(evening, risks), evening, [], NAMES) for lv in (1, 2))
+            self.assertEqual(one, two)
+        calm = al.plan_alerts(st(lv=1), Z, fc(self.now, [1, 1], start=1), self.now, [], NAMES)  # 지금 칸이 비어도 1단계로는 안 보낸다
+        self.assertEqual(calm, [])
 
     def test_no_certain_words(self):
         out = al.plan_alerts(st(), Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES)
@@ -131,6 +152,12 @@ class AlertApiTest(unittest.TestCase):
         self.assertEqual(c.post("/api/me/push/app", json={"token": "a" * 30}).status_code, 401)
         self.assertEqual(c.post("/api/me/kakao", json={"access_token": "a" * 20}).status_code, 401)
         self.assertEqual(c.delete("/api/me/kakao").status_code, 401)
+
+    def test_levels_one_to_five(self):
+        c = TestClient(server.app)
+        with patch.object(al, "current_user_id", return_value="u1"), patch.object(al, "get_db", return_value=MagicMock()):
+            got = [c.put("/api/me/alerts", json={**self.ok, "lv": lv}).status_code for lv in (0, 1, 2, 3, 4, 5, 6)]
+        self.assertEqual(got, [422, 200, 200, 200, 200, 200, 422])
 
     def test_shape(self):
         c = TestClient(server.app)

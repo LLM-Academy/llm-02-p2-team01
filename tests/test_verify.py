@@ -60,6 +60,24 @@ class VerifyTest(unittest.TestCase):
         m = verify.metrics([{**row(3, True), "observed_level": 4}, row(2, False)])
         self.assertEqual(m["level_error"]["n"], 1)
 
+    def test_ai_evaluation_once_a_day(self):
+        """채점은 매번 하고, 오늘 AI 평가 글이 이미 있으면 AI 는 부르지 않는다."""
+        from unittest.mock import MagicMock, patch
+        now = datetime(2026, 12, 12, 12, tzinfo=KST)
+        db = MagicMock()
+        since = db.table().select().eq().not_.is_().gte
+        since().limit().execute().data = [{"id": 1}]
+        self.assertTrue(verify.evaluated_today(db, now))
+        since.assert_called_with("created_at", "2026-12-12T00:00:00+09:00")  # 한국 시간 자정부터
+        since().limit().execute().data = []
+        self.assertFalse(verify.evaluated_today(db, now))
+        with patch.object(verify, "evaluate", return_value=None) as ai:
+            r = verify.run([row(3, True)], "live", now, now, ask=False)
+            ai.assert_not_called()
+            self.assertEqual(r["metrics"]["n"], 1)
+            verify.run([row(3, True)], "live", now, now)
+            ai.assert_called_once()
+
     def test_cron_needs_secret(self):
         self.assertEqual(TestClient(server.app).get("/api/cron/verify").status_code, 401)
 

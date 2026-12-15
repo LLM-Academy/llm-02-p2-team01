@@ -30,10 +30,14 @@ def current_user_id(authorization: str | None) -> str:
     token = (authorization or "").removeprefix("Bearer ").strip()
     if not token:
         raise HTTPException(401, "로그인이 필요해요.")
-    try:
-        return get_db().auth.get_user(token).user.id
-    except Exception:
-        raise HTTPException(401, "로그인이 만료됐어요. 다시 로그인해 주세요.") from None
+    for _ in range(2):  # Supabase 연결이 잠깐 끊긴 것이면 한 번 더 묻는다
+        try:
+            return get_db().auth.get_user(token).user.id
+        except Exception as e:
+            status = getattr(e, "status", 0)
+            if 400 <= status < 500 and status != 429:  # Supabase 가 토큰을 거절했을 때만 만료다. 연결 오류·요청 몰림은 아니다
+                raise HTTPException(401, "로그인이 만료됐어요. 다시 로그인해 주세요.") from None
+    raise HTTPException(503, "로그인을 확인하지 못했어요. 잠시 뒤 다시 해 주세요.")
 
 
 def zone_of(structure: dict, zones: list[dict]) -> dict | None:
