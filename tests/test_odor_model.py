@@ -113,12 +113,18 @@ class FacilityWeightTest(unittest.TestCase):
 
 class IndustryWeightTest(unittest.TestCase):
     def test_other_complexes_are_far_weaker_than_dye_complex(self):
-        # 서대구산단 0.08(범위 0.02~0.13), 제3산단은 측정값이 없어 같은 값
+        # 서대구산단 0.08은 가정값이다. 주민 지역 조사(이명숙 외 2021)의 세 비율 범위 안에 있어야 한다.
+        # 서대구산단 주변(#4·#5 상중이동) ÷ 염색산단 주변(#1·#2 비산동, #3 평리동)
+        ratios = {
+            "냄새 정도(2015~2018, 바탕 3배 뺌, Table 4)": (3.2 - 3) / (4.5 - 3),  # 0.133
+            "감지 비율(2012~2018, Table 3)": 18.1 / 69.4,                        # 0.261
+            "최근 감지 비율(2017~2018, 52쪽)": 1.0 / 54.2,                       # 0.018
+        }
         self.assertEqual(set(M.INDUSTRY_WEIGHT), {"서대구", "대구3"})
-        self.assertEqual(len(set(M.INDUSTRY_WEIGHT.values())), 1)
+        self.assertEqual(len(set(M.INDUSTRY_WEIGHT.values())), 1)  # 제3산단은 측정값이 없어 같은 값
         for w in M.INDUSTRY_WEIGHT.values():
-            self.assertGreaterEqual(w, 0.02)
-            self.assertLessEqual(w, 0.13)
+            self.assertGreaterEqual(w, min(ratios.values()))
+            self.assertLessEqual(w, max(ratios.values()))
 
     def test_group_totals(self):
         if M.PARK is None:
