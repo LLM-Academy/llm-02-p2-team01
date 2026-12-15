@@ -18,8 +18,14 @@ def body(name: str) -> str:
 class HomeScheduleTest(unittest.TestCase):
     def test_login_always_shows_home_schedule(self):
         """로그인하면 어느 동을 보고 있어도 우리 집 시간표가 나온다."""
-        self.assertIn("if (ACC.logged) {", body("renderSchedule"))
+        # 우리 집(state.me)이 있으면 그 자리의 예보로 시간표를 그린다. 어떻게 정했는지(meHow)에 따라 바꾸지 않는다
+        self.assertIn("state.me ? mapFrame(k, i, new Set())[cellOf(state.me.x, state.me.y)]", body("renderSchedule"))
         self.assertNotIn("meHow", body("renderSchedule"))
+
+    def test_home_zone_falls_back_to_server_zone(self):
+        """우리 집 좌표가 동 경계 틈에 걸려도 서버가 준 동 번호로 우리 집 동을 찾는다."""
+        self.assertIn("const homeZone = h =>", HTML)
+        self.assertIn("zone: home.zone_id || null", body("loadAccount"))
 
 
 class FlyToZone(unittest.TestCase):

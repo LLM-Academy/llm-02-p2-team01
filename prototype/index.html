@@ -2278,6 +2278,8 @@ function toLocal(lat, lon) {  // 위경도 → 지도 좌표(m). 모델의 정�
   return { x: GEO.ax * dl + GEO.bx * dp, y: GEO.ay * dl + GEO.by * dp };
 }
 const zoneAt = (x, y) => D.zones.find(z => z.poly && inZone(z, x, y));
+// 우리 집 동: 약 100m로 줄인 좌표가 동 경계 틈에 걸리면 경계로는 못 찾으니, 서버가 준 동 번호(/api/me 의 zone_id)를 쓴다
+const homeZone = h => h && (zoneAt(h.x, h.y) || (h.zone && D.zones.find(z => z.id === h.zone && z.poly)) || null);
 function inDomain(x, y) { return x > X0 && x < X1 && y > Y0 && y < Y1; }
 // 지도에 그리는 곳 = 계산 범위. 지도만 넓혔던 옆 칸(다사읍)을 2026-12-13 계산 범위에 넣어 둘이 같아졌다
 function inMap(x, y) { return inDomain(x, y); }
@@ -2311,7 +2313,7 @@ function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;
   meLabel.v.set(x, zAt(x, y) + 330, -y); meLabel.hidden = false;
-  const z = zoneAt(x, y);
+  const z = how === "home" ? homeZone({ x, y, zone: ACC.home && ACC.home.zone }) : zoneAt(x, y);
   meLabel.el.textContent = isPickName(how) && z ? z.name : WHO[how][0];
   state.meZone = z ? z.id : null;
   if (z) state.zone = z.id;
@@ -3485,7 +3487,7 @@ function zonePlan(id, title) {
     message: { now: hs.length ? LEVELS[hs[0].risk].a : "예보를 불러오고 있어요." } };
 }
 function homePlan() {
-  const hz = ACC.home && zoneAt(ACC.home.x, ACC.home.y), id = hz ? hz.id : state.zone;
+  const hz = homeZone(ACC.home), id = hz ? hz.id : state.zone;
   return zonePlan(id, hz ? "" : `${zoneOf(id).name} 생활 안내`);
 }
 // 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
@@ -3561,7 +3563,7 @@ function renderActs() {
 function renderAcct() {
   const el = document.getElementById("acct");
   document.body.classList.toggle("logged", ACC.logged);
-  const hz = ACC.logged && ACC.home && zoneAt(ACC.home.x, ACC.home.y);
+  const hz = ACC.logged && homeZone(ACC.home);
   el.innerHTML = ACC.logged || (ACC.session && !ACC.noConsent)  // session: 이 기기에 로그인 정보가 있어 서버 확인을 기다리는 중
     ? SUMGIL_MENU.html({ email: ACC.email || "", place: hz ? hz.name : "", pts: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.total : null, streak: SUMGIL_MENU.pts ? SUMGIL_MENU.pts.streak : 0, news: !!ACC.news })  // 오른쪽 위 내 메뉴(usermenu.js). 포인트는 서버 자료를 받으면 넣는다
     : ACC.noConsent ? `<button class="nav strong" data-a="consent">위치 동의하기</button><button class="nav" data-a="logout">로그아웃</button>`
@@ -3575,7 +3577,7 @@ function setLogin(home, real = false, keepZone = false) {
   const wasHome = state.meHow === "home";
   Object.assign(ACC, { logged: !!home, real: !!home && real, home });
   renderAcct();
-  const hz = home && zoneAt(home.x, home.y);
+  const hz = homeZone(home);
   if (home && !(keepZone && (!hz || hz.id !== state.zone))) setMe(home.x, home.y, "home");  // 로그인하면 우리 집 근처부터
   else if (!home && wasHome) { clearMe(); selectZone(state.zone, false); }
   else { renderHome(); update(); }
@@ -3600,7 +3602,7 @@ async function loadAccount(keepZone) {
     renderHome();
     // 위치정보 동의가 없으면 한 번 묻고, 동의하지 않으면 로그인 전처럼 지도와 예보만 보여 준다
     if (!(await SUMGIL_CONSENT.gate(data.session.user.id))) { ACC.noConsent = data.session.user.id; renderAcct(); return; }
-    const h = toLocal(home.lat, home.lon);
+    const h = { ...toLocal(home.lat, home.lon), zone: home.zone_id || null };
     if (inDomain(h.x, h.y)) setLogin(h, true, keepZone);
     else { Object.assign(ACC, { logged: true, real: true }); renderAcct(); update(); }  // 집이 지도 밖이어도 로그인한 화면은 보여 준다
     SUMGIL_MENU.load(data.session.access_token, renderAcct);  // 포인트 칩
