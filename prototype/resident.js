@@ -328,31 +328,43 @@ function renderCompare() {
   if (homeIn) rows.sort((a, b) => (b.z.id === HOME.zone) - (a.z.id === HOME.zone));  // 우리 집은 맨 위에
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const tick = i => `${(i + .5) / n * 100}%`;
+  // 위: 왼쪽 요약(짙은 동 수 · 단계별 수 · 바람) / 오른쪽 작은 지도. 아래: 거르기 줄 + 동네 표를 한 카드에
+  const nGrp = p => D.zones.filter(z => z.id.startsWith(p)).length;
   $("cmp").innerHTML = `
-    <div class="row3">
-      <div class="card"><p class="lbl3">예보 동네 한눈에 <small>${at()}, 예측</small></p>
-        <p class="big" style="margin:6px 0 0">${strongN ? `${total}곳 중 <em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요<small class="where">${strongWhere}</small>` : `${total}곳 모두 짙지 않아요`}</p>
+    <div class="cmptop">
+      <section class="card cmpsum">
+        <div class="cmpsumhd"><span class="muted">예보 동네 한눈에 · ${at()} 예측</span><span class="cmppill">${total}곳 전체</span></div>
+        <p class="cmpbig">${strongN ? `${total}곳 중 <em style="color:var(--t5)">${strongN}곳</em>이 냄새 짙어요<small class="where">${strongWhere}</small>` : `${total}곳 모두 짙지 않아요`}</p>
         <div class="cmpchips">${byLv.map(([l, c]) => `<span><i style="background:${F[l]}"></i>${WORD[l].replace("냄새 ", "")} ${c}</span>`).join("")}</div>
-        ${homeAny ? `<p class="kv">우리 집 ${zoneName(HOME.zone)} · <b>${lvl(HOME.zone, S.idx)}단계 ${WORD[lvl(HOME.zone, S.idx)]}</b></p>` : ""}</div>
-      <div class="card"><p class="lbl3">바람 <small>${at()} ${S.live ? "예보" : "실측"}</small></p>
-        <div class="wind" style="margin-top:10px"><svg viewBox="0 0 52 52" aria-hidden="true"><circle cx="26" cy="26" r="24" fill="var(--accent-soft)"/><text x="26" y="10" text-anchor="middle" style="font-size:8px;font-weight:800;fill:var(--sub)">북</text>
-          <g transform="rotate(${to} 26 26)"><path d="M26 12 L33 26 H28 V40 H24 V26 H19 Z" fill="var(--accent)"/></g></svg>
-          <div><p class="big" style="margin:0;font-size:22px">${DIR[t.dir]}풍 초속 ${ws}m</p><p class="muted">냄새가 ${DIR[to]}쪽으로 퍼지는 바람이에요.${ws < 2 ? "<br>바람이 약해 냄새가 오래 머물 수 있어요." : ""}</p></div></div></div>
-      <div class="card"><div class="mmrow"><div id="miniBox">${miniMap(grp, S.zone, true)}</div>
-        <div><p class="lbl3">${grpName(grp)} ${D.zones.filter(z => z.id.startsWith(grp)).length}곳 지도 <small>${at()}, 예측</small></p><div class="lgrow">${legendHtml()}${lvHelpHtml()}</div><p class="muted" style="margin-top:6px">동네를 누르면 상세로 가요.</p><button class="go3d" data-3d>3D 지도로 크게 보기</button></div></div></div>
+        <div class="cmpwind">
+          <svg viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="19" fill="#fff"/><g transform="rotate(${to} 20 20)"><path d="M20 9 L26 20 H22 V31 H18 V20 H14 Z" fill="var(--ink)"/></g></svg>
+          <div><span class="muted">${S.live ? "예보 바람" : "현재 바람"}</span><b>${DIR[t.dir]}풍 초속 ${ws}m</b></div>
+          <span class="sp"></span><span class="muted cmpwhere">냄새가 ${DIR[to]}쪽으로 퍼지는 바람${ws < 2 ? " · 약해서 오래 머물 수 있어요" : ""}</span>
+        </div>
+      </section>
+      <section class="card cmpmap">
+        <div class="cmpmapbox" id="miniBox">${miniMap(grp, S.zone, true)}</div>
+        <div class="cmpmapside">
+          <h2>${grpName(grp)} ${nGrp(grp)}곳 지도 <span class="vtag">예측</span></h2>
+          <p class="muted">동네를 누르면 상세 예보로 바로 이동해요.</p>
+          <div class="lgrow">${legendHtml()}${lvHelpHtml()}</div>
+          <button class="cmp3d" data-3d><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 2 3 7v10l9 5 9-5V7z"/><path d="m3 7 9 5 9-5M12 12v10"/></svg>3D 지도로 크게 보기</button>
+        </div>
+      </section>
     </div>
-    <div class="card fbar">
-      <div class="fg"><span>지역</span><div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${D.zones.filter(z => z.id.startsWith(p)).length}곳</button>`).join("")}</div></div>
-      <div class="fg"><span>정렬</span><div class="segc" role="group" aria-label="정렬">${SORTS.map(([k, tx]) => `<button data-sort="${k}" aria-pressed="${k === S.sort}">${tx}</button>`).join("")}</div></div>
-      <span class="sp"></span>${tstep()}
-    </div>
-    <div class="card tcard"><div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
-      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hk(hourOf(j3))}</small></th><th>오늘 흐름</th><th>냄새 짙은 시간 <small>4단계 이상</small></th><th>어디서 오나 <small>추정</small></th><th></th></tr></thead>
+    <section class="card cmpmain">
+      <div class="cmpbar">
+        <div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${nGrp(p)}곳</button>`).join("")}</div>
+        <div class="segc" role="group" aria-label="정렬">${SORTS.map(([k, tx]) => `<button data-sort="${k}" aria-pressed="${k === S.sort}">${tx}</button>`).join("")}</div>
+        <span class="sp"></span>${tstep()}
+      </div>
+      <div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
+      <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hk(hourOf(j3))}</small></th><th>오늘 흐름 <small>${hourOf(0)}시–${hourOf(n - 1)}시</small></th><th>4단계 이상</th><th>추정 방향</th><th></th></tr></thead>
       <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, st = strongText(x);
         const tr = x.d3 > 0 ? ["var(--t5)", `↑ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 짙어져요`] : x.d3 < 0 ? ["var(--t1)", `↓ ${x.lv[x.j3]} ${WORD[x.lv[x.j3]]}으로 옅어져요`] : ["var(--sub)", "지금과 비슷해요"];
         return `<tr tabindex="0" data-z="${z.id}" class="${me ? "me" : ""}" aria-label="${z.name} ${x.l}단계 ${WORD[x.l]}, 상세 보기">
         <td class="nm">${z.name}${me ? "<small>우리 집</small>" : ""}</td>
-        <td><span class="lvcell" style="color:${T[x.l]}"><i style="background:${F[x.l]}"></i>${x.l} ${WORD[x.l]}</span></td>
+        <td><span class="lvcell"><i style="background:${F[x.l]}"></i>${x.l} ${WORD[x.l]}</span></td>
         <td class="trend" style="color:${tr[0]}">${tr[1]}</td>
         <td>${flowSvg(z.id, x, n)}
           <div class="stripx" style="width:${n * 9 - 2}px" aria-hidden="true"><span style="left:3px;transform:none">${hourOf(0)}시</span>${S.idx > 2 && S.idx < n - 3 ? `<span style="left:${S.idx * 9 + 3}px">${hourOf(S.idx)}시</span>` : ""}<span style="right:0;transform:none">${hourOf(n - 1)}시</span></div></td>
@@ -360,7 +372,7 @@ function renderCompare() {
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
       </div>
-      <p class="tfoot">줄을 누르면 동네 상세로 가요.<span class="srcnote">출처: 대구광역시 서구청 대기정보시스템</span></p></div>`;
+      <p class="tfoot">줄을 누르면 동네 상세로 이동해요.<span class="srcnote">출처: 대구광역시 서구청 대기정보시스템</span></p></section>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
   bindStep(el); bindLvHelp(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });

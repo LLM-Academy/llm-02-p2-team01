@@ -271,6 +271,60 @@ body[data-view="compare"] .mapwrap, body[data-view="detail"] .mapwrap { position
 .stripx span { position: absolute; top: 0; transform: translateX(-50%); white-space: nowrap; }
 .cmp .go { color: var(--faint); text-align: right; width: 24px; }
 .tfoot { padding: 9px 16px; font-size: 13px; color: var(--sub); border-top: 1px solid var(--rule); margin-top: auto; }
+/* 동네별 비교(compare.html): 위 두 카드(요약 · 작은 지도) + 아래 큰 카드(거르기 줄 + 표). 테두리 없는 흰 카드, 회색 바탕 */
+body[data-view="compare"] .left { background: #f2f4f6; }
+#cmp { max-width: 1180px; gap: 16px; }
+#cmp .card { border: 0; border-radius: 20px; box-shadow: 0 1px 3px rgba(0, 0, 0, .04); }
+.cmptop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; flex: none; }
+.cmpsum { display: flex; flex-direction: column; padding: 22px 24px; }
+.cmpsumhd { display: flex; justify-content: space-between; align-items: center; font-size: 13px; }
+.cmppill { font-size: 12px; font-weight: 700; color: var(--accent); background: var(--accent-soft); border-radius: 999px; padding: 4px 10px; }
+#cmp .cmpbig { margin: 10px 0 0; font-size: clamp(24px, 3.2vh, 30px); font-weight: 800; letter-spacing: -.03em; line-height: 1.25; }
+.cmpbig em { font-style: normal; }
+#cmp .cmpbig .where { display: block; font-size: 14px; font-weight: 600; color: var(--sub); letter-spacing: 0; margin-top: 4px; }
+#cmp .cmpchips { gap: 14px; margin-top: 12px; }
+#cmp .cmpchips span { padding: 0; background: none; font-size: 15px; }
+.cmpwind { display: flex; align-items: center; gap: 12px; margin-top: auto; padding: 12px 16px; border-radius: 14px; background: #f2f4f6; }
+.cmpsum .cmpchips + .cmpwind { margin-top: clamp(14px, 3vh, 32px); }
+.cmpwind svg { width: 36px; height: 36px; flex: none; }
+.cmpwind > div { display: flex; flex-direction: column; gap: 2px; }
+.cmpwind > div span { font-size: 12px; }
+.cmpwind b { font-size: 16px; font-weight: 800; }
+.cmpwind .sp { flex: 1; }
+.cmpwhere { font-size: 13px; text-align: right; }
+.cmpmap { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 20px; padding: 20px; align-items: stretch; }
+.cmpmapbox { background: #f2f4f6; border-radius: 16px; padding: 10px; display: grid; place-items: center; min-height: 150px; }
+.cmpmapbox .mini { width: 100%; height: clamp(120px, 18vh, 170px); }
+.cmpmapside { display: flex; flex-direction: column; gap: 8px; padding: 4px 4px 0 0; min-width: 0; }
+.cmpmapside h2 { margin: 0; font-size: 17px; font-weight: 800; display: flex; align-items: center; gap: 6px; }
+.cmpmapside h2 .vtag { font-size: 11px; font-weight: 600; }
+.cmpmapside p { margin: 0; font-size: 13px; }
+.cmpmapside .lgrow { flex-wrap: wrap; row-gap: 4px; margin-top: 6px; }
+.cmp3d { margin-top: auto; display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 44px; border: 0; border-radius: 12px; background: var(--ink); color: #fff; font-size: 14px; font-weight: 700; cursor: pointer; }
+.cmp3d:hover { background: #000; }
+.cmpmain { flex: 1; min-height: 0; padding: 18px 22px 0; display: flex; flex-direction: column; overflow: hidden; }
+.cmpbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding-bottom: 14px; flex: none; }
+.cmpbar .sp { flex: 1; }
+#cmp .segc { background: #f2f4f6; border-radius: 12px; padding: 4px; }
+#cmp .segc button { height: 34px; border-radius: 9px; padding: 0 14px; }
+#cmp .segc button[aria-pressed="true"] { color: var(--ink); box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+#cmp .tstep { background: #f2f4f6; border-radius: 12px; padding: 4px; gap: 2px; }
+#cmp .tstep .lbl { display: none; }
+#cmp .tstep .icon-btn { width: 34px; height: 34px; border: 0; border-radius: 9px; background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .08); }
+#cmp .tstep .icon-btn:disabled { background: none; box-shadow: none; }
+#cmp .tstep .cur { min-width: 4.5em; font-size: 15px; }
+#cmp .cmp th { background: #fff; border-top: 1px solid #eef0f2; border-bottom: 1px solid #eef0f2; color: var(--sub); font-weight: 600; }
+#cmp .cmp td { border-bottom: 1px solid #f2f4f6; }
+#cmp .cmp tbody tr:hover td { background: #f9fafb; }
+#cmp .cmp tr.me td { background: var(--accent-soft); }
+#cmp .cmp tr.me td:first-child { box-shadow: none; border-radius: 12px 0 0 12px; }
+#cmp .cmp tr.me td:last-child { border-radius: 0 12px 12px 0; }
+#cmp .cmp tr.me td { border-bottom-color: transparent; }
+#cmp .cmp .nm small { font-size: 12px; color: var(--sub); }
+#cmp .cmp .lvcell { color: var(--ink); gap: 8px; }
+#cmp .cmp .lvcell i { width: 10px; height: 10px; border-radius: 2px; }
+#cmp .tfoot { border-top: 1px solid #eef0f2; padding: 12px 2px 14px; }
+@media (max-width: 900px) { .cmptop { grid-template-columns: minmax(0, 1fr); } }
 
 /* 동네 상세 */
 .stats { display: grid; grid-template-columns: 1.3fr 1fr 1fr 1fr; margin-top: clamp(14px, 2.4vh, 26px); border-top: 1.5px solid var(--ink); border-bottom: 1px solid var(--rule); flex: none; }
