@@ -92,8 +92,15 @@ class LiveFitsOneScreenTest(unittest.TestCase):
     def test_detail_screen_looks_like_live_tab(self):
         """동 상세는 실시간 악취 현황과 같은 모양이다: 요약 칸 띠, 시간별 예측 그래프, 냄새가 온 쪽, 그 동을 비추는 3D 지도. 넓은 화면은 스크롤 없이 한 화면 (2026-12-15 윤가언 요청)"""
         detail = (Path(__file__).resolve().parents[1] / "prototype" / "screens" / "address_detail.html").read_text(encoding="utf-8")
-        self.assertIn('kpi(isNow ? "현재" : "그 시각", klv(l)) + kpi(isNow ? "현재 바람" : "그 시각 바람", windOf(t))', detail)  # 바람은 현재 값이라 현재 옆 칸
-        self.assertIn('+ chart(t, isNow, l, fut, ls);', detail)  # 주민 화면 시간별 예보와 같은 모양의 그래프
+        # 요약 칸은 현재 · 1시간 뒤 · 6시간 후 예측의 단계다(바람 칸과 「유지」 같은 말은 두지 않는다)
+        self.assertIn('kpi(isNow ? "현재" : "그 시각", lvv(l), "now") + kpi("1시간 뒤", ls.length ? lvv(ls[0]) : none, "fut") + kpi(`${NEAR}시간 후 예측`, peak ? lvv(peak) : none, "fut");', detail)
+        self.assertIn(".kpis { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 1fr) minmax(0, 1fr);", detail)  # 현재 칸은 넓게, 예측 칸은 옅고 작게 해서 구별한다
+        self.assertIn(".col { grid-template-rows: auto 1fr; overflow: auto; min-height: 0; }", detail)  # 악취 원인 추정 칸이 지도와 같은 곳에서 끝난다
+        self.assertIn('<span class="r"><span class="now">${tip}</span></span></div>` + chart(t, isNow, l, fut, ls, tip);', detail)  # 현재 값은 그래프 칸 오른쪽 위에 고정
+        self.assertIn("<h2>악취 원인 추정</h2>", detail)
+        self.assertNotIn('class="tag', detail)  # 제목 옆 「예측」 표시는 두지 않는다
+        index = (Path(__file__).resolve().parents[1] / "prototype" / "index.html").read_text(encoding="utf-8")
+        self.assertIn("body.embed.compact .wxCard { display: none !important; } body.embed.compact .wxBtn { pointer-events: none; }", index)  # 작은 칸 지도에서는 바람 창이 열리지 않는다
         self.assertIn('PASTFC = Object.fromEntries(zs.map(z => [z.zone_id, byHour(z.past)]));', detail)  # 지난 시간은 서버가 그때 낸 예보. 지어내지 않는다
         self.assertIn("main { height: 100dvh; padding-bottom: 20px; grid-template-rows: auto auto auto minmax(0, 1fr); }", detail)
         self.assertIn("iframe { flex: 1; height: auto; min-height: 0; }", detail)  # 지도가 남은 높이를 쓴다
