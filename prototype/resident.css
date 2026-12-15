@@ -1117,7 +1117,8 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpcal { display: flex; flex-direction: column; }
 .mpstreak { display: flex; align-items: center; gap: 12px; background: var(--accent-soft); border-radius: 12px; padding: 14px 16px; margin-bottom: 14px; }
 .mpstreak span { font-size: 26px; }
-.mpstreak p { margin: 2px 0 0; font-size: 13.5px; }
+.mpstreak p { margin: 2px 0 0; font-size: 13.5px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mpstreak > div { min-width: 0; }
 .mpcheck { margin-left: auto; flex: none; height: 40px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--accent); color: #fff; font-size: 15px; font-weight: 800; white-space: nowrap; }
 .mpcheck:hover { background: #164a66; }
 .mpcheck:disabled { background: #dfe6e8; color: var(--faint); cursor: default; font-weight: 700; font-size: 14px; }
