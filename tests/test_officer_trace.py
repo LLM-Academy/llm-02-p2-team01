@@ -4,11 +4,11 @@
   냄새가 닿는 동은 지도가 색을 칠하는 2단계 이상인 동이다(단계는 지도·이름표와 같은 lvOf).
   처음에는 악취 센서가 있는 동 5곳만 했으나, 후보를 확산 모델 몫으로 고르게 되면서 센서와 상관없이 넓혔다.
 - 의심 후보 순서는 예측 모델과 같아야 한다.
-  후보마다 그 동 냄새에 보탠 몫(확산 모델에서 입자 꼬리표를 후보로 바꿔 계산, scripts/export_suspects.py → prototype/data/suspects.js)이 큰 3곳이다.
+  후보마다 그 동 냄새에 보탠 몫(확산 모델에서 입자 꼬리표를 후보로 바꿔 계산, scripts/export_suspects.py → backend/suspects.json)이 큰 3곳이다.
   예측 계산에서 그 동 냄새에 닿지 않는(몫 0) 배출원은 후보에 넣지 않는다.
 - 바람 위쪽 부채꼴(각도·거리)로 후보를 거르지 않는다.
   부채꼴로 거르면 모델이 보기에 냄새를 가장 많이 보낸 배출원이 빠지는 때가 있었다(센서 동 3단계 이상 34건 중 12건).
-- 「의심되는 산업단지」 칸은 예측 계산에서 그 동 냄새에 몫이 있는 산단만, 몫이 큰 순서로 보인다(제3산단은 산단 전체 몫, suspects.js areaParks).
+- 「의심되는 산업단지」 칸은 예측 계산에서 그 동 냄새에 몫이 있는 산단만, 몫이 큰 순서로 보인다(제3산단은 산단 전체 몫, suspects.json areaParks).
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -22,7 +22,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 PAGE = (ROOT / "prototype" / "screens" / "public.html").read_text(encoding="utf-8")
-SUS_JS = ROOT / "prototype" / "data" / "suspects.js"
+SUS_JS = ROOT / "backend" / "suspects.json"
 NODE = shutil.which("node") or next((p for p in [os.path.expanduser("~/.local/node/bin/node")] if os.path.exists(p)), None)
 EACH = """
 const out = [];
@@ -44,15 +44,16 @@ def load_js(p: Path) -> dict:
 
 
 def run(js: str, suspects=True):
-    """구청 화면의 의심 구역 계산(traceable ~ parksOf)을 data.js·emitters.js·parks.js·suspects.js 와 함께 node 로 돌린다.
+    """구청 화면의 의심 구역 계산(traceable ~ parksOf)을 data.js·emitters.js·parks.js·backend/suspects.json 과 함께 node 로 돌린다.
     단계는 확산 단계(diffLv)를 쓴다. suspects=False 면 후보 몫 자료를 못 받은 때."""
     code = PAGE[PAGE.index("const REACH_LV"):PAGE.index("function suspectMap(")]
-    files = ["data.js", "emitters.js", "parks.js"] + (["suspects.js"] if suspects else [])
+    files = ["data.js", "emitters.js", "parks.js"]
     req = "".join(f"require({json.dumps(str(ROOT / 'prototype' / 'data' / f))}); " for f in files)
+    sus = f"\nsetSus({f'require({json.dumps(str(SUS_JS))})' if suspects else 'null'});\n"
     key_of = re.search(r"const keyOf = .*;", PAGE).group(0)
     diff_lv = re.search(r"const diffLv = .*;", PAGE).group(0)
     pre = f"global.window = {{}}; {req}const D = window.SUMGIL_DATA; {key_of}\n{diff_lv}\nconst lvOf = diffLv;\n"
-    return json.loads(subprocess.run([NODE, "-e", pre + code + "\n" + js], capture_output=True, text=True, check=True).stdout)
+    return json.loads(subprocess.run([NODE, "-e", pre + code + sus + js], capture_output=True, text=True, check=True).stdout)
 
 
 class NoWedgeTest(unittest.TestCase):
@@ -176,7 +177,7 @@ const row = (k, t, z) => ({ k, z: z.name, parks: parksOf(t, z).map(p => [p.name,
 
 
 class ModelShareTest(unittest.TestCase):
-    """suspects.js 가 지금 data.js(예측 모델 결과)와 맞는지. 어긋나면 scripts/export_suspects.py 를 다시 돌린다."""
+    """suspects.json 이 지금 data.js(예측 모델 결과)와 맞는지. 어긋나면 scripts/export_suspects.py 를 다시 돌린다."""
 
     @classmethod
     def setUpClass(cls):
@@ -217,7 +218,18 @@ class ModelShareTest(unittest.TestCase):
         b = body("suspects")
         self.assertIn(".sort((a, b) => b.share - a.share)", b)
         self.assertNotIn("weight", b)  # 종류 무게로 만든 점수를 쓰지 않는다
-        self.assertIn('<script src="/data/suspects.js"></script>', PAGE)
+        self.assertIn('officerApi("/api/officer/suspects").then(j => { setSus(j); render(); });', PAGE)
+
+    def test_only_officers_get_shares(self):
+        """의심 후보 몫은 로그인한 담당자에게만 준다. 누구나 여는 화면 폴더에는 두지 않는다."""
+        from unittest.mock import patch
+        from fastapi.testclient import TestClient
+        from backend import officers, server
+        c = TestClient(server.app)
+        self.assertEqual(c.get("/data/suspects.js").status_code, 404)
+        self.assertEqual(c.get("/api/officer/suspects").status_code, 401)
+        with patch.object(officers, "current_officer_id", return_value="o"):
+            self.assertEqual(c.get("/api/officer/suspects").json(), self.S)
 
 
 if __name__ == "__main__":

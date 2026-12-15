@@ -8,6 +8,7 @@
 """
 import bisect
 import json
+import logging
 import math
 import re
 from datetime import datetime, timedelta
@@ -16,13 +17,14 @@ from pathlib import Path
 
 from fastapi import APIRouter, HTTPException, Query, Response
 
-from backend.db import get_db
+from backend.db import get_db, pages
 from backend.llm import ask_json, text_ok
 from backend.odor_reports import reapply, spots
 from backend.odor_units import OU_EDGES, level_of_ou, ou_of
 from scripts import live_server as wind
 
 router = APIRouter(prefix="/api")
+log = logging.getLogger(__name__)
 MODEL_PATH = Path(__file__).with_name("forecast_model.json")
 FEATURES = ["diff_lv", "park_km", "ws", "dir_sin", "dir_cos", "hour_sin", "hour_cos", "month_sin", "month_cos",
             "ta", "hm", "rain", "sky", "sensor_now", "lead_h"]  # 기온·습도·비·하늘(기상청), 그 동 센서의 최근 값(log10 OU, 옛 모델은 냄새 의심 0/1)과 그때부터 몇 시간 뒤인지
@@ -436,11 +438,16 @@ def forecast():
     now = datetime.now(wind.KST).replace(second=0, microsecond=0)
     last = latest_issued()
     if not last or now - last >= REFRESH:
-        refresh(now)
+        try:
+            refresh(now)
+        except Exception:  # 새로 만들지 못해도 저장된 예보가 있으면 그것을 준다
+            if not last:
+                raise
+            log.exception("예보를 새로 만들지 못해 저장된 예보를 줘요")
     db = get_db()
     cols = "zone_id,target_at,risk,base_risk,adjusted_at,wind_dir,wind_speed,is_virtual"
-    q = lambda c: (db.table("latest_forecasts").select(c).gte("target_at", (now - timedelta(hours=PAST_H + 1)).isoformat())  # noqa: E731
-                   .order("target_at").execute().data)
+    q = lambda c: pages(db.table("latest_forecasts").select(c).gte("target_at", (now - timedelta(hours=PAST_H + 1)).isoformat())  # noqa: E731
+                        .order("target_at").order("zone_id"))
     try:
         rows = q(cols + ",ou")
     except Exception:  # ou 칸 마이그레이션(20261214110000) 전 DB
