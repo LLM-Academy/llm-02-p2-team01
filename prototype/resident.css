@@ -586,7 +586,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mycol { display: flex; flex-direction: column; min-width: 0; padding: 0 28px 28px; }
 .myhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 24px 0 6px; }
 .myhead h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
-.mysum { margin: 0; font-size: 13px; color: var(--sub); }
 .mybar { position: sticky; top: calc(-1 * clamp(14px, 2.4vh, 28px)); z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; background: var(--white); border-bottom: 1px solid var(--rule); }  /* 바깥 칸 위 여백만큼 올려 붙인다 */
 .mytools { display: flex; gap: 8px; flex: none; padding-bottom: 10px; }
 .mytools select, .mytools .sub-btn { height: 34px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 13px; font-weight: 600; width: auto; min-height: 0; }

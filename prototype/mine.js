@@ -99,7 +99,6 @@ function renderMine() {
   const picked = live.filter(r => MY.sel.has(r.id));
   // 동 거르기: 고른 동의 기록만 보여 준다(고르기는 목록 체크에서만 한다)
   const zcnt = {}; live.forEach(r => zcnt[r.zone] = (zcnt[r.zone] || 0) + 1);
-  const zids = Object.keys(zcnt).sort((a, b) => zcnt[b] - zcnt[a]);
   if (MY.zone && !all.some(r => r.zone === MY.zone)) MY.zone = "";
   const inZone = all.filter(r => !MY.zone || r.zone === MY.zone);
   const count = f => inZone.filter(r => myIn(r, f)).length;
@@ -129,8 +128,7 @@ function renderMine() {
 
   el.innerHTML = `
     <div class="mycol">
-      <div class="myhead"><h1>제보 내역</h1>
-        <p class="mysum">${live.length ? `총 ${live.length}건 · 지도에 반영 ${live.filter(r => myGroup(r) === "on").length}건 · 가장 많은 동 ${esc(zoneName(zids[0]))} ${zcnt[zids[0]]}건` : "아직 제보가 없어요"}</p></div>
+      <div class="myhead"><h1>제보 내역</h1></div>
       <div class="mybar">
         ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
         <div class="mytools">
