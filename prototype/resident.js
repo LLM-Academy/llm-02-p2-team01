@@ -612,7 +612,6 @@ const toLocal = (lat, lon) => { const dl = lon - G.lon0, dp = lat - G.lat0; retu
 const toLatLon = (x, y) => { const det = G.ax * G.by - G.bx * G.ay; return [G.lat0 + (G.ax * y - G.ay * x) / det, G.lon0 + (G.by * x - G.bx * y) / det]; };
 const esc = s => String(s).replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
 function renderRpMap() {
-  if ($("rpLegend")) $("rpLegend").innerHTML = [1, 2, 3, 4, 5].map(v => `<span><i style="background:${F[v]}"></i>${v}</span>`).join("") + "단계 예측";
   const done = S.mode === "done" && R && R.result, note = $("rpMapNote");
   if ($("rp")) $("rp").closest(".rpform").classList.toggle("done", !!done);
   // 제보를 보낸 뒤에는 지도 위 문구를 숨긴다(사람 수와 결과는 왼쪽 완료 칸과 제보 내역이 알려 준다)
