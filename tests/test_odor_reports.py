@@ -94,6 +94,13 @@ class CancelTest(unittest.TestCase):
             self.assertEqual(self.client.post("/api/reports", json=body).status_code, 200)
         db.table.return_value.update.assert_called_once_with({"spot_lat": 35.881, "spot_lon": 128.557})
 
+    def test_my_reports_give_reason_only_when_dismissed(self):
+        """반영하지 않은 이유의 종류는 관리자가 거절한 제보에만 준다. AI가 걸러 낸 제보의 이유는 주민에게 보내지 않는다."""
+        for r in self.reports:
+            r["reason_code"] = "duplicate" if r["status"] in ("dismissed", "filtered") else None
+        got = {r["id"]: r["reason_code"] for r in self.client.get("/api/me/reports").json()["reports"]}
+        self.assertEqual(got, {1: None, 3: None, 4: "duplicate", 5: None, 6: None})
+
     def test_canceled_is_not_counted(self):
         self.reports[2]["status"] = "dismissed"  # a 의 제보는 1번만 센다
         self.assertEqual(rep.recent(self.db, self.now)["27170102"]["people"], 2)
