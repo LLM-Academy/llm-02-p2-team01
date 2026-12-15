@@ -42,7 +42,7 @@ function myStatus(r) {
   const [t, say] = {
     wait: ["확인하고 있어요", "숨길이 내용을 확인한 뒤 지도에 반영해요."],
     few: ["지도에는 반영되지 않았어요", "기록은 그대로 남아 있어요."],
-    hold: ["숨길이 내용을 확인하고 있어요", "확인이 끝나면 여기에서 알려 드려요."],
+    hold: ["숨길이 확인 중이에요. 끝나면 여기서 알려 드려요", ""],
     on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
       : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
     off: ["지도에는 반영하지 않았어요", "숨길이 확인한 뒤 반영하지 않기로 했어요."],
@@ -62,15 +62,14 @@ const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
 const myBadge = v => !v ? `<span class="muted">예보 없음</span>` : `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 const PLACE_TXT = { out: "실외", in: "실내 유입" };   // 신고 자료(문서)용 말
-const PLACE_EASY = { out: "밖에서", in: "집 안으로 들어옴" };   // 상세 창용 쉬운 말
-// 내가 맡은 세기와 그때 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
+// 내가 맡은 세기와 제보 당시 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
 function myCompare(r) {
   const me = r.level, fc = r.lv == null ? null : Math.max(r.lv, 1);
-  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "그때 예보 자료가 없어 비교할 수 없어요"
+  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "제보 당시 예보 자료가 없어 비교할 수 없어요"
     : me > fc ? "예보보다 냄새가 더 심했어요" : me < fc ? "예보보다 냄새가 덜했어요" : "예보와 비슷했어요";
   return `<div class="mdcmp"><div class="mdvs"><div><small>내가 맡은 냄새</small>${me ? myBadge(me) : `<span class="muted">자료 없음</span>`}</div>
     <span aria-hidden="true">vs</span>
-    <div><small>그때 예보 <span class="ptag">예측</span></small>${myBadge(r.lv)}</div></div>
+    <div><small>제보 당시 예보 <span class="ptag">예측</span></small>${myBadge(r.lv)}</div></div>
     <p>${say}</p></div>`;
 }
 
@@ -201,16 +200,15 @@ function myOpen(r, from) {
     ${myCompare(r)}
     <div class="mdfacts">
       <div><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
-      <div><small>맡은 곳</small><b>${PLACE_EASY[r.place] || "밖에서"}</b></div>
-      <div><small>그때 바람 · 기상청 예보</small><b>${myWind(r)}</b></div>
+      <div><small>맡은 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
+      <div><small>제보 당시 풍향·풍속</small><b>${myWind(r)}</b></div>
     </div>
     <section class="mdstat ${ms.met ? "met" : ""}"><div class="mdst-h"><b>${ms.t}</b>
         ${ms.met ? `<a href="${nowZone ? `/?dong=${encodeURIComponent(r.zone)}` : "/"}">지도에서 보기</a>` : "" /* 반영이 이어지는 동안만. 첫 화면 3D 지도의 그 동으로 간다 */}</div>
       ${mySteps(r).replace(/<p class="pgsay[^]*$/, "")}
-      <p>${ms.say}</p>
+      ${ms.say ? `<p>${ms.say}</p>` : ""}
       ${ms.st.memo ? `<p class="mdnote"><small>숨길이 남긴 말</small>${esc(ms.st.memo)}</p>` : ""}</section>
     ${r.memo ? `<p class="mdmemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small>${esc(r.memo)}</p>` : ""}
-    <p class="muted mycap">정확한 위치는 남기지 않고, 동과 약 100m 범위만 저장해요.</p>
     <footer class="mydf">
       ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
       <button class="cta" data-d="fc">${nowZone ? `${esc(zn)} 예보 보기` : "지도 보기"}</button>
