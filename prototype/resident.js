@@ -863,7 +863,7 @@ async function refreshMine() {
     S.token = data.session.access_token;
     const rows = await SUMGIL_PROGRESS.mine(S.token);
     S.mine = rows; S.news = SUMGIL_PROGRESS.news(rows).length;
-    const x = R.result;
+    const x = R && R.result;  // 제보 화면이 아니면 R 이 없다
     if (x && x.rec) {
       const now = rows.find(r => r.id === x.rec.id);
       if (now) { const st = SUMGIL_PROGRESS.mineState(now).state; x.rec = now; x.held = st === "hold"; x.off = st === "off"; if (st === "on") x.now = true; }
