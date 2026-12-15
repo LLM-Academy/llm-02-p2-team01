@@ -219,7 +219,12 @@ function ranked(grp) {
   return D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, l: lvl(z.id, S.idx), l3: lvl(z.id, j) }))
     .sort((a, b) => b.l - a.l || b.l3 - a.l3 || a.z.name.localeCompare(b.z.name, "ko"));
 }
-function rankOf(zid) { const list = ranked(grpOf(zid)); return { pos: list.findIndex(o => o.z.id === zid) + 1, total: list.length }; }
+// 동네 상세의 순위: 지금 단계가 더 높은 동 수 + 1. 같은 단계 동은 같은 순위로 센다(이름 순서로 순위가 갈리지 않게).
+// 같은 단계 동이 더 있으면 "공동 N번째", 모든 동이 같은 단계면 순위가 뜻이 없어 "다른 동과 비슷해요"라고 쓴다
+function rankOf(zid) {
+  const list = ranked(grpOf(zid)), me = list.find(o => o.z.id === zid);
+  return { pos: 1 + list.filter(o => o.l > me.l).length, total: list.length, tie: list.filter(o => o.l === me.l).length > 1, flat: list.every(o => o.l === me.l) };
+}
 function windLine() {
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed;
   return `${DIR[t.dir]}풍 초속 ${ws}m <span class="src">${S.live ? "예보" : "실측"}</span>. 냄새가 ${DIR[(t.dir + 180) % 360]}쪽으로 퍼지는 바람이에요.`;
@@ -457,7 +462,7 @@ function renderDetail() {
       <section class="card dsum">
         <span class="dlv" style="background:${F[x.l]};color:${x.l >= 4 ? "#fff" : "var(--ink)"}">${x.l}</span>
         <div class="dsumt"><small>${at() === "지금" ? `지금 ${hourOf(S.idx)}시` : `${at()} 예측`} · <b style="color:${T[x.l]}">${WORD[x.l]}</b></small><p>${head}</p></div>
-        <div class="drank"><small>${grpName(grp)} ${r.total}개 동 가운데</small><b>${r.pos}번째로 짙어요</b></div>
+        <div class="drank"><small>${grpName(grp)} ${r.total}개 동 가운데</small><b>${r.flat ? "다른 동과 비슷해요" : `${r.tie ? "공동 " : ""}${r.pos}번째로 짙어요`}</b></div>
       </section>
       <section class="card dgraph">
         <h2>시간대별 예보 <small>점을 누르면 그 시각으로 바뀌어요</small></h2>
