@@ -870,6 +870,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgst::before { content: ""; position: absolute; top: 13.5px; left: -50%; width: 100%; height: 3px; background: var(--rule); }
 .pgst:first-child::before { display: none; }
 .pgst.done::before, .pgst.now::before { background: var(--accent); }
+.pgst.later + .pgst.now::before { background: var(--rule); }  /* 관리자 확인 없이 기다리는 단계로 갈 때 선은 회색 */
 .pgst i { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 auto; border-radius: 50%; background: var(--white); border: 3px solid var(--rule); color: #fff; font-style: normal; font-size: 15px; font-weight: 800; }
 .pgst.done i { background: var(--accent); border-color: var(--accent); }
 .pgst.now i { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }

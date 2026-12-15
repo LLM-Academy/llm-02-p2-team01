@@ -20,20 +20,19 @@ const MY_CANCEL = ["pending", "held", "filtered"];   // 취소할 수 있는 상
 
 /* ---------- 진행 단계: 접수 → AI 확인 → 관리자 확인 → 지도에 반영 ----------
    AI가 믿을 만하다고 본 제보는 관리자를 거치지 않고 코드가 바로 반영하고, 내용이 이상하면 관리자가 보류해 두고 확인한다(progress.js). */
-// 단계 칸의 모양: 끝난 단계 done, 건너뛴 관리자 확인 skip, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
+// 단계 칸의 모양: 끝난 단계 done, 자동 반영이라 건너뛴 관리자 확인 skip, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
 const MY_STEPS = PG.STEPS, myLabel = PG.label, myGet = r => PG.mineState(r);
 const myCls = (st, i) => {
   if (st.skip && i === PG.ADMIN) return "skip";
   if (i <= st.step) return "done";
-  const next = st.step + 1 + (st.skip && st.step + 1 === PG.ADMIN ? 1 : 0);
-  return i === next && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
+  return i === (st.next ?? st.step + 1) && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
 };
 const myWait = (st, i) => i === PG.ADMIN ? "확인하고 있어요" : "이웃 제보를 기다려요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = myGet(r);
   return `<div class="pgsteps">${MY_STEPS.map((n, i) => { const c = myCls(st, i);
-    return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : c === "skip" ? "→" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "skip" ? (st.state === "on" ? "자동 반영" : "건너뛰어요") : c === "now" ? myWait(st, i) : "-"}</small></div>`; }).join("")}</div>
+    return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : c === "skip" ? "→" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "skip" ? "자동 반영" : c === "now" ? myWait(st, i) : "-"}</small></div>`; }).join("")}</div>
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)

@@ -32,7 +32,7 @@
       reason: r.ai_reason || "", verdict: r.ai_verdict, facts: r.ai_facts || null, wind: r.wind || (r.ai_facts && r.ai_facts.wind) || "",
       place: d.place, score: d.score, memo: d.memo || "" };
   }
-  // 진행 단계. r: 제보 한 줄이나 묶음. step: 끝난 마지막 단계, times: 단계마다 끝난 시각, skip: 관리자 확인을 건너뛰었는지
+  // 진행 단계. r: 제보 한 줄이나 묶음. step: 끝난 마지막 단계, times: 단계마다 끝난 시각, skip: 자동 반영이라 관리자 확인을 건너뛰었는지, next: 지금 기다리는 단계(없으면 step 다음)
   // AI 확인(제보 확인 에이전트)은 서버가 제보를 받을 때 바로 하므로 접수 시각과 같다
   function get(r) {
     const t0 = r.created || r.at, th = r.handledAt || t0;
@@ -44,7 +44,7 @@
       case "canceled": return { state: "canceled", step: 0, times: [t0], memo: "" };
       case "held": return { state: "hold", step: 1, times: [t0, t0], memo: "", why: r.reason };
       case "filtered": return { state: "filtered", step: 1, times: [t0, t0], memo: "", why: r.reason };
-      default: return { state: Date.now() - r.at < 1800e3 ? "wait" : "few", step: 1, times: [t0, t0], skip: true, memo: "" };
+      default: return { state: Date.now() - r.at < 1800e3 ? "wait" : "few", step: 1, next: 3, times: [t0, t0], memo: "" };  // 관리자를 거치지 않고 이웃 제보를 기다린다
     }
   }
   const mineState = r => { const st = get(r); return st.state === "filtered" ? { ...st, state: "hold", why: "" } : st; };  // 주민에게 보일 상태
