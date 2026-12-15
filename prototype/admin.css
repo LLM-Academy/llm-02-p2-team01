@@ -480,3 +480,22 @@ select.days, .listhead select.days, .form input, .form select, .login input, .ac
 #rlist th { background: #1d4f7a; color: #fff; border-bottom: 0; }
 #rlist th:nth-child(n+3)::before { background: rgba(255,255,255,.35); }
 
+
+/* 요약 숫자 3칸 */
+.sumrow { grid-template-columns: repeat(3, 1fr); }
+
+/* 상태 탭: 이어 붙은 버튼 묶음 (선택된 칸만 진한 파랑) */
+.rtabs { display: inline-flex; flex-wrap: nowrap; gap: 0; width: fit-content; max-width: 100%; overflow-x: auto; border: 1px solid #aeb8c2; border-bottom: 1px solid #aeb8c2; border-radius: 3px; margin-bottom: 14px; padding: 0; }
+.rtabs button { padding: 10px 18px; font-size: 14px; font-weight: 600; color: var(--ink); background: #fff; border: 0; border-right: 1px solid #aeb8c2; border-radius: 0; white-space: nowrap; }
+.rtabs button:last-child { border-right: 0; }
+.rtabs button + button::before { display: none; }
+.rtabs button i { font-weight: 600; margin-left: 6px; color: inherit; }
+.rtabs button:hover { background: #eef1f5; }
+.rtabs button[aria-pressed="true"] { background: #1d4f7a; color: #fff; font-weight: 700; border-bottom: 0; }
+
+/* 표: 칸 사이 선 없이 줄무늬 */
+#rlist th:nth-child(n+3)::before, #rlist td:nth-child(n+3)::before { display: none; }
+#rlist td { border-bottom: 0; }
+#rlist tbody tr:nth-child(even) td { background: #f5f7fa; }
+#rlist tbody tr.pick:hover td { background: #e8edf3; }
+#rlist tbody tr.sel td { background: var(--accent-soft); }

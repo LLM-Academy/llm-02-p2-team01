@@ -51,19 +51,19 @@
 <script>
 const R = { f: "all", order: "new", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
 window.render = function () {
-  const all = REPS.rows.filter(inView), grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
-    applied: r => r.status === "applied", dismissed: r => r.status === "dismissed", canceled: r => r.status === "canceled", all: () => true };
+  const all = REPS.rows.filter(inView).filter(r => r.status !== "canceled"),  // 주민이 취소한 제보는 목록에 두지 않는다
+    grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
+    applied: r => r.status === "applied", dismissed: r => r.status === "dismissed" || r.status === "filtered", canceled: r => r.status === "canceled", all: () => true };
   const n = k => all.filter(grp[k]).length, ap = all.filter(grp.applied);
   const opens = all.filter(grp.open), late = opens.filter(r => waited(r).late), oldest = opens.reduce((m, r) => Math.max(m, waited(r).m), 0);
   $("days").value = REPS.days;
   $("order").value = R.order;
   $("listNote").textContent = REPS.err || "";
   $("kpis").innerHTML = kpi("처리할 제보", opens.length + "<small>건</small>", "") +
-    kpi("하루 넘게 기다린 제보", late.length + "<small>건</small>", "") +
     kpi("제보 반영", ap.length + "<small>건</small>", "") +
     kpi("제보 거절", n("dismissed") + "<small>건</small>", "");
-  if (late.length) $("kpis").children[1].classList.add("warn");
-  $("rf").innerHTML = [["all", "전체"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["dismissed", "제보 거절"], ["canceled", "취소된 제보"], ["applied", "반영됨"]]
+  countUp($("kpis"));
+  $("rf").innerHTML = [["all", "전체"], ["pending", "대기"], ["held", "보류"], ["dismissed", "제보 거절"], ["applied", "반영됨"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} <i>${n(k)}</i></button>`).join("");
   const list = all.filter(grp[R.f]).sort((a, b) => (R.order === "old" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));  // 최신순: 새 제보가 위
   // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다
