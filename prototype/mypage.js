@@ -161,7 +161,7 @@ async function mpCheckIn(e) {
   toast(!j.got ? "오늘은 이미 출석했어요" : j.got > ATTEND_P ? `출석 완료! 보너스까지 +${j.got}P` : `출석 완료! +${j.got}P`);
 }
 
-// 회원 탈퇴 확인 창. 서버의 탈퇴 기능(DELETE /api/me)이 아직 없으면 안내만 한다
+// 회원 탈퇴 확인 창. 확인하면 서버(DELETE /api/me, backend/points.py)가 계정과 그 계정의 자료를 지운다
 function mpLeave() {
   document.querySelector("dialog.mpleave")?.remove();
   const d = document.createElement("dialog"); d.className = "mpleave";
