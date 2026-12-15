@@ -8,7 +8,7 @@ const DOC_KEY = "sumgil-doc";         // 신고 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
 const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
 // 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
-const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "확인 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
+const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "대기 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
 const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
 
@@ -32,7 +32,7 @@ function mySteps(r) {
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
-const MY_ROW = { wait: "숨길 확인 중", hold: "숨길 확인 중", few: "반영 안 됨", on: "지도에 반영", off: "반영 안 됨", canceled: "취소한 제보" };
+const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "반영 안 됨", on: "지도에 반영", off: "반영 안 됨", canceled: "취소한 제보" };
 function myChip(r) {
   const st = myGet(r);
   return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
