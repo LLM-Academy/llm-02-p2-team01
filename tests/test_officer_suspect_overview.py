@@ -6,9 +6,10 @@
   동 설명 칸이나 동 상세 화면의 「의심 구역에서 역추적 보기」로 오면 그 동이 바로 열린다.
 - 전체일 때 후보·산단 몫은 냄새가 닿는 동마다의 예측 냄새 몫(suspects.js)을 평균한 값이다. 새 점수를 만들지 않는다.
   동 하나를 고르면 의심 후보는 전처럼 그 동의 모델 몫 상위 3곳이다(test_officer_trace.py).
-- 배치: 왼쪽은 카드(냄새가 온 산업단지 · 냄새 몫 TOP 5 / 대기배출시설 종별 · 후보가 의심되던 시간 / 의심 후보 목록 /
+- 배치: 왼쪽은 카드(의심되는 산업단지 · 의심되는 사업장 / 대기배출시설 종별 · 후보가 의심되던 시간 / 의심 후보 목록 /
   등록 공장 생산품 · 과거 점검 이력), 오른쪽은 화면 높이를 다 쓰는 역추적 지도다.
-- 냄새 몫 TOP 5의 4·5위는 의심 후보가 아니다(누를 수 없고 회색).
+- 「의심되는 사업장」(예전 「냄새 몫 TOP 5」)의 4·5위는 의심 후보가 아니다(누를 수 없고 회색).
+  카드 이름과 역추적 지도 2D ↔ 3D 는 test_officer_suspect_map3d.py 가 본다.
 - 예보(센서 동은 센서로 학습한 모델)로는 냄새가 닿지만 확산 계산으로는 그 시각 배출원 냄새가 닿지 않는 동은 후보·산단 몫이 없다.
   그 동을 고르면 빈 카드 대신 까닭과 배출원을 짚을 수 있는 동 단추를 한 카드로 보여 주고, 전체일 때는 평균에 0으로 든 동을 적는다(2026-12-15 이찬영 요청).
 
@@ -48,7 +49,7 @@ class DefaultAllTest(unittest.TestCase):
     def test_opens_with_all_target_zones(self):
         self.assertIn("cand: 0, park: null, sAll: true,", PAGE)  # 처음에는 대상 동 전체
         self.assertIn('if (D.zones.some(q => q.id === z)) { S.zone = z; S.sAll = false; }', PAGE)  # 동 상세 화면에서 ?zone= 으로 오면 그 동
-        self.assertIn("if (d.trace != null) S.sAll = false; }", PAGE)  # 동 설명 칸의 「의심 구역에서 역추적 보기」도 그 동
+        self.assertIn("if (d.trace != null) { S.sAll = false; SV = null; } }", PAGE)  # 동 설명 칸의 「의심 구역에서 역추적 보기」도 그 동
 
     def test_chips_are_all_then_reached_zones(self):
         b = body("zoneChips")
@@ -58,7 +59,7 @@ class DefaultAllTest(unittest.TestCase):
 
     def test_map_back_to_all(self):
         self.assertIn('${all ? "" : `<button type="button" class="go" data-sall>← 전체 보기</button>`}', body("renderSuspect"))
-        self.assertIn("else if (d.sall != null) { S.sAll = true; S.cand = 0; S.syncPark = true; }", PAGE)
+        self.assertIn("else if (d.sall != null) { S.sAll = true; S.cand = 0; S.syncPark = true; SV = null; }", PAGE)
 
 
 class ZoomTest(unittest.TestCase):
@@ -69,7 +70,7 @@ class ZoomTest(unittest.TestCase):
 
     def test_moves_view_when_zone_changes(self):
         b = body("drawSusMap")
-        self.assertIn('if (SM_VB && SM_KEY !== key && !matchMedia("(prefers-reduced-motion: reduce)").matches) zoomSusMap(SM_NOW || SM_VB, vb);', b)
+        self.assertIn('if (SM_VB && SM_KEY !== key && !SV && !matchMedia("(prefers-reduced-motion: reduce)").matches) zoomSusMap(SM_NOW || SM_VB, vb);', b)
         self.assertIn("const w = a[2] * (b[2] / a[2]) ** e,", body("zoomSusMap"))  # 너비는 배율로 바꿔 확대처럼 보이게
         self.assertIn('addEventListener("resize", () => { if (S.view !== "suspect" || smRaf) return;', PAGE)  # 창 크기가 바뀌면 다시 맞춘다
 
