@@ -1,3 +1,4 @@
+import json
 import os
 import sys
 import unittest
@@ -7,6 +8,7 @@ from unittest.mock import MagicMock, patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 
+import requests
 from fastapi.testclient import TestClient
 
 from backend import coach, forecast, llm, report, server
@@ -116,16 +118,36 @@ class LlmCheckTest(unittest.TestCase):
             self.assertIsNone(llm.ask_json("x", {}, lambda a: True))
 
 
+class FallbackTest(unittest.TestCase):
+    def ask(self, *replies, **kw):
+        """replies: 차례로 줄 (상태 코드, 답 글). → (결과, 부른 모델들)"""
+        def reply(code, text):
+            r = requests.Response()
+            r.status_code, r._content = code, json.dumps({"choices": [{"message": {"content": text}}]}).encode()
+            return r
+        with patch.dict(os.environ, {"GROQ_API_KEY": "k", "GROQ_MODEL": ""}), \
+                patch.object(llm.requests, "post", side_effect=[reply(*x) for x in replies]) as post:
+            return llm.ask_json("x", {}, lambda a: a["ok"], **kw), [c.kwargs["json"]["model"].split("-")[-1] for c in post.call_args_list]
+
+    def test_limit_moves_to_next_model(self):
+        self.assertEqual(self.ask((429, ""), (200, '{"ok":1}')), ({"ok": 1}, ["120b", "27b"]))
+        self.assertEqual(self.ask((429, ""), (429, ""), (200, '{"ok":1}')), ({"ok": 1}, ["120b", "27b", "20b"]))
+        self.assertEqual(self.ask((429, ""), (429, ""), (429, "")), (None, ["120b", "27b", "20b"]))
+        self.assertEqual(self.ask((429, ""), fallback=False), (None, ["120b"]))  # 제보 확인
+
+    def test_other_failures_stay_on_first_model(self):
+        self.assertEqual(self.ask((500, ""), (200, '{"ok":0}')), (None, ["120b", "120b"]))
+
+
 class CoachTest(unittest.TestCase):
     def test_action_table(self):
         self.assertEqual(coach.action_of(5), {"window": "창문 닫기", "outing": "가능하면 더 낮은 시간에", "mask": True})
         self.assertFalse(coach.action_of(3)["mask"])
         self.assertEqual(coach.action_of(1)["window"], "환기하기 좋음")
 
-    def test_message_fallback_without_llm(self):
+    def test_message(self):
         hours = [{"at": "2026-12-10T21:00:00+09:00", "risk": 4}, {"at": "2026-12-10T22:00:00+09:00", "risk": 2}]
-        with patch.dict(os.environ, {"GROQ_API_KEY": ""}):
-            m = coach.message(hours, coach.best_vent(hours), [])
+        m = coach.message(hours, coach.best_vent(hours))
         self.assertIn("창문을 닫아", m["now"])
         self.assertIn("마스크", m["now"])
         self.assertIn("22시", m["tip"])

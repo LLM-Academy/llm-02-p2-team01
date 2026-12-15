@@ -1,4 +1,4 @@
-// 내 숨길(screens/mypage.html, 예전 이름 마이페이지). resident.js 보다 먼저 불러온다. S, HOME, sb, esc, zoneName, $ 는 resident.js 에 있다.
+// 나의 포인트(screens/mypage.html, 예전 이름 내 숨길·마이페이지). resident.js 보다 먼저 불러온다. S, HOME, sb, esc, zoneName, $ 는 resident.js 에 있다.
 //
 // 오른쪽 위 포인트 칩과 내 메뉴(usermenu.js)로만 들어온다(탭줄에는 두지 않는다).
 // 출석은 "출석 도장 찍기" 단추로 한다(작업자 결정, 2026-12-13. BM 최종본의 "예보를 보면 출석"과 다르다).
@@ -21,7 +21,7 @@ const MP_RULES = [
   "다른 사람에게 넘길 수 없고, 탈퇴하면 사라져요.",
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
-const MP_LV = { 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
+const MP_LV = { 1: "거의 없음(1단계) 이상", 2: "약함(2단계) 이상", 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
 // pts: 서버의 포인트·출석 자료(GET /api/me/points). 받기 전이나 못 받으면 null 이고, 그동안은 "준비 중"으로 그린다. 모양은 아래와 같다
 //   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스·제보로 나눈 값
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
@@ -161,7 +161,7 @@ async function mpCheckIn(e) {
   toast(!j.got ? "오늘은 이미 출석했어요" : j.got > ATTEND_P ? `출석 완료! 보너스까지 +${j.got}P` : `출석 완료! +${j.got}P`);
 }
 
-// 회원 탈퇴 확인 창. 서버의 탈퇴 기능(DELETE /api/me)이 아직 없으면 안내만 한다
+// 회원 탈퇴 확인 창. 확인하면 서버(DELETE /api/me, backend/points.py)가 계정과 그 계정의 자료를 지운다
 function mpLeave() {
   document.querySelector("dialog.mpleave")?.remove();
   const d = document.createElement("dialog"); d.className = "mpleave";
@@ -188,8 +188,8 @@ function renderMypage() {
   const el = $("mp");
   if (!el) return;
   if (!S.logged) {
-    el.innerHTML = `<div class="card alcard alneed"><h1>내 숨길</h1>
-      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "내 숨길은 로그인해야 볼 수 있어요."}</p>
+    el.innerHTML = `<div class="card alcard alneed"><h1>나의 포인트</h1>
+      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "나의 포인트는 로그인해야 볼 수 있어요."}</p>
       ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
     return;
   }

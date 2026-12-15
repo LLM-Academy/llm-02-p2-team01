@@ -204,7 +204,7 @@ class OdorReportsTest(unittest.TestCase):
         data = {"wind": "자료 없음", "upwind_sources_percent": []}
         good = {"verdict": "suspect", "reason": "메모가 냄새와 상관없는 광고예요.", "reason_code": "unrelated"}
         seen = []
-        with patch.object(rc, "ask_json", side_effect=lambda t, d, check: seen.append(check) or None):
+        with patch.object(rc, "ask_json", side_effect=lambda t, d, check, **k: seen.append(check) or None):
             rc.check(data)
         self.assertTrue(seen[0](good))
         self.assertFalse(seen[0]({**good, "reason_code": None}))        # 걸러 내면서 종류가 없음
