@@ -58,9 +58,6 @@ function renderHistory() {
   const hm = h => `${String(h).padStart(2, "0")}:00`;
   const span = (a, b) => `${hm(a)} – ${hm(b)}`;
   const calm = x.top === 1;   // 하루 내내 1단계(냄새 거의 없음)
-  // 제보가 들어온 시간: 처음 칸 시작 ~ 마지막 칸 끝
-  const withRep = x.blocks.filter(b => b.people);
-  const repSpan = withRep.length ? span(withRep[0].h, withRep[withRep.length - 1].h + HS_BLOCK) : "";
   const sq = v => v ? `<i class="hssq" style="background:${F[v]}"></i>` : "";
   const name = zoneName(zid) + (isHome() ? " · 우리 집" : "");
   const first = hsDate(start + 6), last = hsDate(start);
@@ -100,7 +97,6 @@ function renderHistory() {
         ${x.recalc ? `<small class="hsrecalc">그날 실제 바람으로 다시 계산한 예측이에요.</small>` : ""}</div>
       <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명</strong></div>
       <div class="hsstat"><span class="muted">제보된 냄새</span>${x.kinds.length ? `<div class="hschips">${x.kinds.map(k => `<span>${esc(hsShort(k))}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
-      <div class="hsstat"><span class="muted">제보 들어온 때</span>${repSpan ? `<strong class="num">${repSpan}</strong>` : `<strong class="hsnone">없음</strong>`}</div>
     </section>
     <div class="hshalves">${half("오전", 0, 12)}${half("오후", 12, 24)}</div>
     <p class="muted hsnote">3시간마다 가장 짙은 예측 단계와, 이 동에서 제보한 주민 수예요.</p>`;
