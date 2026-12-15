@@ -523,7 +523,7 @@ function renderReport() {
   keepInputs();
   const focusId = document.activeElement && document.activeElement.id;
   // 같은 동·같은 냄새 종류를 30분 안에 이미 보냈으면 서버는 새로 저장하지 않고 그 제보의 세기만 바꾼다(submit_report).
-  // 그래서 예보에 반영되기 전이면 그 제보를 취소하고 새로 보내고, 이미 반영됐으면 보내지 못하게 한다
+  // 냄새가 난 시각은 처음 그대로다. 이미 반영됐으면 보내지 못하게 한다
   const prev = prevSame();
   R.redo = prev && OPEN_ST.includes(prev.status) ? prev : null;
   const dup = !!prev && !R.redo;
@@ -537,7 +537,7 @@ function renderReport() {
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
     : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}명</b></span>
        <span class="${prev ? "warn" : "muted"}">${dup ? "이미 예보에 반영된 제보라 바꿀 수 없어요"
-         : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보는 취소돼요`
+         : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보를 고쳐요`
          : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "숨길 AI가 믿을 만한 제보로 보면 바로 예보에 반영돼요"}</span>`;
   const pw = POWERS.find(x => x[0] === R.level);
   const picked = !R.err && R.where !== "home" && R.where !== "gps";  // 지도에서 직접 고른 곳
@@ -580,7 +580,7 @@ function renderReport() {
     </div>
     <div class="sec last rffoot">
       <div class="rfbar"><div class="rpstat">${stat}</div>
-        <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>${R.redo ? "취소하고 새로 보내기" : "제보하기"}</button></div>
+        <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>${R.redo ? "고쳐서 보내기" : "제보하기"}</button></div>
     </div>`;
   $("rpMemo").value = R.memo;
   if ($("rpOther")) $("rpOther").value = R.other;
@@ -599,8 +599,8 @@ function rpAsk(sum, redo) {
   const d = document.createElement("dialog");
   d.className = "myask rpask"; d.setAttribute("aria-label", "이대로 제보할까요?");
   d.innerHTML = `<form method="dialog"><div class="rpask-top"><img src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
-      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}${redo ? `<small class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)는 취소돼요.</small>` : ""}</p></div>
-    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>${redo ? "취소하고 보내기" : "제보하기"}</button></div></form>`;
+      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}${redo ? `<small class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)를 이 내용으로 고쳐요. 냄새가 난 시각은 처음 그대로예요.</small>` : ""}</p></div>
+    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>${redo ? "고쳐서 보내기" : "제보하기"}</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }
@@ -689,11 +689,6 @@ async function submitReport() {
   const [lat, lon] = toLatLon(R.x, R.y).map(v => Math.round(v * 1e3) / 1e3);  // 약 100m로 줄여 보낸다
   let j;
   try {
-    // 같은 냄새를 30분 안에 다시 보내면: 먼저 보낸 제보를 취소한다(서버가 반영된 제보는 취소를 막는다)
-    if (R.redo) {
-      await SUMGIL_PROGRESS.cancel(S.token, R.redo.id);
-      const c = (S.mine || []).find(x => x.id === R.redo.id); if (c) c.status = "canceled";
-    }
     const r = await fetch("/api/reports", { method: "POST", signal: AbortSignal.timeout(60000),
       headers: { "Content-Type": "application/json", Authorization: `Bearer ${S.token}` },
       body: JSON.stringify({ zone_id: R.zone, smell: SMELL[R.kind], strength: R.level, minutes_ago: R.when,

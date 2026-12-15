@@ -27,7 +27,7 @@ const hsRange = (a, b) => `${hsHour(a)}~${b === 24 ? "자정" : `${b > 12 ? b - 
 
 // 그 동의 지난 4주 자료를 한 번 받아 둔다. 받으면 다시 그린다
 function hsLoad(zid) {
-  if (HS.data[zid] || HS.data[zid] === null) return;
+  if (HS.data[zid] || HS.data[zid] === null || HS.err[zid]) return;  // 실패하면 바로 다시 부르지 않는다(동을 바꾸거나 화면을 다시 열면 부른다)
   HS.data[zid] = null;
   fetch(`/api/history?zone=${encodeURIComponent(zid)}&days=${HS_WEEKS * 7}`).then(r => r.ok ? r.json() : Promise.reject())
     .then(j => { HS.data[zid] = Object.fromEntries(j.days.map(x => [x.date, x])); delete HS.err[zid]; renderHistory(); })
@@ -43,7 +43,7 @@ function hsDay(zid, d) {
 function renderHistory() {
   const el = $("hs");
   if (!el) return;
-  if (HS.zone !== S.zone) { HS.zone = S.zone; HS.day = 0; }
+  if (HS.zone !== S.zone) { HS.zone = S.zone; HS.day = 0; delete HS.err[S.zone]; }
   hsLoad(S.zone);
   if (!HS.data[S.zone]) { el.innerHTML = `<div class="card"><p class="muted">${HS.err[S.zone] ? "이력을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "지난 기록을 불러오고 있어요…"}</p></div>`; return; }
   const zid = S.zone, start = 1 + HS.week * 7;   // 어제부터 거꾸로 7일

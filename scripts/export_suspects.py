@@ -1,7 +1,7 @@
 """구청 화면 '의심 구역'의 후보마다 동 냄새에 보탠 몫(%)을 확산 모델로 계산한다.
 
 실행: .venv/bin/python -X utf8 scripts/export_suspects.py      (약 4분 걸린다)
-결과: prototype/data/suspects.js  (window.SUMGIL_SUSPECTS), prototype/data/stems.js (window.SUMGIL_STEMS, 첫 화면 지도 줄기의 시작점)
+결과: backend/suspects.json (구청 담당자 API만 준다. 직접 고치지 않는다), prototype/data/stems.js (window.SUMGIL_STEMS, 첫 화면 지도 줄기의 시작점)
 
 왜 만드나
 - 의심 후보 순서는 예측 모델과 같아야 한다(2026-12-15 이찬영 결정).
@@ -32,7 +32,7 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import odor_model_v1 as M  # noqa: E402  불러오면 실제 지리(배출원·동 경계)를 읽는다
 from build_sim_fields import levels, unrle  # noqa: E402
 
-OUT = ROOT / "prototype" / "data" / "suspects.js"
+OUT = ROOT / "backend" / "suspects.json"  # 구청 담당자에게만 준다(/api/officer/suspects)
 STEMS = ROOT / "prototype" / "data" / "stems.js"  # 첫 화면 지도 줄기의 시작점(stems)
 CELL = 500  # prototype/screens/public.html CELL 과 같다(공장 점을 500m 칸으로 묶어 후보 하나로 본다)
 KST = timezone(timedelta(hours=9))
@@ -182,8 +182,7 @@ def main():
         "areaParks": area_parks,
         "share": share,
     }
-    OUT.write_text("// scripts/export_suspects.py 가 만든 파일이다. 직접 고치지 않는다. 사업장 이름 없이 후보 번호와 몫만 담는다.\n"
-                   "window.SUMGIL_SUSPECTS = " + json.dumps(out, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
+    OUT.write_text(json.dumps(out, ensure_ascii=False, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
     ref = json.loads((ROOT / "backend" / "sensor_ref.json").read_text(encoding="utf-8"))["nodes"]
     STEMS.write_text("// scripts/export_suspects.py 가 만든 파일이다. 직접 고치지 않는다.\nwindow.SUMGIL_STEMS = " +
                      json.dumps(stems(D, E, out, {v["zone_id"] for v in ref.values()}), separators=(",", ":")) + ";\n", encoding="utf-8")

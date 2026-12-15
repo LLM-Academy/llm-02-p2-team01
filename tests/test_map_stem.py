@@ -27,7 +27,7 @@ def func(name):
 
 class StemDataTest(unittest.TestCase):
     def setUp(self):
-        self.T, self.S, self.D = load("stems.js"), load("suspects.js"), load("data.js")
+        self.T, self.S, self.D = load("stems.js"), json.loads((ROOT / "backend" / "suspects.json").read_text(encoding="utf-8")), load("data.js")
 
     def test_same_order_as_officer_candidates(self):
         """구청 화면 의심 후보와 같은 몫 순서다. 64개 바람 조건 × 센서 동."""

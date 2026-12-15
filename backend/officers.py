@@ -5,9 +5,11 @@
 - 담당자 명단은 officers 표다. 사용 중지(active=false)하면 다음 요청부터 막힌다(scripts/manage_officers.py).
 - 의심 구역, 사업장 이력처럼 담당자만 볼 자료를 주는 API는 current_officer_id 로 막는다.
 """
+from pathlib import Path
 from typing import Literal
 
 from fastapi import APIRouter, Header, HTTPException
+from fastapi.responses import FileResponse
 from pydantic import BaseModel
 
 from backend.db import get_db
@@ -32,6 +34,16 @@ def current_officer_id(authorization: str | None) -> str:
 def me(authorization: str | None = Header(None)):
     current_officer_id(authorization)
     return {"role": "officer"}
+
+
+SUSPECTS = Path(__file__).with_name("suspects.json")
+
+
+@router.get("/suspects")
+def suspects(authorization: str | None = Header(None)):
+    """의심 후보마다 동 냄새에 보탠 몫(scripts/export_suspects.py). 담당자에게만 준다."""
+    current_officer_id(authorization)
+    return FileResponse(SUSPECTS, media_type="application/json")
 
 
 class Usage(BaseModel):

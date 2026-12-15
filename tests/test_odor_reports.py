@@ -329,12 +329,17 @@ class OdorReportsTest(unittest.TestCase):
               {"target_at": "2026-12-09T10:00:00+00:00", "risk": 2}]  # UTC 10시 = 한국 19시
         reps = [{"user_id": "a", "occurred_at": "2026-12-09T19:10:00+09:00", "smell": "sewage"},
                 {"user_id": "a", "occurred_at": "2026-12-09T19:20:00+09:00", "smell": "sewage"},  # 같은 계정이 다시 제보
+                {"user_id": "b", "occurred_at": "2026-12-10T10:00:00+09:00", "smell": "chemical"},
+                {"user_id": "b", "occurred_at": "2026-12-10T10:40:00+09:00", "smell": "chemical"},
+                {"user_id": "d", "occurred_at": "2026-12-10T01:30:00+09:00", "smell": "food"},
                 {"user_id": "c", "occurred_at": "2026-12-10T01:00:00+09:00", "smell": "food"}]
         d0, d1 = rep.history_days(fc, reps, start, 2)
-        self.assertEqual(d0["blocks"][6], {"h": 18, "lv": 4, "people": 1})  # 18~21시 칸: 가장 높은 단계, 같은 계정은 1명
+        self.assertEqual(d0["blocks"][6], {"h": 18, "lv": 4, "people": 1, "kinds": ["하수·분뇨 냄새"]})  # 18~21시 칸: 가장 높은 단계, 같은 계정은 1명
         self.assertEqual((d0["top"], d0["total"], d0["kind"]), (4, 1, "하수·분뇨 냄새"))
         self.assertIsNone(d0["blocks"][0]["lv"])  # 예보가 없는 칸
-        self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 1, 1))
+        self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 3, 2))
+        self.assertEqual(d1["kinds"], ["음식물 썩는 냄새", "화학약품 냄새"])  # 건수는 같아도 제보한 사람이 많은 냄새가 먼저
+        self.assertEqual((d1["blocks"][3]["kinds"], d1["blocks"][7]["kinds"], d0["kinds"]), (["화학약품 냄새"], [], ["하수·분뇨 냄새"]))
 
 
 if __name__ == "__main__":

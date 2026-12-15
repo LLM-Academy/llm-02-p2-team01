@@ -1,6 +1,6 @@
 """구청 화면 의심 구역 탭: 「의심되는 산업단지」(예전 「냄새가 온 산업단지」) ↔ 「의심 후보 목록」 잇기(2026-12-14 이찬영 요청, 화면 코드 확인).
 
-- 두 칸은 같은 예측 냄새 몫(suspects.js)을 쓴다. 후보(점)가 든 산단을 c.park 로 적어 두 칸을 잇는다.
+- 두 칸은 같은 예측 냄새 몫(backend/suspects.json)을 쓴다. 후보(점)가 든 산단을 c.park 로 적어 두 칸을 잇는다.
 - 후보를 고르면 산단 칸이 그 산단으로, 산단을 고르면 그 안의 첫 후보로 같이 바뀐다.
 - 산단 안에 후보가 없으면 까닭(예측 몫이 후보 3곳보다 작음 · 산단 전체에 고르게 둔 배출원 · 이 시각 냄새에 닿지 않음)을 적는다.
 - 후보가 든 산단은 그 후보의 몫이 산단 몫에 들어가 산단 칸에서 빠지지 않는다.
@@ -18,7 +18,7 @@ class ParkOfCandidateTest(unittest.TestCase):
         self.assertIn("const parkAt = (x, y) => (PARKS.find(k => k.pieces.some(pc => inRing(x, y, pc.poly))) || {}).name || null;", PAGE)
         # 묶음은 가운데 점이 아니라 그 안 공장이 가장 많이 든 산단으로 본다(가운데 점이 산단 조각 사이 틈에 떨어질 수 있다)
         self.assertIn("CANDS.forEach(c => { const n = new Map(); (c.pts || [[c.x, c.y]]).forEach(([x, y]) => { const k = parkAt(x, y); n.set(k, (n.get(k) || 0) + 1); }); c.park = [...n].sort((a, b) => b[1] - a[1])[0][0]; });", PAGE)
-        self.assertIn("const areaShare = (t, zid, name) =>", PAGE)  # 산단 전체에 고르게 둔 배출원(제3산단)의 몫은 suspects.js areaParks 로 안다
+        self.assertIn("const areaShare = (t, zid, name) =>", PAGE)  # 산단 전체에 고르게 둔 배출원(제3산단)의 몫은 suspects.json areaParks 로 안다
 
     def test_park_of_candidate_never_dropped(self):
         self.assertIn("const share = CANDS.filter(c => c.park === k.name).reduce((a, c) => a + candShare(t, z.id, c), 0) + areaShare(t, z.id, k.name);", PAGE)

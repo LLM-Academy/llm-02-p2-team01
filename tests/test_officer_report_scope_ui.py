@@ -17,7 +17,8 @@ class ScopeUiTest(unittest.TestCase):
         self.assertIn('[["all", "전체"], ...Object.entries(GU_W)]', PAGE)
         self.assertIn('const GU_W = { 서구: "서구", 북구: "북구 하단" };', PAGE)
         self.assertIn('<input type="checkbox" data-rz="${z.id}"', PAGE)
-        self.assertIn("동을 하나도 고르지 않으면 전체예요.", PAGE)
+        self.assertNotIn("동을 하나도 고르지 않으면 전체예요.</p>", PAGE)  # 안내 문구는 뺐다(2026-12-15)
+        self.assertIn('data-rzall="${v}"', PAGE)  # 구를 누르면 그 구의 동만, 전체 선택 칸과 함께
 
     def test_scope_is_sent_with_the_report_request(self):
         self.assertIn("rzAll() ? {} : rzGu() ? { gu: rzGu() } : { zones: S.rz.slice() }", PAGE)
