@@ -291,7 +291,8 @@ function renderDoc() {
     <div class="docgrid">
       <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
-          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : ""}</li>`; }).join("")}</ul>
+          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : "<span></span>"}
+          <button class="docdrop" type="button" data-drop="${r.id}" aria-label="${docDay(r.at)} ${p2(p.h)}:${p2(p.mi)} 기록 빼기">빼기</button></li>`; }).join("")}</ul>
         <p class="docfoot">위치는 동까지만 적어요. 바람은 기상청 예보예요.</p>
         <button class="cta docsave" id="docPdf">PDF로 저장</button></section>
       <section class="card doctext"><h2>민원 글</h2><p class="docsub">칸마다 복사해서 민원 사이트에 붙여 넣어 주세요</p>
@@ -309,6 +310,11 @@ function renderDoc() {
         <tbody>${old.map(r => `<tr><td>${at(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${r.place === "in" ? "실내(밖에서 들어옴)" : "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
       <p class="docnote">주민이 직접 느낀 냄새를 기록한 자료입니다. 위치는 동 단위로만 적었으며, 특정 사업장을 지목하지 않습니다. 바람은 기상청 예보 값입니다.</p>
       <p class="docask"><b>요청 사항</b> 위 일시에 악취가 발생했는지 확인해 주시고, 반복될 경우 원인을 살펴봐 주시기 바랍니다.</p></article>`;
+  // 기록 줄의 [빼기]: 고른 기록에서 그 한 건만 빼고 다시 그린다(제목·글·PDF 모두 다시 만든다). 제보 내역의 체크도 같이 빠진다
+  el.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => {
+    sessionStorage.setItem(DOC_KEY, JSON.stringify({ ...pick, ids: pick.ids.filter(id => id !== b.dataset.drop) }));
+    renderDoc();
+  });
   const texts = { docTitle: title, docBody: body };
   el.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     try {

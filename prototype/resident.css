@@ -780,7 +780,10 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .docgrid h2 { margin: 0; font-size: 17px; font-weight: 800; }
 .docgrid .docsub { margin: 4px 0 0; font-size: 13px; color: var(--faint); }
 .docrows { list-style: none; margin: 10px 0 0; padding: 0 6px 0 0; flex: 1 1 auto; min-height: 150px; contain: size; overflow-y: auto; scrollbar-width: thin; }  /* 기록이 많으면 오른쪽 민원 글 칸 높이에 맞춰 이 안에서만 스크롤. contain: size 라 줄 수가 카드 높이를 키우지 않는다 */
-.docrows li { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 4px; }
+.docrows li { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 12px 4px; }
+/* 기록 한 건 빼기: 눈에 덜 띄는 회색 글자 단추 */
+.docdrop { border: 0; background: none; padding: 6px 8px; margin-right: -4px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--faint); cursor: pointer; }
+.docdrop:hover { background: #f2f4f6; color: #f04452; }
 .docrows li + li { border-top: 1px solid #eef0f2; }
 .docwhen b, .docwhat b { display: block; font-size: 15px; font-weight: 800; }
 .docwhen small, .docwhat small { display: block; font-size: 12.5px; color: var(--faint); margin-top: 2px; }
