@@ -51,13 +51,12 @@
   .foot { display: flex; justify-content: center; align-items: center; gap: 0; margin: 22px 0 0; font-size: 14px; }
   .lnk { border: 0; background: none; padding: 4px 2px; font-size: 14px; color: var(--faint); cursor: pointer; text-decoration: none; border-radius: 6px; }
   .lnk:hover { color: var(--ink); }
-  .foot .lnk + .lnk::before { content: ""; display: inline-block; width: 1px; height: 11px; margin: 0 14px; background: #d1d6db; vertical-align: -1px; }
 </style>
 </head>
 <body>
 <main>
   <a class="logo" href="/">숨길</a>
-  <h1 id="title">우리 집 주소를<br>알려 주세요</h1>
+  <h1 id="title">우리 집 주소를 알려 주세요</h1>
   <p class="desc">우리 집 근처 냄새 예보를 먼저 보여 드려요.</p>
   <div class="now" id="now" hidden><span class="ic" aria-hidden="true">🏠</span><div><small>지금 우리 집</small><b id="home"></b></div></div>
   <p class="desc" id="state">로그인을 확인하고 있어요…</p>
@@ -68,7 +67,7 @@
     <button class="primary" id="save">저장하기</button>
   </form>
   <p id="msg" role="alert"></p>
-  <div class="foot"><a class="lnk" href="/">첫 화면으로</a><button class="lnk" id="logout" type="button" hidden>로그아웃</button></div>
+  <div class="foot"><a class="lnk" href="/">첫 화면으로</a></div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -100,12 +99,11 @@ async function render() {
   const me = await api("/api/me"), { home } = me;
   if (me.role !== "resident") { await sb.auth.signOut(); return location.replace(`${LOGIN}?staff=${me.role}`); }  // 관리자·구청 계정은 집 주소를 넣지 않는다
   if (home && !EDIT) return location.replace(MAIN);  // 집을 저장한 회원은 바로 첫 화면으로
-  if (home) $("title").innerHTML = "우리 집 주소를<br>바꿀까요?";
+  if (home) $("title").textContent = "우리 집 주소를 바꿀까요?";
   showHome(home);
-  $("form").hidden = false; $("logout").hidden = false;
+  $("form").hidden = false;
 }
 
-$("logout").onclick = async () => { await sb.auth.signOut(); location.replace(MAIN); };
 $("form").onsubmit = async (e) => {
   e.preventDefault();
   $("msg").textContent = "";
