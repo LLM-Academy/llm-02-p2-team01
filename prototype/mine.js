@@ -276,8 +276,7 @@ function renderDoc() {
     <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
       <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html">다시 고르기</a></p></header>
     <div class="docgrid">
-      <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">저장해서 민원에 첨부해 주세요</p>
-        <div class="docpdf"><span class="docpdf-i" aria-hidden="true">PDF</span><div><b>${esc(file)}.pdf</b><small>기록 ${rows.length}건</small></div></div>
+      <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
           <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : ""}</li>`; }).join("")}</ul>
         <p class="docfoot">위치는 동까지만 적어요. 바람은 기상청 예보예요.</p>

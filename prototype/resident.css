@@ -776,10 +776,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .docgrid .card { border: 0; border-radius: 20px; box-shadow: 0 1px 3px rgba(25, 31, 40, .04); padding: 22px 24px; display: flex; flex-direction: column; }
 .docgrid h2 { margin: 0; font-size: 17px; font-weight: 800; }
 .docgrid .docsub { margin: 4px 0 0; font-size: 13px; color: var(--faint); }
-.docpdf { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 16px; border: 1px solid #e5e8eb; border-radius: 14px; background: #f9fafb; }
-.docpdf-i { width: 38px; height: 46px; border-radius: 6px; background: #fff; border: 1px solid #e5e8eb; display: grid; align-content: end; justify-items: center; padding-bottom: 6px; font-size: 10px; font-weight: 800; color: #e0383e; flex: none; }
-.docpdf b { display: block; font-size: 15px; word-break: break-all; }
-.docpdf small { font-size: 12.5px; color: var(--faint); }
 .docrows { list-style: none; margin: 10px 0 0; padding: 0 6px 0 0; flex: 1 1 auto; min-height: 150px; contain: size; overflow-y: auto; scrollbar-width: thin; }  /* 기록이 많으면 오른쪽 민원 글 칸 높이에 맞춰 이 안에서만 스크롤. contain: size 라 줄 수가 카드 높이를 키우지 않는다 */
 .docrows li { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 4px; }
 .docrows li + li { border-top: 1px solid #eef0f2; }
@@ -826,7 +822,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 @media (max-height: 820px) {
   .dochd h1 { font-size: 22px; }
   .docgrid .card { padding: 18px 22px; }
-  .docpdf { margin-top: 12px; padding: 10px 14px; }
   .docrows li { padding: 9px 4px; }
   .docgrid .doclbl { margin: 8px 0 4px; }
   .docbox { padding: 12px 84px 12px 16px; }
