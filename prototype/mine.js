@@ -157,11 +157,11 @@ function renderMine() {
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
-      ${live.length ? `<div class="mypick" role="region" aria-label="첨부 자료 만들기"><div class="mypickbox">
+      ${live.length ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><div class="mypickbox">
         ${picked.length ? `<span><b>${picked.length}건 선택</b></span>
         <button class="mypickx" id="myClear">선택 풀기</button>`
-        : `<span><b>첨부 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>첨부 자료 만들기</button></div></div>` : ""}
+        : `<span><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
+        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>민원 첨부 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
