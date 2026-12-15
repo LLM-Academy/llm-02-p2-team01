@@ -1216,7 +1216,7 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px; }
 .mpempty span { font-size: 34px; }
 .mpempty p { margin: 0; font-size: 13.5px; }
-.mpchips { display: flex; gap: 6px; margin: -2px 0 6px; }
+.mpchips { display: flex; gap: 6px; margin: -2px 0 0; padding-bottom: 10px; border-bottom: 1px solid #eef1f1; }  /* 아래 가는 줄: 내역을 내려도 맨 윗줄이 칩 밑에서 잘려 보이지 않게 */
 .mpchips button { border: 0; padding: 5px 12px; border-radius: 99px; background: #f0f2f2; color: var(--sub); font-size: 13px; font-weight: 700; }
 .mpchips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
 .mphist { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; min-height: 0; }
