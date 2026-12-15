@@ -171,7 +171,7 @@ function aiCell(r, reason) {
     : lo ? "센서 수치는 평소 수준이고 바람 위쪽에 배출원도 없어요." : hi ? "센서 수치는 높지만 바람 위쪽에 배출원은 없어요." : "";
   return `<div class="aitop">${vTag(r)}${reason || (sum ? `<em>${sum}</em>` : "")}</div>`
     + (cells.length ? `<div class="aigrid">${cells.map(([h, v, bad]) => `<div class="c${bad ? " bad" : ""}"><span>${h}</span><b>${esc(v)}</b></div>`).join("")}</div>` : "")
-    + (src.length ? `<div class="aisrc">바람 위쪽 배출원 (종류별 비율)</div><div class="aibar">${src.map(([n, v], k) => `<i style="flex:${Math.max(+v || 0, 8)} 1 0;background:${SRC_COLORS[k % 5]};color:${SRC_TEXT[k % 5]}"><span>${esc(n)}</span><b>${esc(v)}%</b></i>`).join("")}</div>` : "");
+    + (src.length ? `<div class="aisrc">바람 위쪽 배출원 (종류별 비율)</div><div class="aibar">${src.map(([n, v], k) => `<i style="flex:${Math.max(+v || 0, 8)} 1 0;background:${SRC_COLORS[k % 5]};color:${SRC_TEXT[k % 5]}"><b>${esc(v)}%</b></i>`).join("")}</div><div class="aileg">${src.map(([n], k) => `<u><i style="background:${SRC_COLORS[k % 5]}"></i>${esc(n)}</u>`).join("")}</div>` : "");
 }
 // 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영. 지금 할 단계는 파란 테두리
 function hstepsHtml(r) {
