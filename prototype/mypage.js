@@ -38,7 +38,7 @@ function mpLoad() {
   if (MP.loading || !S.token) return; MP.loading = true;
   sb?.auth.getUser().then(({ data }) => { MP.user = data.user || null; renderMypage(); }).catch(() => { });
   fetch("/api/me/alerts", { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject())
-    .then(j => { MP.alert = j.settings ? (j.settings.on === false ? "끔" : MP_LV[j.settings.lv] || MP_LV[4]) : "설정 전"; renderMypage(); })
+    .then(j => { MP.alert = j.settings ? (j.settings.on === false ? "꺼짐" : MP_LV[j.settings.lv] || MP_LV[4]) : "설정 전"; renderMypage(); })
     .catch(() => { MP.alert = "불러오지 못했어요"; renderMypage(); });
   fetch("/api/me/points", { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject())
     .then(j => { MP.pts = j; render(); }).catch(() => { });  // render: 오른쪽 위 포인트 칩도 같이 고친다
