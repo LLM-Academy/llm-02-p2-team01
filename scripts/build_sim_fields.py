@@ -1,6 +1,6 @@
 """구청 시뮬레이션 화면(prototype/screens/public-sim.html)이 쓰는 배출원별 확산 결과를 만든다.
 
-실행: .venv/bin/python scripts/build_sim_fields.py      (15~30분 걸린다)
+실행: .venv/bin/python scripts/build_sim_fields.py      (약 10분 걸린다)
 결과: prototype/data/sim.js  (window.SUMGIL_SIM)
 
 왜 따로 만드나
@@ -10,13 +10,13 @@
   모델을 다시 돌린 것과 같다. 화면은 이 더하기만 하고 확산을 새로 계산하지 않는다.
 
 어떻게 만드나
-- odor_model_v1.py 를 그대로 불러, main() 과 같은 순서·같은 난수로 192개 조건을 모두 다시 계산한다.
+- odor_model_v1.py 를 그대로 불러, main() 과 같은 64개 조건을 같은 난수(조건마다 정해져 있다)로 다시 계산한다.
   입자에 붙는 꼬리표만 '종류'에서 '배출원 자리'로 바꿔 자리별로 따로 쌓는다(난수와 입자 움직임은 같다).
-- 예보와 같은 조건(건물·지형 효과 켬, b1_t1) 48개만 저장한다. 저장 전에 자리별 합이 data.js 단계와 같은지 확인한다.
-- 새 배출원(지도에서 고른 자리)용으로, 건물·지형 효과 없이(b0_t0) 처리 시설 하나 크기에서 내뿜은 모양(커널)을 48개 조건마다 만든다.
+- 저장 전에 자리별 합이 data.js 단계와 같은지 확인한다.
+- 새 배출원(지도에서 고른 자리)용으로, 건물·지형 효과 없이(b0_t0) 처리 시설 하나 크기에서 내뿜은 모양(커널)을 64개 조건마다 만든다.
   평평한 땅이면 모양이 자리와 상관없이 같아서 화면이 옮겨 붙일 수 있다(가정: 건물·지형 효과 없음).
 
-저장 방식: 농도(OU)를 log10 눈금 uint16 으로 바꿔(1/6000 자릿수 간격, 값 차이 0.04% 이내) 0이 아닌 칸만
+저장 방식: 농도(OU)를 log10 눈금 uint16 으로 바꿔(1/50 자릿수 간격, 값 차이 2.4% 이내) 0이 아닌 칸만
           [건너뛸 칸 수, 이어진 칸 수, 값…] 으로 적고 base64. 다시 더한 단계가 data.js 와 모든 칸에서 같도록 맞춘다(quant_sites).
 """
 import base64
@@ -34,8 +34,9 @@ sys.path.insert(0, str(ROOT / "scripts"))
 import odor_model_v1 as M  # noqa: E402  불러오면 실제 지리(배출원·동 경계)를 읽는다
 
 OUT = ROOT / "prototype" / "data" / "sim.js"
-CUT = 1e-3               # OU. 이보다 옅은 칸은 0으로 둔다(배출원 9곳 합쳐도 0.01 OU 미만, 가장 낮은 기준 0.3 OU)
-LMIN, SCALE = -3.0, 6000  # log10(OU) 눈금: 값 q(1~65535) → 10^((q-1)/SCALE + LMIN)
+CUT = 3e-3               # OU. 배출원 하나의 몫이 이보다 옅은 칸은 0으로 둔다
+SUM_CUT = 0.06           # OU. 모든 배출원을 더해도 이보다 옅은 칸은 비운다(화면 막대 최대인 300%로 늘려도 가장 낮은 기준 0.3 OU 미만)
+LMIN, SCALE = -3.0, 50    # log10(OU) 눈금(한 눈금 4.7%. 더 잘게 두면 입자 계산의 잡음까지 담아 파일이 세 배가 된다): 값 q(1~65535) → 10^((q-1)/SCALE + LMIN)
 KERNEL_BACK = 3000.0      # 커널 배출점을 바람이 불어오는 쪽으로 3km 옮겨 바람 아래쪽을 7km까지 담는다
 KERNEL_SPREAD = 120.0     # 새 배출원 크기(m): 처리 시설과 같게 반경 spread*0.6 안 점 9개로 나눈다(odor_model_v1.load_real_geo 와 같은 방식)
 
@@ -110,7 +111,7 @@ def unquant(q: np.ndarray) -> np.ndarray:
 
 def quant_sites(ou: np.ndarray, want: np.ndarray) -> list:
     """배출원별 OU(자리 수, ONY, ONX) → 자리별 q. 눈금 때문에 합의 단계가 data.js 단계(want)와 달라지는 칸(기준값에 딱 걸린 칸)은
-    그 칸에서 가장 큰 배출원의 q 를 한 눈금씩 옮겨 같게 맞춘다(값 차이 0.04% 이내)."""
+    그 칸에서 가장 큰 배출원의 q 를 한 눈금씩 옮겨 같게 맞춘다."""
     q = np.stack([quant(a) for a in ou])
     big = ou.reshape(len(ou), -1).argmax(0)
     for _ in range(20):
@@ -173,19 +174,13 @@ def main():
     M.SOURCES = [(x, y, w, int(k)) for (x, y, w, _), k in zip(sources0, sidx)]
     to_group = np.array([M.GI[s["group"]] for s in site])
     per, raw_g = {}, {}
-    combos = [(d, s, p, b, t) for d in M.DIRS for s in M.SPEEDS for p in M.PERIODS for b in (0, 1) for t in (0, 1)]
-    for i, (d, s, p, b, t) in enumerate(combos):  # main() 과 같은 순서 = 같은 난수
-        c = M.simulate(H, Z, d, s, p, b, t)
-        if b and t:
-            k = f"d{d}_s{s}_{p}"
-            per[k] = c
-            raw_g[M.key(d, s, p, b, t)] = np.stack([c[to_group == g].sum(0) for g in range(len(groups0))])
-        if (i + 1) % 12 == 0:
-            print(f"  {i + 1}/{len(combos)} 조건 ({time.time() - t0:.0f}초)", flush=True)
+    for (d, s, p, b, t), c in M.simulate_many(H, Z, M.conditions()):
+        per[f"d{d}_s{s}_{p}"] = c
+        raw_g[M.key(d, s, p, b, t)] = np.stack([c[to_group == g].sum(0) for g in range(len(groups0))])
     M.GROUPS, M.SOURCES = groups0, sources0
 
     hmix, reach = M.mix_height(raw_g)
-    ou_per = M.DYE_OER * 10.0 / (150 * M.RES * M.RES * hmix)
+    ou_per = M.DYE_OER * 10.0 / (M.PER * M.RES * M.RES * hmix)
     print(f"공기층 높이 {hmix:.2f}m · 1 계산값 = {ou_per:.4g} OU")
 
     # data.js 와 같은지: 자리별 합 → 단계가 저장된 단계와 같아야 한다
@@ -208,7 +203,7 @@ def main():
         zgrid[m] = i
 
     # 저장할 값으로 되돌렸을 때도 동 단계가 data.js 와 같은지
-    fields = {k: [enc(q) for q in quant_sites(c * ou_per, unrle(D["frames"][k + "_b1_t1"], NC))] for k, c in per.items()}
+    fields = {k: [enc(q) for q in quant_sites(np.where(c.sum(0) * ou_per < SUM_CUT, 0, c * ou_per), unrle(D["frames"][k + "_b1_t1"], NC))] for k, c in per.items()}
     zbad = cbad = 0
     for k, encs in fields.items():
         lv = levels(sum(dec(e, NC) for e in encs))
@@ -227,11 +222,10 @@ def main():
         kx, ky = round(-KERNEL_BACK * math.sin(to) / M.OUT_RES) * M.OUT_RES, round(-KERNEL_BACK * math.cos(to) / M.OUT_RES) * M.OUT_RES
         ring = [(0.0, 0.0)] + [(math.cos(a) * KERNEL_SPREAD * 0.6, math.sin(a) * KERNEL_SPREAD * 0.6) for a in np.linspace(0, 2 * math.pi, 8, endpoint=False)]
         M.SOURCES = [(kx + dx, ky + dy, 1.0 / len(ring), 0) for dx, dy in ring]
-        for s in M.SPEEDS:
-            for p in M.PERIODS:
-                k = f"d{d}_s{s}_{p}"
-                kernels[k] = enc(quant(M.simulate(H, Z, d, s, p, 0, 0)[0] * ou_per))
-                ksrc[k] = [kx, ky]
+        for (_, s, p, *_), c in M.simulate_many(H, Z, [(d, s, p, 0, 0) for s in M.SPEEDS for p in M.PERIODS], "커널"):
+            k = f"d{d}_s{s}_{p}"
+            kernels[k] = enc(quant(c[0] * ou_per))
+            ksrc[k] = [kx, ky]
     M.GROUPS, M.SOURCES = groups0, sources0
     print(f"커널 {len(kernels)}개 ({time.time() - t0:.0f}초)")
 

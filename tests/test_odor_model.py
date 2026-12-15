@@ -95,6 +95,59 @@ class SourceWeightTest(unittest.TestCase):
         self.assertGreater(c.sum(), 0)
 
 
+class WindSpeedTest(unittest.TestCase):
+    def test_server_and_model_share_speeds(self):
+        from scripts.live_server import DIRS, SPEEDS
+        self.assertEqual((DIRS, SPEEDS), (M.DIRS, M.SPEEDS))
+
+    def test_conditions_are_the_ones_screens_use(self):
+        c = M.conditions()
+        self.assertEqual((len(c), len(set(c))), (64, 64))
+        self.assertEqual({(b, t) for *_, b, t in c}, {(1, 1)})
+
+
+class WindFlowTest(unittest.TestCase):
+    """산·건물을 돌아가는 바람과 바람의 흔들림."""
+
+    def test_flow_goes_around_a_blocked_hill(self):
+        h = np.ones((40, 60))
+        h[15:25, 25:35] = M.LEAK
+        (u, v), _ = M.flow_around(h, h, 40.0)
+        q = u * h  # 실제로 지나가는 공기의 양
+        self.assertLess(q[20, 30], 0.1)          # 산으로는 거의 안 지나가고
+        self.assertGreater(q[12, 30], 1.1)       # 옆은 빨라지고
+        self.assertGreater(abs(v[14, 24]), 0.1)  # 산 모서리에서 옆으로 꺾인다
+        # 산을 둘러싼 상자(행 9~31, 열 19~41)로 들어온 공기만큼 나간다
+        n = v * h
+        net = q[9:32, 41].sum() - q[9:32, 19].sum() + n[31, 19:42].sum() - n[9, 19:42].sum()
+        self.assertLess(abs(net) / q[9:32, 19].sum(), 0.01)
+
+    def test_flat_land_keeps_the_wind_straight(self):
+        (u, v), (u2, v2) = M.flow_around(np.ones((20, 30)), np.ones((20, 30)), 40.0)
+        np.testing.assert_allclose([u, v2], 1, atol=1e-6)
+        np.testing.assert_allclose([v, u2], 0, atol=1e-6)
+
+    def test_only_stable_night_air_is_stopped_by_hills(self):
+        self.assertIsNone(M.climb_height(1.0, "day"))
+        self.assertIsNone(M.climb_height(5.0, "night"))
+        low, mid, high = (M.climb_height(s, "night") for s in (0.5, 1.0, 2.5))
+        self.assertTrue(10 < low < mid < high < 120)
+
+    def test_meander_is_measured_for_every_condition(self):
+        for p in M.PERIODS:
+            for s in M.SPEEDS:
+                self.assertTrue(0.1 < M.MEANDER["sigma_v"][f"{p}_{s}"] < 2)
+                self.assertTrue(30 < M.MEANDER["tl"][f"{p}_{s}"] < 1800)
+
+    def test_meander_measure(self):
+        from scripts.measure_wind_meander import meander
+        steady = meander([270] * 60, [2.0] * 60)
+        self.assertAlmostEqual(steady[0], 0, places=6)
+        sv, tl = meander([250] * 10 + [290] * 10 + [250] * 10 + [290] * 10 + [250] * 10 + [290] * 10, [2.0] * 60)
+        self.assertAlmostEqual(sv, 2 * np.sin(np.radians(20)), places=2)  # 좌우 20도 흔들림
+        self.assertTrue(60 < tl < 600)
+
+
 class FacilityWeightTest(unittest.TestCase):
     """처리 시설 다섯 곳의 세기는 확산 계산 부지경계선 값이 실측 복합악취와 같아지게 정한다(scripts/calibrate_facilities.py)."""
 

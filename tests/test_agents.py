@@ -55,6 +55,16 @@ class ForecastModelTest(unittest.TestCase):
         model["trees"] = [leaf(-0.5)]  # 0.3 OU
         self.assertEqual(forecast.level_of(model, 0, [0] * 15), 1)
 
+    def test_model_without_light_wind_falls_back_to_file(self):
+        """DB 모델이 새 풍속 칸(0.5m/s) 전에 학습한 것이면 저장소 파일을 쓴다(예보가 KeyError 로 멈추지 않는다)"""
+        key = lambda s: forecast.frame_key(forecast.wind.DIRS[0], s, "day")  # noqa: E731
+        old, new = {"zone_levels": {key(1.0): {}}}, {"zone_levels": {key(s): {} for s in forecast.wind.SPEEDS}}
+        for got, want in ((old, "file"), (new, new)):
+            with patch.dict(forecast._model_cache, clear=True), patch.object(forecast, "get_db") as db, \
+                    patch.object(forecast, "file_model", return_value="file"):
+                db().table().select().order().limit().execute.return_value.data = [{"model": got}]
+                self.assertEqual(forecast.load_model(), want)
+
     def test_carry_downwind_only(self):
         """센서가 냄새를 잡으면(3단계 이상) 바람 아래쪽으로만, 멀어질수록 약하게 잇는다. 고요하거나 2단계면 잇지 않는다"""
         src = [0, 0]
@@ -64,7 +74,7 @@ class ForecastModelTest(unittest.TestCase):
         self.assertLess(far, near)
         self.assertEqual(up, 0)
         self.assertEqual(forecast.carry(5, src, [0, -300], 0, 0.2, False), 0)  # 고요
-        self.assertEqual(forecast.carry(5, src, [0, -300], 0, 0.3, False), near)  # 0.3m/s 부터 흐른다
+        self.assertGreaterEqual(forecast.carry(5, src, [0, -300], 0, 0.3, False), 2)  # 0.3m/s 부터 흐른다
         self.assertEqual(forecast.carry(2, src, [0, -300], 0, 2.0, False), 0)  # 2단계는 냄새 의심이 아니다
 
     def test_damp_lowers_downwind_with_sensor(self):
@@ -91,7 +101,7 @@ class ForecastModelTest(unittest.TestCase):
         rows = forecast.snap([{"tm": datetime(2026, 12, 10, 2), "wd": 90, "ws": 2.0},
                               {"tm": datetime(2026, 12, 10, 3), "wd": 300, "ws": 0.2}])
         self.assertEqual([r["dir"] for r in rows], [90, 90])  # 바람이 거의 없으면 직전 풍향
-        self.assertEqual(rows[1]["speed"], 1.0)
+        self.assertEqual(rows[1]["speed"], 0.5)
         self.assertEqual(rows[0]["period"], "night")
 
 
