@@ -54,6 +54,11 @@ class OfficerActive(BaseModel):
     active: bool
 
 
+class OfficerPassword(BaseModel):
+    login_id: str = Field(pattern=r"^[a-z0-9_]{3,30}$")
+    password: str = Field(min_length=10, max_length=72)
+
+
 @router.get("/officers")
 def officers(authorization: str | None = Header(None)):
     current_admin_id(authorization)
@@ -91,3 +96,21 @@ def set_active(body: OfficerActive, authorization: str | None = Header(None)):
     if not rows:
         raise HTTPException(404, "없는 아이디예요.")
     return {"login_id": body.login_id, "active": body.active}
+
+
+@router.post("/officers/password")
+def set_password(body: OfficerPassword, authorization: str | None = Header(None)):
+    """담당자가 비밀번호를 잊었을 때 관리자가 다시 정한다. 관리자는 바꾸기 전에 구청 대표 번호로 본인인지 확인한다.
+    바꾸면 Supabase 가 그 담당자의 로그인을 모든 기기에서 끊는다. 비밀번호는 저장하거나 돌려주지 않는다."""
+    current_admin_id(authorization)
+    db = get_db()
+    rows = db.table("officers").select("id,active").eq("login_id", body.login_id).execute().data
+    if not rows:
+        raise HTTPException(404, "없는 아이디예요.")
+    if not rows[0]["active"]:
+        raise HTTPException(409, "사용 중지된 계정이에요. 다시 사용으로 바꾼 뒤 비밀번호를 정해 주세요.")
+    try:
+        db.auth.admin.update_user_by_id(rows[0]["id"], {"password": body.password})
+    except Exception:
+        raise HTTPException(400, "비밀번호를 바꾸지 못했어요. 더 길게 하거나 잠시 뒤 다시 해 주세요.") from None
+    return {"ok": True}
