@@ -2,7 +2,7 @@ import json
 import os
 import sys
 import unittest
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
@@ -145,12 +145,61 @@ class CoachTest(unittest.TestCase):
         self.assertFalse(coach.action_of(3)["mask"])
         self.assertEqual(coach.action_of(1)["window"], "환기하기 좋음")
 
-    def test_message(self):
-        hours = [{"at": "2026-12-10T21:00:00+09:00", "risk": 4}, {"at": "2026-12-10T22:00:00+09:00", "risk": 2}]
-        m = coach.message(hours, coach.best_vent(hours))
-        self.assertIn("창문을 닫아", m["now"])
-        self.assertIn("마스크", m["now"])
-        self.assertIn("22시", m["tip"])
+    def hours(self, *risks):
+        t = datetime(2026, 12, 15, 16, tzinfo=coach.KST)
+        return [{"at": (t + timedelta(hours=i)).isoformat(), "risk": r, "zone_id": "27170661", "wind_dir": 315, "wind_speed": 1.2} for i, r in enumerate(risks)]
+
+    def facts(self, *risks):
+        h = self.hours(*risks)
+        return coach.facts("평리6동", h, coach.best_vent(h))
+
+    def test_facts(self):
+        f = self.facts(2, 2, 2, 4, 4, 2)
+        self.assertEqual([(x["from"], x["level"], x["window"]) for x in f["flow"]],
+                         [("지금", 2, "환기하기 좋음"), ("저녁 7시", 4, "창문 닫기"), ("밤 9시", 2, "환기하기 좋음")])
+        self.assertEqual((f["dong"], f["best_vent"], f["wind_from"]), ("평리6동", "지금", "북서"))
+
+    def test_message_ok(self):
+        f = self.facts(2, 2, 2, 4, 4, 2)
+        now = "평리6동은 지금 냄새가 약해서 환기하기 좋아요."
+        ok = lambda tip, n=now, g=f: coach.message_ok({"now": n, "tip": tip}, g)  # noqa: E731
+        self.assertTrue(ok("저녁 7시부터 짙어질 것으로 예측돼요. 그 전에 창문을 닫아 주세요."))
+        self.assertFalse(ok("저녁 6시부터 짙어질 것으로 예측돼요. 그 전에 창문을 닫아 주세요."))  # 없는 시각(동 이름의 6 으로 통과하면 안 된다)
+        self.assertFalse(ok("오전 7시부터 짙어질 것으로 예측돼요. 그 전에 창문을 닫아 주세요."))  # 오전·저녁을 바꿔 씀
+        self.assertFalse(ok("저녁 7시부터 냄새가 짙어질 것으로 예측돼요."))                      # 창문을 닫으라는 말이 없다
+        self.assertFalse(ok("저녁 7시부터 짙어져요. 그 전에 창문을 닫아 주세요."))                # 예측이라고 밝히지 않았다
+        flat = self.facts(2, 2, 2)
+        self.assertTrue(ok("앞으로도 계속 약할 것으로 예측돼요.", g=flat))
+        self.assertFalse(ok("앞으로 더 약해질 것으로 예측돼요.", g=flat))   # 내내 같은데 변한다고 씀
+        still = {k: v for k, v in flat.items() if k != "wind_from"}
+        self.assertFalse(ok("바람이 약해서 냄새가 적을 것으로 예측돼요.", g=still))  # 받지 않은 바람을 지어냄
+        calm, bad = self.facts(2, 3, 2), self.facts(4, 4, 2)
+        self.assertFalse(ok("오후 5시에 짙어질 것으로 보여요. 마스크를 써 주세요.", g=calm))        # 3단계인데 마스크
+        self.assertFalse(ok("저녁 6시부터 옅어질 것으로 보여요.", "지금 창문을 닫고 환기해 주세요.", bad))  # 짙은데 환기
+        self.assertTrue(ok("저녁 6시부터 옅어질 것으로 보여요. 그때 환기해 주세요.", "평리6동은 지금 냄새가 짙어서 창문을 닫아 주세요.", bad))
+
+    def test_message_is_written_once_per_forecast(self):
+        """같은 예보 요약이면 저장한 글을 쓰고, 예보가 바뀌면 새로 쓴다. 저장할 칸이 없으면 AI 를 부르지 않는다."""
+        h = self.hours(2, 2, 2)
+        saved = {}
+        db = MagicMock()
+        db.table().select().eq().execute.side_effect = lambda: MagicMock(data=[{"coach": saved.get("coach")}])
+        db.table().update.side_effect = lambda row: saved.update(json.loads(json.dumps(row))) or MagicMock()
+        text = {"now": "지금은 환기하기 좋아요.", "tip": "계속 약할 것으로 예측돼요."}
+        with patch.object(coach, "ask_json", return_value=text) as ai:
+            first = coach.message(db, "z", "평리6동", h, coach.best_vent(h))
+            self.assertEqual(first, {"ai": True, **text})
+            self.assertEqual(coach.message(db, "z", "평리6동", h, coach.best_vent(h)), first)
+            self.assertEqual(ai.call_count, 1)
+            h2 = self.hours(2, 3, 2)
+            coach.message(db, "z", "평리6동", h2, coach.best_vent(h2))
+            self.assertEqual(ai.call_count, 2)
+            ai.return_value = None
+            self.assertEqual(coach.message(db, "z", "평리6동", h, coach.best_vent(h)), {"ai": False})
+            db.table().select.side_effect = RuntimeError("column does not exist")
+            ai.reset_mock()
+            self.assertEqual(coach.message(db, "z", "평리6동", h, coach.best_vent(h)), {"ai": False})
+            ai.assert_not_called()
 
     def test_login_required(self):
         self.assertEqual(TestClient(server.app).post("/api/coach", json={}).status_code, 401)
