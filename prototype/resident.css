@@ -791,6 +791,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .docb p { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--ink); }
 .doccopy { position: absolute; top: 10px; right: 10px; height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: #fff; color: var(--accent); font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
 .doccopy:hover { background: #e8f0f3; }
+.doccopy.done { background: var(--accent); color: #fff; }  /* 복사한 칸: ✓ 복사됨 */
 .docwhere { margin-top: auto; padding-top: 14px; border-top: 1px solid #eef0f2; }
 .docgrid .doctext .docb { margin-bottom: 16px; }
 .docwhere > p:first-child { margin: 0 0 10px; font-size: 13px; color: var(--sub); }
