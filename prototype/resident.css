@@ -744,53 +744,64 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 /* 알림 설정(alerts.html): 왼쪽 질문 4개 / 오른쪽 미리보기 */
 body[data-view="alerts"] .body { grid-template-columns: 1fr 0; }
 body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.4vh, 28px) clamp(24px, 5vw, 96px); overflow-y: auto; }
-#al { display: block; width: 100%; max-width: 1080px; margin: 0 auto; }
-.alcard { padding: 20px 24px; }
+#al { display: block; width: 100%; max-width: 880px; margin: 0 auto; }
+.alcard { padding: 22px 32px 18px; border-radius: 14px; }
 .alneed { max-width: 560px; margin: 40px auto 0; display: flex; flex-direction: column; gap: 14px; }
-.alneed h1, .alhead h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.alneed h1, .alhead h1 { margin: 0; font-size: 21px; letter-spacing: -.02em; }
 .alneed p { margin: 0; }
-.alhead { display: flex; align-items: center; gap: 14px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
+.alhead { display: flex; align-items: center; gap: 14px; padding-bottom: 18px; border-bottom: 1px solid var(--rule); }
 .alhr { flex: 1; }
-.alnew { margin: 14px 0 0; padding: 9px 14px; border-radius: 10px; background: #fdf3d3; color: #6b5200; font-size: 14px; }
-.alseg { display: inline-flex; gap: 2px; padding: 3px; border: 1px solid var(--rule); border-radius: 10px; background: var(--paper); }
-.alseg button { display: inline-flex; align-items: center; gap: 7px; border: 0; background: none; border-radius: 7px; padding: 7px 14px; font-size: 14px; font-weight: 600; color: var(--sub); cursor: pointer; }
-.alseg button.on { background: var(--white); color: var(--accent); font-weight: 800; box-shadow: 0 1px 3px rgba(20, 40, 60, .14); }
-.alseg.master button.on { background: var(--accent); color: #fff; }
-.alseg u { display: inline-block; width: 11px; height: 11px; border-radius: 3px; flex: none; }
-.albody { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding-bottom: 6px; }
-.albody .alcol { padding: 4px 28px 0 0; }
-.albody .alcol + .alcol { padding: 4px 0 0 28px; border-left: 1px solid var(--rule); }
+.alseg { display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; width: 100%; border: 1px solid #cfd8dc; border-radius: 7px; overflow: hidden; background: var(--white); }
+.alseg button { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-left: 1px solid #cfd8dc; background: none; border-radius: 0; padding: 10px 8px; font-size: 14px; font-weight: 600; color: var(--ink); cursor: pointer; }
+.alseg button:first-child { border-left: 0; }
+.alseg button.on { background: var(--accent); color: #fff; }
+.alseg button:not(.on):hover { background: var(--paper); }
+.alseg.master { display: inline-grid; width: auto; }
+.alseg.master button { padding: 5px 13px; font-size: 13px; }
+.alseg u { display: inline-block; width: 10px; height: 10px; flex: none; }
+.albody { display: grid; grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr); }
+.albody .alcol { padding-right: 32px; }
+.albody .alcol + .alcol { padding: 0 0 0 32px; border-left: 1px solid var(--rule); margin-top: 20px; }
+.alsec { padding: 18px 0 20px; }
+.alsec + .alsec { border-top: 1px solid var(--rule); }
+.alcol + .alcol .alsec:first-child { padding-top: 0; }
+.alcol + .alcol .alsec:last-child { padding-bottom: 4px; }
 .alcard.off .albody { opacity: .45; pointer-events: none; }
-.alt { margin: 18px 0 9px; font-size: 14px; font-weight: 800; color: var(--sub); }
+.alt { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--sub); }
+.alth { display: flex; justify-content: space-between; align-items: baseline; }
+.aladdl { border: 0; background: none; padding: 0; font-size: 14px; font-weight: 800; color: var(--ink); cursor: pointer; }
+.aladdl small { font-weight: 500; color: var(--faint); font-size: 12px; margin-left: 2px; }
+.alhint { margin: 10px 0 0; font-size: 13px; color: var(--sub); }
+.alname { height: 32px; width: 150px; border: 1px solid #cfd8dc; border-radius: 7px; padding: 0 10px; font-size: 14px; font-family: inherit; }
+.alname:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.alsmall { font-size: 12px; }
+.alred { color: #b4251a; }
 .alpls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
-.alpl { display: inline-flex; align-items: center; gap: 2px; border: 1px solid var(--rule); border-radius: 999px; padding: 6px 8px 6px 13px; font-size: 14px; background: var(--white); }
-.alpl.home { background: var(--accent-soft); border-color: transparent; color: var(--accent); padding-right: 13px; }
+.alpl { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #cfd8dc; border-radius: 7px; padding: 8px 10px 8px 14px; font-size: 14px; background: var(--white); color: var(--ink); }
+.alpl.home { background: #eef1f2; border-color: #eef1f2; padding-right: 14px; }
 .alpl.dim { opacity: .5; }
-.alpl small { color: var(--sub); font-size: 12px; }
 .alpt { border: 0; background: none; padding: 0; font-size: 14px; color: inherit; cursor: pointer; }
-.alx { border: 0; background: none; color: var(--faint); font-size: 12px; padding: 2px 5px; border-radius: 50%; cursor: pointer; }
-.alx:hover { color: #b4461a; background: var(--paper); }
-.aladd { margin-top: 10px; border: 1.5px solid var(--accent); border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; }
-.alrow { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
-.alrow .lbl { width: 92px; font-size: 14px; font-weight: 700; color: var(--sub); flex: none; }
+.alx { border: 0; background: none; color: var(--sub); font-size: 13px; padding: 0 2px 0 6px; cursor: pointer; }
+.alx:hover { color: #b4461a; }
+.aladd { margin-top: 12px; border: 1px solid #cfd8dc; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--paper); }
+.alrow { display: flex; align-items: center; gap: 12px; }
+.alrow .alchips { flex: 1; min-width: 0; }
+.alrow .lbl { width: 52px; font-size: 14px; font-weight: 700; color: var(--sub); flex: none; }
 .alrow.end { justify-content: flex-end; }
 .alrow select { height: 36px; border: 1px solid var(--rule); border-radius: 8px; background: var(--white); padding: 0 10px; font-size: 14px; font-family: inherit; }
 .alchips { display: flex; flex-wrap: wrap; gap: 6px; }
-.alchip { border: 1px solid var(--rule); background: var(--white); border-radius: 999px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.alchip.on { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); font-weight: 800; }
-.alnoti { margin: 8px 0 0; font-size: 13px; color: var(--sub); display: flex; gap: 10px; align-items: baseline; flex-wrap: wrap; }
+.alchip { border: 1px solid #cfd8dc; background: var(--white); border-radius: 7px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
+.alchip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
+.alnoti { margin: 12px 0 0; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+.allink { border: 0; background: none; padding: 0 0 2px; font-size: 14px; font-weight: 800; color: var(--ink); border-bottom: 1.5px solid var(--ink); cursor: pointer; white-space: nowrap; }
 .alok { color: var(--accent); font-weight: 700; }
-.alwarn { color: #b4461a; font-weight: 600; }
-.alck { display: flex; align-items: flex-start; gap: 10px; padding: 6px 0; font-size: 15px; cursor: pointer; }
-.alck input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--accent); flex: none; cursor: pointer; }
-.alck small { display: block; color: var(--sub); font-size: 13px; }
-.aldiv { border: 0; border-top: 1px solid var(--rule); margin: 10px 0 6px; }
-.almax { display: flex; align-items: center; gap: 12px; margin-top: 8px; font-size: 14px; color: var(--sub); font-weight: 700; }
-.cta.alsm { width: auto; min-height: 40px; padding: 0 20px; font-size: 15px; }
-.cta.alsm:disabled { background: #b9c6cd; cursor: default; }
-.sub-btn.alsm2 { min-height: 40px; padding: 0 16px; font-size: 15px; }
-.alsum { margin: 22px 0 0; border-radius: 10px; background: var(--accent-soft); padding: 11px 14px; font-size: 14px; }
-.alsum.off { background: var(--paper); color: var(--sub); }
+.alwarn { color: #b4251a; font-weight: 500; }
+.alck { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 15px; color: var(--ink); cursor: pointer; }
+.alck input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
+.cta.alsm { width: auto; min-height: 38px; padding: 0 18px; font-size: 14px; border-radius: 8px; }
+.cta.alsm:disabled { background: #e3e7e9; color: var(--sub); cursor: default; }
+.sub-btn.alsm2 { min-height: 38px; padding: 0 16px; font-size: 14px; border-radius: 8px; }
+
 
 /* 휴대전화(폭 720px 아래): 본문을 한 칸으로 쌓고 페이지 전체를 스크롤한다 */
 @media screen and (max-width: 720px) {
