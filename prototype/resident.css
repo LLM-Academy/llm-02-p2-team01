@@ -952,7 +952,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mdfacts b { display: block; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .mdstat { margin-top: 10px; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; }
 .mdst-h { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; text-align: center; }  /* 지금 상태 한 줄: 단계 밑 가운데 */
-.mdst-h b { font-size: 15.5px; }
+.mdst-h b { font-size: 19px; font-weight: 800; letter-spacing: -.02em; white-space: nowrap; }  /* 지금 상태 제목은 크게, 한 줄로(가장 긴 "관리자가 확인하고 있어요. 끝나면 알려 드려요"도 창 폭 안에 든다) */
 .mdst-h a { flex: none; border-radius: 10px; padding: 7px 14px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
 .mdst-h a:hover { filter: brightness(1.08); }
 .mdstat.met { background: var(--accent-soft); border-color: #c9dbe3; } .mdstat.met .mdst-h b { color: var(--accent); }
