@@ -87,7 +87,7 @@ function renderHistory() {
     <section class="card hsdays" aria-label="날짜 고르기">${order.map(([y, i]) => `<button data-day="${i}" aria-current="${i === HS.day}">
       <span class="num hsd">${md(y.d)} ${HS_DOW[y.d.getUTCDay()]}</span>
       <b>${y.top ? `${sq(y.top)}${y.top}단계${i === HS.day ? ` · ${WORD[y.top]}` : ""}` : "자료 없음"}</b>
-      <small>${y.top || y.total ? `제보 ${y.total}명` : "—"}${y.recalc ? " · 다시 계산" : ""}</small></button>`).join("")}</section>
+      <small>${y.total ? `제보 ${y.total}명` : "&nbsp;"}</small></button>`).join("")}</section>
     <section class="card hssum">
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
         <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong>
