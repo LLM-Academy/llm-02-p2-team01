@@ -588,19 +588,20 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mycol, .myaside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
 .myaside { position: sticky; top: 0; }
 #my.need { display: block; }
-.myhead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
-.myhead p { margin: 4px 0 0; font-size: 14px; }
+.myhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
+.mytitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
+.mytitle p { margin: 0; font-size: 13px; }
 .mytools { display: flex; gap: 8px; flex: none; }
+.mytabs { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; border-bottom: 1px solid var(--rule); }
+.myfilter { display: flex; flex-wrap: wrap; gap: 22px; }
+.mytab { border: 0; background: none; padding: 0 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--sub); cursor: pointer; }
+.mytab span { margin-left: 2px; }
+.mytab[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
+.mytab:hover { color: var(--ink); }
+.mysum { margin: 0 0 10px; font-size: 13px; color: var(--sub); white-space: nowrap; }
+.mysum b { color: var(--ink); }
 .mytools select { height: 40px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 14px; font-weight: 600; }
-.mysum { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); display: flex; gap: 12px; align-items: baseline; flex-wrap: wrap; font-size: 15px; }
-.mysum span { font-size: 13px; color: var(--sub); }
-/* 상태 거르기 칩 · 날짜 머리글 · 빈 화면 */
-.myfilter { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 12px; }
-.myfilter .chip { border: 1px solid var(--rule); background: var(--white); border-radius: 999px; padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--sub); cursor: pointer; }
-.myfilter .chip span { color: var(--faint); font-weight: 700; margin-left: 2px; }
-.myfilter .chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent-soft); color: var(--accent); }
-.myfilter .chip[aria-pressed="true"] span { color: var(--accent); }
-.myon { color: var(--accent); }
+/* 날짜 머리글 · 빈 화면 */
 .myday { display: flex; flex-direction: column; gap: 8px; }
 .mydayh { margin: 6px 2px 0; font-size: 15px; font-weight: 800; color: var(--ink); }
 .mydayh span { font-size: 13px; font-weight: 600; color: var(--faint); margin-left: 4px; }

@@ -123,7 +123,6 @@ function renderMine() {
   for (let h = 0; h < 24; h++) { const s = byH[h] + byH[(h + 1) % 24] + byH[(h + 2) % 24]; if (s > best) { best = s; bh = h; } }
   const kinds = {}; live.forEach(r => kinds[r.kind] = (kinds[r.kind] || 0) + 1);
   const topKind = Object.entries(kinds).sort((a, b) => b[1] - a[1])[0];
-  const onN = count("on");
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
@@ -141,14 +140,14 @@ function renderMine() {
     <div class="mycol">
       <section class="card mycard">
         <div class="myhead">
-          <div><h1>제보 내역</h1><p class="muted">내가 제보한 냄새가 날짜별로 모여 있어요. 골라서 신고 자료를 만들 수 있어요.</p></div>
+          <div class="mytitle"><h1>제보 내역</h1><p class="muted">골라서 신고 자료로 만들 수 있어요</p></div>
           <div class="mytools">
             <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
             <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
           </div>
         </div>
-        ${live.length ? `<p class="mysum"><b>총 ${live.length}건 제보</b><b class="myon">그중 ${onN}건 지도에 반영</b><span>주요 시간대 ${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</span></p>` : ""}
-        ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="chip" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : ""}
+        ${all.length ? `<div class="mytabs"><div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>
+          ${live.length ? `<p class="mysum">주요 <b>${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</b></p>` : ""}</div>` : ""}
       </section>
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
