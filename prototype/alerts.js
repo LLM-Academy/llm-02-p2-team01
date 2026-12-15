@@ -96,15 +96,15 @@ function alOpen(id) {
   const p = AL.places.find(x => x.id === id);
   AL_UI.adding = true; AL_UI.edit = p ? p.id : null;
   if (p) Object.assign(AL_UI, { name: p.name, zone: p.zone, time: p.time });
-  else Object.assign(AL_UI, { name: (AL_NAMES.find(([n]) => !AL.places.some(x => x.name === n)) || [""])[0], zone: "", time: "day" });
+  else Object.assign(AL_UI, { name: "", zone: "", time: "day" });
 }
 const alReady = () => !!(AL_UI.name.trim() && AL_UI.zone);
 // 장소를 더할 수 있는 동: 서구·북구 하단(서비스 동)
 const AL_GRPS = [["27170", "서구"], ["27230", "북구 하단"]];
 const alZones = () => AL_GRPS.flatMap(([g, gn]) => D.zones.filter(z => z.id.startsWith(g)).map(z =>
-  ({ id: z.id, label: z.name, sub: z.id === HOME.zone ? "우리 집" : gn, off: z.id === HOME.zone })));
-// 어디·동 칸: 직접 치거나, 칸 바로 아래에 칸 너비 그대로 뜨는 목록에서 고른다(브라우저 기본 목록은 너비가 제각각이라 쓰지 않는다).
-// 친 글자가 들어간 것만 보이고, 고른 값 그대로면 전부 보인다. ↑↓로 옮기고 Enter로 고른다
+  ({ id: z.id, label: z.name, grp: gn, sub: z.id === HOME.zone ? "우리 집" : "", off: z.id === HOME.zone })));
+// 동 칸: 직접 치거나, 칸 바로 아래에 칸 너비 그대로 뜨는 목록에서 고른다(브라우저 기본 목록은 너비가 제각각이라 쓰지 않는다).
+// 친 글자가 들어간 것만 보이고, 고른 값 그대로면 전부 보인다. 맞는 동이 없으면 목록을 닫는다. ↑↓로 옮기고 Enter로 고른다
 function alCombo(inp, items, pick, enter) {
   const ul = document.createElement("ul");
   ul.className = "alopts"; ul.hidden = true; ul.setAttribute("role", "listbox");
@@ -113,9 +113,9 @@ function alCombo(inp, items, pick, enter) {
   const show = () => {
     const q = inp.value.trim(), all = items();
     list = q && !all.some(o => o.label === q) ? all.filter(o => o.label.includes(q)) : all;
-    ul.innerHTML = list.length ? list.map((o, i) => `<li role="option" data-i="${i}" class="${i === cur ? "on" : ""} ${o.off ? "off" : ""}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</li>`).join("")
-      : `<li class="none">맞는 곳이 없어요</li>`;
-    ul.hidden = false;
+    // 구(서구·북구 하단)가 바뀔 때마다 진한 제목 한 줄을 넣는다
+    ul.innerHTML = list.map((o, i) => `${o.grp && o.grp !== list[i - 1]?.grp ? `<li class="grp" role="presentation">${esc(o.grp)}</li>` : ""}<li role="option" data-i="${i}" class="${i === cur ? "on" : ""} ${o.off ? "off" : ""}">${esc(o.label)}${o.sub ? `<small>${esc(o.sub)}</small>` : ""}</li>`).join("");
+    ul.hidden = !list.length;
     ul.querySelector(".on")?.scrollIntoView({ block: "nearest" });
   };
   const choose = o => { if (!o || o.off) return; inp.value = o.label; ul.hidden = true; pick(o); };
@@ -135,7 +135,7 @@ function alForm() {
   const sel = (id, label, body) => `<label class="alf"><span>${label}</span><span class="alsel">${body}</span></label>`;
   return `<div class="aladd">
     <div class="alfrow">
-      ${sel("", "어디", `<input id="alName" maxlength="20" placeholder="예: 학원" value="${esc(AL_UI.name)}" aria-label="어디" autocomplete="off">`)}
+      ${sel("", "어디", `<input id="alName" maxlength="20" placeholder="장소 이름" value="${esc(AL_UI.name)}" aria-label="어디" autocomplete="off">`)}
       ${sel("", "동", `<input id="alZone" maxlength="20" placeholder="동 이름 치거나 고르기" value="${AL_UI.zone ? esc(zoneName(AL_UI.zone)) : ""}" aria-label="동" autocomplete="off">`)}
       ${sel("", "알릴 때", `<select id="alTime" aria-label="알릴 때">${Object.entries(AL_TIMES).map(([k, t]) => `<option value="${k}" ${AL_UI.time === k ? "selected" : ""}>${t}</option>`).join("")}</select>`)}
       <button class="cta alsm alok2" id="alAddOk" ${alReady() ? "" : "disabled"}>${AL_UI.edit ? "고치기" : "더하기"}</button>
@@ -222,8 +222,9 @@ function renderAlerts() {
   // 고를 때마다 다시 그리지 않는다(입력 칸이 풀리지 않게). 더하기 단추만 켜고 끈다
   const ready = () => { if ($("alAddOk")) $("alAddOk").disabled = !alReady(); };
   const enter = () => { if (alReady()) $("alAddOk").click(); };
+  // 어디는 아무 이름이나 직접 쓴다(고르는 목록 없음)
   if ($("alName")) { $("alName").oninput = e => { AL_UI.name = e.target.value; ready(); };
-    alCombo($("alName"), () => AL_NAMES.map(([n]) => ({ label: n })), o => { AL_UI.name = o.label; ready(); }, enter); }
+    $("alName").onkeydown = e => { if (e.key === "Enter") enter(); }; }
   // 동은 이름을 그대로 다 치면 골라진다. 목록에서 골라도 된다
   if ($("alZone")) { $("alZone").oninput = e => { const z = alZones().find(o => o.label === e.target.value.trim() && !o.off); AL_UI.zone = z ? z.id : ""; ready(); };
     alCombo($("alZone"), alZones, o => { AL_UI.zone = o.id; ready(); }, enter); }
