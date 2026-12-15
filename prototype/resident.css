@@ -800,7 +800,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alck input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
 .cta.alsm { width: auto; min-height: 38px; padding: 0 18px; font-size: 14px; border-radius: 8px; }
 .cta.alsm:disabled { background: #e3e7e9; color: var(--sub); cursor: default; }
-.sub-btn.alsm2 { min-height: 38px; padding: 0 16px; font-size: 14px; border-radius: 8px; }
 
 
 /* 휴대전화(폭 720px 아래): 본문을 한 칸으로 쌓고 페이지 전체를 스크롤한다 */

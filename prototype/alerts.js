@@ -154,7 +154,6 @@ function renderAlerts() {
         <h1>악취 알림</h1>
         ${seg("on", AL.on ? 1 : 0, [[1, "켜짐"], [0, "꺼짐"]], "악취 알림 켜고 끄기").replace('class="alseg"', 'class="alseg master"')}
         <span class="alhr"></span>
-        <button class="sub-btn alsm2" id="alTest">시험 알림</button>
         <button class="cta alsm" id="alSave" ${dirty || AL_NEW ? "" : "disabled"}>${dirty || AL_NEW ? "저장" : "저장됨"}</button>
       </header>
       <div class="albody">
@@ -242,13 +241,4 @@ function renderAlerts() {
     if (AL.on && AL.how === "kakao" && !AL_LINK.kakao && AL_LINK.kakaoUser) alKakaoGo();
   };
 
-  // 시험 알림: 서버가 저장한 방법으로 실제로 한 번 보낸다(예보와 상관없이)
-  $("alTest").onclick = async () => {
-    if (dirty) return toast("먼저 설정을 저장해 주세요");
-    try {
-      const r = await fetch("/api/me/alerts/test", { method: "POST", headers: { Authorization: `Bearer ${S.token}` } });
-      const j = await r.json().catch(() => ({}));
-      toast(r.ok ? (j.how === "kakao" ? "카카오톡으로 시험 알림을 보냈어요" : "시험 알림을 보냈어요") : (j.detail || "보내지 못했어요. 잠시 뒤 다시 해 주세요"));
-    } catch { toast("보내지 못했어요. 잠시 뒤 다시 해 주세요"); }
-  };
 }
