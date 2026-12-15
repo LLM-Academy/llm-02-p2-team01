@@ -181,11 +181,11 @@ function hstepsHtml(r) {
     ["접수", true, when(r.created_at)],
     ["AI 확인", ai, ai ? vTag(r) : "기록 없음"],
     ["판정", judged, stTag(r)],
-    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "" : "-"],
-    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : ""],
+    ["관리자 처리", !open, ""],
+    ["예보 반영", applied, ""],
   ];
   const cur = open ? 3 : -1;
   // 지금 어느 단계인지: 처리할 수 있으면 관리자 처리가 현재 단계, 끝난 제보는 마지막으로 끝난 단계에 "완료"를 단다
   const last = S.map(s => s[1]).lastIndexOf(true), mark = i => i === cur ? "현재 단계" : cur === -1 && i === last ? "완료" : "";
-  return `<ol class="hflow">${S.map(([n, done, sub], i) => `<li class="${i === cur ? "cur" : done ? "done" : "todo"}${mark(i) ? " mark" : ""}">${mark(i) ? `<em>${mark(i)}</em>` : ""}<b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</li>`).join("")}</ol>`;
+  return `<ol class="hflow">${S.map(([n, done, sub], i) => `<li class="${i === cur ? "cur" : done ? "done" : "todo"}${mark(i) ? " mark" : ""}"><b>${n}</b>${sub ? `<small>${sub}</small>` : ""}${mark(i) ? `<em class="end">${mark(i)}</em>` : ""}</li>`).join("")}</ol>`;
 }
