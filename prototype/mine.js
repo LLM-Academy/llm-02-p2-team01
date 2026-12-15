@@ -268,10 +268,11 @@ function renderDoc() {
   const title = `대구 ${guTxt} ${dongs.slice(0, 2).join("·")}${dongs.length > 2 ? ` 외 ${dongs.length - 2}곳` : ""} 악취 확인 요청`;
   // 1건이면 한 문장, 여러 건이면 날짜 범위 + 목록
   const one = rows.length === 1 && rows[0];
+  const who = gus.length === 1 ? `대구 ${guTxt}에 사는 주민입니다.` : "대구에 사는 주민입니다.";   // 두 구가 섞이면 "서구·북구에 사는"이 어색해 구를 빼고, 다음 문장에 적는다
   const body = (one
-    ? [`대구 ${guTxt}에 사는 주민입니다.`, `${when(one)} ${docSmell(one.kind)}가 ${DOC_ADV[one.level] ? `${DOC_ADV[one.level]} ` : ""}났습니다.`, "",
+    ? [who, `${when(one)} ${docSmell(one.kind)}가 ${DOC_ADV[one.level] ? `${DOC_ADV[one.level]} ` : ""}났습니다.`, "",
       "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]
-    : [`대구 ${guTxt}에 사는 주민입니다.`, `${sameDay ? `${md(a0)}에` : `${md(a0)}부터 ${md(a1)}까지`} 악취를 ${rows.length}번 기록했습니다.`, "",
+    : [who, `${sameDay ? `${md(a0)}에` : `${md(a0)}부터 ${md(a1)}까지`} ${gus.length > 1 ? `${guTxt}에서 ` : ""}악취를 ${rows.length}번 기록했습니다.`, "",
       ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]).join("\n");
   el.innerHTML = `
     <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
