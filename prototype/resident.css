@@ -1049,7 +1049,6 @@ table.tt td.on { color: #b42318; }
 .lbl3 .dtip { background: var(--ink); color: #fff; font-size: 12px; font-weight: 700; padding: 2px 8px; border-radius: 6px; white-space: nowrap; }  /* 고른 시각 말풍선은 제목 줄 오른쪽에 */
 .flowbox { position: relative; display: block; padding-bottom: 6px; cursor: ew-resize; touch-action: none; }  /* 동네별 비교 오늘 흐름 띠(flowSvg) */
 .flow { display: block; width: 100%; height: 22px; overflow: visible; }
-.flowtri { position: absolute; top: 22px; width: 0; height: 0; margin-left: -4px; border: 4px solid transparent; border-top: 0; border-bottom: 5px solid var(--ink); }  /* 고른 시각 */
 /* 동네 상세 위 카드: 이름은 회색, 값은 뜻에 맞는 색(조심할 때 빨강, 괜찮은 때 하늘색), 단계만 작게 덧붙인다 */
 .r4m .lbl3 { color: var(--faint); }
 .r4m .big { font-size: 22px; }

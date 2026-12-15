@@ -372,27 +372,26 @@ function renderCompare() {
     tr.onkeydown = e => { if (e.target === tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); goDetail(tr.dataset.z); } };
     tr.onmouseenter = tr.onfocus = () => { $("miniBox").innerHTML = miniMap(grp, tr.dataset.z, true); bindMini($("miniBox"), goDetail); };
   });
-  // 오늘 흐름 띠를 누르거나 끌면 기준 시각이 바뀐다. 끄는 동안은 모든 줄의 ▲만 옮기고, 놓으면 그 시각으로 다시 그린다
+  // 오늘 흐름 띠를 누르거나 끌면 기준 시각이 바뀐다. 놓으면 그 시각으로 다시 그린다
   el.querySelectorAll(".flowbox").forEach(fb => fb.onpointerdown = e => {
     e.preventDefault(); e.stopPropagation(); fb.setPointerCapture(e.pointerId);
     const r = fb.getBoundingClientRect(), at = ev => Math.max(0, Math.min(n - 1, Math.floor((ev.clientX - r.left) / r.width * n)));
-    let k = at(e); const move = () => el.querySelectorAll(".flowtri").forEach(t => t.style.left = `${(k + .5) / n * 100}%`);
-    move();
-    fb.onpointermove = ev => { const j = at(ev); if (j !== k) { k = j; move(); } };
+    let k = at(e);
+    fb.onpointermove = ev => { k = at(ev); };
     fb.onpointerup = fb.onpointercancel = () => { fb.onpointermove = fb.onpointerup = fb.onpointercancel = null; if (k !== S.idx) { S.idx = k; syncMap(); render(); } };
   });
   el.querySelector("tbody").onmouseleave = () => { $("miniBox").innerHTML = miniMap(grp, S.zone, true); bindMini($("miniBox"), goDetail); };
 }
 
 /* 동네별 비교 '오늘 흐름': 시간마다 막대 대신 한 줄 띠. 색은 단계 색이 시간 따라 이어지고(그라데이션), 높이도 단계만큼(산 모양).
-   지난 시간은 흐리게, 고른 시각은 띠 아래 작은 ▲. 아래 시각 글자(.stripx)와 같은 너비(칸마다 9px) */
+   지난 시간은 흐리게, 고른 시각은 아래 시각 글자로 보여 준다. 아래 시각 글자(.stripx)와 같은 너비(칸마다 9px) */
 function flowSvg(id, x, n) {
   const p = k => ((k + .5) / n * 100).toFixed(2), y = v => 22 - v * 4;
   const d = `M0,22 L0,${y(x.lv[0])} ${x.lv.map((v, k) => `L${p(k)},${y(v)}`).join(" ")} L100,${y(x.lv[n - 1])} L100,22 Z`;
   const past = x.ni > 0 ? `<rect x="0" y="0" width="${x.ni / n * 100}" height="22" fill="#fff" opacity=".6"/>` : "";
   return `<span class="flowbox" style="width:${n * 9 - 2}px"><svg class="flow" viewBox="0 0 100 22" preserveAspectRatio="none" aria-hidden="true">
     <defs><linearGradient id="fg${id}">${x.lv.map((v, k) => `<stop offset="${p(k)}%" style="stop-color:${F[v]}"/>`).join("")}</linearGradient></defs>
-    <path d="${d}" fill="url(#fg${id})"/>${past}</svg><i class="flowtri" style="left:${p(S.idx)}%" aria-hidden="true"></i></span>`;
+    <path d="${d}" fill="url(#fg${id})"/>${past}</svg></span>`;
 }
 /* ---------- 동네 상세 페이지 ---------- */
 function renderDetail() {
