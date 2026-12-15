@@ -28,18 +28,18 @@
 
 <div id="lock"><p class="empty">관리자 계정을 확인하고 있어요.</p></div>
 
-<main>
+<main class="wide">
   <p class="alert" id="alert" role="status" hidden></p>
-  <section class="card sumc">
-    <div class="sumhead"><h1>제보 관리</h1><span class="sub">믿을 만한 제보는 바로 반영되고, 보류·걸러 낸 제보는 여기서 정해요.</span></div>
+  <section class="sumc flat">
+    <div class="sumhead"><h1>제보 관리</h1><p class="sub">주민 제보를 확인하고 예보 반영 여부를 결정해요.</p></div>
     <div class="sumrow" id="kpis"></div>
   </section>
-  <section class="card">
-    <div class="cardhead"><h2>제보</h2>
+  <section class="flat">
+    <div class="cardhead listhead"><h2>제보 목록</h2>
       <span class="sub" id="listNote"></span>
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
         <select class="days" id="order" aria-label="정렬"><option value="new" selected>최신순</option><option value="old">과거순</option></select></span></div>
-    <div class="seg" id="rf" style="margin-bottom:10px"></div>
+    <div class="rtabs" id="rf"></div>
     <div class="bulk" id="bulk" hidden></div>
     <div id="rlist"></div>
   </section>
@@ -57,14 +57,14 @@ window.render = function () {
   const opens = all.filter(grp.open), late = opens.filter(r => waited(r).late), oldest = opens.reduce((m, r) => Math.max(m, waited(r).m), 0);
   $("days").value = REPS.days;
   $("order").value = R.order;
-  $("listNote").textContent = REPS.err || "줄을 누르면 자세히 봐요. 위치는 동까지만 보여요.";
-  $("kpis").innerHTML = kpi("처리할 제보", opens.length + "건", opens.length ? `대기 ${n("pending")} · 보류 ${n("held")} · AI가 걸러 냄 ${n("filtered")}` : "모두 처리했어요") +
-    kpi("하루 넘게 기다린 제보", late.length + "건", late.length ? `가장 오래된 것 ${waited({ created_at: Date.now() - oldest * 6e4 }).txt}` : "하루를 넘긴 것은 없어요") +
-    kpi("제보 반영", ap.length + "건", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`) +
-    kpi("제보 거절", n("dismissed") + "건", `최근 ${REPS.days}일`);
+  $("listNote").textContent = REPS.err || "제보를 선택하면 상세 내용을 볼 수 있어요. 위치는 동까지만 표시해요.";
+  $("kpis").innerHTML = kpi("처리할 제보", opens.length + "<small>건</small>", opens.length ? `대기 ${n("pending")} · 보류 ${n("held")} · AI가 걸러 냄 ${n("filtered")}` : "모두 처리했어요") +
+    kpi("하루 넘게 기다린 제보", late.length + "<small>건</small>", late.length ? `가장 오래된 것 ${waited({ created_at: Date.now() - oldest * 6e4 }).txt}` : "하루를 넘긴 것은 없어요") +
+    kpi("제보 반영", ap.length + "<small>건</small>", `자동 ${ap.filter(r => r.handled_by === "auto").length} · 관리자 ${ap.filter(r => r.handled_by === "admin").length} · 최근 ${REPS.days}일`) +
+    kpi("제보 거절", n("dismissed") + "<small>건</small>", `최근 ${REPS.days}일`);
   if (late.length) $("kpis").children[1].classList.add("warn");
   $("rf").innerHTML = [["open", "처리할 제보"], ["pending", "대기"], ["held", "보류"], ["filtered", "걸러 냄"], ["applied", "반영됨"], ["dismissed", "제보 거절"], ["canceled", "취소된 제보"], ["all", "전체"]]
-    .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} ${n(k)}</button>`).join("");
+    .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} <i>${n(k)}</i></button>`).join("");
   const list = all.filter(grp[R.f]).sort((a, b) => (R.order === "old" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));  // 최신순: 새 제보가 위
   // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다
   R.sel = new Set([...R.sel].filter(id => opens.some(r => r.id === id)));
