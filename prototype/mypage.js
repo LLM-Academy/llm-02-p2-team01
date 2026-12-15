@@ -91,17 +91,19 @@ function mpNext(streak, every, todayDone) {
 function mpHero(real, mon) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
+  // 위: 내 포인트 · 쿠폰까지 남은 포인트(알약) · 큰 숫자 · 쿠폰 막대. 가운데 흰 칸: 적립·소멸·이번 달 제보. 아래: 쿠폰 단추
+  const row = (k, v) => `<li><span>${k}</span><b class="num">${v}</b></li>`;
   return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b>${real ? "" : `<span class="mptag">준비 중</span>`}</div>
-    <div class="mprow" style="align-items:flex-end">
-      <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
-      <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
-    </div>
+    <div class="mprow"><b>내 포인트</b><span class="mppill">${!real ? "준비 중" : left ? `쿠폰까지 <b class="num">${mpP(left)}</b>` : "쿠폰으로 바꿀 수 있어요"}</span></div>
+    <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
-    <div class="mpsplit"><span>출석 <b class="num">${mpP((pt.att || 0) + (pt.bonus || 0))}</b></span><span>제보 <b class="num">${mpP(pt.report || 0)}</b></span></div>
-    <div class="mpline"><span>30일 안에 사라질 포인트</span><b class="num">${mpP(pt.expiring || 0)}</b></div>
-    <div class="mpline"><span>이번 달 제보 <b class="num">${S.mine ? `${mon.n}건` : "…"}</b></span><div class="mpbar sm" title="한 달 제보 보상 ${MP_MONTH_MAX}P까지"><i style="width:${Math.min(100, mr / MP_MONTH_MAX * 100)}%"></i></div><b class="num">${S.mine ? `반영 ${mon.on}건 · ` : ""}${mr} / ${MP_MONTH_MAX}P</b></div>
-    <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰으로 바꿀 수 있어요" : "쿠폰으로 바꾸기"}</button></section>`;
+    <ul class="mpbox">
+      ${row("출석 적립", mpP((pt.att || 0) + (pt.bonus || 0)))}
+      <li class="mpmonth"><span>제보 적립</span><b class="num">${mpP(pt.report || 0)}</b>
+        <div class="mpsub"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "…"}</span><em class="num">${mr}P / 최대 ${MP_MONTH_MAX}P</em></div></li>
+      ${row("30일 내 소멸", mpP(pt.expiring || 0))}
+    </ul>
+    <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰 교환" : "쿠폰으로 바꾸기"}</button></section>`;
 }
 
 function mpHistList(pt) {
