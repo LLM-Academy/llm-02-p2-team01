@@ -182,8 +182,6 @@
   .pop .chip { border: 0; background: none; border-radius: 8px; text-align: left; padding: 9px 10px; font-size: 16px; font-weight: 600; }
   .pop .chip:hover { background: var(--paper); }
   .pop .chip[aria-pressed="true"] { background: var(--soft); color: var(--accent); font-weight: 800; }
-  .pop .addrlnk { display: block; text-align: right; margin: -6px 2px 10px; color: var(--accent); font-size: 14px; font-weight: 600; }
-  .pop .addrlnk[hidden] { display: none; }
   .pop .popnote { font-size: 13px; color: var(--sub); margin-top: 12px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
   .top .sp { flex: 1; }
   /* 페이지 탭: 예보(이 화면) · 동네별 비교(screens/compare.html) · 동네 상세(screens/detail.html) */
@@ -477,7 +475,6 @@
       <button id="pickBtn" aria-pressed="false">지도에서 위치 찍기</button>
       <button id="homeBtn" hidden>🏠 우리 집 보기</button>
     </div>
-    <a class="addrlnk" id="addrLink" href="/screens/account.html?edit" hidden>우리 집 주소 바꾸기</a>
     <div class="grid" id="zoneChips"></div>
     <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span></p>
   </div>
@@ -2309,7 +2306,7 @@ const pickedDong = () => state.me && isPickName(state.meHow) && state.meZone;  /
 // 우리 집은 로그인한 주민만: 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다. 로그인 전에는 기억하지 않는다.
 const ACC = { logged: false, real: false, session: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
 const readHome = () => ACC.logged ? ACC.home : null;
-function renderHome() { homeBtn.hidden = !readHome(); document.getElementById("addrLink").hidden = !ACC.session; }  // 주소 바꾸기는 로그인한 주민 누구나(집이 서비스 지역 밖이어도)
+function renderHome() { homeBtn.hidden = !readHome(); }  // 주소 바꾸기는 나의 포인트 화면에서 한다
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;

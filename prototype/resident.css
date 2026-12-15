@@ -35,7 +35,6 @@ button { cursor: pointer; }
 .pop .grid button:hover, .pop .homego:hover { background: var(--paper); }
 .pop .grid button[aria-current="true"] { background: var(--accent-soft); color: var(--accent); font-weight: 800; }
 .pop .homerow { display: flex; align-items: center; gap: 12px; margin-bottom: 10px; }
-.pop .homerow a { color: var(--accent); font-size: 14px; font-weight: 600; white-space: nowrap; }
 .pop .homego { flex: 1; margin-bottom: 0; border: 1px solid var(--rule); justify-content: flex-start; }
 .sp { flex: 1; }
 .nav { border: 0; background: none; font-size: 16px; color: var(--sub); padding: 8px 4px; }
