@@ -1064,6 +1064,8 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alhgrid { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; gap: 2px; padding: 6px; max-height: 240px; overflow-y: auto;
   background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .12); }
 .alhgrid[hidden] { display: none; }
+/* 동·시각 목록의 스크롤 막대: 기본 막대는 오른쪽 둥근 모서리를 덮어 양쪽 모서리가 달라 보인다. 가는 막대 + 투명 바탕으로 네 모서리를 같게 */
+.alopts, .alhgrid { scrollbar-width: thin; scrollbar-color: #d1d6db transparent; }
 .alhgrid button { flex: none; border: 0; background: none; border-radius: 10px; padding: 10px 12px; text-align: left; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
 .alhgrid button:hover, .alhgrid button:focus-visible { background: var(--altrack); outline: 0; }
 .alhgrid button.on { background: var(--alb-soft); color: var(--alb); font-weight: 700; }
