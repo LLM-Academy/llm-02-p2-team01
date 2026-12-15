@@ -912,8 +912,11 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgst.later + .pgst.now::before { background: var(--rule); }  /* 관리자 확인 없이 기다리는 단계로 갈 때 선은 회색 */
 .pgst i { position: relative; z-index: 1; display: grid; place-items: center; width: 30px; height: 30px; margin: 0 auto; border-radius: 50%; background: var(--white); border: 3px solid var(--rule); color: #fff; font-style: normal; font-size: 15px; font-weight: 800; }
 .pgst.done i { background: var(--accent); border-color: var(--accent); }
-.pgst.now i { border-color: var(--accent); box-shadow: 0 0 0 5px var(--accent-soft); }
-.pgst.now i::after { content: ""; width: 10px; height: 10px; border-radius: 50%; background: var(--accent); }
+/* 기다리는 단계: 완료(파란 원 ✓)와 헷갈리지 않게 점선 동그라미 + 시계, 이름은 회색, 아래 "기다려요"만 강조 */
+.pgst.now i { border: 2px dashed var(--accent); background: var(--white); }
+.pgst.now i::after { content: ""; width: 16px; height: 16px; background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%231e5a7a' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cpath d='M12 7v5l3 2'/%3E%3C/svg%3E") center / contain no-repeat; }
+.pgst.now b { color: var(--sub); }
+.pgst.now small { color: var(--accent); font-weight: 700; }
 .pgst b { display: block; margin-top: 6px; font-size: 15px; }
 .pgst small { display: block; color: var(--sub); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pgst.later b { color: var(--faint); font-weight: 600; }
