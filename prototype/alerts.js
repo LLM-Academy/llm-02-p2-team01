@@ -7,7 +7,7 @@
 // 개인정보 규칙: 장소는 주소가 아니라 동 이름만 고른다. 건강 정보는 묻지 않고 단계로만 고른다.
 const AL_TIMES = { always: "하루 종일", day: "평일 낮 08~18시", night: "저녁·밤 18~08시" };
 const AL_NAMES = [["어린이집·학교", "school"], ["회사", "work"], ["부모님 댁", "house"]];
-const AL_LV = [[2, "약함부터", "2단계 이상 · 예민하면"], [3, "보통부터", "3단계 이상 · 자주 알려요"], [4, "짙음부터", "4단계 이상 · 추천"], [5, "매우 짙을 때만", "5단계 · 꼭 필요할 때만"]];
+const AL_LV = [[1, "거의 없음부터", "1단계 이상 · 아주 자주 와요"], [2, "약함부터", "2단계 이상 · 예민하면"], [3, "보통부터", "3단계 이상 · 자주 알려요"], [4, "짙음부터", "4단계 이상 · 추천"], [5, "매우 짙을 때만", "5단계 · 꼭 필요할 때만"]];
 const AL_LEAD = [[30, "30분 전"], [60, "1시간 전"], [120, "2시간 전"]];
 const AL_MAX = 4;   // 우리 집 + 3곳
 const alDefault = () => ({ on: true, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", quiet: true, max: 3 });
@@ -161,7 +161,7 @@ function renderAlerts() {
         <div class="alcol">
 
           <div class="alsec"><h2 class="alt">냄새 기준</h2>
-          ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${WORD[v]}`]), "냄새 기준")}</div>
+          ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${v === 1 ? "거의 없음" : WORD[v]}`]), "냄새 기준")}</div>
 
           <div class="alsec"><h2 class="alt">미리 알림</h2>
           ${seg("lead", AL.lead, AL_LEAD, "미리 알림")}</div>
