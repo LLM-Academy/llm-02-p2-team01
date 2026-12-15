@@ -31,10 +31,11 @@ function mySteps(r) {
     return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "now" ? myWait(st) : "-"}</small></div>`; }).join("")}</div>
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
-// 목록 줄: 점 4개와 지금 상태
+// 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
+const MY_ROW = { wait: "숨길 확인 중", hold: "숨길 확인 중", few: "반영 안 됨", on: "지도에 반영", off: "반영 안 함", canceled: "취소한 제보" };
 function myChip(r) {
-  const st = myGet(r), s = st.step;
-  return `<span class="pgdots" aria-hidden="true">${MY_STEPS.map((_, i) => `<i class="${i <= s ? "on" : ""}"></i>`).join("")}</span><span class="pgchip ${st.state === "on" ? "end" : ["wait", "few", "off", "canceled"].includes(st.state) ? "wait" : st.state === "hold" ? "hold" : ""}">${myLabel(st)}</span>`;
+  const st = myGet(r);
+  return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
 }
 // 상세 창: 지금 상태 제목과 쉬운 설명 한 줄(상태마다 하나만 말한다)
 function myStatus(r) {
@@ -130,7 +131,7 @@ function renderMine() {
         <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myTime(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
           <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
-        <span class="myside">${myChip(r)}${myBadge(r.lv)}${CHEV}</span></button></li>`;
+        <span class="myside">${myChip(r)}${CHEV}</span></button></li>`;
   const empty = !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
     : !list.length ? `<p class="muted">이 상태의 제보가 없어요.</p>` : "";
   const hidden = MY.filter === "all" ? count("canceled") : 0;

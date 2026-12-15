@@ -710,13 +710,15 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgst small { display: block; color: var(--sub); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pgst.later b { color: var(--faint); font-weight: 600; }
 .pgst.later small { color: var(--faint); }
-.pgdots { display: inline-flex; gap: 4px; }
-.pgdots i { width: 8px; height: 8px; border-radius: 50%; background: var(--rule); }
-.pgdots i.on { background: var(--accent); }
-.pgchip { display: inline-block; border-radius: 999px; padding: 3px 11px; font-size: 13px; font-weight: 700; background: var(--accent-soft); color: var(--accent); white-space: nowrap; }
-.pgchip.end { background: var(--accent); color: #fff; }
-.pgchip.wait { background: #f1f4f6; color: var(--sub); }
-.pgchip.hold { background: #fdf3d3; color: #6b5200; }
+/* 제보 내역 목록 줄의 상태: 색 점 + 글자 */
+.myst { font-size: 14px; font-weight: 700; white-space: nowrap; color: var(--sub); }
+.myst i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #a9b3ba; }
+.myst.hold, .myst.wait { color: #8a6a00; }
+.myst.hold i, .myst.wait i { background: #e0b400; }
+.myst.on { color: var(--accent); }
+.myst.on i { background: var(--accent); }
+.myst.off, .myst.few, .myst.canceled { color: var(--faint); }
+.myst.off i, .myst.few i, .myst.canceled i { background: #cfd6db; }
 .pgsay { margin: 10px 0 0 !important; border-radius: 8px; background: #f1f4f6; padding: 9px 14px; font-size: 14px !important; color: var(--ink); }
 .pgsay.hold { background: #fdf3d3; color: #6b5200; }
 .pgsay.on { background: var(--accent-soft); }
