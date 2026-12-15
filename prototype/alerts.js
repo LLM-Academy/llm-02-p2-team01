@@ -151,31 +151,28 @@ function renderAlerts() {
         <span class="alhr"></span>
         <button class="cta alsm" id="alSave" ${dirty || AL_NEW ? "" : "disabled"}>${dirty || AL_NEW ? "저장" : "저장됨"}</button>
       </header>
-      <div class="alsec alwide"><div class="alth"><h2 class="alt">관심 동네</h2>${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>${places.length - 1}/${AL_MAX - 1}</small></button>` : ""}</div>
+      <div class="alsec alwide"><div class="alprow"><h2 class="alt">관심 동네</h2>
           <div class="alpls">${places.map(p => `<span class="alpl ${p.fixed ? "home" : ""} ${p.on ? "" : "dim"}">
-            ${p.fixed ? `<svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 11.5 12 4l9 7.5"/><path d="M5.5 10v9.5h13V10"/></svg><b>${esc(p.name)}</b><small>${esc(zoneName(p.zone))}</small>`
+            ${p.fixed ? `<b>${esc(p.name)}</b><small>${esc(zoneName(p.zone))}</small>`
               : `<button class="alpt" data-pt="${p.id}" title="${AL_TIMES[p.time]} 알려요 · 눌러서 고치기">${esc(p.name)} · ${esc(zoneName(p.zone))}</button><button class="alx" data-del="${p.id}" aria-label="${esc(p.name)} 지우기">✕</button>`}</span>`).join("")}
-</div>
-          ${AL_UI.adding ? alForm() : places.length === 1 ? `<p class="alhint">어린이집·회사처럼 자주 있는 곳을 더하면 그 동네 냄새도 알려 드려요.</p>` : ""}</div>
+            ${!AL_UI.adding && places.length === 1 ? `<span class="alhint">자주 가는 곳을 더하면 함께 알려 드려요</span>` : ""}</div>
+          ${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>(${places.length - 1}/${AL_MAX - 1})</small></button>` : ""}</div>
+          ${AL_UI.adding ? alForm() : ""}</div>
       <div class="albody">
         <div class="alcol">
-
           <div class="alsec"><h2 class="alt">냄새 기준</h2>
-          ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${v === 1 ? "거의 없음" : WORD[v]}`]), "냄새 기준")}</div>
-
-          <div class="alsec"><h2 class="alt">미리 알림</h2>
+          ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${v === 1 ? "거의 없음" : WORD[v]}`]), "냄새 기준")}
+          <h2 class="alt alt2">미리 알림</h2>
           ${seg("lead", AL.lead, AL_LEAD, "미리 알림")}</div>
+          <div class="alsec alquiet">${chk("quiet", AL.quiet, "야간 방해 금지")}<span class="altime">23:00~07:00</span></div>
         </div>
         <div class="alcol">
-          <div class="alsec"><h2 class="alt">받는 곳</h2>
-          ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}
-          <p class="alnoti">${notiLine}</p></div>
-
+          <div class="alsec"><div class="alth"><h2 class="alt">받는 곳</h2><span class="alnoti">${notiLine}</span></div>
+          ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}</div>
           <div class="alsec"><h2 class="alt">함께 받기</h2>
           ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
           ${chk("w:daily", AL.what.daily, "내일 예보 (18시)")}
           ${chk("w:neigh", AL.what.neigh, "이웃 제보 변동")}</div>
-          <div class="alsec">${chk("quiet", AL.quiet, "야간 방해 금지 (23:00~07:00)")}</div>
         </div>
       </div>
     </section>`;
