@@ -152,9 +152,9 @@ function renderMine() {
       </section>
       <section class="mysec">
         <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택</span></h3>
-        <p class="muted">시각·냄새·바람을 1장으로 정리해요 · 구청에 직접 신고할 때 첨부</p>
+        <p class="muted">시각·냄새·바람을 1장으로 정리해요</p>
         <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>${picked.length ? `선택 ${picked.length}건 · 신고 자료 만들기` : "기록을 골라 주세요"}</button>
-        <p class="muted mycap">숨길이 대신 신고하지 않아요.</p>
+        <p class="muted mycap">신고는 직접 해 주세요</p>
       </section>
     </aside>
     <div class="mycol">
