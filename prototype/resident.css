@@ -865,7 +865,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgtop { display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 8px; font-size: 15px; }
 .pgtop a { font-size: 13px; font-weight: 700; color: var(--accent); text-decoration: none; }
 .pgtop a:hover { text-decoration: underline; }
-.pgsteps { display: grid; grid-template-columns: repeat(3, 1fr); }
+.pgsteps { display: grid; grid-template-columns: repeat(4, 1fr); }
 .pgst { position: relative; text-align: center; }
 .pgst::before { content: ""; position: absolute; top: 13.5px; left: -50%; width: 100%; height: 3px; background: var(--rule); }
 .pgst:first-child::before { display: none; }
@@ -878,6 +878,10 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgst small { display: block; color: var(--sub); font-size: 12.5px; font-variant-numeric: tabular-nums; }
 .pgst.later b { color: var(--faint); font-weight: 600; }
 .pgst.later small { color: var(--faint); }
+/* 건너뛴 관리자 확인: 회색 원에 화살표, 글은 "자동 반영". 지나가는 선은 이어진다 */
+.pgst.skip::before { background: var(--accent); }
+.pgst.skip i { background: #e5e8eb; border-color: #e5e8eb; color: #6b7684; font-size: 16px; }
+.pgst.skip b { color: var(--sub); font-weight: 600; }
 /* 제보 내역 목록 줄의 상태: 색 점 + 글자 */
 .myst { font-size: 14px; font-weight: 700; white-space: nowrap; color: var(--sub); }
 .myst i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; vertical-align: 1px; background: #a9b3ba; }
@@ -908,12 +912,13 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mdfacts small { display: block; font-size: 12px; color: var(--faint); margin-bottom: 3px; }
 .mdfacts b { display: block; font-size: 15px; font-weight: 700; overflow-wrap: anywhere; }
 .mdstat { margin-top: 10px; border: 1px solid var(--rule); border-radius: 12px; padding: 12px 16px; }
-.mdst-h { display: flex; justify-content: space-between; align-items: center; gap: 10px; margin-bottom: 10px; }
+.mdst-h { display: flex; justify-content: center; align-items: center; gap: 10px; margin-top: 14px; text-align: center; }  /* 지금 상태 한 줄: 단계 밑 가운데 */
 .mdst-h b { font-size: 15.5px; }
 .mdst-h a { flex: none; border-radius: 10px; padding: 7px 14px; background: var(--accent); color: #fff; font-size: 14px; font-weight: 700; text-decoration: none; }
 .mdst-h a:hover { filter: brightness(1.08); }
 .mdstat.met { background: var(--accent-soft); border-color: #c9dbe3; } .mdstat.met .mdst-h b { color: var(--accent); }
-.mdstat > p { margin: 10px 0 0; font-size: 14px; color: var(--sub); }
+.mdstat > p { margin: 4px 0 0; font-size: 14px; color: var(--sub); text-align: center; }
+.mdstat > p.mdnote { text-align: left; }
 .mdstat .mdnote { background: var(--paper); border-radius: 8px; padding: 8px 12px; color: var(--ink); }
 .mdnote small, .mdmemo small { display: block; font-size: 12px; color: var(--faint); }
 .mdmemo { margin: 10px 0 0; background: #f3f6f7; border-radius: 12px; padding: 9px 14px; font-size: 15px; white-space: pre-wrap; overflow-wrap: anywhere; }

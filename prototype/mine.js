@@ -18,17 +18,22 @@ const myLive = rows => rows.filter(r => r.status !== "canceled");   // 취소한
 const MY_REFLECT_MS = 2 * 3600e3;   // 반영한 예보가 지도에 남아 있는 시간(서버 backend/odor_reports.py 의 AHEAD 와 같다)
 const MY_CANCEL = ["pending", "held", "filtered"];   // 취소할 수 있는 상태(서버 규칙과 같다)
 
-/* ---------- 진행 단계: 접수 → 숨길 확인 → 지도에 반영 ----------
-   AI가 믿을 만하다고 본 제보는 코드가 바로 반영하고, 내용이 이상하면 숨길(관리자)이 보류해 두고 확인한다(progress.js). */
-// 단계 칸의 모양: 끝난 단계 done, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
+/* ---------- 진행 단계: 접수 → AI 확인 → 관리자 확인 → 지도에 반영 ----------
+   AI가 믿을 만하다고 본 제보는 관리자를 거치지 않고 코드가 바로 반영하고, 내용이 이상하면 관리자가 보류해 두고 확인한다(progress.js). */
+// 단계 칸의 모양: 끝난 단계 done, 건너뛴 관리자 확인 skip, 지금 기다리는 단계 now, 나머지 later. 반영하지 않기로 한 묶음은 기다리는 단계가 없다
 const MY_STEPS = PG.STEPS, myLabel = PG.label, myGet = r => PG.mineState(r);
-const myCls = (st, i) => i <= st.step ? "done" : i === st.step + 1 && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
-const myWait = () => "확인하고 있어요";
+const myCls = (st, i) => {
+  if (st.skip && i === PG.ADMIN) return "skip";
+  if (i <= st.step) return "done";
+  const next = st.step + 1 + (st.skip && st.step + 1 === PG.ADMIN ? 1 : 0);
+  return i === next && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
+};
+const myWait = (st, i) => i === PG.ADMIN ? "확인하고 있어요" : "이웃 제보를 기다려요";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = myGet(r);
   return `<div class="pgsteps">${MY_STEPS.map((n, i) => { const c = myCls(st, i);
-    return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "now" ? myWait(st) : "-"}</small></div>`; }).join("")}</div>
+    return `<div class="pgst ${c}"><i>${c === "done" ? "✓" : c === "skip" ? "→" : ""}</i><b>${n}</b><small>${c === "done" ? PG.stamp(st.times[i]) : c === "skip" ? (st.state === "on" ? "자동 반영" : "건너뛰어요") : c === "now" ? myWait(st, i) : "-"}</small></div>`; }).join("")}</div>
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
@@ -41,12 +46,12 @@ function myChip(r) {
 function myStatus(r) {
   const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
   const [t, say] = {
-    wait: ["확인하고 있어요", "숨길이 내용을 확인한 뒤 지도에 반영해요."],
+    wait: ["이웃 제보를 기다리고 있어요", "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요."],
     few: ["지도에는 반영되지 않았어요", "30분 안에 같은 동 이웃 3명의 제보가 모이지 않았어요. 기록은 그대로 남아 있어요."],
-    hold: ["숨길이 확인 중이에요. 끝나면 여기서 알려 드려요", ""],
+    hold: ["관리자가 확인하고 있어요. 끝나면 알려 드려요", ""],
     on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
       : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
-    off: ["지도에는 반영하지 않았어요", "숨길이 확인한 뒤 반영하지 않기로 했어요."],
+    off: ["지도에는 반영하지 않았어요", "관리자가 확인한 뒤 반영하지 않기로 했어요."],
     canceled: ["취소한 제보예요", "제보한 사람 수에 넣지 않아요."],
   }[st.state] || ["", ""];
   return { st, t, say, met: st.state === "on" && live };
@@ -186,11 +191,12 @@ function myOpen(r, from) {
       <div><small>맡은 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
       <div><small>제보 당시 풍향·풍속</small><b>${myWind(r)}</b></div>
     </div>
-    <section class="mdstat ${ms.met ? "met" : ""}"><div class="mdst-h"><b>${ms.t}</b>
-        ${ms.met ? `<a href="${nowZone ? `/?dong=${encodeURIComponent(r.zone)}` : "/"}">지도에서 보기</a>` : "" /* 반영이 이어지는 동안만. 첫 화면 3D 지도의 그 동으로 간다 */}</div>
+    <section class="mdstat ${ms.met ? "met" : ""}">
       ${mySteps(r).replace(/<p class="pgsay[^]*$/, "")}
+      <div class="mdst-h"><b>${ms.t}</b>
+        ${ms.met ? `<a href="${nowZone ? `/?dong=${encodeURIComponent(r.zone)}` : "/"}">지도에서 보기</a>` : "" /* 반영이 이어지는 동안만. 첫 화면 3D 지도의 그 동으로 간다 */}</div>
       ${ms.say ? `<p>${ms.say}</p>` : ""}
-      ${ms.st.memo ? `<p class="mdnote"><small>숨길이 남긴 말</small>${esc(ms.st.memo)}</p>` : ""}</section>
+      ${ms.st.memo ? `<p class="mdnote"><small>관리자가 남긴 말</small>${esc(ms.st.memo)}</p>` : ""}</section>
     ${r.memo ? `<p class="mdmemo"><small>내 메모 · 나와 숨길 관리자만 봐요</small>${esc(r.memo)}</p>` : ""}
     <footer class="mydf">
       ${MY_CANCEL.includes(r.status) ? `<button class="mylink mycancel" data-d="cancel">제보 취소</button>` : ""}
@@ -225,17 +231,17 @@ async function myCancel(r) {
   } catch (e) { toast(e.name === "TimeoutError" ? "서버 응답이 늦어요. 잠시 뒤 다시 해 주세요." : e.message); refreshMine(); }  // 그새 처리됐을 수 있어 다시 받는다
 }
 
+// 민원 첨부 자료: 왼쪽은 PDF로 저장할 기록, 오른쪽은 민원 사이트에 붙여 넣을 제목·내용. 숨길은 대신 신고하지 않는다
+const ICON_OUT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg>`;
+const DOC_SITES = [["두드리소 열기", "대구시 민원", "https://dudeuriso.daegu.go.kr/"], ["국민신문고 열기", "", "https://www.epeople.go.kr/"]];
+const docDay = ms => { const p = myParts(ms); return `${p2(p.mo)}.${p2(p.d)}(${p.w})`; };
+const docTag = l => `<em class="doctag" style="color:${T[l] || "var(--sub)"};background:color-mix(in srgb, ${F[l] || "#ccc"} 22%, #fff)">${l}단계 ${POWERS[l - 1] ? POWERS[l - 1][1] : ""}</em>`;
 function renderDoc() {
   const el = $("doc");
   if (!el) return;
   if (!S.logged) return myNeed(el, "신고 자료");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   let pick = null;
-// 민원 첨부 자료: 왼쪽은 PDF로 저장할 기록, 오른쪽은 민원 사이트에 붙여 넣을 제목·내용. 숨길은 대신 신고하지 않는다
-const ICON_OUT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg>`;
-const DOC_SITES = [["두드리소 열기", "대구시 민원", "https://dudeuriso.daegu.go.kr/"], ["국민신문고 열기", "", "https://www.epeople.go.kr/"]];
-const docDay = ms => { const p = myParts(ms); return `${p2(p.mo)}.${p2(p.d)}(${p.w})`; };
-const docTag = l => `<em class="doctag" style="color:${T[l] || "var(--sub)"};background:color-mix(in srgb, ${F[l] || "#ccc"} 22%, #fff)">${l}단계 ${POWERS[l - 1] ? POWERS[l - 1][1] : ""}</em>`;
   try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   if (!rows.length) {

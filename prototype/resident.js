@@ -753,13 +753,13 @@ function renderDone() {
   const mineIn = counted || (!x.held && !x.off);
   const n = Math.max(1, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
   // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
-  const cnt = x.held ? "숨길이 확인 중이에요"
-    : x.off ? "숨길이 확인했고 지도에는 반영하지 않았어요"
+  const cnt = x.held ? "관리자가 확인하고 있어요"
+    : x.off ? "관리자가 확인했고 지도에는 반영하지 않았어요"
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
     : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
     : n < PG_MIN ? `${PG_MIN - n}명 더 모이면 반영돼요`
-    : "숨길이 확인하고 있어요";
+    : "관리자가 확인하고 있어요";
   const fc = x.after !== x.before
     ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
     : lvBadge(lvNow);

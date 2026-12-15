@@ -1,4 +1,4 @@
-// 제보 진행 단계: 접수 → 숨길 확인 → 지도에 반영. 서버(backend/odor_reports.py)가 정한 상태를 화면 말로 바꾼다.
+// 제보 진행 단계: 접수 → AI 확인 → 관리자 확인 → 지도에 반영. AI가 괜찮다고 본 제보는 관리자를 거치지 않고(건너뜀) 기준을 채우면 바로 반영한다. 서버(backend/odor_reports.py)가 정한 상태를 화면 말로 바꾼다.
 // 서버 상태: pending 기다림 · held 보류 · filtered 제보 확인 에이전트가 거짓 의심으로 걸러 냄 · applied 지도에 반영 · dismissed 반영 안 함 · canceled 주민이 취소
 // - 같은 동 · 30분 안 · 믿을 만한 제보를 낸 서로 다른 3명 이상이면 서버 코드가 바로 지도(예보)에 반영한다. 같은 계정이 30분 안에 다시 제보하면 보류다. 반영된 예보는 /api/forecast 가 준다.
 // - 판단이 어렵거나 걸러 낸 제보는 숨길 관리자(admin.html)가 반영하거나, 반영하지 않거나, 되살린다.
@@ -6,7 +6,8 @@
 // - 구청 화면(public.html)과 구청 리포트에는 주민 제보를 넣지 않는다.
 // 개인정보 규칙: 주소와 정확한 좌표는 서버에도 없다(약 100m로 줄인 자리만 있다). 동, 냄새, 시각, 세기만 쓴다. 메모는 그 주민과 관리자만 본다.
 (function () {
-  const STEPS = ["접수", "숨길 확인", "지도에 반영"];
+  const STEPS = ["접수", "AI 확인", "관리자 확인", "지도에 반영"];
+  const ADMIN = 2;                      // 관리자 확인 단계 번호. AI가 괜찮다고 본 제보는 이 단계를 건너뛴다(skip)
   const MIN = 3;                        // 지도에 반영하는 기준: 믿을 만한 제보를 낸 서로 다른 사람 수(backend NEED 와 같다)
   const SEEN = "sumgil-pg-seen-v3";     // 주민이 마지막으로 본 상태 { 제보키: 상태 }. 그 뒤로 바뀌면 "새 소식"
   // 반영하지 않을 때 관리자가 고르는 이유(주민에게 보인다). 직접 쓰지 않고 고르기만 해서 사업장 이름이 들어갈 일이 없다
@@ -31,23 +32,26 @@
       reason: r.ai_reason || "", verdict: r.ai_verdict, facts: r.ai_facts || null, wind: r.wind || (r.ai_facts && r.ai_facts.wind) || "",
       place: d.place, score: d.score, memo: d.memo || "" };
   }
-  // 진행 단계. r: 제보 한 줄이나 묶음
+  // 진행 단계. r: 제보 한 줄이나 묶음. step: 끝난 마지막 단계, times: 단계마다 끝난 시각, skip: 관리자 확인을 건너뛰었는지
+  // AI 확인(제보 확인 에이전트)은 서버가 제보를 받을 때 바로 하므로 접수 시각과 같다
   function get(r) {
     const t0 = r.created || r.at, th = r.handledAt || t0;
     switch (r.status) {
-      case "applied": return { state: "on", step: 2, times: [t0, th, th], memo: "", auto: r.handledBy === "auto" };
-      case "dismissed": return { state: "off", step: 1, times: [t0, th], memo: r.note };
+      case "applied": return r.handledBy === "auto"
+        ? { state: "on", step: 3, times: [t0, t0, null, th], skip: true, memo: "", auto: true }
+        : { state: "on", step: 3, times: [t0, t0, th, th], memo: "" };
+      case "dismissed": return { state: "off", step: 2, times: [t0, t0, th], memo: r.note };
       case "canceled": return { state: "canceled", step: 0, times: [t0], memo: "" };
-      case "held": return { state: "hold", step: 0, times: [t0], memo: "", why: r.reason };
-      case "filtered": return { state: "filtered", step: 0, times: [t0], memo: "", why: r.reason };
-      default: return { state: Date.now() - r.at < 1800e3 ? "wait" : "few", step: 0, times: [t0], memo: "" };
+      case "held": return { state: "hold", step: 1, times: [t0, t0], memo: "", why: r.reason };
+      case "filtered": return { state: "filtered", step: 1, times: [t0, t0], memo: "", why: r.reason };
+      default: return { state: Date.now() - r.at < 1800e3 ? "wait" : "few", step: 1, times: [t0, t0], skip: true, memo: "" };
     }
   }
   const mineState = r => { const st = get(r); return st.state === "filtered" ? { ...st, state: "hold", why: "" } : st; };  // 주민에게 보일 상태
   const label = st => LABEL[st.state];
   function say(st) {
-    return { wait: "숨길이 내용을 확인하고 있어요.", few: "지도에는 반영하지 않았어요. 기록은 남아 있어요.",
-      hold: "숨길이 내용을 확인하고 있어요. 확인이 끝나면 여기에 알려 드려요.", on: "지도와 예보에 반영됐어요.",
+    return { wait: "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요.", few: "지도에는 반영하지 않았어요. 기록은 남아 있어요.",
+      hold: "관리자가 확인하고 있어요. 끝나면 알려 드려요.", on: "지도와 예보에 반영됐어요.",
       filtered: "제보 확인 에이전트가 거짓 제보로 의심해 걸렀어요. 되살리면 다시 사람 수에 넣어요.",
       off: "지도에는 반영하지 않았어요.", canceled: "취소한 제보예요. 사람 수에 넣지 않아요." }[st.state];
   }
@@ -92,6 +96,6 @@
     27230106: "침산동", 27230107: "노원동1가", 27230108: "노원동2가", 27230109: "노원동3가", 27230117: "노곡동", 27230127: "매천동",
     27230128: "팔달동", 27230129: "금호동", 27230130: "사수동" };
 
-  window.SUMGIL_PROGRESS = { STEPS, OLD_ZONES, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
+  window.SUMGIL_PROGRESS = { STEPS, ADMIN, OLD_ZONES, MIN, NOTES, USES, SMELL, row, get, mineState, label, say, bundles, idsFor, api,
     adminReports, handle, usage, mine, cancel, news, markSeen, stamp };
 })();
