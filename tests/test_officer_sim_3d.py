@@ -187,11 +187,20 @@ class RulesTest(unittest.TestCase):
 
     def test_pick_place_on_3d_map(self):
         """배출원 자리 고르기는 3D 지도를 눌러서: 끌지 않고 누른 땅 자리를 고른다(3D 를 못 열면 평면 지도)."""
-        self.assertIn("const g = v3.pickAt(e.clientX, e.clientY); if (g) placeAt(g.x, g.y);", SIM)
+        self.assertIn("const g = v3.pickAt(e.clientX, e.clientY);", SIM)
+        self.assertIn("if (picking) { if (g) placeAt(g.x, g.y); return; }", SIM)
         self.assertIn("Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5", SIM)
         self.assertIn("ray.intersectObject(ground, false)", JS3D)
         self.assertNotIn('setView("flat")', SIM)
         self.assertEqual(SIM.count("startPick({"), 2)  # 「옮기기」, 「지도에서 새 배출원 자리 고르기」
+
+    def test_dong_table_and_map_linked(self):
+        """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 지도는 그 동으로 다가가 테두리를 긋고, 표는 그 줄을 칠한다."""
+        self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });', SIM)
+        self.assertIn("setSel(z == null ? selZ : z, z != null);", SIM)  # 지도에서 동 밖을 누르면 풀린다
+        self.assertIn("if (v3) v3.selectZone(selZ);", SIM)
+        self.assertIn("selectZone,", JS3D)
+        self.assertIn('controls.addEventListener("start", () => { fly = null; });', JS3D)  # 끌면 다가가기를 멈춘다
 
     def test_play_button(self):
         """재생: 띠의 시각을 2초에 한 칸씩 넘기고, 띠 칸을 누르거나 자리 고르기를 시작하면 멈춘다."""
