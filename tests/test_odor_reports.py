@@ -114,6 +114,14 @@ class CancelTest(unittest.TestCase):
         self.cancel(1)
         self.assertEqual(self.client.get("/api/history?zone=27170102&days=1").json()["days"][0]["total"], 1)
 
+    def test_history_joins_reports_of_merged_old_zones(self):
+        from datetime import timedelta
+        at = (self.now - timedelta(days=1)).isoformat()
+        self.db.tables["reports"] = [{"user_id": u, "zone_id": z, "smell": "burnt", "status": "applied", "occurred_at": at}
+                                     for u, z in (("a", "27170107"), ("b", "27170103"))]
+        total = lambda z: self.client.get(f"/api/history?zone={z}&days=1").json()["days"][0]["total"]  # noqa: E731
+        self.assertEqual((total("27170695"), total("27170620")), (1, 0))  # 원대동1가 → 원대동, 나뉜 평리동은 세지 않는다
+
 
 class OdorReportsTest(unittest.TestCase):
     def test_people_are_accounts(self):
