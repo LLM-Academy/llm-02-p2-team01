@@ -195,13 +195,14 @@ def count(zone: str = Query(min_length=1, max_length=20)):
 
 @router.get("/me/reports")
 def my_reports(authorization: str | None = Header(None)):
-    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말)는 주고, 에이전트 판단 이유는 주지 않는다."""
+    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말, 반영하지 않은 이유의 종류)는 주고, 에이전트 판단 이유는 주지 않는다."""
     uid = current_user_id(authorization)
     rows = (get_db().table("reports")
-            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,"
+            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,reason_code,"
                     "wind:ai_facts->>wind,report_details(score,place,other_smell,memo)")
             .eq("user_id", uid).order("created_at", desc=True).limit(50).execute().data)
-    return {"reports": rows}
+    # 걸러 낸 제보는 주민에게 "확인 중"으로 보이므로 이유도 주지 않는다. 관리자가 반영하지 않은 제보만 준다
+    return {"reports": [{**r, "reason_code": r["reason_code"] if r["status"] == "dismissed" else None} for r in rows]}
 
 
 @router.post("/me/reports/{report_id}/cancel")
