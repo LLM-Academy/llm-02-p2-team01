@@ -1033,7 +1033,7 @@ function renderTable(t) {
   const top = topSources(t), zmax = (R, i) => Math.max(...R.map(r => disp(r.zl[i]))), zmid = (R, i) => R.filter(r => disp(r.zl[i]) >= 3).length;
   const rows = ZONES.map((z, i) => ({ z, i, bm: zmax(BEFORE, i), am: zmax(AFTER, i), bs: disp(BEFORE[sel].zl[i]), as: disp(AFTER[sel].zl[i]) }))
     .filter(r => r.bm >= 2 || r.am >= 2).sort((p, q) => q.am - p.am || q.bm - p.bm || q.as - p.as || p.z.name.localeCompare(q.z.name));
-  $("tbl").innerHTML = `<thead><tr><th>동</th><th>가장 높은 단계</th><th>3단계 이상 시각</th><th>${t.head} 단계</th><th>${t.head} 가장 큰 배출원(바꾼 뒤)</th></tr></thead><tbody>` +
+  $("tbl").innerHTML = `<thead><tr><th>동</th><th>가장 심할 때 단계</th><th>3단계 이상인 시간 수</th><th>${t.head} 단계</th><th>${t.head} 냄새가 가장 많이 온 곳</th></tr></thead><tbody>` +
     rows.map(r => `<tr data-z="${r.i}"${r.i === selZ ? ' class="sel"' : ""}><td><button class="zbtn" data-z="${r.i}" aria-pressed="${r.i === selZ}" title="지도에서 이 동 보기">${r.z.name}</button></td><td>${pair(r.bm, r.am)}</td><td>${zmid(BEFORE, r.i)} → ${zmid(AFTER, r.i)}개</td><td>${pair(r.bs, r.as)}</td>` +
       `<td>${r.as >= 2 && top[r.i] ? top[r.i] : '<span class="dash">—</span>'}</td></tr>`).join("") + `</tbody>`;
 }
