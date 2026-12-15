@@ -158,8 +158,7 @@ function renderMine() {
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
       ${live.length ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><div class="mypickbox">
-        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>
-        <button class="mypickx" id="myClear">선택 풀기</button>`
+        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>`
         : `<span><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
         <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>민원 첨부 자료 만들기</button></div></div>` : ""}
     </div>`;
@@ -170,7 +169,6 @@ function renderMine() {
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
   if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
   if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
-  if ($("myClear")) $("myClear").onclick = () => { MY.sel.clear(); renderMine(); };
 }
 function myPick() { try { const p = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); return p && Array.isArray(p.ids) ? p : null; } catch { return null; } }
 function myDoc(ids, total) {

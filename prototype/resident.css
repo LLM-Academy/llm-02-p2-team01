@@ -704,8 +704,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mypickbox { pointer-events: auto; display: flex; align-items: center; gap: 16px; max-width: 100%; background: var(--ink); color: #fff; border-radius: 12px; padding: 10px 10px 10px 20px; box-shadow: 0 8px 24px rgba(22,32,42,.25); }
 .mypickbox span { font-size: 14px; display: flex; gap: 10px; align-items: baseline; min-width: 0; }
 .mypickbox small { font-size: 13px; opacity: .7; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.mypickx { border: 0; background: none; color: #fff; opacity: .75; font: inherit; font-size: 13px; cursor: pointer; white-space: nowrap; }
-.mypickx:hover { opacity: 1; }
 .mypickbox .mygo { width: auto; min-height: 40px; padding: 0 18px; font-size: 14px; background: #fff; color: var(--ink); white-space: nowrap; }
 .mypickbox .mygo:disabled { opacity: .45; cursor: default; }
 .myfilter { display: flex; flex-wrap: wrap; gap: 22px; }
