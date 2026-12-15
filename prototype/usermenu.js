@@ -11,8 +11,9 @@ window.SUMGIL_MENU = (() => {
   const USER = `<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4.5 20c1.2-3.6 4-5.5 7.5-5.5s6.3 1.9 7.5 5.5"/></svg>`;
 
   const css = `
-  .um { position: relative; display: flex; align-items: center; gap: 12px; padding: 4px 8px 4px 6px; border: 1px solid #e5e8eb; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(22,32,42,.07); }  /* 포인트와 내 메뉴를 흰 알약 하나에 담는다 */
-  .um-pts { display: inline-flex; align-items: center; gap: 8px; height: 40px; padding: 0 16px 0 8px; border-right: 1px solid #e5e8eb; border-radius: 999px 0 0 999px; color: #16202a; font-size: 17px; font-weight: 700; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
+  .um { position: relative; display: flex; align-items: center; gap: 12px; }
+  /* 포인트만 흰 알약에 담고, 내 메뉴 동그라미는 알약 밖 옆에 둔다(알약 안에 동그라미가 겹쳐 보이지 않게) */
+  .um-pts { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 18px 0 12px; border: 1px solid #e5e8eb; border-radius: 999px; background: #fff; box-shadow: 0 2px 10px rgba(22,32,42,.07); color: #16202a; font-size: 17px; font-weight: 700; text-decoration: none; white-space: nowrap; font-variant-numeric: tabular-nums; }
   .um-pts:hover { background: #f4f6f6; }
   .um-coin { width: 20px; height: 20px; display: block; flex: none; }  /* 숨길 포인트 코인: 남색 동그라미, 안쪽 밝은 테두리, 흰 P */
   .um-me { display: inline-flex; align-items: center; gap: 4px; border: 0; background: none; padding: 0; color: #56626d; cursor: pointer; }
@@ -34,7 +35,7 @@ window.SUMGIL_MENU = (() => {
   .um-item > i { width: 8px; height: 8px; border-radius: 50%; background: #d63b2f; }
   .um-sep { height: 1px; background: #eef1f1; margin: 6px 4px; }
   .um .um-item.um-out { color: #8a949c; }
-  @media (max-width: 700px) { .um-pts { height: 36px; padding: 0 12px 0 6px; font-size: 15px; } .um-av { width: 36px; height: 36px; } }`;
+  @media (max-width: 700px) { .um-pts { height: 38px; padding: 0 14px 0 8px; font-size: 15px; } .um-av { width: 36px; height: 36px; } }`;
   if (!document.getElementById("um-css")) { const st = document.createElement("style"); st.id = "um-css"; st.textContent = css; document.head.appendChild(st); }
 
   // place: 우리 집 동 이름, pts: 포인트(없으면 null), streak: 연속 출석 일수(없으면 0), news: 진행 단계가 바뀐 제보가 있는지, here: 지금 화면("mypage" | "mine" | "alerts")
