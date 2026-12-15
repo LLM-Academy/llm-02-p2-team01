@@ -75,7 +75,7 @@ function myCompare(r) {
       <span style="background:${F[v]}"></span><small>${v === 1 ? "거의 없음" : WORD[v]}</small></div>`;
   };
   return `<div class="mdcmp"><h3>${say}</h3><div class="mdbar">${[1, 2, 3, 4, 5].map(seg).join("")}</div>
-    <p>'예보'는 제보 당시의 예측이에요. 이런 제보가 모이면 그 동네 예보를 고치는 데 쓰여요.</p></div>`;
+    <p>'예보'는 제보한 때의 예측이에요. 제보가 모이면 예보를 고쳐요.</p></div>`;
 }
 
 // 로그인 전·확인 중
