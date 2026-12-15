@@ -138,15 +138,16 @@ function mpSide(pt) {
     ${side === "hist" ? mpHistList(pt) : mpEarn()}</section>`;
 }
 
-// 내 정보: 계정, 우리 집, 알림. 맨 아래 작게 회원 탈퇴
+// 내 정보: 계정, 우리 집, 알림. 맨 아래 오른쪽에 작게 회원 탈퇴
 function mpMe(u, kakao) {
   const row = (icon, label, value, href, act) => `<li><span class="mpico" aria-hidden="true">${icon}</span><div><small>${label}</small><b>${value}</b></div><a class="mpact" href="${href}">${act}</a></li>`;
   return `<section class="mpcard mpme" aria-label="내 정보">
-    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : MP.err.user ? mpFail : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div><button class="mpout" data-mpleave>회원 탈퇴</button></div>
+    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : MP.err.user ? mpFail : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div></div>
     <ul class="mprows">
       ${row("🏠", "우리 집", esc(HOME.addr || "") || "자료 없음", "/screens/account.html?edit", "바꾸기")}
       ${row("🔔", "냄새 알림", MP.alert || (MP.err.alert ? mpFail : "불러오는 중…"), "/screens/alerts.html", MP.alert === "설정 전" ? "켜기" : "설정")}
-    </ul></section>`;
+    </ul>
+    <button class="mpout" data-mpleave>회원 탈퇴</button></section>`;
 }
 
 function mpAttend(pt) {
