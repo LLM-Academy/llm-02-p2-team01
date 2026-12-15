@@ -133,7 +133,8 @@ def check(data: dict) -> dict:
     allowed |= {str(v) for _, v in data.get("upwind_sources_percent") or []}
     allowed |= set(re.findall(r"\d+(?:\.\d+)?", data.get("wind") or ""))
     a = ask_json(TASK, data, lambda a: a["verdict"] in VERDICT_STATUS and text_ok(a["reason"], allowed) and len(a["reason"]) <= 300
-                 and (a["verdict"] != "suspect" or a.get("reason_code") in AI_REASONS))
+                 and (a["verdict"] != "suspect" or a.get("reason_code") in AI_REASONS),
+                 fallback=False)  # 제보는 첫 모델만 판단한다(예비 gpt-oss-20b 는 시험에서 장난 제보를 ok 로 봤다). 한도를 다 쓰면 보류해 관리자가 본다
     if not a:
         return {"verdict": None, "reason": "제보 확인 에이전트가 답하지 못해 관리자 확인이 필요해요.", "status": "held", "reason_code": None}
     if data.get("data_support") == WIND_ONLY and (a["verdict"] == "ok" or a.get("reason_code") == "data_mismatch"):
