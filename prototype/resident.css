@@ -677,6 +677,7 @@ body[data-view="history"] .left { background: var(--paper); border-right: 0; pad
 .hshalf li + li { border-top: 1px solid #eef0f2; }  /* 3시간 칸 사이 가는 줄. 제보가 든 칸(옅은 바탕)은 바탕으로 나눠 줄을 숨긴다 */
 .hshalf li.rep, .hshalf li.rep + li { border-top-color: transparent; }
 .hshalf li.rep { background: var(--accent-soft); font-weight: 700; border-radius: 12px; }
+.hshalf li.rep + li.rep { margin-top: 4px; }  /* 제보 칸이 이어지면 둥근 바탕이 붙어 보이지 않게 띄운다 */
 .hshalf li.nodata { color: var(--faint); }
 .hslv { display: inline-flex; align-items: center; gap: 8px; white-space: nowrap; }
 .hsppl { color: var(--sub); }
