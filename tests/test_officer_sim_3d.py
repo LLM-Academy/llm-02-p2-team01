@@ -109,7 +109,7 @@ const zl = [1, 3, 1, 2], zb = [1, 3, 2, 2], area = [50, 10, 5, 40];
 console.log(JSON.stringify({ after: labelOrder(zl, zb, area), before: labelOrder(zl, null, area), shift: SHIFT }));""")
         self.assertEqual(out["after"], [2, 1, 3, 0])   # 2→1 로 바뀐 동이 먼저, 그다음 3단계, 2단계, 넓은 1단계
         self.assertEqual(out["before"], [1, 3, 0, 2])  # 바꾸기 전: 단계 높은 동부터, 같으면 넓은 동부터
-        self.assertEqual(out["shift"][0], 0)           # 먼저 제자리에 두어 본다
+        self.assertEqual(out["shift"][0], [0, 0])      # 먼저 제자리에 두어 본다
 
     def test_short_site_names_in_3d(self):
         """3D 의 배출원 글자는 짧은 이름(종류와 번호)만 쓴다: 동 이름·공장 수·괄호 설명은 뺀다. 원래 이름의 앞부분이다."""
@@ -154,10 +154,15 @@ class RulesTest(unittest.TestCase):
         self.assertIn('let view = "3d"', SIM)
         self.assertIn("open3d();\nloadLive();", SIM)
 
-    def test_home_view_matches_old_flat_map(self):
-        """처음 보기는 예전 평면 지도와 같은 범위(VB)를 바로 위에서 북쪽이 위로 오게 본다."""
-        self.assertIn("focus: VB", SIM)
-        self.assertIn("phi = 0.001", JS3D)
+    def test_home_view_tilted_with_every_dong_name(self):
+        """처음 보기(2026-12-15 이찬영 요청): 3D 가 잘 보이게 북쪽이 위로 오게 살짝 기울이고, 동 이름표 자리를 모두 담는 거리와 가운데를 찾는다."""
+        self.assertIn("const TILT = 0.6, HOME_PAD = [46, 30, 46, 12];", JS3D)
+        self.assertIn("DIR = new THREE.Vector3(0, Math.cos(TILT), Math.sin(TILT))", JS3D)  # 남쪽에서 북쪽을 본다(북쪽 위)
+        self.assertIn("const HP = Z.map(L => new THREE.Vector3(L.x, L.z, -L.y))", JS3D)    # 이름표 자리(동마다 하나)
+        self.assertIn("if (a >= lx0 && b <= lx1 && c >= ly0 && e <= ly1) hi = d; else lo = d;", JS3D)
+        self.assertNotIn("focus: VB", SIM)
+        self.assertNotIn("phi = 0.001", JS3D)
+        self.assertIn("if (grew && atHome) home();", JS3D)  # 칸 크기가 바뀌면 처음 보기를 다시 잡는다(움직인 뒤에는 그대로)
 
     def test_draws_the_same_levels_as_the_flat_map(self):
         """3D 도 평면 지도와 같은 칸 단계(R)를 받는다. 3D 쪽에는 농도·단계 계산이 없다."""
@@ -186,10 +191,16 @@ class RulesTest(unittest.TestCase):
         self.assertIn("건물은 층수로 어림한 높이의 상자예요(가정)", SIM)
         self.assertIn("계산한 칸 단계를 땅 위에 칠한 그림이에요(새로 계산하지 않아요)", SIM)
 
-    def test_pick_place_on_3d_map(self):
-        """배출원 자리 고르기는 3D 지도를 눌러서: 끌지 않고 누른 땅 자리를 고른다(3D 를 못 열면 평면 지도)."""
+    def test_pick_place_on_inset(self):
+        """배출원 자리 고르기(2026-12-15 이찬영 요청): 바꾼 뒤 지도 작은 그림(염색산단 둘레)을 눌러서 고른다. 그 네모 안에만 놓는다.
+        큰 3D 지도를 눌러서는 놓지 않는다(3D 를 못 열면 평면 지도를 눌러 고른다)."""
         self.assertIn("const g = v3.pickAt(e.clientX, e.clientY);", SIM)
-        self.assertIn("if (picking) { if (g) placeAt(g.x, g.y); return; }", SIM)
+        self.assertIn("if (picking) return;", SIM)
+        self.assertIn("AFTER_MAP.v3.onPick((x, y) => placeAt(x, y));", SIM)
+        self.assertIn("if (AFTER_MAP.v3) AFTER_MAP.v3.setPicking(!!picking);", SIM)
+        self.assertIn('MAPS.forEach(m => m.wrap.classList.toggle("picking", !!picking && !m.v3));', SIM)
+        self.assertIn("if (u >= 0 && u <= 1 && v >= 0 && v <= 1) pickCb(inset.x0 + u * (inset.x1 - inset.x0), inset.y1 - v * (inset.y1 - inset.y0));", JS3D)
+        self.assertIn(".v3.picking .in3 { width: clamp(170px, 46%, 330px); pointer-events: auto; cursor: crosshair;", SIM)  # 고르는 동안 크게
         self.assertIn("Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5", SIM)
         self.assertIn("ray.intersectObject(ground, false)", JS3D)
         self.assertNotIn('setView("flat")', SIM)
@@ -199,16 +210,16 @@ class RulesTest(unittest.TestCase):
         """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 두 지도에 그 동 테두리를 긋고 그 동으로 다가가며, 표는 그 줄을 칠한다."""
         self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });', SIM)
         self.assertIn("setSel(z == null ? selZ : z, z != null);", SIM)  # 지도에서 동 밖을 누르면 풀린다
-        self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, m === AFTER_MAP); });", SIM)  # 다가가기는 한 지도만, 다른 지도는 따라온다
+        self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m === AFTER_MAP); });", SIM)  # 다가가기는 한 지도만, 다른 지도는 따라온다
         self.assertIn("function selectZone(i, go = true) {", JS3D)
         self.assertIn("selectZone,", JS3D)
-        self.assertIn('controls.addEventListener("start", () => { fly = null; });', JS3D)  # 끌면 다가가기를 멈춘다
+        self.assertIn('controls.addEventListener("start", () => { fly = null; atHome = false; });', JS3D)  # 끌면 다가가기를 멈추고, 처음 보기에서 벗어난다
 
     def test_play_button(self):
-        """재생: 띠의 시각을 2초에 한 칸씩 넘기고, 띠 칸을 누르거나 자리 고르기를 시작하면 멈춘다."""
+        """재생: 그래프의 시각을 2초에 한 칸씩 넘기고, 그래프에서 시각을 고르거나 자리 고르기를 시작하면 멈춘다."""
         self.assertIn('id="play"', SIM)
         self.assertIn("const PLAY_MS = 2000;", SIM)
-        self.assertIn("stopPlay(); sel = +b.dataset.h;", SIM)
+        self.assertIn("stopPlay(); sel = +c.dataset.h;", SIM)
         self.assertIn("stopPlay(); picking = p;", SIM)
 
     def test_falls_back_to_flat_when_3d_fails(self):
