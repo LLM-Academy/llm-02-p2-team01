@@ -720,13 +720,17 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .pgsay.on { background: var(--accent-soft); }
 /* 제보 상세 창: 세기 비교를 크게, 나머지는 작은 칸 3개, 진행은 가로. 모서리는 모두 12px */
 .mybox { width: min(600px, 100%); border-radius: 16px; }
-.mdcmp { margin-top: 12px; background: #f3f6f7; border-radius: 12px; padding: 16px; text-align: center; }
-.mdvs { display: flex; justify-content: center; align-items: center; gap: 22px; }
-.mdvs > div { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.mdvs > span { font-size: 12px; font-weight: 700; color: var(--faint); }
-.mdvs small { font-size: 12.5px; color: var(--sub); }
-.mdvs .lvbadge { font-size: 14.5px; padding: 5px 15px; }
-.mdcmp p { margin: 10px 0 0; font-size: 16px; font-weight: 800; }
+.mdcmp { margin-top: 12px; border: 1px solid var(--rule); border-radius: 14px; padding: 18px 20px 14px; }
+.mdcmp h3 { margin: 0 0 6px; font-size: 19px; font-weight: 800; letter-spacing: -.02em; }
+.mdbar { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; }
+.mdseg { position: relative; padding-top: 36px; text-align: center; }
+.mdseg > span { display: block; height: 12px; border-radius: 3px; opacity: .55; }
+.mdseg small { display: block; margin-top: 8px; font-size: 13px; color: var(--sub); }
+.mdtag { position: absolute; top: 2px; transform: translateX(-50%); font-style: normal; font-size: 13px; font-weight: 800; line-height: 1; padding: 6px 9px; border-radius: 7px; white-space: nowrap; }
+.mdtag::after { content: ""; position: absolute; left: 50%; bottom: -5px; width: 8px; height: 8px; transform: translateX(-50%) rotate(45deg); background: inherit; border: inherit; border-top: 0; border-left: 0; }
+.mdtag.me { background: #12303f; color: #fff; }
+.mdtag.fc { background: var(--white); color: var(--ink); border: 1px solid #cfd8dc; }
+.mdcmp p { margin: 14px 0 0; padding-top: 12px; border-top: 1px solid var(--rule); font-size: 13px; color: var(--sub); }
 .mdfacts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
 .mdfacts > div { border: 1px solid var(--rule); border-radius: 12px; padding: 9px 12px; min-width: 0; }
 .mdfacts small { display: block; font-size: 12px; color: var(--faint); }

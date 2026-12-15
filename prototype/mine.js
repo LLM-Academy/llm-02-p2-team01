@@ -61,17 +61,21 @@ const myDayName = ms => { const k = myDayKey(ms); return k === myDayKey(Date.now
 const myFull = ms => { const p = myParts(ms); return `${p.y}-${p2(p.mo)}-${p2(p.d)} ${p2(p.h)}:${p2(p.mi)}`; };
 const myWind = r => r.wind || "자료 없음";
 const myGu = zid => zid.startsWith("27230") ? "북구" : "서구";
-const myBadge = v => !v ? `<span class="muted">예보 없음</span>` : `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 const PLACE_TXT = { out: "실외", in: "실내 유입" };   // 신고 자료(문서)용 말
 // 내가 맡은 세기와 제보 당시 예보를 크게 나란히. 숫자는 지도와 같은 1~5단계
+// 냄새 눈금 하나에 '나'(내가 맡은 세기)와 '예보'(제보 당시 예측)를 찍어 얼마나 떨어져 있는지 보여 준다
 function myCompare(r) {
-  const me = r.level, fc = r.lv == null ? null : Math.max(r.lv, 1);
-  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "제보 당시 예보 자료가 없어 비교할 수 없어요"
-    : me > fc ? "예보보다 냄새가 더 심했어요" : me < fc ? "예보보다 냄새가 덜했어요" : "예보와 비슷했어요";
-  return `<div class="mdcmp"><div class="mdvs"><div><small>내가 맡은 냄새</small>${me ? myBadge(me) : `<span class="muted">자료 없음</span>`}</div>
-    <span aria-hidden="true">vs</span>
-    <div><small>제보 당시 예보 <span class="ptag">예측</span></small>${myBadge(r.lv)}</div></div>
-    <p>${say}</p></div>`;
+  const me = r.level || null, fc = r.lv == null ? null : Math.max(r.lv, 1);
+  const say = !me ? "세기를 고르지 않아 비교할 수 없어요" : fc == null ? "제보 당시 예보 자료가 없어요"
+    : me > fc ? "예보보다 냄새가 더 났어요" : me < fc ? "예보보다 냄새가 덜 났어요" : "예보와 비슷했어요";
+  const tag = (v, cls, t, pos) => `<em class="mdtag ${cls}" style="left:${pos}%">${t}</em>`;
+  const seg = v => {
+    const both = me === v && fc === v;
+    return `<div class="mdseg">${fc === v ? tag(v, "fc", "예보", both ? 30 : 50) : ""}${me === v ? tag(v, "me", "나", both ? 70 : 50) : ""}
+      <span style="background:${F[v]}"></span><small>${v === 1 ? "거의 없음" : WORD[v]}</small></div>`;
+  };
+  return `<div class="mdcmp"><h3>${say}</h3><div class="mdbar">${[1, 2, 3, 4, 5].map(seg).join("")}</div>
+    <p>'예보'는 제보 당시의 예측이에요. 이런 제보가 모이면 그 동네 예보를 고치는 데 쓰여요.</p></div>`;
 }
 
 // 로그인 전·확인 중
