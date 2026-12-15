@@ -66,10 +66,10 @@ class RulesTest(unittest.TestCase):
 
     def test_numbers_stay_drawing_changes(self):
         """잔잔해도 동 단계 숫자(이름표·표·요약)는 계산 그대로다. 평면과 3D 는 같은 고인 색 그림을 쓴다."""
-        self.assertIn('const cf = calmOf(t) ? calmFrame(R, t, mapMode === "after" ? SC : null) : null;', SIM)
-        self.assertIn('if (view === "3d" && v3) v3.show(frame3d(R, t, cf)); else drawMap(R, t, cf);', SIM)
+        self.assertIn('const cf = calmOf(t) ? calmFrame(R, t, m.mode === "after" ? SC : null) : null;', SIM)  # 바꾼 뒤 지도만 바꾼 배출원 기준
+        self.assertIn('if (view === "3d" && m.v3) m.v3.show(frame3d(m.mode, R, t, cf)); else drawMap(m, R, t, cf);', SIM)
         self.assertIn("const cells = cf ? cf.g : R.lv;", SIM)
-        self.assertIn("lv: cf ? cf.g : R.lv, mode: mapMode, zl: R.zl.map(disp)", SIM)
+        self.assertIn("lv: cf ? cf.g : R.lv, mode, zl: R.zl.map(disp)", SIM)
         self.assertIn("${z.name} ${disp(R.zl[i])}", SIM)  # 평면 지도 동 이름표는 계산한 동 단계
         self.assertEqual(SIM.count("calmFrame(R, t"), 2)   # 만드는 곳과 그리는 곳(drawView)뿐이다
 
@@ -86,6 +86,9 @@ class RulesTest(unittest.TestCase):
         """잔잔한 시각에는 지도 위 글로 까닭을 알리고 '가정'으로 적는다. 그리지 않는 배출원(제3산단·서대구산단)도 밝힌다."""
         self.assertIn('id="calmNote"', SIM)
         self.assertIn("고인 색으로 그려요(가정)", SIM)
+        self.assertIn("바람이 거의 없어요(${CALM}m/s 미만)", SIM)  # 기준 숫자는 계산과 같은 값(CALM)을 읽어 적는다
+        for page in (SIM, JS3D):
+            self.assertNotIn("0.5m/s", page)  # 옛 기준(0.5m/s)이 설명에 남지 않게
         self.assertIn("제3산단·서대구산단은 실제 자리가 없어 그리지 않아요", SIM)
         for w in ("무조건", "100%", "확실히", "보장"):
             self.assertFalse(w in JS3D, w)
