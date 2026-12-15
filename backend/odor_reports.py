@@ -277,29 +277,39 @@ OLD_ZONES = {
 }
 
 
+def smell_names(reports: list[dict]) -> list[str]:
+    """제보에 나온 냄새 종류 이름. 그 냄새를 제보한 서로 다른 사람이 많은 순."""
+    who = {}
+    for r in reports:
+        who.setdefault(r["smell"], set()).add(r["user_id"])
+    return [report_check.SMELL_KO[s] for s in sorted(who, key=lambda s: -len(who[s])) if s in report_check.SMELL_KO]
+
+
 def history_days(forecasts: list[dict], reports: list[dict], start: datetime, days: int) -> list[dict]:
-    """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수. 예보가 없는 칸은 lv=None."""
+    """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수, 냄새 종류 이름(kinds). 예보가 없는 칸은 lv=None.
+    kind(가장 많은 냄새 하나)는 화면(prototype/history.js)이 kinds 로 바뀌면 뺀다."""
     kst = lambda t: datetime.fromisoformat(t).astimezone(wind.KST)
     out = []
     for i in range(days):
         day = (start + timedelta(days=i)).date()
-        blocks = [{"h": h, "lv": None, "people": set()} for h in range(0, 24, BLOCK)]
+        blocks = [{"h": h, "lv": None, "reports": []} for h in range(0, 24, BLOCK)]
         for f in forecasts:
             t = kst(f["target_at"])
             if t.date() == day:
                 b = blocks[t.hour // BLOCK]
                 b["lv"] = max(b["lv"] or 0, f["risk"])
-        smells, everyone = {}, set()
+        smells = {}
         for r in reports:
             t = kst(r["occurred_at"])
             if t.date() == day:
-                blocks[t.hour // BLOCK]["people"].add(r["user_id"])
-                everyone.add(r["user_id"])
+                blocks[t.hour // BLOCK]["reports"].append(r)
                 smells[r["smell"]] = smells.get(r["smell"], 0) + 1
         lvs = [b["lv"] for b in blocks if b["lv"]]
-        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len(everyone),
+        all_day = [r for b in blocks for r in b["reports"]]
+        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len({r["user_id"] for r in all_day}),
                     "kind": report_check.SMELL_KO.get(max(smells, key=smells.get)) if smells else None,
-                    "blocks": [{"h": b["h"], "lv": b["lv"], "people": len(b["people"])} for b in blocks]})
+                    "kinds": smell_names(all_day),
+                    "blocks": [{"h": b["h"], "lv": b["lv"], "people": len({r["user_id"] for r in b["reports"]}), "kinds": smell_names(b["reports"])} for b in blocks]})
     return out
 
 
