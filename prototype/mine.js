@@ -284,9 +284,8 @@ function renderDoc() {
       <section class="card doctext"><h2>민원 글</h2><p class="docsub">칸마다 복사해서 민원 사이트에 붙여 넣어 주세요</p>
         <p class="doclbl">제목</p><div class="docbox doct"><b id="docTitle">${esc(title)}</b><button class="doccopy" data-copy="docTitle">복사</button></div>
         <p class="doclbl">내용</p><div class="docbox docb"><p id="docBody">${esc(body).replace(/\n/g, "<br>")}</p><button class="doccopy" data-copy="docBody">복사</button></div>
-        <div class="docwhere"><p>어디에 낼까요 · 처리 기관은 <b>${office}</b>를 고르세요</p>
-          <div class="docsites">${DOC_SITES.map(([t, s, u], i) => `<a class="docsite${i ? "" : " main"}" href="${u}" target="_blank" rel="noopener noreferrer"><b>${t}</b><small>${s}</small>${ICON_OUT}</a>`).join("")}</div>
-          <p class="docsub">숨길은 이 사이트들과 관계없어요. 민원은 직접 내 주세요.</p></div></section>
+        <div class="docwhere"><p>처리 기관을 <b>${office}</b>로 골라 직접 내 주세요 · 숨길과 관계없는 사이트예요</p>
+          <div class="docsites">${DOC_SITES.map(([t, s, u], i) => `<a class="docsite${i ? "" : " main"}" href="${u}" target="_blank" rel="noopener noreferrer"><b>${t}</b><small>${s}</small>${ICON_OUT}</a>`).join("")}</div></div></section>
     </div>
     <article class="docprint" aria-hidden="true"><h1>악취 기록</h1><p>대상 지역: ${esc(area)} · 기간: ${esc(period)}</p>
       <table class="doctable"><thead><tr><th>제보 시각</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
