@@ -304,7 +304,7 @@ function renderDoc() {
         <tr><th>기록 수</th><td>${rows.length}건</td></tr><tr><th>작성일</th><td>${ymd(p0)}</td></tr>
         <tr><th>출처</th><td>숨길(대구 서구·북구 악취 예보)에서 주민이 남긴 기록</td></tr></tbody></table>
       <table class="doctable"><thead><tr><th>일시</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
-        <tbody>${old.map(r => `<tr><td>${at(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
+        <tbody>${old.map(r => `<tr><td>${at(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${r.place === "in" ? "실내(밖에서 들어옴)" : "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
       <p class="docnote">주민이 직접 느낀 냄새를 기록한 자료입니다. 위치는 동 단위로만 적었으며, 특정 사업장을 지목하지 않습니다. 바람은 기상청 예보 값입니다.</p>
       <p class="docask"><b>요청 사항</b> 위 일시에 악취가 발생했는지 확인해 주시고, 반복될 경우 원인을 살펴봐 주시기 바랍니다.</p></article>`;
   const texts = { docTitle: title, docBody: body };
