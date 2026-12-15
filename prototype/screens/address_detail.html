@@ -10,7 +10,9 @@
   - 흐름: 구청 화면(public.html) 실시간 악취 현황의 동별 표에서 동을 누름 → 이 화면(?zone=동 id) (2026-12-15 윤가언 확인)
           「의심 구역에서 역추적 보기」 → public.html 의 의심 구역 탭, 같은 동(?view=suspect&zone=동 id)
           「실시간 악취 현황으로」와 위쪽 탭 → public.html 의 그 탭
-  - 내용은 실시간 악취 현황에 있던 동 설명 칸 그대로다: 지금 단계, 바람, 냄새가 온 쪽(배출원 종류별 비율).
+  - 내용: 그 동의 현재 단계 · 현재 바람 · 1시간 뒤 · 6시간 후 예측(요약 칸), 시간별 예측 그래프(주민 화면 시간별 예보와 같은 모양: 지난 6시간 → 현재 → 앞으로 6시간),
+    냄새가 온 쪽(배출원 종류별 비율), 그 동을 비추는 3D 지도.
+    모양은 실시간 악취 현황과 같다: 요약 칸 띠 아래 왼쪽에 그래프, 오른쪽에 지도. 넓은 화면에서는 스크롤 없이 한 화면에 들어온다(2026-12-15 윤가언 요청).
   - 숫자는 public.html 과 같은 곳에서 온다: 미리 계산된 값(data.js), 기상청 바람(wind.json), 서버 예보(/api/forecast). 이 화면은 값을 새로 만들지 않는다.
   - 기상청 바람을 못 받으면 public.html 처럼 지난 기록의 처음 고른 시각으로 보여 준다.
   - 머리줄과 칸 스타일은 public.html 에서 그대로 가져왔다. 그쪽을 고치면 여기도 같이 고친다.
@@ -19,13 +21,13 @@
 <style>
   :root {
     --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #66707d; --line: #e4e8ec; --chip: #eef2f5;
-    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #b93d0b; --down: #2b744a; --navy: #2b4b7c;
     /* 글자 색은 흰 바탕과 고른 줄 바탕(--accent-soft)에서 대비 4.5:1 이상(웹 접근성). --faint 는 흰 바탕 위 보조 글자에만 쓴다 */
     /* 냄새 단계 색(--l0~--l5)은 /levels.css 한 곳에 있다. 여기에 다시 적지 않는다 */
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
-    font-family: -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
+    font-family: "Pretendard Variable", Pretendard, -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", "Noto Sans KR", sans-serif; font-size: 14px; }
   html.locked body { visibility: hidden; }  /* 담당자 확인 전에는 아무것도 보이지 않게 */
   button { font: inherit; color: inherit; cursor: pointer; }
   /* 키보드로 옮겨 다닐 때 지금 자리가 보이게(웹 접근성). 마우스로 누를 때는 보이지 않는다 */
@@ -77,32 +79,60 @@
     .top { padding: 0 12px; gap: 8px; }
     .brand span { display: none; }  /* 아주 좁으면 '서구청 환경관제'를 빼서 헤더가 두 줄이 되지 않게 */
   }
+  /* 아래 모양은 public.html 의 실시간 악취 현황과 같다(요약 칸 띠, 남색 제목 줄 표, 각진 카드) */
   .cardhead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-bottom: 10px; }
   .cardhead .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
+  h1 { font-size: 20px; margin: 0; }
   h2 { font-size: 15px; margin: 0; display: flex; align-items: center; gap: 8px; }
   h2 small, .note { font-weight: 400; color: var(--sub); font-size: 12px; }
-  h3 { font-size: 13px; margin: 16px 0 8px; color: var(--sub); }
-  .lv { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 6px; font-weight: 700; font-size: 12px; font-style: normal; color: var(--ink); white-space: nowrap; }
-  .lv.w { border-radius: 999px; padding: 0 10px; font-weight: 600; }
-  .lv.l1 { background: var(--l1); } .lv.l2 { background: var(--l2); } .lv.l3 { background: var(--l3); } .lv.l4 { background: var(--l4); color: #fff; } .lv.l5 { background: var(--l5); color: #fff; }
-  .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; }
-  .lvline { display: flex; align-items: center; gap: 10px; margin: 8px 0 12px; }
-  .lvline .lv { min-width: 38px; height: 38px; border-radius: 9px; font-size: 18px; }
-  .lvline b { font-size: 16px; }
-  .bars { display: grid; gap: 7px; }
-  .barrow { display: grid; grid-template-columns: 120px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
-  .barrow .track { height: 10px; background: var(--chip); border-radius: 0 4px 4px 0; }
-  .barrow .fill { height: 10px; background: var(--accent); border-radius: 0 4px 4px 0; }
-  .barrow span:last-child { text-align: right; color: var(--sub); }
-  main { max-width: 760px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
-  #panel:focus { outline: none; }
-  h1 { font-size: 20px; margin: 0; }
-  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 16px 18px; min-width: 0; }
+  .titlerow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 12px; }
   .back, .go { font-size: 13px; font-weight: 600; color: var(--accent); text-decoration: none; }
   .back:hover, .go:hover { text-decoration: underline; }
-  .go { display: inline-block; margin-top: 10px; }
+  .go { display: inline-block; margin-top: 12px; }
+  main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
+  .card { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 16px 18px; min-width: 0; }
   .card p { font-size: 13px; color: var(--sub); margin: 10px 0 0; }
+  .empty { border: 1px dashed var(--line); border-radius: 4px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; }
+  /* 요약 칸 띠: 칸마다 이름과 값, 칸 사이는 세로줄 */
+  .kpis { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .kpi { background: var(--panel); padding: 8px 14px; min-width: 0; }
+  .kpi .h { display: block; font-size: 12px; font-weight: 700; color: var(--sub); }
+  .kpi b { display: block; font-size: 20px; margin-top: 2px; }
+  .klv { display: inline-flex; align-items: baseline; gap: 6px; font-size: 15px; font-weight: 800; }
+  .klv i { font-style: normal; font-size: 24px; line-height: 1; }
+  .up { color: #c62828; } .down { color: #1d5fbf; } .dash { color: var(--sub); }
+  /* 왼쪽 표·냄새가 온 쪽, 오른쪽 3D 지도. 지도는 내려 봐도 따라온다 */
+  .grid { display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 16px; align-items: start; }
+  .col { display: grid; gap: 16px; min-width: 0; }
+  .mapcard { position: sticky; top: 16px; }
+  iframe { width: 100%; height: clamp(360px, 40vw, 560px); border: 0; border-radius: 4px; background: #e6edf1; display: block; }
+  /* 시간별 예측 그래프: 세로는 1~5단계, 점은 시각마다 단계 색. 지난 시간은 옅게, 현재는 세로줄과 테두리 */
+  svg.chart { width: 100%; height: auto; display: block; }
+  svg.chart .yl { font-size: 14px; font-weight: 800; }
+  svg.chart .xl { font-size: 12px; fill: var(--sub); text-anchor: middle; }
+  svg.chart .xl.cur { fill: var(--ink); font-weight: 800; }
+  svg.chart .nowl { font-size: 11px; font-style: italic; font-weight: 700; fill: var(--ink); text-anchor: middle; }
+  svg.chart .tipt { font-size: 12px; font-weight: 700; fill: #fff; text-anchor: middle; }
+  .bars { display: grid; gap: 7px; }
+  .barrow { display: grid; grid-template-columns: 120px 1fr 40px; gap: 8px; align-items: center; font-size: 13px; }
+  .barrow .track { height: 10px; background: var(--chip); }
+  .barrow .fill { height: 10px; background: var(--navy); }
+  .barrow span:last-child { text-align: right; color: var(--sub); }
+  @media (max-width: 1100px) {
+    .grid { grid-template-columns: minmax(0, 1fr); }
+    .mapcard { order: -1; position: static; }
+    .kpis { grid-auto-flow: row; grid-template-columns: repeat(2, 1fr); }
+  }
+  /* 넓은 화면: 스크롤 없이 한 화면에 들어온다. 지도는 남은 높이를 다 쓰고, 왼쪽 칸은 넘치면 그 안에서만 내려 본다(public.html 실시간 악취 현황과 같은 방식) */
+  @media (min-width: 1101px) {
+    main { height: 100dvh; padding-bottom: 20px; grid-template-rows: auto auto auto minmax(0, 1fr); }
+    .grid { align-items: stretch; min-height: 0; }
+    .col { align-content: start; overflow: auto; min-height: 0; }
+    .mapcard { position: static; display: flex; flex-direction: column; min-height: 0; }
+    iframe { flex: 1; height: auto; min-height: 0; }
+  }
 </style>
+<link rel="stylesheet" href="/officer.css">  <!-- 넓은 화면의 왼쪽 남색 메뉴. <style> 뒤에 둔다 -->
 </head>
 <body>
 <a class="skip" href="#panel">본문 바로가기</a>
@@ -123,8 +153,15 @@
 </header>
 <main id="panel" tabindex="-1">
   <a class="back" href="/screens/public.html?view=live">‹ 실시간 악취 현황으로</a>
-  <h1>동 상세</h1>
-  <section class="card" id="zoneCard" aria-live="polite"><div class="empty">불러오고 있어요.</div></section>
+  <div class="titlerow"><h1 id="title"></h1><span class="tag pred">예측</span></div>
+  <div class="kpis" id="kpis" aria-live="polite"></div>
+  <div class="grid">
+    <div class="col">
+      <section class="card" id="hoursCard"><div class="empty">불러오고 있어요.</div></section>
+      <section class="card" id="zoneCard"></section>
+    </div>
+    <section class="card mapcard"><iframe id="map" src="/?embed=1&amp;officer=1" title="동 3D 냄새 예측 지도"></iframe></section>
+  </div>
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
@@ -155,28 +192,61 @@ const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 
 const PAST_COL = 6;  // 기상청 바람이 없을 때 보여 줄 지난 기록 칸(public.html 의 처음 값)
 const keyOf = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 const diffLv = (t, zid) => Math.max(1, (D.zoneLevels[keyOf(t)] || {})[zid] || 0);
-let live = null, FC = null;
+let live = null, FC = null, PASTFC = null;  // PASTFC: 지난 6시간에 그때 낸 예보(그래프 왼쪽)
 const lvOf = (t, zid) => { const f = live && live.timeline.includes(t) && FC && FC[zid] ? FC[zid][t.hour] : null; return f != null ? f : diffLv(t, zid); };
 const windText = t => `${DIRNAME[t.dir]}풍 · ${t.speed}m/s 구간` + (t.ws != null ? ` (${t.kind === "obs" ? "실측" : "예보"} ${t.ws}m/s)` : t.obs ? ` (실측 ${t.obs.ws}m/s)` : "");
 const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
 const zid = new URLSearchParams(location.search).get("zone");
 const Z = D.zones.find(q => q.id === zid) || D.zones.find(q => q.id === D.meta.defaultZone) || D.zones[0];
 
+const NEAR = 6;  // 「6시간 후 예측」과 시간별 예측 표가 보는 시간(public.html 과 같다)
+const klv = l => `<span class="klv" style="color:var(--l${l})"><i>${l}</i>${WORD[l]}</span>`;
+const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">${b - a}단계 ↑</span>` : b < a ? `<span class="down">${a - b}단계 ↓</span>` : "유지";
+const windOf = t => `${DIRNAME[t.dir]}풍 ${t.ws != null ? t.ws : t.obs ? t.obs.ws : t.speed}m/s`;
+const kpi = (h, b) => `<div class="kpi"><span class="h">${h}</span><b>${b}</b></div>`;
+const $ = id => document.getElementById(id);
+
 function render() {
-  const t = live ? live.timeline[0] : D.timeline[PAST_COL], when = live ? t.label : (t.obs ? t.obs.label : `${t.hour}시`);
-  const l = lvOf(t, Z.id), src = sourcesOf(t, Z.id);
+  // 기준 칸(지금, 바람을 못 받으면 지난 기록의 그 시각)과 그 뒤 NEAR 시간
+  const cols = live ? live.timeline : D.timeline.slice(PAST_COL), t = cols[0], fut = cols.slice(1, 1 + NEAR), isNow = !!live && t.kind === "obs";
+  const l = lvOf(t, Z.id), ls = fut.map(c => lvOf(c, Z.id)), peak = ls.length ? Math.max(...ls) : null, src = sourcesOf(t, Z.id);
+  const head = c => c === t && isNow ? "지금" : `${c.hour}시`;
   document.title = `숨길 · 서구청 환경관제 · ${Z.name}`;
-  document.getElementById("zoneCard").innerHTML = `<div class="cardhead"><h2>${Z.name} <small>${Z.gu}</small></h2><span class="r"><span class="tag pred">예측</span></span></div>` +
-    `<div class="lvline"><i class="lv l${l}">${l}</i><div><b>${l}단계 · ${WORD[l]}</b><div class="note">${when} · ${windText(t)}</div></div></div>` +
-    `<h3>냄새가 온 쪽 <span class="note">· 의심 후보 · 배출원 종류</span></h3>` +
+  $("title").textContent = Z.name;
+  // 바람은 현재 값이라 현재 단계 바로 옆 칸에 둔다
+  $("kpis").innerHTML = kpi(isNow ? "현재" : "그 시각", klv(l)) + kpi(isNow ? "현재 바람" : "그 시각 바람", windOf(t)) +
+    kpi("1시간 뒤", change(l, ls.length ? ls[0] : null)) + kpi(`${NEAR}시간 후 예측`, peak ? klv(peak) : "자료 없음");
+  $("hoursCard").innerHTML = `<div class="cardhead"><h2>시간별 예측</h2></div>` + chart(t, isNow, l, fut, ls);
+  $("zoneCard").innerHTML = `<div class="cardhead"><h2>냄새가 온 쪽 <small>의심 후보 · 배출원 종류</small></h2></div>` +
     (src.length ? `<div class="bars">${src.map(([v, n]) => `<div class="barrow"><span>${n}</span><div class="track"><div class="fill" style="width:${v}%"></div></div><span>${v}%</span></div>`).join("")}</div>`
       : `<div class="empty">이 시각에는 냄새가 거의 없어 원인 비율을 계산하지 않았어요.</div>`) +
     `<a class="go" href="/screens/public.html?view=suspect&zone=${encodeURIComponent(Z.id)}">의심 구역에서 역추적 보기 ›</a>` +
     (Z.cover && Z.cover < 95 ? `<p>이 동은 지도 범위에 든 ${Z.cover}%만 계산했어요.</p>` : "");
 }
+// 시간별 예측 그래프(주민 화면 시간별 예보와 같은 모양). 값은 위에서 구한 단계 그대로이고, 지난 시간은 서버가 그때 낸 예보(PASTFC)다. 없으면 그리지 않는다
+function chart(t, isNow, l, fut, ls) {
+  const pf = (live && PASTFC && PASTFC[Z.id]) || {}, past = [];
+  for (let k = 6; k >= 1; k--) { const h = (t.hour - k + 24) % 24; if (pf[h] != null) past.push({ h, l: pf[h], past: true }); }
+  const pts = [...past, { h: t.hour, l }, ...fut.map((c, i) => ({ h: c.hour, l: ls[i] }))], n = past.length;
+  const W = 520, X = i => pts.length > 1 ? 60 + 440 * i / (pts.length - 1) : 280, Y = v => 222 - (v - 1) * 40;
+  const tip = `${isNow ? "지금 " : ""}${t.hour}시 · ${l}단계 ${WORD[l]}`, tw = tip.length * 11 + 24, tx = Math.min(Math.max(X(n), 40 + tw / 2), W - tw / 2);
+  return `<svg class="chart" viewBox="0 0 ${W} 270" role="img" aria-label="${Z.name} 시간별 예측. ${tip}${fut.length ? `, 앞으로 ${fut.length}시간 최고 ${Math.max(...ls)}단계` : ""}">` +
+    [1, 2, 3, 4, 5].map(v => `<line x1="40" x2="${W}" y1="${Y(v) - 20}" y2="${Y(v) - 20}" stroke="var(--line)"/><text class="yl" x="14" y="${Y(v) + 5}" fill="var(--l${v})">${v}</text>`).join("") +
+    `<line x1="40" x2="${W}" y1="242" y2="242" stroke="var(--ink)" stroke-width="1.5"/><line x1="${X(n)}" x2="${X(n)}" y1="40" y2="242" stroke="var(--ink)" stroke-width="1.5"/>` +
+    pts.map((p, i) => `<circle cx="${X(i)}" cy="${Y(p.l)}" r="7" fill="var(--l${p.l})"${p.past ? ' opacity=".45"' : ""}/>` +
+      ((i - n) % 3 === 0 ? `<text class="xl${i === n ? " cur" : ""}" x="${X(i)}" y="262">${p.h}시</text>` : "")).join("") +
+    `<circle cx="${X(n)}" cy="${Y(l)}" r="11" fill="none" stroke="var(--ink)" stroke-width="1.5"/>` +
+    (isNow ? `<text class="nowl" x="${X(n)}" y="36">현재</text>` : "") +
+    `<rect x="${tx - tw / 2}" y="2" width="${tw}" height="22" rx="5" fill="var(--ink)"/><text class="tipt" x="${tx}" y="17">${tip}</text></svg>`;
+}
+// 3D 지도(구청 화면과 같은 지도)에 이 동과 보는 시각을 알려 준다. 지도가 그 동을 가운데로 비춘다
+function syncMap() {
+  $("map").contentWindow.postMessage({ type: "sumgil-view", view: live ? "now" : "past", idx: live ? 0 : PAST_COL, zone: Z.id, focus: true, compact: true, wx: true }, location.origin);
+}
+addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") syncMap(); });
 async function loadLive() {
   try { const d = await (await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) })).json(); if (d.timeline.length) live = d; } catch { /* 지난 기록 그대로 */ }
-  render();
+  render(); syncMap();
 }
 // 서버 예보(동별 단계). 구청 지도처럼 제보 반영 전 단계(base_risk)를 쓴다. 못 받으면 확산 단계 그대로 둔다
 async function loadFc() {
@@ -184,7 +254,8 @@ async function loadFc() {
     const r = await fetch("/api/forecast", { cache: "no-store", signal: AbortSignal.timeout(60000) });
     if (!r.ok) throw new Error("예보 " + r.status);
     const H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
-    FC = Object.fromEntries(((await r.json()).zones || []).map(z => [z.zone_id, Object.fromEntries((z.hours || []).map(h => [+H.format(new Date(h.target_at)), h.base_risk != null ? h.base_risk : h.risk]))]));
+    const zs = (await r.json()).zones || [], byHour = hs => Object.fromEntries((hs || []).map(h => [+H.format(new Date(h.target_at)), h.base_risk != null ? h.base_risk : h.risk]));
+    FC = Object.fromEntries(zs.map(z => [z.zone_id, byHour(z.hours)])); PASTFC = Object.fromEntries(zs.map(z => [z.zone_id, byHour(z.past)]));
   } catch { /* 확산 단계 그대로 */ }
   render();
 }

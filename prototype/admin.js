@@ -127,7 +127,9 @@ const when = t => { if (!t) return "-"; const p = Object.fromEntries(KST.formatT
 const smell = r => SMELL[r.smell] || r.smell;
 const zoneOf = r => (r.zones && r.zones.name) || zname(r.zone_id);
 const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status] || esc(r.status)}</span>`;
-const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
+// AI 판단 결과 한 단어. 판단은 없는데 AI 기록(이유·근거)만 있으면 AI가 답하지 못한 것이라 "확인 필요"로 보여 준다
+const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>`
+  : (r.ai_reason || r.ai_facts) ? `<span class="tag hold">확인 필요</span>` : `<span class="sub">-</span>`;
 const lv = n => (n ? `${n}단계` : "-");
 // 세기와 제보 당시 예보를 같은 모양(색 · 숫자 · 이름)으로. 색은 /levels.css
 const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${STRENGTH[n]}</span>` : "-");
@@ -158,6 +160,19 @@ function factsHtml(f) {
   if ((f.upwind_sources_percent || []).length) rows.push(["바람 위쪽 배출원 (종류별 비율)", f.upwind_sources_percent.map(([n, v]) => `${esc(n)} ${esc(v)}%`).join(" · "), "w"]);
   return rows.length ? `<dl class="fgrid">${rows.map(([h, v, w]) => `<div${w ? ' class="w"' : ""}><dt>${h}</dt><dd>${v}</dd></div>`).join("")}</dl>` : "";
 }
+// 제보 상세 표의 AI 판단 칸: 판정(크게) + 이유, 근거 칸 3개, 배출원 비율 막대
+const SRC_COLORS = ["#1d4f7a", "#2a9d8f", "#e9a23b", "#c2410c", "#7c5cbf"], SRC_TEXT = ["#fff", "#fff", "#1b2430", "#fff", "#fff"];
+function aiCell(r, reason) {
+  const f = r.ai_facts || {}, sup = f.data_support, src = f.upwind_sources_percent || [];
+  const cells = [["악취 센서", f.sensor], ["제보 당시 바람", f.wind], ["자료와 맞는지", sup, /안 맞/.test(sup || "")]].filter(c => c[1]);
+  // AI가 이유 문장을 못 줬을 때(서버가 답을 못 받은 경우)는 센서·배출원 값으로 한 줄 요약을 만들어 판정 옆에 둔다
+  const sens = f.sensor || "", hi = /^냄새 의심\(/.test(sens), lo = sens === "냄새 의심 아님";
+  const sum = src.length ? (lo ? "센서 수치는 평소 수준이지만 바람 방향이 배출원과 맞아요." : hi ? "센서 수치가 높고 바람 방향도 배출원과 맞아요." : "바람 방향이 배출원과 맞아요.")
+    : lo ? "센서 수치는 평소 수준이고 바람 위쪽에 배출원도 없어요." : hi ? "센서 수치는 높지만 바람 위쪽에 배출원은 없어요." : "";
+  return `<div class="aitop">${vTag(r)}${reason || (sum ? `<em>${sum}</em>` : "")}</div>`
+    + (cells.length ? `<div class="aigrid">${cells.map(([h, v, bad]) => `<div class="c${bad ? " bad" : ""}"><span>${h}</span><b>${esc(v)}</b></div>`).join("")}</div>` : "")
+    + (src.length ? `<div class="aisrc">바람 위쪽 배출원 (종류별 비율)</div><div class="aibar">${src.map(([n, v], k) => `<i style="flex:${Math.max(+v || 0, 8)} 1 0;background:${SRC_COLORS[k % 5]};color:${SRC_TEXT[k % 5]}"><b>${esc(v)}%</b></i>`).join("")}</div><div class="aileg">${src.map(([n], k) => `<u><i style="background:${SRC_COLORS[k % 5]}"></i>${esc(n)}</u>`).join("")}</div>` : "");
+}
 // 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영. 지금 할 단계는 파란 테두리
 function hstepsHtml(r) {
   const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", open = OPEN.includes(r.status), applied = r.status === "applied";
@@ -170,5 +185,7 @@ function hstepsHtml(r) {
     ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : ""],
   ];
   const cur = open ? 3 : -1;
-  return `<ol class="hsteps">${S.map(([n, done, sub], i) => `<li class="${done ? "done" : ""} ${i === cur ? "cur" : ""}"><i>${i + 1}</i><b>${n}</b><small>${sub}</small></li>`).join("")}</ol>`;
+  // 지금 어느 단계인지: 처리할 수 있으면 관리자 처리가 현재 단계, 끝난 제보는 마지막으로 끝난 단계에 "완료"를 단다
+  const last = S.map(s => s[1]).lastIndexOf(true), mark = i => i === cur ? "현재 단계" : cur === -1 && i === last ? "완료" : "";
+  return `<ol class="hflow">${S.map(([n, done, sub], i) => `<li class="${i === cur ? "cur" : done ? "done" : "todo"}${mark(i) ? " mark" : ""}">${mark(i) ? `<em>${mark(i)}</em>` : ""}<b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</li>`).join("")}</ol>`;
 }
