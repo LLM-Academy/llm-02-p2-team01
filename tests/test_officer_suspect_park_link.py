@@ -1,4 +1,4 @@
-"""구청 화면 의심 구역 탭: 「냄새가 온 산업단지」 ↔ 「의심 후보 목록」 잇기(2026-12-14 이찬영 요청, 화면 코드 확인).
+"""구청 화면 의심 구역 탭: 「의심되는 산업단지」(예전 「냄새가 온 산업단지」) ↔ 「의심 후보 목록」 잇기(2026-12-14 이찬영 요청, 화면 코드 확인).
 
 - 두 칸은 같은 예측 냄새 몫(suspects.js)을 쓴다. 후보(점)가 든 산단을 c.park 로 적어 두 칸을 잇는다.
 - 후보를 고르면 산단 칸이 그 산단으로, 산단을 고르면 그 안의 첫 후보로 같이 바뀐다.
@@ -33,8 +33,8 @@ class SyncTest(unittest.TestCase):
         self.assertIn("if (S.syncPark && c && c.park) S.park = c.park;", PAGE)
         self.assertIn("S.park = el.dataset.park; S.syncCand = true; render();", PAGE)  # 산단 고르기
         self.assertIn("else if (d.cand != null) { S.cand = +d.cand; S.syncPark = true; }", PAGE)  # 후보 고르기
-        self.assertIn("else if (d.z) { S.zone = d.z; S.cand = 0; S.syncPark = true; S.sAll = false; }", PAGE)  # 동 바꾸기 → 후보 A의 산단
-        self.assertIn("else if (d.sall != null) { S.sAll = true; S.cand = 0; S.syncPark = true; }", PAGE)  # 대상 동 전체로 → 후보 A의 산단
+        self.assertIn("else if (d.z) { S.zone = d.z; S.cand = 0; S.syncPark = true; S.sAll = false; SV = null; }", PAGE)  # 동 바꾸기 → 후보 A의 산단
+        self.assertIn("else if (d.sall != null) { S.sAll = true; S.cand = 0; S.syncPark = true; SV = null; }", PAGE)  # 대상 동 전체로 → 후보 A의 산단
 
     def test_default_park_is_the_chosen_candidates(self):
         self.assertIn("S.park = c && c.park ? c.park : parks.length ? parks[0].name : null;", PAGE)
@@ -52,7 +52,7 @@ class ParkCardLinkTest(unittest.TestCase):
 
     def test_empty_messages_point_to_each_other(self):
         self.assertIn('" 의심 후보는 모두 산업단지 경계 밖에 있어요."', PAGE)
-        self.assertIn("전체에 고르게 둔 가정)에서만 와요. 「냄새가 온 산업단지」 칸에서 공개 자료로 볼 수 있어요.", PAGE)
+        self.assertIn("전체에 고르게 둔 가정)에서만 와요. 「의심되는 산업단지」 칸에서 공개 자료로 볼 수 있어요.", PAGE)
 
     def test_focus_stays_on_link_button(self):
         self.assertIn('if (el.closest(".pklink") && el.dataset.cand != null) return `.pklink [data-cand="${el.dataset.cand}"]`;', PAGE)

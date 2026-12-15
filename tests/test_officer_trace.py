@@ -8,7 +8,7 @@
   예측 계산에서 그 동 냄새에 닿지 않는(몫 0) 배출원은 후보에 넣지 않는다.
 - 바람 위쪽 부채꼴(각도·거리)로 후보를 거르지 않는다.
   부채꼴로 거르면 모델이 보기에 냄새를 가장 많이 보낸 배출원이 빠지는 때가 있었다(센서 동 3단계 이상 34건 중 12건).
-- 「냄새가 온 산업단지」 칸은 예측 계산에서 그 동 냄새에 몫이 있는 산단만, 몫이 큰 순서로 보인다(제3산단은 산단 전체 몫, suspects.js areaParks).
+- 「의심되는 산업단지」 칸은 예측 계산에서 그 동 냄새에 몫이 있는 산단만, 몫이 큰 순서로 보인다(제3산단은 산단 전체 몫, suspects.js areaParks).
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -119,7 +119,7 @@ console.log(JSON.stringify(out));""")
         self.assertGreater(sum(len(r["got"]) for r in rows), 5 * 48 // 2)  # 센서 동 5곳보다 넓다
 
     def test_every_reached_zone_has_a_source(self):
-        """냄새가 닿는 동(2단계 이상)이면 의심 후보나 냄새가 온 산업단지가 꼭 있다."""
+        """냄새가 닿는 동(2단계 이상)이면 의심 후보나 의심되는 산업단지가 꼭 있다."""
         rows = run("const row = (k, t, z) => ({ k, z: z.name, n: suspects(t, z).length + parksOf(t, z).length });" + EACH)
         self.assertTrue(rows)
         for r in rows:
