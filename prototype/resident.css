@@ -1208,8 +1208,9 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpbtn:disabled { background: rgba(255,255,255,.22); color: #e6f0f5; cursor: default; }
 /* 내 포인트 카드 배치: 위 숫자·막대 / 가운데 흰 칸(줄마다 가는 선) / 아래 단추. 색은 청록 그대로 */
 .mphero .mprow { justify-content: space-between; }
-.mppill { font-size: 13px; font-weight: 600; padding: 5px 12px; border-radius: 999px; background: #fff; color: var(--accent); white-space: nowrap; }
-.mppill b { font-weight: 800; }
+.mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); }  /* 쿠폰 막대 아래: 남은 포인트 · 목표 */
+.mpbarl b { color: #fff; font-weight: 800; }
+.mpbarl .mpfail { color: rgba(255,255,255,.8); } .mpbarl .mpretry { color: #fff; }
 /* 마이페이지에서 계정·알림·포인트를 못 받았을 때: "불러오지 못했어요 · 다시 시도" */
 .mpfail { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .mpretry { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
