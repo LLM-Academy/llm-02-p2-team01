@@ -67,7 +67,7 @@ function renderHistory() {
     <ul>${x.blocks.filter(k => k.h >= a && k.h < b).map(k => `<li class="${k.people ? "rep" : k.lv == null ? "nodata" : ""}">
       <span class="num">${span(k.h, k.h + HS_BLOCK)}</span>
       <span class="hslv">${sq(k.lv)}${k.lv ? `${k.lv}단계 · ${WORD[k.lv]}` : "자료 없음"}</span>
-      <span class="num hsppl">${k.lv == null && !k.people ? "-" : `${k.people}명`}</span></li>`).join("")}</ul></section>`;
+      <span class="num hsppl">${k.people ? `제보 ${k.people}명` : ""}</span></li>`).join("")}</ul></section>`;
 
   el.innerHTML = `
     <div class="hshead">
@@ -91,12 +91,12 @@ function renderHistory() {
     <section class="card hssum">
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
         <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong>
-        ${x.recalc ? `<small class="hsrecalc">그날 실제로 분 바람(기상청 대구 관측)으로 나중에 다시 계산한 예측이에요. 그때 미리 낸 예보는 아니에요.</small>` : ""}</div>
-      <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명${x.total && x.kind ? ` <em>${esc(x.kind)}</em>` : ""}</strong></div>
-      <div class="hsstat"><span class="muted">제보 시간</span><strong class="num">${repSpan || "제보 없음"}</strong></div>
+        ${x.recalc ? `<small class="hsrecalc">그날 관측한 바람으로 나중에 계산한 예측이에요.</small>` : ""}</div>
+      <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명${x.total && x.kind ? ` <em>${x.total > 1 ? "주로 " : ""}${esc(x.kind)}</em>` : ""}</strong></div>
+      <div class="hsstat"><span class="muted">제보 들어온 때</span><strong class="num">${repSpan || "제보 없음"}</strong></div>
     </section>
     <div class="hshalves">${half("오전", 0, 12)}${half("오후", 12, 24)}</div>
-    <p class="muted hsnote">단계는 그 시각에 가장 가까운 숨길 예보(예측)이고, 3시간마다 가장 짙은 단계예요. 제보한 주민은 서로 다른 계정 수이고, 위치는 동까지만 보여 줘요.</p>`;
+    <p class="muted hsnote">3시간마다 가장 짙은 예측 단계와, 이 동에서 제보한 주민 수예요.</p>`;
   el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { HS.day = +b.dataset.day; renderHistory(); });
   el.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { HS.week = Math.max(0, Math.min(HS_WEEKS - 1, HS.week + +b.dataset.wk)); HS.day = 0; renderHistory(); });
 }
