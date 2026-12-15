@@ -831,12 +831,14 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
   .docsave { min-height: 48px; }
 }
 /* PDF로 저장(인쇄): 화면 카드는 숨기고 기록 표만 찍는다 */
+/* 종이 여백을 0으로 두면 브라우저가 넣는 머리글·바닥글(날짜·주소·쪽수)이 찍히지 않는다. 여백은 문서 안쪽 padding 으로 준다 */
+@page { size: A4; margin: 0; }
 @media print {
   html, body { height: auto; overflow: visible; background: #fff; }
   .top, .toast, .modal, .myback, .dochd, .docgrid { display: none !important; }
   .body { display: block; height: auto; }
   body[data-view="doc"] .left { padding: 0; background: #fff; overflow: visible; }
-  .docprint { display: block; color: #000; }
+  .docprint { display: block; padding: 18mm 16mm; color: #000; }
   .docprint h1 { margin: 0 0 14px; font-size: 22px; }
   .docinfo { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; border-top: 1.5px solid #333; }
   .docinfo th, .docinfo td { padding: 7px 10px; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
