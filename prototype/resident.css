@@ -612,9 +612,12 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mychk { display: flex; align-items: center; padding: 0 8px 0 6px; cursor: pointer; align-self: stretch; }
 .myopen { flex: 1; min-width: 0; display: grid; grid-template-columns: 64px 160px minmax(0, 1fr) auto; align-items: center; gap: 12px; border: 0; background: none; text-align: left; padding: 13px 4px 13px 6px; font: inherit; color: inherit; cursor: pointer; }
 .mytime { font-size: 15px; font-weight: 700; }
-.myplace { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myplace { display: flex; align-items: baseline; gap: 6px; min-width: 0; overflow: hidden; white-space: nowrap; }
+.myplace b { font-size: 15px; font-weight: 800; color: var(--ink); overflow: hidden; text-overflow: ellipsis; }
+.myplace small { font-size: 12px; color: var(--sub); flex: none; }
 .mykind { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
-.mykind b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mylv { display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 6px; font-style: normal; font-size: 13px; font-weight: 800; flex: none; }
+.mykind b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .myrow.canceled .myopen { opacity: .55; }
 .mycol > .myempty { margin-top: 20px; }
 #doc { width: 100%; max-width: 940px; margin: 0 auto; flex: none; gap: 12px; }

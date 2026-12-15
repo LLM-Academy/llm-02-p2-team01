@@ -117,8 +117,8 @@ function renderMine() {
         <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
           <b class="mytime num">${myTime(r.at)}</b>
-          <span class="myplace">${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</span>
-          <span class="mykind"><b>${esc(r.kind)} · ${esc(r.power)}</b>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}</span>
+          <span class="myplace"><b>${esc(zoneName(r.zone))}</b><small>${PLACE_TXT[r.place] || "실외"}</small></span>
+          <span class="mykind">${r.level ? `<i class="mylv" style="background:${F[r.level]};color:${r.level >= 4 ? "#fff" : "#1f2328"}" title="${r.level}단계 ${WORD[r.level]}">${r.level}</i>` : ""}<b>${esc(r.kind)}</b>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}</span>
           <span class="myside">${myChip(r)}${CHEV}</span></button></li>`;
   const empty = !all.length && S.mineErr ? `<div class="card mycard myempty"><p>제보 내역을 불러오지 못했어요. 잠시 뒤 다시 보여 드려요.</p></div>`
     : !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
