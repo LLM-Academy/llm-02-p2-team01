@@ -2,8 +2,9 @@
 
 - 실시간 악취 현황·악취 예보 전망: 제목 → 요약 칸(가로 한 줄 띠) → 왼쪽 본문·동 설명, 오른쪽 3D 지도 (2026-12-15 윤가언 요청)
 - 요약 칸 띠는 칸 수만큼 같은 너비로 나누고 칸 사이에 세로줄을 둔다. 좁은 화면은 지도 아래에 두 칸씩 둔다 (2026-12-15 윤가언 요청)
-- 모든 탭의 지도는 오른쪽에 둔다: 지도 탭의 3D 지도, 의심 구역의 역추적 지도, 리포트 요약의 지도 그림, 시뮬레이션의 확산 지도.
+- 모든 탭의 지도는 오른쪽에 둔다: 지도 탭의 3D 지도, 의심 구역의 역추적 지도, 리포트 요약의 지도 그림.
   좁은 화면(1100px 이하)은 한 줄로 쌓고 지도를 먼저 둔다 (2026-12-14 이찬영 요청)
+- 시뮬레이션은 바꾸기 전 지도를 왼쪽, 바꾼 뒤 지도를 오른쪽에 나란히 둔다 (2026-12-15 이찬영 요청)
 - 의심 구역·리포트: 지도를 숨기고, 리포트에 넣을 지도 그림을 받을 때만 화면 밖에서 편다
 - 지도(iframe)는 탭을 바꿔도 옮기지 않고 CSS 자리만 바꾼다. 옮기면 지도가 다시 열린다.
 
@@ -54,11 +55,11 @@ class MapOnRightTest(unittest.TestCase):
         narrow = PAGE[PAGE.index("@media (max-width: 1100px)"):]
         self.assertIn(".sgrid > .mapcol, .sumrow figure { order: 0; }", narrow)
 
-    def test_simulation_map_on_right(self):
-        self.assertIn(".grid2.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 620px); }", self.SIM)
-        self.assertIn(".grid2.wide > .mapcol { order: 2; }", self.SIM)
-        self.assertIn(".grid2.wide > .mapcol { order: 0; }", self.SIM[self.SIM.index("@media (max-width: 1100px)"):])
-        self.assertIn('<section class="card mapcol">\n      <div class="h2row"><h2>냄새가 퍼지는 모양', self.SIM)
+    def test_simulation_before_on_left_after_on_right(self):
+        """시뮬레이션은 바꾸기 전 지도(왼쪽)와 바꾼 뒤 지도(오른쪽)를 같은 너비로 나란히 둔다. 좁은 화면은 한 줄로 쌓는다."""
+        self.assertIn(".cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);", self.SIM)
+        self.assertLess(self.SIM.index('id="map_before"'), self.SIM.index('id="map_after"'))
+        self.assertIn("@media (max-width: 1100px) { .cmp { grid-template-columns: 1fr; } }", self.SIM)
 
 
 class OtherTabsLayoutTest(unittest.TestCase):
