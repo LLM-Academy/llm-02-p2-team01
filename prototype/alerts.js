@@ -91,7 +91,20 @@ async function alPushOn() {
 const AL_UI = { adding: false, edit: null, name: "", zone: "", from_h: 8, to_h: 18 };
 // 알릴 시각은 늘 직접 정한다(time: "custom"). 예전에 고른 시간대는 고칠 때 같은 시각으로 바꿔 보여 준다
 const AL_OLD_HOURS = { always: [0, 23], day: [8, 18], night: [18, 8] };
-const alHours = cur => [...Array(24).keys()].map(h => `<option value="${h}" ${h === cur ? "selected" : ""}>${alHH(h)}</option>`).join("");
+// 시각 고르기: 칸을 누르면 바로 아래에 칸 너비 그대로 00~23시 목록이 뜬다(스크롤). 브라우저 기본 목록 대신 동 목록과 같은 모양
+const alHourBtn = (id, label, cur) => `<span class="alsel"><button type="button" class="alpick" id="${id}" aria-label="${label}" aria-haspopup="listbox" aria-expanded="false">${alHH(cur)}</button></span>`;
+function alHourPick(btn, get, pick) {
+  const box = document.createElement("div");
+  box.className = "alhgrid"; box.hidden = true; box.setAttribute("role", "listbox"); btn.parentElement.append(box);
+  const draw = () => { box.innerHTML = [...Array(24).keys()].map(h => `<button type="button" role="option" data-h="${h}" class="${h === get() ? "on" : ""}" aria-selected="${h === get()}">${alHH(h)}</button>`).join(""); };
+  const close = () => { box.hidden = true; btn.setAttribute("aria-expanded", "false"); };
+  btn.onclick = () => { if (!box.hidden) return close(); document.querySelectorAll(".alhgrid").forEach(b => { b.hidden = true; }); draw(); box.hidden = false; btn.setAttribute("aria-expanded", "true"); const on = box.querySelector(".on"); on?.focus({ preventScroll: true }); if (on) box.scrollTop = on.offsetTop - (box.clientHeight - on.offsetHeight) / 2; };
+  box.onclick = e => { const b = e.target.closest("[data-h]"); if (!b) return; pick(+b.dataset.h); btn.textContent = alHH(+b.dataset.h); close(); btn.focus(); };
+  box.onkeydown = e => { const k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") { close(); btn.focus(); }
+    else if (k) { e.preventDefault(); const h = +(document.activeElement.dataset.h ?? get()); box.querySelector(`[data-h="${(h + k + 24) % 24}"]`).focus(); } };
+  box.addEventListener("focusout", e => { if (!box.contains(e.relatedTarget) && e.relatedTarget !== btn) close(); });
+}
 const alHrsNote = () => AL_UI.from_h === AL_UI.to_h ? "시작과 끝 시각을 다르게 골라 주세요"
   : `${alHH(AL_UI.from_h)}부터 ${alHH(AL_UI.to_h)} 전까지 알려요${AL_UI.to_h < AL_UI.from_h ? " (밤을 넘겨 다음 날까지)" : ""}`;
 // 우리 집은 저장하지 않고 늘 맨 앞에 둔다(집이 바뀌면 따라간다)
@@ -146,8 +159,8 @@ function alForm() {
       ${sel("", "어디", `<input id="alName" maxlength="20" placeholder="장소 이름" value="${esc(AL_UI.name)}" aria-label="어디" autocomplete="off">`)}
       ${sel("", "동", `<input id="alZone" maxlength="20" placeholder="동 이름 치거나 고르기" value="${AL_UI.zone ? esc(zoneName(AL_UI.zone)) : ""}" aria-label="동" autocomplete="off">`)}
       <div class="alf"><span>알릴 시각</span><span class="alhrs">
-        <span class="alsel"><select id="alFrom" aria-label="시작 시각">${alHours(AL_UI.from_h)}</select></span>~
-        <span class="alsel"><select id="alTo" aria-label="끝 시각">${alHours(AL_UI.to_h)}</select></span></span></div>
+        ${alHourBtn("alFrom", "시작 시각", AL_UI.from_h)}<span class="alto">~</span>
+        ${alHourBtn("alTo", "끝 시각", AL_UI.to_h)}</span></div>
       <button class="cta alsm alok2" id="alAddOk" ${alReady() ? "" : "disabled"}>${AL_UI.edit ? "고치기" : "추가"}</button>
     </div>
     <p class="alhnote" id="alHrsNote">${alHrsNote()}</p>
@@ -244,8 +257,8 @@ function renderAlerts() {
   if ($("alZone")) { $("alZone").oninput = e => { const z = alZones().find(o => o.label === e.target.value.trim() && !o.off); AL_UI.zone = z ? z.id : ""; ready(); };
     alCombo($("alZone"), alZones, o => { AL_UI.zone = o.id; ready(); }, enter); }
   const hrs = () => { ready(); $("alHrsNote").textContent = alHrsNote(); };
-  if ($("alFrom")) $("alFrom").onchange = e => { AL_UI.from_h = +e.target.value; hrs(); };
-  if ($("alTo")) $("alTo").onchange = e => { AL_UI.to_h = +e.target.value; hrs(); };
+  if ($("alFrom")) alHourPick($("alFrom"), () => AL_UI.from_h, h => { AL_UI.from_h = h; hrs(); });
+  if ($("alTo")) alHourPick($("alTo"), () => AL_UI.to_h, h => { AL_UI.to_h = h; hrs(); });
   if ($("alAddNo")) $("alAddNo").onclick = () => set(() => { AL_UI.adding = false; });
   if ($("alAddDel")) $("alAddDel").onclick = () => set(() => { AL.places = AL.places.filter(p => p.id !== AL_UI.edit); AL_UI.adding = false; });
   if ($("alAddOk")) $("alAddOk").onclick = () => {

@@ -836,6 +836,17 @@ body[data-view="alerts"] .left { background: #f2f4f6; border-right: 0; padding: 
 .alhrs { display: flex; align-items: center; gap: 6px; color: var(--alfaint); }
 .alhrs .alsel { flex: 1; min-width: 0; }
 .alhnote { margin: 10px 0 0; font-size: 14px; color: var(--alfaint); }
+.alto { flex: none; }
+/* 시각 칸: 입력 칸과 같은 흰 칸 + 오른쪽 꺾쇠. 누르면 아래에 칸 너비 그대로 시각 목록이 뜬다(alerts.js alHourPick). 동 목록(.alopts)과 같은 모양 */
+.alpick { width: 100%; height: 48px; border: 0; border-radius: 12px; background: #fff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b95a1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 12px center / 16px no-repeat;
+  padding: 0 34px 0 14px; text-align: left; font: inherit; font-size: 16px; color: var(--ink); cursor: pointer; }
+.alpick[aria-expanded="true"], .alpick:focus-visible { outline: 2px solid var(--alb); outline-offset: -2px; }
+.alhgrid { position: absolute; top: calc(100% + 6px); left: 0; right: 0; z-index: 20; display: flex; flex-direction: column; gap: 2px; padding: 6px; max-height: 240px; overflow-y: auto;
+  background: #fff; border-radius: 14px; box-shadow: 0 12px 32px rgba(0, 0, 0, .12); }
+.alhgrid[hidden] { display: none; }
+.alhgrid button { flex: none; border: 0; background: none; border-radius: 10px; padding: 10px 12px; text-align: left; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
+.alhgrid button:hover, .alhgrid button:focus-visible { background: var(--altrack); outline: 0; }
+.alhgrid button.on { background: var(--alb-soft); color: var(--alb); font-weight: 700; }
 /* 저장 · 추가 단추 */
 .cta.alsm { width: auto; min-height: 46px; padding: 0 24px; font-size: 16px; font-weight: 700; border-radius: 14px; background: var(--alb); color: #fff; }
 .cta.alsm:hover { background: #1b64da; }
