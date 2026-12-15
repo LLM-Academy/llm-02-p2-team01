@@ -43,18 +43,13 @@ def main():
     M.GROUPS = [{"id": str(i)} for i in range(2 + len(use))]
     M.SOURCES = [(x, y, w, t) for (x, y, w, _), t in zip(sources0, tag)]
     raw, day = {}, []
-    for d in M.DIRS:
-        for s in M.SPEEDS:
-            for p in M.PERIODS:
-                c = M.simulate(H, Z, d, s, p, 1, 1)
-                k = M.key(d, s, p, 1, 1)
-                raw[k] = np.stack([c[0]] + [np.zeros_like(c[0])] * (len(groups0) - 1))  # mix_height 는 염색산단 몫(GI["dye"]=0)만 본다
-                if p == "day":
-                    day.append(c[2:])
-        print(f"  풍향 {d}° 끝 ({time.time() - t0:.0f}초)", flush=True)
+    for c5, c in M.simulate_many(H, Z, M.conditions()):
+        raw[M.key(*c5)] = np.stack([c[0]] + [np.zeros_like(c[0])] * (len(groups0) - 1))  # mix_height 는 염색산단 몫(GI["dye"]=0)만 본다
+        if c5[2] == "day":
+            day.append(c[2:])
     M.GROUPS, M.SOURCES = groups0, sources0
     hmix, _ = M.mix_height(raw)
-    ou_per = M.DYE_OER * 10.0 / (150 * M.RES * M.RES * hmix)
+    ou_per = M.DYE_OER * 10.0 / (M.PER * M.RES * M.RES * hmix)
     gx, gy = np.meshgrid(*M.G.grid(M.OUT_RES))
     rings = [np.abs(np.hypot(gx - loc[i][0], gy - loc[i][1]) - ex.loc[i, "spread_m"]) <= M.OUT_RES for i in use]
     F = np.array(day) * ou_per  # (조건, 시설, 칸)

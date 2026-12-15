@@ -15,10 +15,14 @@
     /data/sim.js 에 바꾼 배율을 곱해 더한다(냄새 농도는 배출량에 정비례). 새 배출원은 건물·지형 효과 없이 계산한 모양을 옮겨 붙인다(가정).
   - 결과는 "가정"이다. 서버에 보내거나 저장하지 않고, 리포트에도 넣지 않는다.
   - 사업장 이름은 쓰지 않는다. 배출원은 종류와 동 이름으로만 보여 준다.
-  - 화면 구성(2026-12-15 이찬영 요청): 바꾸기 전(왼쪽)·바꾼 뒤(오른쪽) 3D 지도를 나란히 두고, 지도마다 아래에 현황(고른 시각의 가장 높은 단계,
-    3단계 이상 동 수, 동 6곳)을 둔다. 「배출량 바꾸기 →」는 왼쪽 칸에 배출원 표를, 「동별 표로 이동 →」은 왼쪽 칸에 동별 표를 열고, 「닫기」로 바꾸기 전 지도로 돌아온다.
-    지도 아래는 두 카드다: 왼쪽 1/3 「바꿔 보기」(배출량 바꾸기 →, 바람 「예보 바람 | 직접 고르기」(직접 고르기는 단추 아래 작은 창), 재생),
-    오른쪽 2/3 「동별 시간별 단계」(동을 골라 시각마다 바꾸기 전·바꾼 뒤 단계를 점으로 본다. 겹치면 겉선을 굵게, 시각을 누르면 두 지도가 그 시각으로).
+  - 화면 구성(2026-12-15 이찬영 요청): 바꾸기 전(왼쪽)·바꾼 뒤(오른쪽) 3D 지도를 나란히 두고, 바로 아래(예전 현황 자리)에 「바꿔 보기」를 둔다.
+    넓은 화면은 가로 세 칸(배출량 바꾸기 →·동 고르기 작은 지도와 「동별 표로 이동 →」 | 바람 「직접 고르기 | 예보 바람」과 늘 펼친 풍향·풍속 |
+    「동별 시간별 단계」 그래프와 재생)이고, 지도 높이를 화면 높이에 맞춰 두 지도와 한 화면에 들어온다.
+    바람은 직접 고르기가 기본이고 처음 값은 기상청 지금 바람(실측)이다.
+    「배출량 바꾸기 →」는 왼쪽 칸에 배출원 표를, 「동별 표로 이동 →」은 왼쪽 칸에 동별 표를 열고, 「닫기」로 바꾸기 전 지도로 돌아온다.
+    동 고르기는 주민 첫 화면 동네 지도처럼 서비스 동 작은 지도(바꾼 뒤 단계 색)를 눌러 고른다.
+    「동별 시간별 단계」는 주민 시간별 예측 그래프처럼 그린다(「현재」 세로줄, 지난 시각은 옅게, 보는 시각은 고리와 말풍선, 마우스를 올리면 그 시각 말풍선,
+    바꾸기 전 단계가 다르면 빈 점을 따로, 같으면 겉선을 굵게, 가로축 글자는 6시간마다와 지금 시각).
   - 지도는 3D 다(2026-12-15 이찬영 요청). 처음 보기는 동 이름이 모두 보이게 동네 가운데를 잡고 북쪽이 위로 오게 살짝 기울인다.
     계산 범위 밖 둘레는 대구 지도 그림을 깔아 칸을 채운다. 두 지도는 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직인다(2026-12-15 이찬영 확인).
     지도 왼쪽 아래에는 염색산단 둘레를 크게 본 작은 그림을 두고, 배출원을 옮기거나 새로 놓을 자리는 바꾼 뒤 지도의 이 그림을 눌러 고른다.
@@ -123,13 +127,18 @@
   table.list td:first-child { font-weight: 700; }
   #tbl td:last-child { white-space: normal; min-width: 150px; }
   table.list td:first-child small { display: block; font-weight: 400; color: var(--faint); font-size: 11px; }
-  /* 비교: 왼쪽 칸은 바꾸기 전 지도(또는 배출량 바꾸기·동별 표), 오른쪽 칸은 바꾼 뒤 지도. 지도마다 아래에 현황(2026-12-15 이찬영 요청) */
+  /* 비교: 왼쪽 칸은 바꾸기 전 지도(또는 배출량 바꾸기·동별 표), 오른쪽 칸은 바꾼 뒤 지도(2026-12-15 이찬영 요청).
+     지도 아래 현황은 빼고 그 자리에 「바꿔 보기」를 둔다(2026-12-15 이찬영 요청) */
   .cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  .cmp > .card { padding: 12px 12px 14px; }
+  .cmp > .card { padding: 12px; container-type: inline-size; }
   .cmp > .side.open { border-color: #f3c7a6; box-shadow: 0 8px 28px rgba(27,36,48,.12); }
   .pane[hidden] { display: none; }
   /* clip: 가장자리에 걸친 동 이름표 때문에 지도 칸이 안쪽에서 밀려 올라가지(스크롤되지) 않게 한다. hidden 은 clip 을 모르는 브라우저용 */
   .mapwrap { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; overflow: clip; background: #f7f8f6; }
+  /* 넓은 화면(두 지도 나란히): 지도와 그 아래 「바꿔 보기」가 한 화면에 들어오게 지도 높이를 화면 높이에 맞춘다.
+     4:3 보다 높아지지 않고, 300px 보다 낮아지지 않는다(3D 는 칸 크기에 맞춰 동 이름이 다 보이게 다시 잡는다) */
+  /* 400px: 지도 밖 높이(제목 · 카드 여백 · 「바꿔 보기」 · 아래 여백) */
+  @media (min-width: 1101px) { .mapwrap { aspect-ratio: auto; height: min(75cqw, max(300px, calc(100dvh - 400px))); } }
   .mapwrap canvas { width: 100%; height: 100%; display: block; }
   .mapwrap.picking { outline: 3px solid var(--up); outline-offset: -3px; }
   .mapwrap.picking canvas { cursor: crosshair; }
@@ -178,35 +187,6 @@
   .pickbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 7px 12px; border-radius: 8px; background: var(--up-soft); color: var(--up); font-size: 13px; font-weight: 600; }
   .pickbar[hidden] { display: none; }
   .pickbar .link { color: var(--up); font-weight: 600; }
-  .selnote { margin: 0; padding: 6px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); font-size: 13px; line-height: 1.6; }
-  .selnote[hidden] { display: none; }
-  .selnote .link { padding: 0 0 0 10px; color: var(--accent); }
-  /* 현황: 고른 시각의 가장 높은 단계 · 3단계 이상 동 수(둥근 띠), 동 6곳(고른 시각 단계 / 보는 시각 가운데 가장 높은 단계) */
-  .sum { padding: 12px 2px 0; }
-  .sh { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
-  .sh h2 { margin: 0; font-size: 14px; }
-  .sh h2 small { font-size: 12px; font-weight: 500; color: var(--sub); }
-  .sh h2 small.chg { color: var(--up); font-weight: 700; }
-  .sbody { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 10px; }
-  .gauges { display: flex; gap: 16px; flex: none; }
-  .gauge { display: flex; align-items: center; gap: 8px; }
-  .ring { position: relative; width: 54px; height: 54px; flex: none; }
-  .ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
-  .ring circle { fill: none; stroke-width: 5; }
-  .ring .bg { stroke: var(--chip); }
-  .ring .fg { stroke-linecap: round; transition: stroke-dasharray .4s ease; }
-  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; }
-  .gl { display: grid; gap: 1px; font-size: 12px; color: var(--sub); line-height: 1.35; white-space: nowrap; }
-  .gl small { font-size: 11px; color: var(--faint); }
-  .zcards { flex: 1 1 300px; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; }
-  .zc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 6px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px;
-    background: var(--panel); text-align: left; font-size: 12px; color: var(--sub); }
-  .zc:hover { border-color: #cfd8e0; }
-  .zc i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
-  .zc .nm { font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .zc .v { grid-column: 2; white-space: nowrap; }
-  .zc .v b { color: var(--ink); font-size: 14px; }
-  .zc[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .lv { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; padding: 1px 6px; font-weight: 700; font-size: 12px; }
   .up { color: var(--up); font-weight: 600; } .dn { color: var(--accent); font-weight: 600; } .dash { color: var(--faint); }
   /* 배출량 바꾸기(왼쪽 칸): 한 줄에 배출원 · 조업 시간 · 조업 중 배출량 · 옮기기. 바꾼 줄은 옅은 주황. 조업 시간을 줄이면 '조업 밖' 칸이 나온다 */
@@ -257,48 +237,102 @@
   .amt input[type="number"].wide { width: 84px; }
   .amt input[type="number"].chg { color: var(--up); font-weight: 700; border-color: #f3c7a6; }
   .amt :disabled { cursor: default; }
-  /* 지도 아래 두 카드(2026-12-15 이찬영 요청): 왼쪽 1/3 바꿔 보기(배출량 바꾸기 · 바람 · 재생), 오른쪽 2/3 동별 시간별 단계 그래프 */
-  .ctlrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: 16px; align-items: start; }
-  .crow { display: grid; grid-template-columns: 52px minmax(0, 1fr); gap: 6px 10px; align-items: start; padding: 10px 0; border-top: 1px solid var(--line); }
+  /* 바꿔 보기(지도 바로 아래, 2026-12-15 이찬영 요청). 왼쪽(ctlL): 배출량 · 동 고르기 작은 지도 | 바람, 오른쪽(ctlR): 동별 시간별 단계 그래프 · 재생.
+     좁은 화면은 줄마다 왼쪽에 이름을 단 한 줄씩 쌓고 그래프는 그 아래, 넓은 화면은 가로 세 칸(배출량·동 | 바람 | 그래프)에 이름을 칸 위에 둔다 */
+  .ctl { --wcol: 242px; }
+  .crow { display: grid; grid-template-columns: 44px minmax(0, 1fr); gap: 6px 8px; align-items: baseline; padding: 9px 0; border-top: 1px solid var(--line); }
   .crow:first-of-type { border-top: 0; padding-top: 4px; }
-  .crow .cl { padding-top: 6px; font-size: 12px; font-weight: 700; color: var(--sub); }
-  .crow .note { margin: 6px 0 0; }
-  .prow { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
-  .hnow { font-size: 13px; font-weight: 600; }
+  .ctlL .ccol { display: contents; }
+  .crow .cl { font-size: 12px; font-weight: 700; color: var(--sub); }  /* 칸 첫 줄(단추 글자)과 기준선을 맞춘다 */
+  .ctlR { display: flex; flex-direction: column; min-width: 0; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }
+  @media (min-width: 1101px) {
+    .ctl { display: grid; grid-template-columns: minmax(190px, 1fr) calc(var(--wcol) + 33px) minmax(0, 2fr); }
+    .ctlL { grid-column: 1 / 3; display: grid; grid-template-columns: subgrid; grid-template-rows: auto 1fr auto; }
+    .ctlL > .dhead, .ctlL > .note { grid-column: 1 / -1; }
+    .ctlL .ccol { display: block; padding-right: 16px; }
+    .ctlL .crow { display: block; padding: 0; border: 0; }
+    .ctlL .crow .cl { display: block; margin-bottom: 6px; }
+    .ctlL .ccol .crow + .crow { margin-top: 12px; padding-top: 10px; border-top: 1px solid var(--line); }
+    .ctlL > .crow { padding: 0 16px; border-left: 1px solid var(--line); }
+    .ctlR { margin: 0; padding: 0 0 0 16px; border-top: 0; border-left: 1px solid var(--line); }
+  }
+  .ctlL > .note { margin: 10px 0 0; }
+  .crow .note { margin: 5px 0 0; }
   .crow .note.chg { color: var(--up); font-weight: 600; }
-  .dhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; }
+  .dhead { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; min-height: 34px; margin-bottom: 4px; }
   .dhead h2 { margin: 0; }
-  .dsel { display: flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 600; color: var(--sub); }
-  .dsel select { min-width: 200px; padding: 6px 10px; border: 1px solid #cfd8e0; border-radius: 8px; background: #fff; color: var(--ink); font: inherit; font-weight: 600; }
-  .tsum { margin: 6px 0 2px; font-size: 13px; color: var(--sub); }
+  /* 동 고르기(2026-12-15 이찬영 요청: 주민 첫 화면 동네 지도처럼): 서비스 동 22곳 작은 지도를 보는 시각의 바꾼 뒤 단계 색으로 칠하고, 누르면 그 동을 고른다.
+     고른 동은 굵은 테두리와 이름. 옆에 고른 동 이름 · 단계 색 · 「동별 표로 이동 →」. 칸 높이는 「배출량」 아래 남는 만큼(카드를 늘리지 않는다) */
+  .ctlL .crow.drow, .crow.drow { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px 12px; align-items: center; }
+  .crow.drow { container-type: inline-size; }
+  .mmap { height: 118px; min-width: 0; }
+  .mmap svg { display: block; width: 100%; height: 100%; }
+  .mmap path { stroke: #fff; stroke-width: 1; vector-effect: non-scaling-stroke; cursor: pointer; transition: opacity .15s; }
+  .mmap path:hover { opacity: .8; }
+  .mmap path.sel { stroke: var(--ink); stroke-width: 2.4; }
+  .mmap text { font-weight: 800; fill: var(--ink); paint-order: stroke; stroke: #fff; pointer-events: none; }
+  .dside { display: grid; gap: 6px; justify-items: start; align-content: center; }
+  .ctlL .dside .cl { margin: 0; }
+  .dname { margin: 0; font-size: 14px; line-height: 1.3; }
+  .dname small { display: block; font-size: 11px; font-weight: 500; color: var(--faint); }
+  .mleg { display: flex; align-items: center; gap: 3px; font-size: 11px; color: var(--sub); }
+  .mleg i { width: 10px; height: 10px; border-radius: 2px; }
+  .mleg i:first-of-type { margin-left: 2px; } .mleg i:last-of-type { margin-right: 2px; }
+  /* 칸이 좁으면(창 1100~1400px) 옆 칸을 좁혀 작은 지도에 자리를 준다: 단계 색 글자와 도움말은 빼고, 단추 글자는 두 줄로 */
+  @container (max-width: 250px) {
+    .dside { max-width: 76px; }
+    .dname small { display: none; }
+    .mleg { font-size: 0; gap: 2px; }
+    .mleg i { width: 9px; height: 9px; }
+    .dside #toTbl { white-space: normal; text-align: left; line-height: 1.3; padding: 4px 8px; }
+  }
+  .tsum { margin: 2px 0 0; font-size: 12px; color: var(--sub); }
   .tsum b { color: var(--ink); }
-  .dleg { display: flex; flex-wrap: wrap; gap: 4px 14px; margin: 4px 0 2px; font-size: 12px; color: var(--sub); }
-  .dleg i { display: inline-block; width: 12px; height: 12px; margin-right: 5px; border-radius: 50%; vertical-align: -2px; background: var(--l3); }
-  .dleg i.b { background: #fff; box-shadow: inset 0 0 0 2.4px var(--l3); }
+  .dleg { display: flex; flex-wrap: wrap; gap: 2px 12px; margin: 3px 0 0; font-size: 11px; color: var(--sub); }
+  .dleg i { display: inline-block; width: 11px; height: 11px; margin-right: 4px; border-radius: 50%; vertical-align: -2px; background: var(--l2); }
+  .dleg i.b { background: #fff; box-shadow: inset 0 0 0 2.4px var(--l2); }
   .dleg i.a { box-shadow: 0 0 0 1px rgba(22,32,42,.25); }
-  .dleg i.s { box-shadow: 0 0 0 2.6px var(--ink); }
-  .dleg .ln { display: inline-block; width: 18px; margin-right: 5px; vertical-align: 3px; border-top: 2px solid var(--up); }
-  .dleg .ln.b { border-top: 1.5px dashed rgba(27,36,48,.5); }
-  .chart { position: relative; margin-top: 6px; border-radius: 8px; outline: none; }
+  .dleg i.s { box-shadow: 0 0 0 1.8px var(--ink); }
+  .dleg i.p { opacity: .45; }
+  .dleg .nl { font-style: italic; font-weight: 700; color: var(--ink); }
+  /* 그래프 높이: 좁은 화면은 220px, 넓은 화면은 왼쪽 칸 높이에 맞춰 남는 만큼(적어도 150px) */
+  .chart { position: relative; height: 220px; margin-top: 2px; border-radius: 8px; outline: none; }
+  @media (min-width: 1101px) { .ctlR .chart { flex: 1 1 auto; height: auto; min-height: 150px; } }
   .chart:focus-visible { box-shadow: 0 0 0 3px var(--accent-soft); }
-  .chart svg { display: block; }
+  .chart svg { position: absolute; left: 0; top: 0; display: block; }  /* 칸 높이를 그래프가 정하지 않게(카드 높이에 맞춰 다시 그린다) */
   .chart .col { fill: transparent; cursor: pointer; }
-  .chart .col:hover { fill: rgba(22,32,42,.04); }
   .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--sub); }
   .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
-  .wsel { position: relative; display: inline-block; }
-  .pop { position: absolute; left: 0; top: calc(100% + 6px); z-index: 30; width: 252px; max-width: calc(100vw - 32px); padding: 12px 14px 4px; background: var(--panel);
-    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(27,36,48,.18); }
-  .pop.up { top: auto; bottom: calc(100% + 6px); }
-  .pop[hidden] { display: none; }
-  .pop .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
-  #speed { display: flex; flex-direction: column; flex-wrap: nowrap; }
-  #speed button { text-align: left; }
+  /* 바람 풍향·풍속은 「바꿔 보기」 카드 안에 늘 펼쳐 둔다(2026-12-15 이찬영 요청, 예전 작은 창).
+     카드가 너무 길지 않게 풍향(3×3)과 풍속(세 줄)을 나란히 두고 줄 높이를 맞춘다. 칸이 좁으면 풍속이 아래로 내려간다.
+     「직접 고르기 | 예보 바람」은 그 둘을 합친 너비(--wcol)에 맞춘다 */
+  #windMode { display: flex; width: 100%; max-width: var(--wcol); }
+  #windMode button { flex: 1 1 0; }
+  .wbox { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 8px 10px; margin-top: 8px; }
+  .wbox .field { margin: 0; }
+  .wbox .field.fdir { flex: 0 0 140px; }
+  .wbox .field.fspd { flex: 0 0 92px; }
+  .wbox .field > b { margin-bottom: 4px; font-size: 12px; color: var(--sub); white-space: nowrap; }
+  .wbox .compass { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 28px); }
+  .wbox.idle button { color: var(--faint); }  /* 예보 바람을 볼 때: 누르면 직접 고른 바람으로 바뀐다 */
+  #speed { display: grid; grid-template-rows: repeat(3, 28px); gap: 4px; }
+  #speed button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 0 8px; font-size: 13px; font-weight: 600; color: var(--sub); text-align: left; white-space: nowrap; }
+  #speed button small { margin-right: 4px; font-size: 11px; font-weight: 500; color: var(--faint); }
+  #speed button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
+  #speed button[aria-pressed="true"] small { color: rgba(255,255,255,.8); }
+  /* 값 칸이 좁아 풍속이 풍향 아래로 내려가면 세 단추를 한 줄로(이름은 숫자 위에) 놓아 덜 길게 한다 */
+  .crow .cv { container-type: inline-size; }
+  @container (max-width: 241px) {
+    .wbox .field.fspd { flex: 1 1 100%; max-width: var(--wcol); }  /* 「직접 고르기 | 예보 바람」과 같은 너비 */
+    #speed { grid-template-rows: 36px; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+    #speed button { display: grid; justify-items: center; align-content: center; padding: 0 2px; line-height: 1.15; font-size: 12px; }
+    #speed button small { margin: 0; }
+  }
   #calmNote { color: #1d5a78; }
   .footnote { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fff4e5; border: 1px solid #f3d3a6; color: #7a3e00; font-size: 13px; line-height: 1.6; }
   .about .note { font-size: 12px; margin: 0 0 6px; }
   .about .legend { margin: 0 0 8px; }
-  @media (max-width: 1100px) { .cmp, .ctlrow { grid-template-columns: 1fr; } }
+  @media (max-width: 1100px) { .cmp { grid-template-columns: 1fr; } }
   @media (max-width: 700px) {
     .erow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm mv" "tl tl" "on on"; }
     .erow .nm { grid-area: nm; } .erow .mv { grid-area: mv; } .erow .c-tl { grid-area: tl; } .erow .c-on { grid-area: on; }
@@ -325,17 +359,13 @@
 </header>
 <main>
   <div class="titlerow"><h1>배출 변경 시뮬레이션</h1><span class="sub" id="sub"></span></div>
-  <p class="selnote" id="selNote" hidden></p>
 
-  <!-- 바꾸기 전과 바꾼 뒤를 나란히 본다(2026-12-15 이찬영 요청). 왼쪽 칸은 바꾸기 전 지도 · 배출량 바꾸기 · 동별 표 가운데 하나를 보여 준다 -->
+  <!-- 바꾸기 전과 바꾼 뒤를 나란히 본다(2026-12-15 이찬영 요청). 왼쪽 칸은 바꾸기 전 지도 · 배출량 바꾸기 · 동별 표 가운데 하나를 보여 준다.
+       지도 아래 현황은 빼고, 그 자리에 「바꿔 보기」를 둔다(2026-12-15 이찬영 요청) -->
   <div class="cmp">
     <section class="card side" id="side">
       <div class="pane" id="paneMap">
         <div class="mapwrap is3d" id="map_before"><canvas class="flat" id="cv_before" role="img" aria-label="바꾸기 전 냄새 확산 모양(평면)"></canvas><div class="v3" id="v3_before"></div></div>
-        <div class="sum">
-          <div class="sh"><h2>바꾸기 전 현황 <small>· 지금 예보와 같은 계산</small></h2><button class="btn line small" id="toTbl" aria-controls="paneTbl" aria-expanded="false">동별 표로 이동 →</button></div>
-          <div class="sbody" id="sumBefore"></div>
-        </div>
       </div>
       <div class="pane" id="paneEdit" role="group" aria-labelledby="editTitle" hidden>
         <div class="ehead"><h2 id="editTitle" tabindex="-1">배출량 바꾸기 <span class="tag virt">가정</span></h2><span class="cnt" id="editCnt"></span>
@@ -356,46 +386,43 @@
     <section class="card" aria-label="바꾼 뒤">
       <p class="pickbar" id="pickNote" role="status" hidden></p>
       <div class="mapwrap is3d" id="map_after"><canvas class="flat" id="cv_after" role="img" aria-label="바꾼 뒤 냄새 확산 모양(평면)"></canvas><div class="v3" id="v3_after"></div></div>
-      <div class="sum">
-        <div class="sh"><h2>바꾼 뒤 현황 <small id="chgText"></small></h2></div>
-        <div class="sbody" id="sumAfter"></div>
-      </div>
     </section>
   </div>
 
-  <!-- 지도 아래(2026-12-15 이찬영 요청): 왼쪽 1/3 은 바꿔 보기(배출량 바꾸기 · 바람 · 재생), 오른쪽 2/3 은 동을 골라 시각마다 바꾸기 전·바꾼 뒤 단계를 보는 그래프 -->
-  <div class="ctlrow">
-    <section class="card ctl" aria-labelledby="ctlTitle">
-      <h2 id="ctlTitle">바꿔 보기 <span class="tag virt">가정</span></h2>
-      <div class="crow"><span class="cl">배출량</span><div class="cv">
-        <button class="btn dark small" id="toEdit" aria-controls="paneEdit" aria-expanded="false">배출량 바꾸기 →</button>
-        <p class="note" id="chgNote"></p></div></div>
+
+  <!-- 지도 바로 아래(2026-12-15 이찬영 요청): 바꿔 보기. 왼쪽은 배출량 · 동 고르기 작은 지도 | 바람, 오른쪽은 동별 시간별 단계 그래프와 재생.
+       넓은 화면은 가로 세 칸이라 두 지도와 한 화면에 들어온다 -->
+  <section class="card ctl" aria-labelledby="ctlTitle">
+    <div class="ctlL">
+      <div class="dhead"><h2 id="ctlTitle">바꿔 보기 <span class="tag virt">가정</span></h2></div>
+      <div class="ccol">
+        <div class="crow"><span class="cl">배출량</span><div class="cv">
+          <button class="btn dark small" id="toEdit" aria-controls="paneEdit" aria-expanded="false">배출량 바꾸기 →</button>
+          <p class="note" id="chgNote"></p></div></div>
+        <div class="crow drow">
+          <div class="mmap" id="dongMap" title="동을 누르면 골라요. 다시 누르면 전체로 돌아가요"></div>
+          <div class="dside"><span class="cl">동</span><p class="dname" id="dongName"></p>
+            <div class="mleg" aria-hidden="true">옅음<i style="background:var(--l1)"></i><i style="background:var(--l2)"></i><i style="background:var(--l3)"></i><i style="background:var(--l4)"></i><i style="background:var(--l5)"></i>짙음</div>
+            <button class="btn line small" id="toTbl" aria-controls="paneTbl" aria-expanded="false">동별 표로 이동 →</button></div></div>
+      </div>
       <div class="crow"><span class="cl">바람</span><div class="cv">
-        <div class="wsel">
-          <div class="seg" id="windMode" role="group" aria-label="바람"></div>
-          <div class="pop" id="windPop" role="dialog" aria-label="바람 직접 고르기" hidden>
-            <div class="ph"><b>바람 직접 고르기</b><button class="link" id="windClose">닫기 ×</button></div>
-            <div class="field"><b>풍향 <small>바람이 불어오는 쪽</small></b><div class="compass" id="dir"></div></div>
-            <div class="field"><b>풍속</b><div class="seg" id="speed"></div></div>
-          </div>
+        <div class="seg" id="windMode" role="group" aria-label="바람"></div>
+        <div class="wbox" id="windBox" role="group" aria-label="바람 직접 고르기" title="누르면 직접 고른 바람으로 봐요">
+          <div class="field fdir"><b>풍향 <small>바람이 불어오는 쪽</small></b><div class="compass" id="dir"></div></div>
+          <div class="field fspd"><b>풍속</b><div id="speed"></div></div>
         </div>
         <p class="note" id="windNote">기상청 바람을 불러오고 있어요.</p></div></div>
-      <div class="crow"><span class="cl">시각</span><div class="cv">
-        <div class="prow"><button class="btn ghost small" id="play">▶ 재생</button><span class="hnow" id="hourNow"></span></div>
-        <p class="note" id="calmNote" hidden></p></div></div>
-    </section>
-    <section class="card dong" aria-labelledby="dongTitle">
-      <div class="dhead">
-        <h2 id="dongTitle">동별 시간별 단계 <span class="tag virt">가정</span></h2>
-        <label class="dsel">동 고르기 <select id="dongSel"></select></label>
-      </div>
+      <p class="note" id="calmNote" hidden></p>
+    </div>
+    <!-- 동별 시간별 단계(2026-12-15 이찬영 요청: 주민 시간별 예측 그래프처럼): 고른 동의 시각마다 바꾸기 전·바꾼 뒤 단계, 「현재」 세로줄, 말풍선 -->
+    <div class="ctlR" role="group" aria-labelledby="dongTitle">
+      <div class="dhead"><h2 id="dongTitle">동별 시간별 단계 <span class="tag virt">가정</span></h2><button class="btn ghost small" id="play">▶ 재생</button></div>
       <div class="tsum" id="tsum"></div>
       <div class="dleg" aria-hidden="true"><span><i class="b"></i>바꾸기 전</span><span><i class="a"></i>바꾼 뒤</span><span><i class="s"></i>같은 단계(겹친 점)</span>
-        <span><span class="ln b"></span>바꾸기 전 흐름</span><span><span class="ln"></span>바꾼 뒤 흐름</span></div>
+        <span><i class="a p"></i>지난 시각</span><span><span class="nl">현재</span> 지금 시각</span></div>
       <div class="chart" id="chart" tabindex="0" role="slider" aria-label="시각 고르기(그래프)" aria-valuemin="0"></div>
-      <p class="note">그래프에서 시각을 누르거나 좌우 화살표 글쇠를 누르면 두 지도가 그 시각으로 바뀌어요. 동을 고르면 두 지도에 그 동 테두리를 그어요.</p>
-    </section>
-  </div>
+    </div>
+  </section>
 
   <p class="footnote" role="note">가정 화면이에요. 실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요.</p>
 
@@ -405,6 +432,8 @@
     <div class="legend" id="legend3"></div>
     <p class="note" id="note3"></p>
     <p class="note">「배출량 바꾸기」에서 「옮기기」나 「+ 지도에서 새 배출원 놓기」를 누른 뒤, 바꾼 뒤 지도 왼쪽 아래 「염색산단 둘레」 그림을 눌러 자리를 골라요. 그 네모 안에만 놓을 수 있어요. 옮기면 원래 자리는 0%가 되고 같은 배출량이 새 자리에서 나와요.</p>
+    <p class="note">「동별 시간별 단계」 그래프에서 시각을 누르거나 좌우 화살표 글쇠를 누르면 두 지도가 그 시각으로 바뀌어요. 마우스를 올리면 그 시각 단계를 말풍선으로 보여 줘요.
+      「현재」 세로줄은 지금 시각이고, 그 앞 옅은 점은 지난 시각이에요. 작은 동 지도에서 동을 누르면 두 지도에 그 동 테두리를 그어요.</p>
     <p class="note" id="addNote"></p>
     <p class="note" id="foot"></p>
   </section>
@@ -486,7 +515,7 @@ function levelsOf(ou) {
 // ---- 잔잔할 때 그림 (화면과 tests/test_officer_sim_calm.py 가 같이 쓴다) ----
 // 바람이 거의 없으면(0.3m/s 미만, 낮밤 같음) 냄새가 흘러가지 않는다고 보고, 흐름 모양 대신 단계 2 이상인 실제 배출원 자리에 고인 색으로 그린다.
 // 첫 화면 index.html 의 calmVents·ventPaint 와 같은 값이다(한쪽을 바꾸면 다른 쪽도 바꾼다). 그림만 바꾸고 동 단계 숫자는 그대로 둔다
-// (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 1m/s 확산, backend/forecast.py snap).
+// (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 0.5m/s 확산, backend/forecast.py snap).
 const CALM = 0.3, VENT_GRID = 250, POOL_R = 250, RISE_R = 60;
 const calmOf = t => t.ws < CALM;
 // 실제 배출원 자리: 염색산단 등록 공장(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
@@ -540,21 +569,12 @@ function calmFrame(R, t, sc) {
 }
 // ---- 잔잔할 때 그림 끝 ----
 
-// ---- 현황 숫자 (화면과 tests/test_officer_sim_compare.py 가 같이 쓴다) ----
+// ---- 현황 숫자 (화면과 tests/test_officer_sim_compare.py 가 같이 쓴다. 지금은 동별 시간별 단계 그래프 위 요약에 쓴다) ----
 // R = 시각마다 계산 결과({ zl: 동 단계 }), h = 고른 시각. 동 단계 0 은 1(냄새 거의 없음)로 센다(화면의 disp 와 같다)
 const lv1 = l => Math.max(1, l);
-// 한 현황: 고른 시각의 동 단계(z), 가장 높은 단계(hi), 3단계 이상인 동 수(n3)
-function sumAt(R, h) { const z = R[h].zl.map(lv1); return { z, hi: Math.max(...z), n3: z.filter(l => l >= 3).length }; }
 // 동 i 의 보는 시각 가운데 가장 높은 단계
 const peakOf = (R, i) => Math.max(...R.map(r => lv1(r.zl[i])));
-// 두 현황에 같은 순서로 보여 줄 동 n곳: 가장 높은 단계(바꾸기 전·뒤 가운데 큰 쪽) → 3단계 이상인 시각 수 → 이름 순.
-// 고른 시각으로는 고르지 않아 재생하는 동안에도 카드가 제자리에 있다
-function topZones(B, A, names, n) {
-  const n3 = (R, i) => R.filter(r => lv1(r.zl[i]) >= 3).length;
-  return names.map((nm, i) => ({ i, nm, m: Math.max(peakOf(B, i), peakOf(A, i)), k: Math.max(n3(B, i), n3(A, i)) }))
-    .sort((a, b) => b.m - a.m || b.k - a.k || a.nm.localeCompare(b.nm, "ko")).slice(0, n).map(r => r.i);
-}
-// 시간 띠 위 요약: 3단계 이상인 동·시간의 합(바꾸기 전 b, 바꾼 뒤 a), 어느 시각에든 단계가 낮아지는 동(down)·높아지는 동(up)의 번호
+// 그래프 위 요약: 3단계 이상인 동·시간의 합(바꾸기 전 b, 바꾼 뒤 a), 어느 시각에든 단계가 낮아지는 동(down)·높아지는 동(up)의 번호
 function stripSum(B, A) {
   const mid = R => R.reduce((s, r) => s + r.zl.filter(l => lv1(l) >= 3).length, 0), down = [], up = [];
   (B.length ? B[0].zl : []).forEach((_, i) => {
@@ -575,7 +595,7 @@ function boxOf(pts, pad) {
 const $ = id => document.getElementById(id);
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민·구청 화면과 같은 말
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
-const SPEEDS = [[1, "약한 바람"], [2.5, "보통 바람"], [5, "강한 바람"]];
+const SPEEDS = [[0.5, "아주 약한 바람"], [1, "약한 바람"], [2.5, "보통 바람"], [5, "강한 바람"]];
 const ZONES = S.zones.map(id => D.zones.find(z => z.id === id));
 const MAX_ADD = 5;
 const emitOf = s => Math.round(s.weight * OER);
@@ -603,7 +623,8 @@ const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공
 // 뒤에 숫자(%, 시각)를 붙여 쓸 이름: 숫자로 끝나는 이름(하수 처리 시설 1)에는 가운뎃점을 넣어 '1 0%'가 '10%'로 읽히지 않게 한다
 const tagName = s => { const n = shortName(s); return /\d$/.test(n) ? `${n} ·` : n; };
 
-let SC = blank(), W = { mode: "fcst", dir: 315, speed: 1 }, live = null, sel = 0, picking = null, left = "map";
+// 바람은 「직접 고르기」가 기본이다(2026-12-15 이찬영 요청). 처음 값은 기상청 지금 바람(실측)이고, 못 불러오면 북서풍 1 m/s 다. wPicked: 담당자가 풍향·풍속을 눌렀는가
+let SC = blank(), W = { mode: "fixed", dir: 315, speed: 1 }, wPicked = false, live = null, sel = 0, picking = null, left = "map";
 let HOURS = [], BEFORE = [], AFTER = [];
 let view = "3d", v3wait = null, v3err = "", playT = null;  // 지도 보기(3D·평면), /sim3d.js 불러오기, 3D 를 못 연 까닭, 재생 타이머
 // 두 지도: 왼쪽 바꾸기 전, 오른쪽 바꾼 뒤. 같은 시각(sel)을 보고, 3D 는 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직인다(2026-12-15 이찬영 확인)
@@ -616,7 +637,7 @@ const chip = l => `<span class="lv" style="background:var(--l${l});color:${l <= 
 const pair = (b, a) => `${chip(b)} → ${chip(a)}${a > b ? ` <span class="up">↑${a - b}</span>` : a < b ? ` <span class="dn">↓${b - a}</span>` : ""}`;
 const isDefault = o => o.on === 100 && always(o);
 
-// dir·speed 는 계산에 쓰는 그림 칸(잔잔하면 직전 풍향, 1m/s), ws 는 실제 풍속(잔잔한지 가르는 데만 쓴다). 직접 고른 바람은 1m/s 이상이라 잔잔하지 않다
+// dir·speed 는 계산에 쓰는 그림 칸(잔잔하면 직전 풍향, 0.5m/s), ws 는 실제 풍속(잔잔한지 가르는 데만 쓴다). 직접 고른 바람은 0.5m/s 이상이라 잔잔하지 않다
 function hoursOf() {
   const hs = W.mode === "fcst" && live
     ? live.timeline.map(t => ({ hour: t.hour, dir: t.dir, speed: t.speed, ws: t.ws ?? t.speed, period: t.period, head: t.kind === "obs" ? "지금" : `${t.hour}시`,
@@ -710,17 +731,19 @@ function renderAdds() {
   $("addList").querySelectorAll(".tl").forEach(el => paintTl(el, SC.adds[+el.dataset.a]));
   renderEditHead();
 }
+// 바람: 「직접 고르기 | 예보 바람」과 그 아래 늘 펼친 풍향·풍속. 예보 바람을 볼 때는 풍향·풍속을 고르지 않은 것으로 그린다(옅게)
 function renderWind() {
-  const open = !$("windPop").hidden;
-  $("windMode").innerHTML = [["fcst", "예보 바람"], ["fixed", "직접 고르기"]].map(([v, w]) =>
-    `<button data-v="${v}" aria-pressed="${W.mode === v}"${v === "fcst" && !live ? " disabled" : ""}${v === "fixed" ? ` aria-expanded="${open}" aria-controls="windPop"` : ""}>${w}</button>`).join("");
+  const fixed = W.mode === "fixed";
+  $("windMode").innerHTML = [["fixed", "직접 고르기"], ["fcst", "예보 바람"]].map(([v, w]) =>
+    `<button data-v="${v}" aria-pressed="${W.mode === v}"${v === "fcst" && !live ? " disabled" : ""}>${w}</button>`).join("");
+  $("windBox").classList.toggle("idle", !fixed);
   const lay = [315, 0, 45, 270, null, 90, 225, 180, 135];
-  $("dir").innerHTML = lay.map(d => d == null ? `<span aria-hidden="true">풍향</span>` : `<button data-v="${d}" aria-pressed="${d === W.dir}" aria-label="${DIRNAME[d]}풍">${DIRNAME[d]}</button>`).join("");
-  $("speed").innerHTML = SPEEDS.map(([v, w]) => `<button data-v="${v}" aria-pressed="${v === W.speed}">${w} ${v} m/s</button>`).join("");
+  $("dir").innerHTML = lay.map(d => d == null ? `<span aria-hidden="true">풍향</span>` : `<button data-v="${d}" aria-pressed="${fixed && d === W.dir}" aria-label="${DIRNAME[d]}풍">${DIRNAME[d]}</button>`).join("");
+  $("speed").innerHTML = SPEEDS.map(([v, w]) => `<button data-v="${v}" aria-pressed="${fixed && v === W.speed}" aria-label="${w} ${v} m/s"><small>${w.replace(" 바람", "")}</small>${v} m/s</button>`).join("");
   const f = live && live.timeline;
   $("windNote").textContent = W.mode === "fcst" && f
-    ? `기상청 바람: ${f[0].label}(${f[0].kind === "obs" ? "실측" : "예보"}) ~ ${f.at(-1).label}(예보), ${f.length}개 시각. 출처: 기상청`
-    : `하루 0~23시 내내 ${DIRNAME[W.dir]}풍 ${W.speed} m/s 로 봐요. 낮(8~16시)과 밤은 시각에 따라 바뀌어요(가정).` + (live ? "" : " 기상청 바람을 불러오지 못했어요.");
+    ? `기상청 바람: ${f[0].label}(${f[0].kind === "obs" ? "실측" : "예보"}) ~ ${f.at(-1).label}(예보). 출처: 기상청`
+    : `하루 0~23시 내내 ${DIRNAME[W.dir]}풍 ${W.speed} m/s 로 봐요(가정).` + (!live ? (ready ? " 기상청 바람을 불러오지 못했어요." : " 기상청 바람을 불러오고 있어요.") : wPicked ? "" : ` 처음 값은 지금 바람(${f[0].label} 실측)이에요.`);
 }
 const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+v) ? +v : 0));
 // 한 줄의 값이 바뀐 뒤: 표시(막대·숫자 칸·바뀐 표시·조업 밖 칸)를 맞추고 다시 계산한다
@@ -796,11 +819,9 @@ function startPick(p) {
   renderAdds(); AFTER_MAP.wrap.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
 $("pickNote").addEventListener("click", e => { if (e.target.id === "pickOff") { picking = null; renderAdds(); } });
-// Esc: 바람 작은 창이 열려 있으면 닫고, 아니면 자리 고르기를 그만둔다
+// Esc: 자리 고르기를 그만둔다
 addEventListener("keydown", e => {
-  if (e.key !== "Escape") return;
-  if (!$("windPop").hidden) closePop(true);
-  else if (picking) { picking = null; renderAdds(); }
+  if (e.key === "Escape" && picking) { picking = null; renderAdds(); }
 });
 // 고른 자리(지도 좌표 m)에 배출원을 놓는다. 계산 격자 안으로 당긴다
 function placeAt(px, py) {
@@ -832,27 +853,18 @@ MAPS.forEach(m => {
     setSel(z == null ? selZ : z, z != null);
   });
 });
-// ---- 동 고르기: 현황의 동 카드, 동별 표의 동 이름, 3D 지도의 동을 누르면 두 지도에 그 동 테두리를 긋고 그 동으로 다가간다(2026-12-15 이찬영 요청).
-//      아래 그래프의 「동 고르기」도 같은 동을 고른다. 그래프에서 고를 때는 다가가지 않고 테두리만 긋는다(fly = false, 처음 보기 그대로 둔다)
+// ---- 동 고르기: 동별 표의 동 이름, 3D 지도의 동을 누르면 두 지도에 그 동 테두리를 긋고 그 동으로 다가간다(2026-12-15 이찬영 요청).
+//      「바꿔 보기」의 동 고르기 작은 지도도 같은 동을 고른다. 작은 지도로 고를 때는 다가가지 않고 테두리만 긋는다(fly = false, 처음 보기 그대로 둔다)
 let selZ = null;
 function setSel(i, fromMap, fly = true) {
   selZ = i === selZ ? null : i;
   MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m === AFTER_MAP); });  // 다가가기는 바꾼 뒤 지도가 하고, 바꾸기 전 지도는 같이 움직인다
   $("tbl").querySelectorAll("tr[data-z]").forEach(tr => { const on = +tr.dataset.z === selZ; tr.classList.toggle("sel", on); tr.querySelector(".zbtn").setAttribute("aria-pressed", on); });
-  document.querySelectorAll(".zc").forEach(b => b.setAttribute("aria-pressed", +b.dataset.z === selZ));
-  $("dongSel").value = selZ == null ? "" : String(selZ);
-  renderSel(); renderChart();
+  renderDongMap();
+  renderChart();
   if (!fromMap && fly && selZ != null) AFTER_MAP.wrap.scrollIntoView({ block: "nearest", behavior: "smooth" });  // 좁은 화면에서 표·카드를 누르면 지도가 보이게
 }
-function renderSel() {
-  $("selNote").hidden = selZ == null;
-  if (selZ == null || !HOURS.length) return;
-  $("selNote").innerHTML = `고른 동: <b>${ZONES[selZ].name}</b> · 가장 높은 단계 ${pair(peakOf(BEFORE, selZ), peakOf(AFTER, selZ))} · ${HOURS[sel].head} ${pair(disp(BEFORE[sel].zl[selZ]), disp(AFTER[sel].zl[selZ]))}` +
-    ` (바꾸기 전 → 바꾼 뒤)<button class="link" id="selTbl">동별 표에서 보기</button><button class="link" id="selOff">고르기 풀기</button>`;
-}
-$("selNote").addEventListener("click", e => { if (e.target.id === "selOff") setSel(selZ); else if (e.target.id === "selTbl") setLeft("table"); });
 $("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });
-["sumBefore", "sumAfter"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest(".zc"); if (b) setSel(+b.dataset.z); }));
 // ---- 왼쪽 칸: 바꾸기 전 지도(map) · 배출량 바꾸기(edit) · 동별 표(table). 오른쪽 바꾼 뒤 지도는 늘 보인다(2026-12-15 이찬영 요청)
 function setLeft(p) {
   const was = left; left = p;
@@ -870,26 +882,18 @@ $("toTbl").onclick = () => setLeft("table");
 $("editClose").onclick = () => { setLeft("map"); $("toEdit").focus(); };
 $("tblClose").onclick = () => { setLeft("map"); $("toTbl").focus(); };
 $("resetBtn").onclick = () => { SC = blank(); picking = null; renderSites(); renderAdds(); later(); };
-// ---- 바람: 「예보 바람 | 직접 고르기」. 직접 고르기는 단추 아래 작은 창에서 풍향·풍속을 고른다(2026-12-15 이찬영 요청).
-//      고르면 바로 다시 계산하고, 「닫기」·Esc·창 바깥을 누르면 닫힌다
-function setPop(on) {
-  const p = $("windPop"); p.hidden = !on; p.classList.remove("up");
-  if (on && p.getBoundingClientRect().bottom > innerHeight - 8) p.classList.add("up");  // 아래에 자리가 없으면 단추 위로
-}
-function closePop(focus) { if ($("windPop").hidden) return; setPop(false); renderWind(); if (focus) $("windMode").querySelector('[data-v="fixed"]')?.focus(); }
+// ---- 바람: 「직접 고르기 | 예보 바람」(직접 고르기가 기본, 2026-12-15 이찬영 요청). 풍향·풍속은 그 아래에 늘 펼쳐 둔다(2026-12-15 이찬영 요청, 예전에는 단추 아래 작은 창).
+//      예보 바람을 보다가 풍향이나 풍속을 누르면 직접 고른 바람으로 바꾼다(고르지 않은 쪽은 앞서 고른 값). 고르면 바로 다시 계산한다
+// 직접 고른 바람은 0~23시라 지금 시각(기상청 실측 시각)부터, 예보 바람은 맨 앞(지금)부터 본다
+const nowHour = () => (live ? live.timeline[0].hour : +new Date().toLocaleString("en-US", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" }));
+function setMode(m) { if (W.mode !== m) { W.mode = m; sel = m === "fixed" ? nowHour() : 0; } }
 $("windMode").onclick = e => {
   const b = e.target.closest("button"); if (!b || b.disabled) return;
-  if (b.dataset.v === "fixed") { const open = W.mode !== "fixed" || $("windPop").hidden; if (W.mode !== "fixed") { W.mode = "fixed"; sel = 0; later(); } setPop(open); }
-  else { setPop(false); if (W.mode !== "fcst") { W.mode = "fcst"; sel = 0; later(); } }
-  renderWind();
-  ($("windPop").hidden ? $("windMode").querySelector(`[data-v="${b.dataset.v}"]`) : $("dir").querySelector('[aria-pressed="true"]'))?.focus();
+  const was = W.mode; setMode(b.dataset.v); renderWind(); if (W.mode !== was) later();
+  $("windMode").querySelector(`[data-v="${b.dataset.v}"]`)?.focus();
 };
-$("dir").onclick = e => { const b = e.target.closest("button"); if (b) { W.dir = +b.dataset.v; renderWind(); later(); $("dir").querySelector(`[data-v="${W.dir}"]`).focus(); } };
-$("speed").onclick = e => { const b = e.target.closest("button"); if (b) { W.speed = +b.dataset.v; renderWind(); later(); $("speed").querySelector(`[data-v="${W.speed}"]`).focus(); } };
-$("windClose").onclick = () => closePop(true);
-// 창 바깥을 눌렀는지는 누른 순간의 경로로 본다(단추를 다시 그리면 누른 단추가 화면에서 떨어져 closest 로는 알 수 없다)
-const WSEL = document.querySelector(".wsel");
-document.addEventListener("click", e => { if (!e.composedPath().includes(WSEL)) closePop(false); });
+$("dir").onclick = e => { const b = e.target.closest("button"); if (b) { setMode("fixed"); wPicked = true; W.dir = +b.dataset.v; renderWind(); later(); $("dir").querySelector(`[data-v="${W.dir}"]`).focus(); } };
+$("speed").onclick = e => { const b = e.target.closest("button"); if (b) { setMode("fixed"); wPicked = true; W.speed = +b.dataset.v; renderWind(); later(); $("speed").querySelector(`[data-v="${W.speed}"]`).focus(); } };
 // 그래프: 시각 칸을 누르거나 좌우 화살표 글쇠로 두 지도가 볼 시각을 고른다
 $("chart").addEventListener("click", e => { const c = e.target.closest("[data-h]"); if (c) { stopPlay(); sel = +c.dataset.h; drawAll(); } });
 $("chart").addEventListener("keydown", e => {
@@ -901,7 +905,7 @@ let tm, ready = false;  // 기상청 바람을 불러온 뒤(또는 못 불러�
 const later = () => { clearTimeout(tm); if (ready) tm = setTimeout(() => { compute(); drawAll(); }, 120); };
 
 // ---- 결과 ----
-// 바꾼 것: 짧은 이름으로(바꾼 뒤 현황 제목·바꾼 뒤 지도 글자와 같다)
+// 바꾼 것: 짧은 이름으로(「바꿔 보기」 배출량 줄·바꾼 뒤 지도 글자와 같다)
 function changes() {
   const out = [];
   SITES.forEach((s, j) => { const o = SC.sites[j]; if (isDefault(o)) return;
@@ -923,12 +927,8 @@ function drawAll() {
   if (!HOURS.length) return;
   const t = HOURS[sel], ch = changes();
   $("sub").textContent = `${t.when} · ${windText(t)}`;
-  $("chgText").textContent = `· ${ch.length ? ch.join(" · ") : "아직 바꾼 것이 없어요"}`;
-  $("chgText").classList.toggle("chg", ch.length > 0);
-  $("chgNote").textContent = ch.length ? `바꾼 것: ${ch.join(" · ")}` : "아직 바꾼 것이 없어요. 누르면 바꾸기 전 지도 자리에 배출원 표가 열려요.";
+  $("chgNote").textContent = ch.length ? `바꾼 것: ${ch.join(" · ")}` : "아직 바꾼 것이 없어요.";
   $("chgNote").classList.toggle("chg", ch.length > 0);
-  $("hourNow").textContent = `${t.when} · ${windText(t)}`;
-  renderSums();
   renderChart();
   // 지도: 바꾸기 전 지도는 왼쪽 칸에 보일 때만 그린다(배출량 바꾸기·동별 표를 여는 동안은 쉰다)
   MAPS.forEach(m => { if (m === AFTER_MAP || left === "map") drawView(m, resOf(m), t); });
@@ -937,67 +937,58 @@ function drawAll() {
     `3D에서는 그 자리에서 연기가 피어올라요. 동 단계 숫자는 예보와 같은 계산(직전 풍향, ${t.speed} m/s)이에요. 제3산단·서대구산단은 실제 자리가 없어 그리지 않아요.` : "";
   renderPlay();
   renderTable(t);
-  renderSel();
+  renderDongMap();
 }
-// ---- 현황(지도 아래): 고른 시각의 가장 높은 단계 · 3단계 이상 동 수(둥근 띠), 동 6곳(고른 시각 단계 / 보는 시각 가운데 가장 높은 단계).
-//      바꾼 뒤 현황에는 바꾸기 전보다 달라진 만큼 화살표를 단다
-const TOPN = 6, RING = 2 * Math.PI * 18;
-const delta = (a, b) => (a < b ? ` <span class="dn">↓${b - a}</span>` : a > b ? ` <span class="up">↑${a - b}</span>` : "");
-const gauge = (v, max, unit, label, color, extra) => `<div class="gauge"><div class="ring"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"></circle>` +
-  `<circle class="fg" cx="22" cy="22" r="18" style="stroke:${color};stroke-dasharray:${(v / max * RING).toFixed(1)} ${RING.toFixed(1)}"></circle></svg><b>${v}</b></div>` +
-  `<div class="gl"><small>/ ${max}${unit}${extra}</small><span>${label}</span></div></div>`;
-function renderSums() {
-  const top = topZones(BEFORE, AFTER, ZONES.map(z => z.name), TOPN), b = sumAt(BEFORE, sel), a = sumAt(AFTER, sel), head = HOURS[sel].head;
-  const one = after => {
-    const s = after ? a : b, R = after ? AFTER : BEFORE;
-    return `<div class="gauges">${gauge(s.hi, 5, "단계", "가장 높은 단계", `var(--l${s.hi})`, after ? delta(a.hi, b.hi) : "")}` +
-      `${gauge(s.n3, ZONES.length, "곳", "3단계 이상 동", after ? "var(--up)" : "var(--ink)", after ? delta(a.n3, b.n3) : "")}</div>` +
-      `<div class="zcards">${top.map(i => { const pk = peakOf(R, i);
-        return `<button class="zc" data-z="${i}" aria-pressed="${i === selZ}" title="${ZONES[i].name}: ${head} ${s.z[i]}단계 · 보는 시각 가운데 가장 높은 단계 ${pk}">` +
-          `<i style="background:var(--l${s.z[i]})"></i><span class="nm">${ZONES[i].name}</span><span class="v"><b>${s.z[i]}</b> / 최고 ${pk}${after ? delta(a.z[i], b.z[i]) : ""}</span></button>`; }).join("")}</div>`;
-  };
-  $("sumBefore").innerHTML = one(false); $("sumAfter").innerHTML = one(true);
-}
-// ---- 동별 시간별 단계 그래프(지도 아래 오른쪽, 2026-12-15 이찬영 요청: 주민 화면 시간별 그래프처럼 단계마다 가로줄, 시각마다 점).
-//      고른 동(고르지 않으면 동마다 가장 높은 단계)의 시각마다 바꾸기 전(빈 동그라미 · 점선)과 바꾼 뒤(찬 동그라미 · 실선)를 찍는다.
-//      두 단계가 같으면 점이 겹치므로 한 점에 겉선을 굵게 긋는다. 세로선은 두 지도가 보여 주는 시각이고, 잔잔한 시각은 옅은 파란 띠다
+// ---- 동별 시간별 단계 그래프(「바꿔 보기」 오른쪽, 2026-12-15 이찬영 요청: 주민 화면 시간별 예측 그래프 영상처럼).
+//      세로는 1~5단계(단계 색 숫자, 단계마다 띠), 시각마다 점. 바꾼 뒤는 찬 점, 바꾸기 전은 단계가 다를 때만 속이 빈 점으로 따로 찍고,
+//      두 단계가 같으면 한 점에 겉선을 굵게 긋는다. 「현재」 세로줄은 지금 시각이고 그 앞(지난 시각)은 옅게 그린다.
+//      보는 시각(두 지도가 보여 주는 시각)은 점에 테두리 고리를 두르고 위에 말풍선을 단다. 마우스를 올린 시각은 옅은 회색 띠와 말풍선으로 미리 보여 주고,
+//      누르면 그 시각을 본다. 잔잔한 시각은 옅은 파란 띠다
 const seriesOf = (R, z) => R.map(r => (z == null ? Math.max(...r.zl.map(disp)) : disp(r.zl[z])));
-let chartW = 0;
+// 지금 시각 칸: 예보 바람은 맨 앞(지금), 직접 고른 바람(0~23시)은 지금 시각(기상청 실측 시각)
+const nowIdx = () => (W.mode === "fcst" && live ? 0 : HOURS.findIndex(t => t.hour === nowHour()));
+// 가로축 글자: 6시간마다(0·6·12·18시, 2026-12-15 이찬영 요청)와 지금 시각(굵게). 지금 시각 가까이(2칸 안)의 6시간 글자는 겹치지 않게 뺀다
+const axisOf = (hours, ni) => hours.map((t, i) => (i === ni || (t.head !== "지금" && t.hour % 6 === 0 && Math.abs(i - ni) > 2) ? i : -1)).filter(i => i >= 0);
+// 말풍선 너비: 글자를 실제 글꼴로 재고 양옆 10px
+const tipCtx = document.createElement("canvas").getContext("2d");
+const tipW = s => { tipCtx.font = `700 12px ${getComputedStyle(document.body).fontFamily}`; return Math.ceil(tipCtx.measureText(s).width) + 20; };
+let chartW = 0, chartH = 0, hovH = null;
 function renderChart() {
   const box = $("chart"), n = HOURS.length, w = box.clientWidth;
   if (!n || !w) return;
-  chartW = w;
-  const b = seriesOf(BEFORE, selZ), a = seriesOf(AFTER, selZ), wide = w >= 560;
-  const L = wide ? 84 : 30, Rm = 12, T = 28, B = 28, H0 = 240, cw = (w - L - Rm) / n, ph = H0 - T - B;
-  const X = i => L + (i + 0.5) * cw, Y = l => T + (5 - l) / 4 * ph, lc = l => `var(--l${l})`, f1 = v => v.toFixed(1);
-  const every = cw >= 38 ? 1 : cw >= 20 ? 2 : 3, R0 = Math.max(4.5, Math.min(7, cw * 0.2));
+  chartW = w; chartH = box.clientHeight;
+  const b = seriesOf(BEFORE, selZ), a = seriesOf(AFTER, selZ), ni = nowIdx(), k = hovH != null && hovH < n ? hovH : sel;
+  const L = 30, Rm = 10, T = 48, B = 22, H0 = Math.max(140, Math.floor(box.clientHeight)), cw = (w - L - Rm) / n, bh = (H0 - T - B) / 5, base = T + 5 * bh;
+  const X = i => L + (i + 0.5) * cw, Y = l => T + (5.5 - l) * bh, lc = l => `var(--l${l})`, f1 = v => v.toFixed(1);
+  const R0 = Math.max(3.5, Math.min(7, cw * 0.3, bh * 0.3));
   let s = `<svg width="${w}" height="${H0}" viewBox="0 0 ${w} ${H0}" aria-hidden="true">`;
-  HOURS.forEach((t, i) => { if (calmOf(t)) s += `<rect x="${f1(L + i * cw)}" y="${T - 10}" width="${f1(cw)}" height="${ph + 20}" style="fill:#e3eef4;opacity:.6"></rect>`; });
+  HOURS.forEach((t, i) => { if (calmOf(t)) s += `<rect x="${f1(L + i * cw)}" y="${f1(T)}" width="${f1(cw)}" height="${f1(5 * bh)}" style="fill:#e3eef4;opacity:.6"></rect>`; });
+  if (hovH != null && hovH < n) s += `<rect x="${f1(L + hovH * cw)}" y="${f1(T)}" width="${f1(cw)}" height="${f1(5 * bh)}" style="fill:#eef0f3"></rect>`;
   for (let l = 1; l <= 5; l++) {
-    s += `<line x1="${L}" x2="${w - Rm}" y1="${Y(l)}" y2="${Y(l)}" style="stroke:#e9edf0;stroke-width:1"></line>` +
-      `<text x="${L - 12}" y="${Y(l)}" text-anchor="end" dominant-baseline="central" style="font-size:14px;font-weight:800;fill:${lc(l)}">` +
-      `${wide ? `<tspan style="font-size:11px;font-weight:500;fill:var(--faint)">${WORD[l]}</tspan><tspan dx="5">${l}</tspan>` : l}</text>`;
+    s += `<line x1="${L}" x2="${w - Rm}" y1="${f1(T + (5 - l) * bh)}" y2="${f1(T + (5 - l) * bh)}" style="stroke:#e9edf0;stroke-width:1"></line>` +
+      `<text x="${L - 15}" y="${f1(Y(l))}" text-anchor="middle" dominant-baseline="central" style="font-size:13px;font-weight:800;fill:${lc(l)}">${l}</text>`;
   }
-  const sx = X(sel), tx = Math.min(w - Rm - 26, Math.max(L + 26, sx));
-  s += `<line x1="${f1(sx)}" x2="${f1(sx)}" y1="${T - 12}" y2="${T + ph + 6}" style="stroke:var(--ink);stroke-width:2"></line>` +
-    `<text x="${f1(tx)}" y="${T - 16}" text-anchor="middle" style="font-size:11px;font-weight:800;fill:var(--ink)">보는 시각</text>`;
-  const path = v => v.map((l, i) => `${i ? "L" : "M"}${f1(X(i))},${f1(Y(l))}`).join("");
-  s += `<path d="${path(b)}" style="fill:none;stroke:rgba(27,36,48,.45);stroke-width:1.5;stroke-dasharray:4 3"></path>` +
-    `<path d="${path(a)}" style="fill:none;stroke:var(--up);stroke-width:2;opacity:.75"></path>`;
+  s += `<line x1="${L}" x2="${w - Rm}" y1="${f1(base)}" y2="${f1(base)}" style="stroke:var(--ink);stroke-width:1.5"></line>`;
+  if (ni >= 0) s += `<line x1="${f1(X(ni))}" x2="${f1(X(ni))}" y1="${f1(T - 2)}" y2="${f1(base)}" style="stroke:var(--ink);stroke-width:1.5"></line>` +
+    `<text x="${f1(X(ni))}" y="${f1(T - 8)}" text-anchor="middle" style="font-size:11px;font-style:italic;font-weight:700;fill:var(--ink)">현재</text>`;
   HOURS.forEach((t, i) => {
-    const r = R0 * (i === sel ? 1.3 : 1), x = f1(X(i));
-    if (a[i] === b[i]) s += `<circle cx="${x}" cy="${Y(a[i])}" r="${f1(r + 0.5)}" style="fill:${lc(a[i])};stroke:var(--ink);stroke-width:2.8"></circle>`;
-    else s += `<circle cx="${x}" cy="${Y(b[i])}" r="${f1(r + 0.6)}" style="fill:#fff;stroke:rgba(22,32,42,.35);stroke-width:1"></circle>` +
-      `<circle cx="${x}" cy="${Y(b[i])}" r="${f1(r - 1)}" style="fill:#fff;stroke:${lc(b[i])};stroke-width:2.6"></circle>` +
-      `<circle cx="${x}" cy="${Y(a[i])}" r="${f1(r)}" style="fill:${lc(a[i])};stroke:rgba(22,32,42,.3);stroke-width:1"></circle>`;
+    const x = f1(X(i)), r = i === k ? R0 * 1.25 : R0, op = ni > 0 && i < ni ? ' opacity=".45"' : "";
+    if (a[i] !== b[i]) s += `<circle cx="${x}" cy="${f1(Y(b[i]))}" r="${f1(r - 0.8)}" style="fill:#fff;stroke:${lc(b[i])};stroke-width:2.4"${op}></circle>`;
+    s += a[i] === b[i]
+      ? `<circle cx="${x}" cy="${f1(Y(a[i]))}" r="${f1(r)}" style="fill:${lc(a[i])};stroke:var(--ink);stroke-width:1.8"${op}></circle>`
+      : `<circle cx="${x}" cy="${f1(Y(a[i]))}" r="${f1(r)}" style="fill:${lc(a[i])};stroke:rgba(22,32,42,.25);stroke-width:1"${op}></circle>`;
   });
-  HOURS.forEach((t, i) => {
-    if (i !== sel && (i % every || Math.abs(i - sel) < every)) return;  // 시각 글자는 겹치지 않게 건너뛰고, 보는 시각은 늘 적는다
-    s += `<text x="${f1(X(i))}" y="${H0 - 8}" text-anchor="middle" style="font-size:12px;font-weight:${i === sel ? 800 : 500};fill:${i === sel ? "var(--ink)" : calmOf(t) ? "#1d5a78" : "var(--sub)"}">${t.head}</text>`;
+  // 보는 시각(또는 마우스를 올린 시각): 점 둘레 고리와 위 말풍선
+  const kx = X(k), tip = `${k === ni ? "지금 " : ""}${HOURS[k].hour}시 · ${b[k] === a[k] ? "" : `${b[k]} → `}${a[k]}단계 ${WORD[a[k]]}`;
+  const tw = tipW(tip), tx = Math.min(w - tw / 2 - 1, Math.max(tw / 2 + 1, kx)), ax = Math.min(tx + tw / 2 - 8, Math.max(tx - tw / 2 + 8, kx));
+  s += `<circle cx="${f1(kx)}" cy="${f1(Y(a[k]))}" r="${f1(R0 * 1.25 + 4)}" style="fill:none;stroke:var(--ink);stroke-width:2"></circle>` +
+    `<rect x="${f1(tx - tw / 2)}" y="1" width="${f1(tw)}" height="22" rx="6" style="fill:var(--ink)"></rect>` +
+    `<path d="M${f1(ax - 5)},22 L${f1(ax)},27 L${f1(ax + 5)},22 Z" style="fill:var(--ink)"></path>` +
+    `<text x="${f1(tx)}" y="16" text-anchor="middle" style="font-size:12px;font-weight:700;fill:#fff">${tip}</text>`;
+  axisOf(HOURS, ni).forEach(i => {
+    s += `<text x="${f1(X(i))}" y="${H0 - 5}" text-anchor="middle" style="font-size:12px;font-weight:${i === ni ? 800 : 500};fill:${i === ni ? "var(--ink)" : "var(--sub)"}">${HOURS[i].hour}시</text>`;
   });
-  HOURS.forEach((t, i) => {  // 누르는 칸: 시각마다 위에서 아래까지
-    s += `<rect class="col" data-h="${i}" x="${f1(L + i * cw)}" y="0" width="${f1(cw)}" height="${H0}"><title>${t.full} · 바꾸기 전 ${b[i]}단계, 바꾼 뒤 ${a[i]}단계${calmOf(t) ? " · 바람 거의 없음" : ""}</title></rect>`;
-  });
+  HOURS.forEach((t, i) => { s += `<rect class="col" data-h="${i}" x="${f1(L + i * cw)}" y="0" width="${f1(cw)}" height="${H0}"></rect>`; });  // 누르는 칸
   box.innerHTML = s + "</svg>";
   box.setAttribute("aria-valuemax", n - 1); box.setAttribute("aria-valuenow", sel);
   box.setAttribute("aria-valuetext", `${HOURS[sel].head} · ${selZ == null ? "동마다 가장 높은 단계" : ZONES[selZ].name} · 바꾸기 전 ${b[sel]}단계, 바꾼 뒤 ${a[sel]}단계`);
@@ -1011,12 +1002,30 @@ function renderChart() {
     $("tsum").innerHTML = `<b>${ZONES[selZ].name}</b> · 가장 높은 단계 ${pair(peakOf(BEFORE, selZ), peakOf(AFTER, selZ))} · 3단계 이상 시각 <b>${n3(BEFORE)} → ${n3(AFTER)}개</b>`;
   }
 }
-new ResizeObserver(() => { if ($("chart").clientWidth !== chartW) renderChart(); }).observe($("chart"));
-// 그래프의 동 고르기: 맨 위는 전체(동마다 가장 높은 단계), 그 아래는 구마다 가나다순
-$("dongSel").innerHTML = `<option value="">전체 (동마다 가장 높은 단계)</option>` +
-  [...new Set(ZONES.map(z => z.gu))].map(g => `<optgroup label="${g}">` + ZONES.map((z, i) => ({ z, i })).filter(o => o.z.gu === g)
-    .sort((p, q) => p.z.name.localeCompare(q.z.name, "ko")).map(o => `<option value="${o.i}">${o.z.name}</option>`).join("") + `</optgroup>`).join("");
-$("dongSel").onchange = e => { const v = e.target.value === "" ? null : +e.target.value; if (v !== selZ) setSel(v == null ? selZ : v, true, false); };
+new ResizeObserver(() => { const c = $("chart"); if (c.clientWidth !== chartW || c.clientHeight !== chartH) renderChart(); }).observe($("chart"));
+// 그래프에 마우스를 올리면 그 시각을 말풍선으로 미리 보여 준다(누르면 두 지도가 그 시각을 본다)
+$("chart").addEventListener("pointermove", e => { const c = e.target.closest("[data-h]"), h = c ? +c.dataset.h : null; if (h !== hovH) { hovH = h; renderChart(); } });
+$("chart").addEventListener("pointerleave", () => { if (hovH != null) { hovH = null; renderChart(); } });
+// ---- 동 고르기 작은 지도(「바꿔 보기」 왼쪽, 2026-12-15 이찬영 요청: 주민 첫 화면 동네 지도처럼). 서비스 동 22곳을 보는 시각의 바꾼 뒤 단계 색으로 칠한다.
+//      누르면 그 동을 고르고(다시 누르면 전체), 고른 동은 굵은 테두리와 이름을 단다. 북쪽이 위
+const MM = (() => {
+  const pts = ZONES.flatMap(z => [...z.poly, ...(z.more || []).flat()]), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]);
+  return { x0: Math.min(...xs), x1: Math.max(...xs), y0: Math.min(...ys), y1: Math.max(...ys), pad: 90 };
+})();
+const mmXY = ([x, y]) => [Math.round(x - MM.x0 + MM.pad), Math.round(MM.y1 - y + MM.pad)];
+const MM_D = ZONES.map(z => [z.poly, ...(z.holes || []), ...(z.more || [])].map(r => "M" + r.map(p => mmXY(p).join(",")).join("L") + "Z").join(""));
+function renderDongMap() {
+  const z = selZ == null ? null : ZONES[selZ];
+  $("dongName").innerHTML = z ? `<b>${z.name}</b><small>${z.gu} · 다시 누르면 전체</small>` : `<b>전체</b><small>동마다 가장 높은 단계</small>`;
+  if (!HOURS.length || !AFTER[sel]) return;
+  const zl = AFTER[sel].zl.map(disp), head = HOURS[sel].head, fs = Math.round((MM.x1 - MM.x0) / 12);
+  const order = ZONES.map((_, i) => i).sort((p, q) => (p === selZ) - (q === selZ));  // 고른 동을 맨 위에(테두리가 가려지지 않게)
+  $("dongMap").innerHTML = `<svg viewBox="0 0 ${MM.x1 - MM.x0 + MM.pad * 2} ${MM.y1 - MM.y0 + MM.pad * 2}" preserveAspectRatio="xMidYMid meet" role="img" aria-label="동 고르기 지도(${head} 바꾼 뒤 단계)">` +
+    order.map(i => `<path data-z="${i}"${i === selZ ? ' class="sel"' : ""} fill-rule="evenodd" d="${MM_D[i]}" style="fill:var(--l${zl[i]})"><title>${ZONES[i].name} · ${head} 바꾼 뒤 ${zl[i]}단계 ${WORD[zl[i]]}</title></path>`).join("") +
+    (z ? (([x, y]) => `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" style="font-size:${fs}px;stroke-width:${Math.round(fs / 4)}px">${z.name}</text>`)(mmXY(z.labelAt || z.poly[0])) : "") + `</svg>`;
+}
+$("dongMap").addEventListener("click", e => { const p = e.target.closest("path[data-z]"); if (p) setSel(+p.dataset.z, true, false); });
+renderDongMap();
 // ---- 동별 표(왼쪽 칸 「동별 표로 이동 →」): 바꾸기 전이나 바꾼 뒤에 2단계 이상이 되는 동
 function renderTable(t) {
   const top = topSources(t), zmax = (R, i) => Math.max(...R.map(r => disp(r.zl[i]))), zmid = (R, i) => R.filter(r => disp(r.zl[i]) >= 3).length;
@@ -1149,7 +1158,7 @@ function stopPlay() { if (playT) { clearInterval(playT); playT = null; } renderP
 function stepPlay() { if (HOURS.length < 2) return stopPlay(); sel = (sel + 1) % HOURS.length; drawAll(); }
 $("play").onclick = () => { if (playT) return stopPlay(); playT = setInterval(stepPlay, PLAY_MS); stepPlay(); };
 
-// 지도 기호·설명(맨 아래 「지도와 계산 설명」). 단계 색과 이름은 그래프 왼쪽에 적는다
+// 지도 기호·설명(맨 아래 「지도와 계산 설명」). 단계 색 숫자는 그래프 왼쪽, 단계 이름은 그래프 말풍선에 적는다
 function renderMapLegend() {
   $("legend3").innerHTML = view === "3d"
     ? `<span><i style="background:#1b2430;width:8px;height:11px;border-radius:2px"></i>처리 시설</span><span><i style="background:#f2eee6;border:2px solid var(--l4)"></i>집·아파트(3단계 이상인 곳은 그 색으로 물들어요)</span>` +
@@ -1160,8 +1169,7 @@ function renderMapLegend() {
     `바닥과 계산 범위 밖 둘레는 대구 지도 그림(공개 데이터: 브이월드 도로·하천·용도지역, Copernicus DEM GLO-30)이에요. 둘레는 평평하게 깔아 보여 주기만 하고 계산에는 쓰지 않아요. ` +
     `두 지도는 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직여요. 지도 왼쪽 아래 작은 그림은 염색산단 둘레를 바로 위에서 크게 본 거예요. ` +
     `계산한 범위는 가로 ${(GX1 - GX0) / 1000}km · 세로 ${(GY1 - GY0) / 1000}km예요. 땅 높이는 1.3배로 키웠고, 건물은 층수로 어림한 높이의 상자예요(가정). ` +
-    `왼쪽 버튼으로 끌면 옮기고, 오른쪽 버튼으로 끌면 돌리고 기울이고, 휠로 확대해요. ` +
-    `현황의 동 카드 '3 / 최고 5'는 고른 시각에 3단계, 그래프의 시각 가운데 가장 높을 때 5단계라는 뜻이에요.`;
+    `왼쪽 버튼으로 끌면 옮기고, 오른쪽 버튼으로 끌면 돌리고 기울이고, 휠로 확대해요.`;
 }
 renderMapLegend(); renderPlay();
 const KCHK = S.meta.kernelCheck;
@@ -1178,7 +1186,9 @@ async function loadLive() {
     const d = await (await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) })).json();
     if (!d.timeline || !d.timeline.length) throw new Error("바람 자료 없음");
     live = d;
+    if (!wPicked) { W.dir = d.timeline[0].dir; W.speed = d.timeline[0].speed; }  // 직접 고르기 처음 값: 지금 바람(실측)
   } catch { live = null; W.mode = "fixed"; }
+  if (W.mode === "fixed") sel = nowHour();
   ready = true; renderWind(); compute(); drawAll();
 }
 renderSites(); renderAdds(); renderWind();
