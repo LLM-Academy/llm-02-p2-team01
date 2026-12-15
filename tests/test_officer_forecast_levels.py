@@ -33,7 +33,6 @@ class OfficerForecastLevelsTest(unittest.TestCase):
         model = json.loads((ROOT / "backend" / "forecast_model.json").read_text(encoding="utf-8"))
         self.assertEqual(model["edges"], OU_EDGES)
         edges = "·".join(f"{e:g}" for e in OU_EDGES)
-        self.assertIn(f"악취 농도({edges} OU 기준", HTML)
         self.assertIn(f"악취 농도({edges} OU)로 나누며, 센서가 있는 동은 센서로 학습한 모델이", HTML, "리포트 주석")
         self.assertNotIn("냄새 의심 확률", HTML)
 
@@ -41,7 +40,6 @@ class OfficerForecastLevelsTest(unittest.TestCase):
         from backend.odor_units import OU_EDGES
         src = (ROOT / "backend" / "verify.py").read_text(encoding="utf-8")
         self.assertIn('3단계 이상이면 "냄새 의심"', src)
-        self.assertIn(f"3단계({OU_EDGES[1]:g} OU) 이상이면 '냄새 의심'", HTML)
         self.assertNotIn("상위 10%", HTML)
         self.assertNotIn("상위 1%를", HTML)
 

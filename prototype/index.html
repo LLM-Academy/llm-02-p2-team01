@@ -405,7 +405,8 @@
   body.embed .app { grid-template-columns: 1fr; grid-template-rows: 1fr; height: 100vh; }
   body.embed .panel, body.embed .top { display: none; }  /* 지도에 보이는 것(핀·이름표·도로·녹지 단추)은 주민 화면과 같게 둔다 */
   body.embed .stage { height: 100vh; }
-  body.embed.compact .banner, body.embed.compact:not(.wxon) .wx { display: none; }  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
+  body.embed.compact .banner, body.embed.compact:not(.wxon) .wx { display: none; }
+  body.embed.compact .wxCard { display: none !important; } body.embed.compact .wxBtn { pointer-events: none; }  /* 작은 칸에서는 바람 카드를 눌러도 시간대별 바람 창을 열지 않는다(칸이 좁아 창이 깨진다) */  /* 작은 칸에 끼운 지도(동네 상세): 찾기·시각·색 단계·바람 카드를 숨기고 확대 단추만 둔다 */
   body.embed .ctrl { transform: scale(0.85); transform-origin: bottom right; }
   body.embed .wx { transform: scale(0.85); transform-origin: bottom left; }
   /* 주민 동네 상세에서 시설 종류를 고르면 그 종류 기호만 남색으로 깜빡이고 종류 글자가 뜬다 */
@@ -3635,6 +3636,8 @@ if (EMBED) {
     if (zone && zoneOf(zone)) { if (zone !== state.zone) state.focus = true; state.zone = zone; clearMe(); }  // 바깥 화면에서 동을 바꾸면 그 동만 밝게
     // focus: 주민 화면(screens/detail.html)에서 동을 고르면 그 동이 화면 가운데 오도록 카메라를 옮긴다
     if (focus) flyZone(zone);
+    // undim·home: 구청 의심 구역(screens/public.html)의 3D 지도가 보낸다. undim 은 배출원 쪽이 어두워지지 않게 '고른 동만 밝게'를 걷고, home 은 초점 단추처럼 처음 화면으로 돌아간다
+    if (e.data.undim) { state.focus = false; if (e.data.home) document.getElementById("homeView").click(); }
     if (TL[v] && TL[v]().length) setView(v, idx || 0); else update();
   });
 }
@@ -3747,6 +3750,30 @@ if (EMBED) {
       let n = 0; zoneTimer = setInterval(() => { n++; fills.forEach(m => m.material.opacity = n % 2 ? .12 : .62); if (n >= 8) { clearInterval(zoneTimer); fills.forEach(m => m.material.opacity = rest); } }, 375);
     } else fills.forEach(m => m.material.opacity = rest);
     if (e.data.blink) { autoFit = false; facFocus = zoneFocus = pts; fitPts(pts, true); }  // 10분마다 다시 그릴 때(blink 없음)는 카메라를 그대로 둔다
+  });
+  // 구청 의심 구역(screens/public.html)의 3D 지도: {type:"sumgil-suspect", cands, cam, get}. 주민 화면은 이 신호를 보내지 않는다.
+  // cands [{x, y, n, bg, fg, text, on}]: 의심 후보 자리에 번호 기호를 찍는다(빈 배열이면 걷는다). 번호·몫은 바깥 화면이 준 값 그대로다(사업장 이름은 받지 않는다).
+  // cam {x, y, u}: 2D 역추적 지도와 같은 자리를 본다. (x, y)를 화면 가운데에, 화면 1px 이 u m 가 되는 거리에서, 북쪽을 위로 두고 바로 위에서 내려다본다(기울이지 않는다. 사람이 끌어서 기울일 수는 있다).
+  // get: 지금 보는 자리를 {type:"sumgil-cam", x, y, u}로 돌려준다(2D 지도가 같은 자리를 그리게)
+  let susLb = [];
+  addEventListener("message", e => {
+    if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-suspect") return;
+    const d = e.data, tan = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), h = stage.clientHeight || 1;
+    if (d.get) { const c = camAnim ? camAnim.to : camState(); return e.source.postMessage({ type: "sumgil-cam", x: c.target.x, y: -c.target.z, u: 2 * c.r * tan / h }, location.origin); }
+    if (d.cands) {
+      susLb.forEach(lb => { lb.el.remove(); labels.splice(labels.indexOf(lb), 1); });
+      susLb = d.cands.map(c => {
+        const el = addLabel("", c.x, c.y, 60, "pin" + (c.on ? " open" : "")), b = document.createElement("b");
+        el.textContent = c.n; b.textContent = c.text; el.appendChild(b); el.title = `의심 ${c.text}`;
+        Object.assign(el.style, { background: c.bg, color: c.fg, fontWeight: "800", fontSize: "12px", lineHeight: "20px", textAlign: "center", border: "2px solid #fff", zIndex: c.on ? 3 : 2 });
+        return labels[labels.length - 1];
+      });
+    }
+    if (d.cam && d.cam.u > 0) {
+      const r = Math.max(controls.minDistance, d.cam.u * h / (2 * tan));
+      autoFit = false; facFocus = null; controls.maxDistance = Math.max(controls.maxDistance, r * 1.15);
+      flyTo({ r, phi: 0.001, theta: 0, target: new THREE.Vector3(d.cam.x, groundY(d.cam.x, d.cam.y) || 0, -d.cam.y) }, FLY_MS);
+    }
   });
 }
 // 주민 냄새 제보(screens/report.html, ?embed&pick): 지도를 누를 때마다 그 자리에 "제보 위치" 핀을 꽂고

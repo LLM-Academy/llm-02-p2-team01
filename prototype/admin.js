@@ -120,7 +120,7 @@ async function adminStart() {
 /* ── 제보 목록(admin.html)과 제보 상세(admin-report.html)가 같이 쓰는 글자·단계 도구 ── */
 const STATUS = { pending: "대기", held: "보류", filtered: "AI가 걸러 냄", applied: "반영됨", dismissed: "제보 거절", canceled: "취소된 제보" };
 const STCLS = { held: "hold", filtered: "filt", applied: "on" };
-const VERDICT = { ok: ["믿을 만함", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
+const VERDICT = { ok: ["신뢰 가능", "ok"], suspect: ["의심", "bad"], unsure: ["확인 필요", "hold"] };
 const STRENGTH = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 지도 예보와 같은 1~5단계
 const KST = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hour12: false });
 const when = t => { if (!t) return "-"; const p = Object.fromEntries(KST.formatToParts(new Date(t)).map(x => [x.type, x.value])); return `${+p.month}/${+p.day} ${p.hour}:${p.minute}`; };  // 한국 시간
@@ -168,24 +168,26 @@ function aiCell(r, reason) {
   // AI가 이유 문장을 못 줬을 때(서버가 답을 못 받은 경우)는 센서·배출원 값으로 한 줄 요약을 만들어 판정 옆에 둔다
   const sens = f.sensor || "", hi = /^냄새 의심\(/.test(sens), lo = sens === "냄새 의심 아님";
   const sum = src.length ? (lo ? "센서 수치는 평소 수준이지만 바람 방향이 배출원과 맞아요." : hi ? "센서 수치가 높고 바람 방향도 배출원과 맞아요." : "바람 방향이 배출원과 맞아요.")
-    : lo ? "센서 수치는 평소 수준이고 바람 위쪽에 배출원도 없어요." : hi ? "센서 수치는 높지만 바람 위쪽에 배출원은 없어요." : "";
+    : lo ? "센서 수치는 평소 수준이고 바람 위쪽에 배출원도 없어요." : hi ? "센서 수치는 높지만 바람 위쪽에 배출원은 없어요."
+    : sens ? "센서 자료가 없어 AI가 판단하지 못했어요." : r.ai_verdict && r.ai_verdict !== "unsure" ? "" : "AI가 판단하지 못해 관리자 확인이 필요해요.";
   return `<div class="aitop">${vTag(r)}${reason || (sum ? `<em>${sum}</em>` : "")}</div>`
     + (cells.length ? `<div class="aigrid">${cells.map(([h, v, bad]) => `<div class="c${bad ? " bad" : ""}"><span>${h}</span><b>${esc(v)}</b></div>`).join("")}</div>` : "")
     + (src.length ? `<div class="aisrc">바람 위쪽 배출원 (종류별 비율)</div><div class="aibar">${src.map(([n, v], k) => `<i style="flex:${Math.max(+v || 0, 8)} 1 0;background:${SRC_COLORS[k % 5]};color:${SRC_TEXT[k % 5]}"><b>${esc(v)}%</b></i>`).join("")}</div><div class="aileg">${src.map(([n], k) => `<u><i style="background:${SRC_COLORS[k % 5]}"></i>${esc(n)}</u>`).join("")}</div>` : "");
 }
-// 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 판정 → ④ 관리자 처리 → ⑤ 예보 반영. 지금 할 단계는 파란 테두리
+// 처리 단계: 제보 상세 맨 위 가로 한 줄. ① 접수 → ② AI 확인 → ③ 관리자 처리 → ④ 예보 반영. 지금 할 단계는 파란 테두리
 function hstepsHtml(r) {
-  const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), judged = ai || r.status !== "pending", open = OPEN.includes(r.status), applied = r.status === "applied";
-  const now = NOWLV && NOWLV[r.zone_id];
+  const ai = !!(r.ai_verdict || r.ai_reason || r.ai_facts), open = OPEN.includes(r.status), applied = r.status === "applied";
+  // 관리자 처리 밑 문구: 지금 어떤 상황인지 한 줄로
+  const state = r.status === "pending" ? "승인/거절 가능" : r.status === "held" ? "결정 필요" : r.status === "filtered" ? "AI가 걸러 냄"
+    : r.status === "dismissed" ? "거절 완료" : r.status === "canceled" ? "주민 취소" : r.handled_by === "auto" ? "관리자 안 거침" : "직접 승인";
   const S = [
     ["접수", true, when(r.created_at)],
-    ["AI 확인", ai, ai ? vTag(r) : "기록 없음"],
-    ["판정", judged, stTag(r)],
-    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "" : "-"],
-    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : ""],
+    ["AI 확인", ai, ai ? vTag(r).replace("확인 필요", "판단 불가") : "기록 없음"],
+    ["관리자 처리", !open, state],
+    ["예보 반영", applied, ""],
   ];
-  const cur = open ? 3 : -1;
-  // 지금 어느 단계인지: 처리할 수 있으면 관리자 처리가 현재 단계, 끝난 제보는 마지막으로 끝난 단계에 "완료"를 단다
-  const last = S.map(s => s[1]).lastIndexOf(true), mark = i => i === cur ? "현재 단계" : cur === -1 && i === last ? "완료" : "";
-  return `<ol class="hflow">${S.map(([n, done, sub], i) => `<li class="${i === cur ? "cur" : done ? "done" : "todo"}${mark(i) ? " mark" : ""}">${mark(i) ? `<em>${mark(i)}</em>` : ""}<b>${n}</b>${sub ? `<small>${sub}</small>` : ""}</li>`).join("")}</ol>`;
+  const cur = open ? 2 : -1;
+  // 끝난 제보는 마지막으로 끝난 단계 밑에 강조선. 반영된 제보는 예보 반영 밑에 "완료"
+  const last = S.map(s => s[1]).lastIndexOf(true), mark = i => i === cur ? "cur" : cur === -1 && i === last ? "end" : "";
+  return `<ol class="hflow">${S.map(([n, done, sub], i) => `<li class="${i === cur ? "cur" : done ? "done" : "todo"}${mark(i) ? " mark" : ""}"><b>${n}</b>${sub ? `<small>${sub}</small>` : ""}${applied && i === last ? `<em class="end">완료</em>` : ""}</li>`).join("")}</ol>`;
 }

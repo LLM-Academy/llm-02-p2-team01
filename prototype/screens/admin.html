@@ -18,11 +18,11 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-wordmark.webp" alt="숨길" width="43" height="24"><span>관리자용</span></a>
+  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 관리자용</span></a>
   <nav class="seg tabs" id="nav" aria-label="화면 고르기"></nav>
   <div class="right">
-    <a href="/">주민 화면</a>
-    <a href="/screens/public.html">구청 화면</a>
+    <a href="/" target="_blank" rel="noopener">주민 화면</a>
+    <a href="/screens/public.html" target="_blank" rel="noopener">구청 화면</a>
   </div>
 </header>
 
@@ -40,7 +40,6 @@
       <span class="r"><select class="days" id="days" aria-label="기간"><option value="1">최근 1일</option><option value="7" selected>최근 7일</option><option value="30">최근 30일</option><option value="90">최근 90일</option></select>
         <select class="days" id="order" aria-label="정렬"><option value="new" selected>최신순</option><option value="old">과거순</option></select></span></div>
     <div class="rtabs" id="rf"></div>
-    <div class="bulk" id="bulk" hidden></div>
     <div id="rlist"></div>
   </section>
 </main>
@@ -49,7 +48,7 @@
 <script src="/progress.js"></script>
 <script src="/admin.js"></script>
 <script>
-const R = { f: "all", order: "new", sel: new Set(), reason: "", busy: false, msg: "", step: "" };  // 고른 분류, 체크한 제보, 한꺼번에 처리
+const R = { f: "all", order: "new", msg: "" };  // 고른 분류, 정렬
 window.render = function () {
   const all = REPS.rows.filter(inView).filter(r => r.status !== "canceled"),  // 주민이 취소한 제보는 목록에 두지 않는다
     grp = { open: r => OPEN.includes(r.status), pending: r => r.status === "pending", held: r => r.status === "held", filtered: r => r.status === "filtered",
@@ -66,59 +65,18 @@ window.render = function () {
   $("rf").innerHTML = [["all", "전체"], ["pending", "대기"], ["held", "보류"], ["dismissed", "제보 거절"], ["applied", "반영됨"]]
     .map(([k, w]) => `<button data-rf="${k}" aria-pressed="${R.f === k}">${w} <i>${n(k)}</i></button>`).join("");
   const list = all.filter(grp[R.f]).sort((a, b) => (R.order === "old" ? 1 : -1) * (new Date(a.created_at) - new Date(b.created_at)));  // 최신순: 새 제보가 위
-  // 체크는 처리할 수 있는 제보(대기·보류·걸러 냄)만. 목록에서 사라진 것은 뺀다
-  R.sel = new Set([...R.sel].filter(id => opens.some(r => r.id === id)));
-  const canPick = list.some(r => OPEN.includes(r.status)), allOn = canPick && list.filter(r => OPEN.includes(r.status)).every(r => R.sel.has(r.id));
-  $("bulk").hidden = !R.sel.size && !R.msg;
-  // 한꺼번에 처리: 처음에는 단추 두 개만. '제보 거절'을 누르면 그때 이유를 고른다
-  const dis = R.busy ? "disabled" : "";
-  $("bulk").innerHTML = !R.sel.size ? `<p class="msg ok" role="status">${esc(R.msg)}</p>`
-    : R.step === "dismiss" ? `<b>${R.sel.size}건을 거절하는 이유</b>
-      <select class="days" id="bulkReason" aria-label="제보 거절 이유"><option value="">이유를 골라 주세요</option>${Object.entries(REASONS).map(([k, w]) => `<option value="${k}" ${R.reason === k ? "selected" : ""}>${w}</option>`).join("")}</select>
-      <button class="btn small" data-bulk="dismiss" ${R.busy || !R.reason ? "disabled" : ""}>제보 거절</button>
-      <button class="linkbtn" data-bulk="back">취소</button>`
-    : `<b>${R.sel.size}건 골랐어요</b>
-      <button class="btn ghost small" data-bulk="ask" ${dis}>제보 거절</button>
-      <button class="linkbtn r" data-bulk="clear">선택 풀기</button>`;
-  $("rlist").innerHTML = list.length ? `<table><thead><tr><th class="ck">${canPick ? `<input type="checkbox" data-all ${allOn ? "checked" : ""} aria-label="처리할 제보 모두 고르기">` : ""}</th><th>접수</th><th>동</th><th>냄새</th><th>주민 체감</th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x => {
-      const o = OPEN.includes(x.status);
-      return `<tr class="pick ${R.sel.has(x.id) ? "sel" : ""}" data-go="${esc(x.id)}" tabindex="0" aria-label="${esc(zoneOf(x))} ${esc(smell(x))} 제보 자세히 보기">
-     <td class="ck">${o ? `<input type="checkbox" data-ck="${esc(x.id)}" ${R.sel.has(x.id) ? "checked" : ""} aria-label="고르기">` : ""}</td>
+  $("rlist").innerHTML = list.length ? `<table><thead><tr><th>접수</th><th>동</th><th>냄새</th><th>주민 체감</th><th>AI 판단</th><th>상태</th></tr></thead><tbody>${list.map(x => {
+      return `<tr class="pick" data-go="${esc(x.id)}" tabindex="0" aria-label="${esc(zoneOf(x))} ${esc(smell(x))} 제보 자세히 보기">
      <td>${when(x.created_at)}</td><td>${esc(zoneOf(x))}</td><td>${esc(smell(x))}</td><td>${lvTag(x.strength)}</td><td>${vTag(x)}</td><td>${stTag(x)}</td></tr>`; }).join("")}</tbody></table>`
     : `<p class="empty">${REPS.err ? esc(REPS.err) : R.f === "open" ? "처리할 제보가 없어요. 모두 처리했어요." : "여기에 해당하는 제보가 없어요."}</p>`;
 };
-async function bulk(action) {
-  const ids = [...R.sel];
-  if (!ids.length || R.busy) return;
-  R.busy = true; R.msg = "처리하고 있어요."; render();
-  const r = await handleReports(ids, action, null, "", R.reason);
-  R.busy = false;
-  R.msg = r.ok ? `${ids.length}건을 반영하지 않기로 했어요.` : (r.msg || "처리하지 못했어요. 목록을 다시 불러왔어요.");
-  if (r.ok) { R.sel.clear(); R.reason = ""; R.step = ""; }
-  redraw();
-}
 const openReport = id => { location.href = `/screens/admin-report.html?id=${encodeURIComponent(id)}`; };
 document.addEventListener("change", async e => {
   if (e.target.id === "days") { await loadReports(+e.target.value); adminChrome(); render(); }
   if (e.target.id === "order") { R.order = e.target.value; render(); }
-  if (e.target.id === "bulkReason") { R.reason = e.target.value; render(); }
 });
 document.addEventListener("keydown", e => { if (e.target.matches && e.target.matches("input,select")) return; const tr = e.target.closest && e.target.closest("[data-go]"); if (tr && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); openReport(tr.dataset.go); } });
 document.addEventListener("click", e => {
-  const ck = e.target.closest("[data-ck],[data-all]");
-  if (ck) {  // 체크 칸은 줄 열기와 따로
-    e.stopPropagation(); R.msg = "";
-    const ids = ck.dataset.all !== undefined ? [...document.querySelectorAll("[data-ck]")].map(c => +c.dataset.ck) : [+ck.dataset.ck];
-    const on = ck.checked; ids.forEach(id => on ? R.sel.add(id) : R.sel.delete(id)); return render();
-  }
-  if (e.target.closest("td.ck")) return;
-  const bk = e.target.closest("[data-bulk]");
-  if (bk) {
-    const k = bk.dataset.bulk;
-    if (k === "clear") { R.sel.clear(); R.msg = ""; R.step = ""; return render(); }
-    if (k === "ask" || k === "back") { R.step = k === "ask" ? "dismiss" : ""; R.reason = ""; R.msg = ""; return render(); }
-    return bulk(k);
-  }
   const el = e.target.closest("[data-rf],[data-go]"); if (!el) return;
   if (el.dataset.rf) { R.f = el.dataset.rf; R.msg = ""; return render(); }
   if (el.dataset.go) return openReport(el.dataset.go);

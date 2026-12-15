@@ -1,12 +1,14 @@
 """구청 "배출 변경 시뮬레이션" 화면의 비교 배치(prototype/screens/public-sim.html, prototype/sim3d.js)의 약속을 본다.
 
-- 바꾸기 전(왼쪽)·바꾼 뒤(오른쪽) 3D 지도를 나란히 두고, 지도마다 아래에 현황을 둔다 (2026-12-15 이찬영 요청)
+- 바꾸기 전(왼쪽)·바꾼 뒤(오른쪽) 3D 지도를 나란히 두고, 바로 아래(예전 현황 자리)에 「바꿔 보기」를 둔다 (2026-12-15 이찬영 요청)
 - 「배출량 바꾸기 →」·「동별 표로 이동 →」은 왼쪽 칸에 열리고, 오른쪽 바꾼 뒤 지도는 늘 보인다.
 - 두 지도는 한쪽을 움직이면 다른 쪽도 같이 움직인다. 지도 왼쪽 아래에 염색산단 둘레 작은 그림을 둔다.
-- 지도 아래는 두 카드다(2026-12-15 이찬영 요청): 왼쪽 1/3 「바꿔 보기」(배출량 바꾸기, 바람, 재생),
-  오른쪽 2/3 「동별 시간별 단계」(동을 골라 시각마다 바꾸기 전·바꾼 뒤 단계를 점으로 본다. 겹치면 겉선을 굵게).
-- 바람 「직접 고르기」는 단추 아래 작은 창이다.
-- 현황에 적는 숫자(가장 높은 단계, 3단계 이상 동 수, 보여 줄 동 6곳, 그래프 위 요약)를 node 로 돌려 본다.
+- 「바꿔 보기」(2026-12-15 이찬영 요청): 배출량 바꾸기 · 동 고르기 작은 지도(옆에 「동별 표로 이동 →」) | 바람 | 「동별 시간별 단계」 그래프 · 재생.
+  넓은 화면은 가로 세 칸이고 지도 높이를 화면 높이에 맞춰 두 지도와 한 화면에 들어온다.
+  바람은 「직접 고르기」가 기본(앞)이고 풍향·풍속을 늘 펼쳐 둔다. 고른 동 한 줄 글은 두지 않는다.
+- 「동별 시간별 단계」는 주민 시간별 예측 그래프처럼 그린다: 「현재」 세로줄, 지난 시각은 옅게, 보는 시각은 고리와 말풍선,
+  마우스를 올리면 그 시각 말풍선. 바꾸기 전·바꾼 뒤 단계가 다르면 빈 점을 따로 찍고, 같으면 한 점에 겉선을 굵게 긋는다.
+- 그래프 위 요약에 적는 숫자(가장 높은 단계, 3단계 이상 동·시간)를 node 로 돌려 본다.
   이 숫자는 계산한 동 단계를 세기만 한다(새로 계산하지 않는다).
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -29,7 +31,7 @@ def load(path: Path) -> dict:
 
 
 def numbers(body: str):
-    """화면의 현황 숫자 부분만 꺼내 node 로 돌린다."""
+    """화면의 현황 숫자(그래프 위 요약) 부분만 꺼내 node 로 돌린다."""
     part = SIM[SIM.index("// ---- 현황 숫자 ("):SIM.index("// ---- 현황 숫자 끝 ----")]
     r = subprocess.run([NODE, "-e", part + body], capture_output=True, text=True)
     if r.returncode:
@@ -47,24 +49,10 @@ const A = [{ zl: [3, 3, 1, 0, 3] }, { zl: [3, 3, 2, 1, 2] }, { zl: [3, 2, 1, 1, 
 
 @unittest.skipUnless(NODE, "node 가 없어 현황 숫자 확인을 건너뛴다")
 class NumbersTest(unittest.TestCase):
-    def test_summary_of_one_hour(self):
-        """현황: 고른 시각의 가장 높은 단계와 3단계 이상인 동 수. 0단계는 1로 센다."""
-        out = numbers(SAMPLE + "console.log(JSON.stringify([sumAt(B, 0), sumAt(A, 0), sumAt(B, 2)]))")
-        self.assertEqual(out[0], {"z": [5, 3, 1, 1, 3], "hi": 5, "n3": 3})
-        self.assertEqual(out[1], {"z": [3, 3, 1, 1, 3], "hi": 3, "n3": 3})
-        self.assertEqual(out[2], {"z": [3, 2, 1, 1, 2], "hi": 3, "n3": 1})
-
     def test_peak_is_the_highest_level_over_shown_hours(self):
-        """동 카드의 '최고': 보는 시각 가운데 가장 높은 단계."""
+        """그래프 위 요약의 '가장 높은 단계': 보는 시각 가운데 가장 높은 단계."""
         out = numbers(SAMPLE + "console.log(JSON.stringify([names.map((_, i) => peakOf(B, i)), names.map((_, i) => peakOf(A, i))]))")
         self.assertEqual(out, [[5, 3, 1, 1, 3], [3, 3, 2, 1, 3]])
-
-    def test_top_zones_same_order_in_both_summaries(self):
-        """보여 줄 동: 가장 높은 단계(전·후 가운데 큰 쪽) → 3단계 이상인 시각 수 → 이름 순. 고른 시각과는 상관없어 재생해도 자리가 그대로다."""
-        out = numbers(SAMPLE + "console.log(JSON.stringify({ top3: topZones(B, A, names, 3), all: topZones(B, A, names, 9), swap: topZones(A, B, names, 9) }))")
-        self.assertEqual(out["top3"], [0, 1, 4])        # 가동(최고 5), 나동·마동(최고 3, 3단계 이상 2개 시각 → 이름 순)
-        self.assertEqual(out["all"], [0, 1, 4, 2, 3])   # 다동(바꾼 뒤 2), 라동(1)
-        self.assertEqual(out["swap"], out["all"])       # 바꾸기 전·뒤 어느 쪽에서 봐도 같은 순서
 
     def test_strip_summary_counts_zone_hours(self):
         """시간 띠 요약: 3단계 이상인 동·시간 수(전 → 후), 어느 시각에든 낮아지는 동과 높아지는 동."""
@@ -100,24 +88,33 @@ console.log(JSON.stringify([stripSum([{ zl: [3] }, { zl: [2] }], [{ zl: [2] }, {
 
 
 class LayoutTest(unittest.TestCase):
-    def test_two_maps_each_with_its_summary(self):
-        """왼쪽 칸: 바꾸기 전 지도와 현황, 오른쪽 칸: 바꾼 뒤 지도와 현황. 그 아래 두 카드(바꿔 보기 · 동별 시간별 단계)."""
-        order = ['id="map_before"', 'id="sumBefore"', 'id="paneEdit"', 'id="paneTbl"', 'id="map_after"', 'id="sumAfter"',
-                 'class="card ctl"', 'id="toEdit"', 'id="windMode"', 'id="play"', 'class="card dong"', 'id="dongSel"', 'id="chart"']
+    def test_two_maps_then_controls_then_chart(self):
+        """두 지도 → 바로 아래 「바꿔 보기」: 왼쪽은 배출량 · 동 고르기 작은 지도(옆에 동별 표 단추) | 바람, 오른쪽은 동별 시간별 단계 그래프와 재생.
+        그래프는 따로 카드를 두지 않고 「바꿔 보기」 안 오른쪽에 둔다(2026-12-15 이찬영 요청)."""
+        order = ['id="map_before"', 'id="paneEdit"', 'id="paneTbl"', 'id="map_after"', 'class="card ctl"', 'class="ctlL"', 'id="toEdit"',
+                 'id="dongMap"', 'id="toTbl"', 'id="windMode"', 'class="ctlR"', 'id="dongTitle"', 'id="play"', 'id="chart"', 'class="footnote"']
         at = [SIM.index(w) for w in order]
         self.assertEqual(at, sorted(at))
+        self.assertNotIn('class="card dong"', SIM)
         self.assertIn('const MAPS = ["before", "after"].map(mode =>', SIM)
         self.assertIn('title: after ? "바꾼 뒤" : "바꾸기 전",', SIM)  # 지도 왼쪽 위 표
         self.assertIn(".ov3.after .t { background: var(--up); }", SIM)
+    def test_no_summary_under_maps_and_no_selected_dong_line(self):
+        """지도 아래 현황(바꾸기 전 현황·바꾼 뒤 현황)과 맨 위 고른 동 한 줄 글은 뺐다(2026-12-15 이찬영 요청). 고른 동은 그래프 위 요약에 나온다."""
+        for w in ('id="sumBefore"', 'id="sumAfter"', 'id="chgText"', "renderSums", "function sumAt", "function topZones", "TOPN",
+                  'id="selNote"', "renderSel", "고르기 풀기", "현황의 동 카드", ".zc"):
+            self.assertNotIn(w, SIM)
+        self.assertIn('$("tsum").innerHTML = `<b>${ZONES[selZ].name}</b> · 가장 높은 단계', SIM)
 
     def test_left_pane_opens_edit_panel_or_dong_table(self):
         """「배출량 바꾸기 →」·「동별 표로 이동 →」은 왼쪽 칸에 열리고 「닫기」로 바꾸기 전 지도로 돌아온다. 오른쪽 지도는 그대로다."""
         self.assertIn('id="toEdit" aria-controls="paneEdit" aria-expanded="false">배출량 바꾸기 →</button>', SIM)
-        # 「배출량 바꾸기 →」는 바꾼 뒤 현황 머리가 아니라 지도 아래 「바꿔 보기」 카드에 있다
-        ctl = SIM[SIM.index('<section class="card ctl"'):SIM.index('<section class="card dong"')]
+        # 「배출량 바꾸기 →」는 「바꿔 보기」 왼쪽 위, 「동별 표로 이동 →」은 동 고르기 작은 지도 옆(2026-12-15 이찬영 요청)
+        ctl = SIM[SIM.index('<section class="card ctl"'):SIM.index('<p class="footnote"')]
         self.assertIn('id="toEdit"', ctl)
-        self.assertIn('<div class="sh"><h2>바꾼 뒤 현황 <small id="chgText"></small></h2></div>', SIM)
-        self.assertIn('id="toTbl" aria-controls="paneTbl" aria-expanded="false">동별 표로 이동 →</button>', SIM)
+        drow = ctl[ctl.index('<div class="crow drow">'):ctl.index('id="windMode"')]
+        self.assertIn('id="dongMap"', drow)
+        self.assertIn('<button class="btn line small" id="toTbl" aria-controls="paneTbl" aria-expanded="false">동별 표로 이동 →</button></div></div>', drow)
         self.assertIn('$("toEdit").onclick = () => setLeft("edit");', SIM)
         self.assertIn('$("toTbl").onclick = () => setLeft("table");', SIM)
         self.assertIn('$("editClose").onclick = () => { setLeft("map"); $("toEdit").focus(); };', SIM)
@@ -126,7 +123,6 @@ class LayoutTest(unittest.TestCase):
         for w in ('id="paneMap"', 'id="paneEdit"', 'id="paneTbl"', 'id="siteTbl"', 'id="tbl"'):
             self.assertIn(w, side)
         self.assertNotIn('id="map_after"', side)
-
     def test_hidden_before_map_rests(self):
         """왼쪽 칸에 표를 여는 동안 바꾸기 전 3D 는 쉬고(그리지 않는다), 다시 보일 때 바꾼 뒤 지도와 같은 자리로 맞춘다."""
         self.assertIn('if (m === AFTER_MAP || left === "map") drawView(m, resOf(m), t);', SIM)
@@ -143,32 +139,103 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("조업 시간을 줄이면 '조업 밖' 배출량 칸이 나와요.", SIM)
         self.assertIn('<div class="c-off"${always(o) ? " hidden" : ""}>', SIM)  # 하루 내내 조업이면 조업 밖 칸을 숨긴다
 
-    def test_summary_shows_counts_and_six_zones(self):
-        """현황: 가장 높은 단계(5단계 가운데)와 3단계 이상 동 수(동 수 가운데), 동 6곳. 단계 색은 levels.css 에서 읽는다."""
-        self.assertIn("const TOPN = 6", SIM)
-        self.assertIn('gauge(s.hi, 5, "단계", "가장 높은 단계", `var(--l${s.hi})`', SIM)
-        self.assertIn('gauge(s.n3, ZONES.length, "곳", "3단계 이상 동"', SIM)
-        self.assertIn("/ 최고 ${pk}", SIM)
-        self.assertIn("topZones(BEFORE, AFTER, ZONES.map(z => z.name), TOPN)", SIM)  # 동 이름만 쓴다(사업장 이름 없음)
-
-    def test_two_cards_split_one_third_two_thirds(self):
-        """지도 아래 두 카드: 왼쪽 「바꿔 보기」 1/3, 오른쪽 「동별 시간별 단계」 2/3. 좁은 화면은 한 줄로 쌓는다."""
-        self.assertIn(".ctlrow { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);", SIM)
-        self.assertIn("@media (max-width: 1100px) { .cmp, .ctlrow { grid-template-columns: 1fr; } }", SIM)
-        self.assertNotIn('id="strip"', SIM)  # 예전 시간 띠는 그래프로 바꿨다
-
+    def test_controls_under_maps_fit_one_screen(self):
+        """넓은 화면: 「바꿔 보기」는 가로 세 칸(배출량·동 | 바람 | 그래프)이고, 지도 높이를 화면 높이에 맞춰(4:3 이하, 300px 이상)
+        두 지도와 「바꿔 보기」가 한 화면에 들어온다(2026-12-15 이찬영 요청). 줄 이름은 칸 위, 좁은 화면은 줄마다 왼쪽에 둔다.
+        그래프는 왼쪽 칸 높이에 맞춰 남는 만큼 커진다(카드를 늘리지 않는다)."""
+        self.assertIn(".cmp > .card { padding: 12px; container-type: inline-size; }", SIM)
+        self.assertIn("@media (min-width: 1101px) { .mapwrap { aspect-ratio: auto; height: min(75cqw, max(300px, calc(100dvh - 400px))); } }", SIM)
+        self.assertIn(".ctl { display: grid; grid-template-columns: minmax(190px, 1fr) calc(var(--wcol) + 33px) minmax(0, 2fr); }", SIM)
+        self.assertIn(".ctlL { grid-column: 1 / 3; display: grid; grid-template-columns: subgrid; grid-template-rows: auto 1fr auto; }", SIM)
+        self.assertIn(".ctlL .crow .cl { display: block; margin-bottom: 6px; }", SIM)
+        self.assertIn(".ctlR { margin: 0; padding: 0 0 0 16px; border-top: 0; border-left: 1px solid var(--line); }", SIM)
+        self.assertIn("align-items: baseline;", SIM[SIM.index("  .crow {"):SIM.index("\n", SIM.index("  .crow {"))])  # 좁은 화면: 첫 줄 글자 기준선
+        self.assertIn('<div class="dhead"><h2 id="ctlTitle">바꿔 보기', SIM)
+        self.assertIn(".chart { position: relative; height: 220px;", SIM)
+        self.assertIn("@media (min-width: 1101px) { .ctlR .chart { flex: 1 1 auto; height: auto; min-height: 150px; } }", SIM)
+        self.assertIn("H0 = Math.max(140, Math.floor(box.clientHeight))", SIM)
+        self.assertIn("if (c.clientWidth !== chartW || c.clientHeight !== chartH) renderChart();", SIM)
+    def test_narrow_screen_stacks(self):
+        """좁은 화면은 두 지도를 한 줄로 쌓고, 「바꿔 보기」는 배출량 · 동 · 바람 한 줄씩, 그래프는 그 아래."""
+        self.assertIn("@media (max-width: 1100px) { .cmp { grid-template-columns: 1fr; } }", SIM)
+        self.assertIn(".ctlL .ccol { display: contents; }", SIM)
+        self.assertIn(".ctlR { display: flex; flex-direction: column; min-width: 0; margin-top: 6px; padding-top: 12px; border-top: 1px solid var(--line); }", SIM)
+        for w in ("ctlrow", 'id="strip"', 'id="hourNow"', "cgrid"):  # 예전 두 카드 줄 · 시간 띠 · 시각 줄 · 세 칸 틀
+            self.assertNotIn(w, SIM)
     def test_dong_chart_shows_before_and_after_per_hour(self):
-        """동별 시간별 단계 그래프: 단계마다 가로줄, 시각마다 바꾸기 전(빈 동그라미)·바꾼 뒤(찬 동그라미).
-        두 단계가 같으면 점이 겹치므로 한 점에 겉선을 굵게 긋는다. 동을 고르지 않으면 동마다 가장 높은 단계를 쓴다."""
+        """동별 시간별 단계 그래프: 단계마다 가로줄, 시각마다 바꾼 뒤(찬 점). 바꾸기 전 단계가 다르면 빈 점을 따로 찍고,
+        같으면 점이 겹치므로 한 점에 겉선을 굵게 긋는다. 동을 고르지 않으면 동마다 가장 높은 단계를 쓴다."""
         self.assertIn("const seriesOf = (R, z) => R.map(r => (z == null ? Math.max(...r.zl.map(disp)) : disp(r.zl[z])));", SIM)
-        self.assertIn('if (a[i] === b[i]) s += `<circle cx="${x}" cy="${Y(a[i])}" r="${f1(r + 0.5)}" style="fill:${lc(a[i])};stroke:var(--ink);stroke-width:2.8"></circle>`;', SIM)
-        self.assertIn("style=\"fill:#fff;stroke:${lc(b[i])};stroke-width:2.6\"", SIM)  # 바꾸기 전: 속이 빈 점
-        self.assertIn('<option value="">전체 (동마다 가장 높은 단계)</option>', SIM)
+        self.assertIn('if (a[i] !== b[i]) s += `<circle cx="${x}" cy="${f1(Y(b[i]))}" r="${f1(r - 0.8)}" style="fill:#fff;stroke:${lc(b[i])};stroke-width:2.4"${op}></circle>`;', SIM)
+        self.assertIn('`<circle cx="${x}" cy="${f1(Y(a[i]))}" r="${f1(r)}" style="fill:${lc(a[i])};stroke:var(--ink);stroke-width:1.8"${op}></circle>`', SIM)
         for w in ("3단계 이상 동·시간", "낮아지는 동", "높아지는 동", "3단계 이상 시각"):
             self.assertIn(w, SIM)
         self.assertIn("const s = stripSum(BEFORE, AFTER)", SIM)
         self.assertIn('<span><i class="s"></i>같은 단계(겹친 점)</span>', SIM)
+        self.assertIn('<span><i class="a p"></i>지난 시각</span><span><span class="nl">현재</span> 지금 시각</span>', SIM)
+    def test_dong_picker_is_small_map(self):
+        """동 고르기는 주민 첫 화면 동네 지도처럼 서비스 동 작은 지도다(2026-12-15 이찬영 요청). 보는 시각의 바꾼 뒤 단계 색으로 칠하고,
+        누르면 그 동을 고른다(다시 누르면 전체). 고른 동은 굵은 테두리와 이름. 드롭다운·동 단추는 쓰지 않는다."""
+        ctl = SIM[SIM.index('<section class="card ctl"'):SIM.index('<p class="footnote"')]
+        self.assertIn('<div class="mmap" id="dongMap" title="동을 누르면 골라요. 다시 누르면 전체로 돌아가요"></div>', ctl)
+        self.assertIn('<p class="dname" id="dongName"></p>', ctl)
+        self.assertNotIn("<select", ctl)
+        for w in ("dongSel", 'id="dongPick"', "dchips"):
+            self.assertNotIn(w, SIM)
+        self.assertIn("const zl = AFTER[sel].zl.map(disp), head = HOURS[sel].head", SIM)
+        self.assertIn('style="fill:var(--l${zl[i]})"', SIM)
+        self.assertIn(".mmap path.sel { stroke: var(--ink); stroke-width: 2.4; }", SIM)
+        self.assertIn("const order = ZONES.map((_, i) => i).sort((p, q) => (p === selZ) - (q === selZ));", SIM)  # 고른 동 테두리가 가려지지 않게
+        self.assertIn("ZONES[i].name} · ${head} 바꾼 뒤 ${zl[i]}단계 ${WORD[zl[i]]}</title>", SIM)
 
+    @unittest.skipUnless(NODE, "node 가 없어 작은 지도 모양 확인을 건너뛴다")
+    def test_small_map_is_north_up_with_holes(self):
+        """작은 지도는 북쪽이 위(y 를 뒤집는다)이고, 동 안의 구멍(holes)과 떨어진 조각(more)도 그린다."""
+        part = SIM[SIM.index("const MM = (() => {"):SIM.index("function renderDongMap()")]
+        js = ("const ZONES = [{ poly: [[0, 0], [100, 0], [100, 100]], holes: [[[10, 10], [20, 10], [20, 20]]] },"
+              " { poly: [[200, 50], [300, 50], [300, 150]], more: [[[400, 0], [410, 0], [410, 10]]] }];\n" + part +
+              "console.log(JSON.stringify({ a: mmXY([0, 0]), b: mmXY([100, 100]), d0: MM_D[0].split('M').length - 1, d1: MM_D[1].split('M').length - 1 }));")
+        r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        out = json.loads(r.stdout)
+        self.assertEqual(out["a"], [90, 240])   # 남쪽(y 작음)이 아래
+        self.assertEqual(out["b"], [190, 140])  # 북쪽(y 큼)이 위
+        self.assertEqual((out["d0"], out["d1"]), (2, 2))
+    def test_chart_axis_every_six_hours(self):
+        """그래프 가로축 글자는 6시간마다(0·6·12·18시)와 지금 시각(굵게)만 적는다(2026-12-15 이찬영 요청).
+        지금 시각 가까이(2칸 안)의 6시간 글자는 겹치지 않게 뺀다."""
+        self.assertIn('const axisOf = (hours, ni) => hours.map((t, i) => (i === ni || (t.head !== "지금" && t.hour % 6 === 0 && Math.abs(i - ni) > 2) ? i : -1)).filter(i => i >= 0);', SIM)
+        self.assertIn('font-weight:${i === ni ? 800 : 500};fill:${i === ni ? "var(--ink)" : "var(--sub)"}">${HOURS[i].hour}시</text>`;', SIM)
+        self.assertNotIn("i % every", SIM)
+    def test_chart_axis_ticks_run(self):
+        """고른 바람(0~23시, 지금 21시·19시)과 기상청 바람(지금 + 시각) 모두 6시간마다와 지금 시각에 글자를 적는다."""
+        if not NODE:
+            self.skipTest("node 가 없어 가로축 글자 확인을 건너뛴다")
+        src = SIM[SIM.index("const axisOf = "):SIM.index("\n", SIM.index("const axisOf = "))]
+        js = src + "\nconst day = Array.from({ length: 24 }, (_, h) => ({ hour: h, head: `${h}시` }));" \
+             "\nconst fc = [{ hour: 19, head: '지금' }].concat(Array.from({ length: 19 }, (_, k) => { const h = (20 + k) % 24; return { hour: h, head: `${h}시` }; }));" \
+             "\nconst lab = (H, ni) => axisOf(H, ni).map(i => H[i].hour + '시');" \
+             "\nconsole.log(JSON.stringify([lab(day, 21), lab(day, 19), lab(fc, 0)]));"
+        r = subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr[-800:])
+        self.assertEqual(json.loads(r.stdout), [["0시", "6시", "12시", "18시", "21시"], ["0시", "6시", "12시", "19시"], ["19시", "0시", "6시", "12시"]])
+
+    def test_chart_like_resident_hourly_chart(self):
+        """주민 시간별 예측 그래프(영상)처럼: 「현재」 세로줄(기울인 글자), 지난 시각은 옅게, 보는 시각은 점 둘레 고리와 위 말풍선.
+        마우스를 올리면 그 시각을 회색 띠와 말풍선으로 미리 보여 준다(2026-12-15 이찬영 요청)."""
+        self.assertIn('const nowIdx = () => (W.mode === "fcst" && live ? 0 : HOURS.findIndex(t => t.hour === nowHour()));', SIM)
+        self.assertIn('font-size:11px;font-style:italic;font-weight:700;fill:var(--ink)">현재</text>`;', SIM)
+        self.assertIn("op = ni > 0 && i < ni ? ' opacity=\".45\"' : \"\"", SIM)
+        self.assertIn('const kx = X(k), tip = `${k === ni ? "지금 " : ""}${HOURS[k].hour}시 · ${b[k] === a[k] ? "" : `${b[k]} → `}${a[k]}단계 ${WORD[a[k]]}`;', SIM)
+        self.assertIn('r="${f1(R0 * 1.25 + 4)}" style="fill:none;stroke:var(--ink);stroke-width:2"', SIM)  # 보는 시각 고리
+        self.assertIn('$("chart").addEventListener("pointermove", e => { const c = e.target.closest("[data-h]"), h = c ? +c.dataset.h : null; if (h !== hovH) { hovH = h; renderChart(); } });', SIM)
+        self.assertIn('$("chart").addEventListener("pointerleave", () => { if (hovH != null) { hovH = null; renderChart(); } });', SIM)
+        self.assertIn('style="fill:#eef0f3"', SIM)  # 마우스를 올린 시각 띠
+        self.assertIn("tipCtx.measureText(s).width", SIM)  # 말풍선 너비는 글자를 재서 맞춘다
+
+    def test_play_sits_with_the_chart(self):
+        """재생은 「동별 시간별 단계」 제목 줄 오른쪽에 둔다(2026-12-15 이찬영 요청). 보는 시각은 그래프 말풍선과 화면 제목 줄에 나온다."""
+        self.assertIn('<div class="dhead"><h2 id="dongTitle">동별 시간별 단계 <span class="tag virt">가정</span></h2><button class="btn ghost small" id="play">▶ 재생</button></div>', SIM)
     def test_chart_picks_the_hour(self):
         """그래프의 시각 칸을 누르거나 좌우 화살표 글쇠로 두 지도가 볼 시각을 고른다. 재생을 멈춘다."""
         self.assertIn('$("chart").addEventListener("click", e => { const c = e.target.closest("[data-h]"); if (c) { stopPlay(); sel = +c.dataset.h; drawAll(); } });', SIM)
@@ -176,11 +243,12 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('box.setAttribute("aria-valuenow", sel);', SIM)
 
     def test_dong_select_syncs_with_maps_and_table(self):
-        """그래프의 「동 고르기」는 지도·동별 표와 같은 동을 고른다. 그래프에서 고를 때는 다가가지 않고 테두리만 긋는다."""
-        self.assertIn('$("dongSel").value = selZ == null ? "" : String(selZ);', SIM)
-        self.assertIn("setSel(v == null ? selZ : v, true, false)", SIM)
+        """「바꿔 보기」의 동 고르기 작은 지도는 3D 지도·동별 표·그래프와 같은 동을 고른다. 작은 지도로 고를 때는 다가가지 않고 테두리만 긋는다."""
+        self.assertIn('$("dongMap").addEventListener("click", e => { const p = e.target.closest("path[data-z]"); if (p) setSel(+p.dataset.z, true, false); });', SIM)
+        setsel = SIM[SIM.index("function setSel("):SIM.index("\n}", SIM.index("function setSel("))]
+        self.assertIn("renderDongMap();", setsel)
+        self.assertIn("selZ = i === selZ ? null : i;", setsel)  # 고른 동을 다시 누르면 전체
         self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m === AFTER_MAP); });", SIM)
-
     def test_assumption_note_under_the_cards(self):
         self.assertIn('<p class="footnote" role="note">가정 화면이에요. 실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요.</p>', SIM)
         self.assertLess(SIM.index('id="chart"'), SIM.index('class="footnote"'))
@@ -248,16 +316,51 @@ class NameTagTest(unittest.TestCase):
         self.assertIn("txt: `${tagName(s)} ${Math.round(f[j] * 100)}%`", SIM)  # 지도 위 주황 글자
 
 
-class WindPopupTest(unittest.TestCase):
-    def test_pick_wind_in_small_popup(self):
-        """바람: 「예보 바람 | 직접 고르기」. 직접 고르기는 단추 아래 작은 창에서 풍향·풍속을 고른다. 닫기·Esc·창 바깥으로 닫는다."""
-        self.assertIn('[["fcst", "예보 바람"], ["fixed", "직접 고르기"]]', SIM)
-        pop = SIM[SIM.index('<div class="pop" id="windPop" role="dialog" aria-label="바람 직접 고르기" hidden>'):SIM.index('id="play"')]
-        for w in ('id="dir"', 'id="speed"', 'id="windClose"'):
-            self.assertIn(w, pop)
-        self.assertIn('if (!$("windPop").hidden) closePop(true);', SIM)
-        self.assertIn("if (!e.composedPath().includes(WSEL)) closePop(false);", SIM)
-        self.assertNotIn('id="fixedBox"', SIM)  # 예전처럼 화면에 늘 펼쳐 두지 않는다
+class WindPickerTest(unittest.TestCase):
+    def test_wind_picker_always_open_in_card(self):
+        """바람: 「직접 고르기 | 예보 바람」 아래에 풍향·풍속을 늘 펼쳐 둔다(작은 창을 쓰지 않는다, 2026-12-15 이찬영 요청)."""
+        self.assertIn('[["fixed", "직접 고르기"], ["fcst", "예보 바람"]]', SIM)
+        ctl = SIM[SIM.index('<section class="card ctl"'):SIM.index('<p class="footnote"')]
+        box = ctl[ctl.index('<div class="wbox" id="windBox" role="group" aria-label="바람 직접 고르기"'):ctl.index('id="windNote"')]
+        for w in ('id="dir"', 'id="speed"'):
+            self.assertIn(w, box)
+        for w in ('id="windPop"', 'id="windClose"', "closePop(", 'class="pop"', "WSEL"):
+            self.assertNotIn(w, SIM)
+
+    def test_wind_note_while_loading(self):
+        """기상청 바람을 불러오는 동안은 '불러오고 있어요', 못 불러온 것이 정해진 뒤에만 '불러오지 못했어요'라고 적는다."""
+        self.assertIn('(!live ? (ready ? " 기상청 바람을 불러오지 못했어요." : " 기상청 바람을 불러오고 있어요.") : wPicked', SIM)
+    def test_picking_direction_or_speed_switches_to_fixed_wind(self):
+        """예보 바람을 볼 때는 풍향·풍속을 고르지 않은 것으로 옅게 그리고, 누르면 직접 고른 바람으로 바꿔 다시 계산한다."""
+        self.assertIn('$("windBox").classList.toggle("idle", !fixed);', SIM)
+        self.assertIn('aria-pressed="${fixed && d === W.dir}"', SIM)
+        self.assertIn('aria-pressed="${fixed && v === W.speed}"', SIM)
+        self.assertIn('setMode("fixed"); wPicked = true; W.dir = +b.dataset.v; renderWind(); later();', SIM)
+        self.assertIn('setMode("fixed"); wPicked = true; W.speed = +b.dataset.v; renderWind(); later();', SIM)
+        self.assertIn('title="누르면 직접 고른 바람으로 봐요"', SIM)
+
+    def test_wind_direction_and_speed_side_by_side(self):
+        """카드가 너무 길지 않게 풍향(3×3)과 풍속(세 줄)을 나란히, 줄 높이를 맞춰 둔다(2026-12-15 이찬영: 세로가 너무 높음).
+        「직접 고르기 | 예보 바람」은 둘을 합친 너비(140 + 10 + 92 = 242px)에 맞춘다. 칸이 좁아 풍속이 아래로 내려가면 한 줄로 놓는다."""
+        self.assertIn(".ctl { --wcol: 242px; }", SIM)
+        self.assertIn("#windMode { display: flex; width: 100%; max-width: var(--wcol); }", SIM)
+        self.assertIn(".wbox .field.fdir { flex: 0 0 140px; }", SIM)
+        self.assertIn(".wbox .field.fspd { flex: 0 0 92px; }", SIM)
+        self.assertIn(".wbox .compass { grid-template-columns: repeat(3, 44px); grid-template-rows: repeat(3, 28px); }", SIM)
+        self.assertIn("#speed { display: grid; grid-template-rows: repeat(3, 28px); gap: 4px; }", SIM)
+        self.assertIn("@container (max-width: 241px) {", SIM)
+        self.assertIn('<div class="field fdir"><b>풍향', SIM)
+        self.assertIn('<div class="field fspd"><b>풍속</b><div id="speed"></div></div>', SIM)
+
+    def test_fixed_wind_is_the_default(self):
+        """바람은 「직접 고르기」가 기본이다(2026-12-15 이찬영 요청). 처음 값은 기상청 지금 바람(실측)이고, 담당자가 고른 값은 덮지 않는다.
+        직접 고른 바람(0~23시)은 지금 시각부터 본다."""
+        self.assertIn('W = { mode: "fixed", dir: 315, speed: 1 }, wPicked = false', SIM)
+        self.assertIn("if (!wPicked) { W.dir = d.timeline[0].dir; W.speed = d.timeline[0].speed; }", SIM)
+        self.assertIn('if (W.mode === "fixed") sel = nowHour();', SIM)
+        self.assertIn('function setMode(m) { if (W.mode !== m) { W.mode = m; sel = m === "fixed" ? nowHour() : 0; } }', SIM)
+        self.assertIn('timeZone: "Asia/Seoul"', SIM)
+        self.assertIn("처음 값은 지금 바람(${f[0].label} 실측)이에요.", SIM)
 
     def test_forecast_wind_keeps_source(self):
         self.assertIn("출처: 기상청", SIM)

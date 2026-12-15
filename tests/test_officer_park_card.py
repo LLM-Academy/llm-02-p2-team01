@@ -1,4 +1,4 @@
-"""구청 화면(public.html) 의심 구역 탭의 「냄새가 온 산업단지」 칸 약속(화면 코드 확인).
+"""구청 화면(public.html) 의심 구역 탭의 「의심되는 산업단지」(예전 「냄새가 온 산업단지」) 칸 약속(화면 코드 확인).
 
 - 예측 계산에서 그 동 냄새에 몫이 있는 산단만, 몫이 큰 순서로 보인다(2026-12-15, 바람 위쪽 부채꼴을 쓰지 않는다).
 
@@ -25,7 +25,7 @@ class ParkCardTest(unittest.TestCase):
         self.assertIn('"자료 없음"', PAGE)
         self.assertIn("function luHtml(lu)", PAGE)  # 용도지역 막대, 자료가 없으면 '자료 없음'
         self.assertIn("자료 없음(국토교통부 표가 대구 단지만 담고 있어요)", PAGE)
-        self.assertIn("이 시각 예측 계산에서 ${ctx.z.name} 냄새를 보낸 산업단지가 없어요.", PAGE)
+        self.assertIn("이 시각 예측 계산에서 ${ctx.where} 냄새를 보낸 산업단지가 없어요.", PAGE)
 
     def test_parks_drawn_with_grey_hatch_and_selectable_by_button(self):
         self.assertIn('<pattern id="pkh"', PAGE)
