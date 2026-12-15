@@ -11,7 +11,7 @@
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 악취 현황(지금) · 악취 예보 전망(앞으로) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
+  - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 의심 구역 탭은 처음에 대상 동 전체(서구·북구 하단)를 보이고, 동을 고르면 오른쪽 역추적 지도가 그 동으로 확대된다(2026-12-15).
     「냄새가 온 산업단지」·「대기배출시설 종별」·「등록 공장 생산품」은 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
@@ -129,7 +129,7 @@
   .zonecard .go { display: inline-block; margin-top: 10px; padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); cursor: pointer; }
   .zonecard .go:hover { text-decoration: underline; }
   /* 칸 배치: 넓은 화면은 위에 요약 칸, 왼쪽에 본문, 오른쪽에 3D 지도와 동 설명.
-     실시간 악취 현황·악취 예보 전망(.mapfirst)은 지도를 제목 바로 밑, 맨 앞에 넓게 둔다(2026-12-14 이찬영 확인).
+     실시간 악취 현황(.mapfirst)은 지도를 제목 바로 밑, 맨 앞에 넓게 둔다(2026-12-14 이찬영 확인).
      지도 칸은 탭마다 자리만 바꾸고 옮기지 않는다(옮기면 iframe 이 다시 열린다) */
   .grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; align-items: start;
     grid-template-areas: "kpis kpis" "main map" "main side"; grid-template-rows: auto auto 1fr; }
@@ -139,18 +139,20 @@
   .grid > .side { grid-area: side; }
   /* 넓은 화면의 지도 탭: 요약 칸은 맨 위 가로 한 줄, 그 아래 왼쪽에 동별 표와 동 설명, 오른쪽에 3D 지도다(2026-12-15 윤가언 요청).
      지도는 표를 내려 봐도 따라 내려온다. 좁은 화면(1100px 이하)은 지도 → 요약 칸(2칸씩) → 본문 순서 그대로 */
-  .grid.mapfirst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "kpis kpis" "main map" "side map"; grid-template-rows: auto auto 1fr; }
+  .grid.mapfirst { grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); grid-template-areas: "kpis kpis" "main map" "acc map" "side map"; grid-template-rows: auto auto auto 1fr; }
+  .grid > #accCard { grid-area: acc; min-width: 0; display: none; }  /* 예보 정확도: 실시간 악취 현황의 동별 표 아래(2026-12-15 윤가언 요청) */
+  .grid.mapfirst > #accCard { display: block; }
   .grid.mapfirst > .mapcard { align-self: start; position: sticky; top: 76px; }
   .grid.mapfirst > .mapcard iframe { height: clamp(360px, 40vw, 560px); }
   .grid.mapfirst > .kpis { grid-template-columns: none; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); }
   .side { display: grid; gap: 16px; min-width: 0; }
   /* 실시간 악취 현황(body.fit): 넓은 화면에서는 스크롤 없이 한 화면에 다 들어온다. 동별 표는 칸 안에서만 내려 보고, 지도는 남은 높이를 다 쓴다(2026-12-15 윤가언 요청).
      동 설명은 이 탭에 두지 않는다. 표의 동을 누르면 동 상세 화면(address_detail.html)으로 간다 */
-  body.fit .grid > .side, body.fit .mapcard > .cardhead { display: none; }  /* 이 탭은 지도 칸의 제목(3D 지도)과 시각 표시도 두지 않는다. 악취 예보 전망은 지도가 보여 주는 시각을 알려야 해서 그대로 둔다 */
+  body.fit .grid > .side, body.fit .mapcard > .cardhead { display: none; }  /* 이 탭은 지도 칸의 제목(3D 지도)과 시각 표시도 두지 않는다 */
   @media (min-width: 1101px) {
     body.fit main { height: calc(100dvh - 60px); padding-bottom: 20px; grid-template-rows: minmax(0, 1fr); }
     body.fit #panel { grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
-    body.fit .grid { grid-template-areas: "kpis kpis" "main map"; grid-template-rows: auto minmax(0, 1fr); min-height: 0; }
+    body.fit .grid { grid-template-areas: "kpis kpis" "main map" "acc map"; grid-template-rows: auto minmax(0, 1fr) auto; min-height: 0; }
     body.fit .grid > #mainCard { align-self: stretch; overflow: auto; min-height: 0; }
     body.fit .grid > .mapcard { align-self: stretch; position: static; display: flex; flex-direction: column; min-height: 0; }
     body.fit .grid > .mapcard iframe { flex: 1; height: auto; min-height: 0; }
@@ -167,7 +169,6 @@
   .lv { display: inline-grid; place-items: center; min-width: 24px; height: 22px; padding: 0 6px; border-radius: 6px; font-weight: 700; font-size: 12px; font-style: normal; color: var(--ink); white-space: nowrap; }
   .lv.w { border-radius: 999px; padding: 0 10px; font-weight: 600; }
   .lv.l1 { background: var(--l1); } .lv.l2 { background: var(--l2); } .lv.l3 { background: var(--l3); } .lv.l4 { background: var(--l4); color: #fff; } .lv.l5 { background: var(--l5); color: #fff; }
-  .lvtext { white-space: nowrap; }
 
   table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.list th { text-align: left; color: var(--sub); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -179,24 +180,14 @@
   .rowbtn { border: 0; background: none; padding: 0; color: inherit; font-weight: 700; text-align: left; border-radius: 4px; }
   table.list tr.row:hover td { background: #f7f9fa; }
   table.list tr.sel td { background: var(--accent-soft); }
-  th button { border: 0; background: none; padding: 2px 6px; margin: -2px -6px; border-radius: 6px; color: inherit; font-size: inherit; }
-  th button:hover { background: var(--chip); }
-  th.cur button, th.cur { color: var(--accent); font-weight: 700; }
-  td.peak, th.peak { background: #fff7ed; }
-  table.hourly td, table.hourly th { padding-left: 8px; padding-right: 8px; white-space: nowrap; }
-  .up { color: #c62828; font-weight: 600; } .down { color: #1d5fbf; font-weight: 600; }  /* 오르면 빨강, 내리면 파랑(2026-12-15 윤가언 요청) */ .dash { color: var(--sub); }
-  /* 예측 검증(악취 예보 전망 탭 아래) */
-  .ver { margin-top: 20px; padding-top: 16px; border-top: 1px solid var(--line); }
-  .ver .vstats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 10px 0 14px; }
-  .ver .vstat { border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; }
-  .ver .vstat b { display: block; font-size: 20px; margin: 2px 0; }
-  .ver .vstat .h, .ver .vstat .s { color: var(--sub); font-size: 12px; line-height: 1.5; }
-  .ver .grade { display: inline-block; padding: 2px 10px; border-radius: 999px; font-weight: 700; font-size: 13px; background: #eef1f4; color: #3b4652; }
-  .ver .grade.good { background: #dce8f3; color: #1d5a78; } .ver .grade.bad { background: #fbe3d6; color: #a2421c; }
-  .ver .stale, .ver .mix { margin: 8px 0 0; padding: 8px 12px; border-radius: 8px; background: #fdf3d3; color: #6b5200; font-size: 12px; }
-  .ver p.note { line-height: 1.7; }
-  .ver .off { color: #a2421c; font-weight: 600; }
-  @media (max-width: 760px) { .ver .vstats { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .dash { color: var(--sub); }
+  /* 예보 정확도 칸: 지표마다 이름 · 큰 값 · 전체에 대한 비율 막대 · 무엇 가운데인지 */
+  .acc { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 4px; overflow: hidden; }
+  .acc .t { background: var(--panel); padding: 8px 12px; min-width: 0; }
+  .acc .h { display: block; font-size: 13px; font-weight: 800; }
+  .acc b { display: block; font-size: 20px; margin: 2px 0 5px; }
+  .acc .bar { height: 8px; background: #e7ecf1; } .acc .bar i { display: block; height: 8px; background: var(--navy); }
+  #accCard .src { margin: 8px 0 0; font-size: 12px; color: var(--sub); }
   .pill { display: inline-block; font-size: 11px; font-weight: 700; padding: 3px 9px; border-radius: 999px; background: var(--accent); color: #fff; white-space: nowrap; }
   .pill.off { background: var(--chip); color: var(--sub); font-weight: 600; }
   .more { margin-top: 10px; border: 0; background: none; color: var(--accent); font-size: 13px; padding: 0; }
@@ -209,7 +200,8 @@
   table.live th { font-weight: 700; font-size: 13px; color: #fff; background: var(--navy); border-bottom: 0; padding: 10px; }
   table.live tbody tr:nth-child(even) td { background: #f5f7fa; }
   table.live .lv.w { min-width: 100px; }
-  table.live th, table.live td { text-align: center; }  /* 제목 줄과 그 아래 칸을 가운데로 맞춘다(2026-12-15 윤가언 요청) */
+  table.live th, table.live td { text-align: center; }
+  /* 제목 줄과 그 아래 칸을 가운데로 맞춘다(2026-12-15 윤가언 요청) */
   .empty { border: 1px dashed var(--line); border-radius: 10px; padding: 14px; color: var(--sub); font-size: 13px; line-height: 1.6; }
 
 
@@ -472,7 +464,7 @@
     .susgrid > .smapbox { order: -1; position: relative; top: auto; height: 70vh; min-height: 460px; }
     .smcard .leg { display: none; }  /* 좁은 화면은 지도 칸이 낮아 범례 줄을 숨기고 고른 후보만 둔다 */
     .grid { grid-template-columns: minmax(0, 1fr); grid-template-areas: "kpis" "main" "map" "side"; grid-template-rows: auto; }
-    .grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "side"; }
+    .grid.mapfirst { grid-template-columns: minmax(0, 1fr); grid-template-areas: "map" "kpis" "main" "acc" "side"; }
     .grid.mapfirst > .kpis { grid-template-columns: repeat(2, 1fr); grid-auto-flow: row; }
     #kpis .kpi:last-child:nth-child(odd) { grid-column: 1 / -1; }  /* 칸이 홀수면 마지막 칸이 한 줄을 다 쓴다 */
     .grid.mapfirst > .mapcard { position: static; }
@@ -494,7 +486,6 @@
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
       <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true"></span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
-      <button role="tab" id="tab-hourly" data-view="hourly" aria-controls="panel" aria-label="악취 예보 전망">악취 예보 전망</button>
       <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
     </div>
     <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션</a>
@@ -513,6 +504,7 @@
     </section>
     <div class="kpis" id="kpis"></div>
     <section class="card" id="mainCard"></section>
+    <section class="card" id="accCard"></section>
     <aside class="side">
       <section class="card zonecard" id="zoneCard"></section>
     </aside>
@@ -575,20 +567,16 @@ const diffLv = (t, zid) => Math.max(1, (D.zoneLevels[keyOf(t)] || {})[zid] || 0)
 let FC = null;  // { 동 id: { byHour: {시: 단계}, sensor } }
 const isLiveT = t => !!(live && live.timeline.includes(t));
 const lvOf = (t, zid) => { const f = isLiveT(t) && FC && FC[zid] ? FC[zid].byHour[t.hour] : null; return f != null ? f : diffLv(t, zid); };
-const sensorTag = zid => (FC && FC[zid] && FC[zid].sensor ? " · 센서" : "");
 const pastLabel = t => (t.obs ? t.obs.label : `${t.hour}시`);
 const windText = t => `${DIRNAME[t.dir]}풍 · ${t.speed}m/s 구간` + (t.ws != null ? ` (${t.kind === "obs" ? "실측" : "예보"} ${t.ws}m/s)` : t.obs ? ` (실측 ${t.obs.ws}m/s)` : "");
 const chip = l => `<i class="lv l${l}">${l}</i>`;
 const chipW = l => `<i class="lv w l${l}">${WORD[l]}</i>`;  // 단계 색 바탕에 단계 말만 적는다
-const SHORT = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 칸이 좁은 시간별 표에서 쓴다
-const cellLv = l => l >= WATCH ? `<i class="lv w l${l}">${l} ${SHORT[l]}</i>` : `<span class="lvtext">${l} ${SHORT[l]}</span>`;
 const bare = s => s.replace(/ (실측 바람|예보)$/, "");
 const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="tag virt">가상</span>', obs: '<span class="tag obs">실측</span>' };
-const change = (a, b) => b == null ? '<span class="dash">—</span>' : b > a ? `<span class="up">${b - a}단계 ↑</span>` : b < a ? `<span class="down">${a - b}단계 ↓</span>` : "유지";
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
-const S = { kpi: null, rTitle: "", retitle: null, view: "live", rkind: "current", rep: null, pastCol: 6, hSel: null, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, horizon: 6, cand: 0, park: null, sAll: true, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
-{ const v = new URLSearchParams(location.search).get("view"); if (["live", "hourly", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
+const S = { kpi: null, rTitle: "", retitle: null, view: "live", rkind: "current", rep: null, pastCol: 6, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, cand: 0, park: null, sAll: true, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
+{ const v = new URLSearchParams(location.search).get("view"); if (["live", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
 { const z = new URLSearchParams(location.search).get("zone"); if (D.zones.some(q => q.id === z)) { S.zone = z; S.sAll = false; } }  // 동 상세 화면의 「의심 구역에서 역추적 보기」로 들어올 때 그 동을 고른다
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 let live = null, lost = false, M = null;  // M: 지도가 보여 줄 시각 {cols, idx, live}
@@ -630,59 +618,17 @@ function renderSituation() {
   const rows = S.all ? s.rows : watch;
   $("mainCard").innerHTML =
     `<div class="cardhead"><h2>동별 악취 단계</h2><span class="r">${guSeg()}</span></div>` +
-    `<div class="scroll"><table class="list live"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">${s.fut.length}시간 후 예측</th>` +
-    `<th scope="col">1시간 뒤</th></tr></thead><tbody>` +
+    `<div class="scroll"><table class="list live"><thead><tr><th scope="col">동</th><th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">1시간 후</th>` +
+    `<th scope="col">${NEAR}시간 후</th></tr></thead><tbody>` +
     (rows.length ? rows.map(r => `<tr class="row ${r.z.id === S.zone ? "sel" : ""}" data-z="${r.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${r.z.id === S.zone}">${r.z.name}</button></td><td>${chipW(r.l)}</td>` +
-      `<td>${r.peak ? chipW(r.peak) : '<span class="dash">—</span>'}</td>` +
-      `<td>${change(r.l, r.next)}</td></tr>`).join("")
+      `<td>${r.next ? chipW(r.next) : '<span class="dash">—</span>'}</td>` +
+      `<td>${r.peak ? chipW(r.peak) : '<span class="dash">—</span>'}</td></tr>`).join("")
       : `<tr><td colspan="4" class="note">모든 동이 냄새 거의 없음이에요.</td></tr>`) + `</tbody></table></div>` +
-    (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 거의 없는 동 접기" : `냄새가 거의 없는 동 ${rest.length}곳도 보기`}</button>` : "") + legend(false);
+    (rest.length ? `<button class="more" id="more">${S.all ? "접기" : "전체 보기"}</button>` : "") + legend();
+  $("accCard").innerHTML = accHtml(VER);
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
-// note: 단계 기준 설명 글. 실시간 악취 현황에는 두지 않는다(2026-12-15 윤가언 요청)
-const legend = (note = true) => `<div class="scale">${[1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i><b>${l}단계</b>${WORD[l]}</span>`).join("")}</div>` + (!note ? "" : `<p class="note" style="margin:10px 0 0">단계는 악취 농도(1·10·15·20 OU 기준, 최소감지·악취방지법 배출허용기준)로 나눈 1~5단계(예측)예요. 센서가 있는 동(「센서」 표시)은 센서로 학습한 모델이 낸 농도를, 나머지 동은 확산 계산 농도(그 동 안에서 높은 쪽 상위 5% 값)를 쓰고, 센서 동에서 잰 냄새는 바람 아래쪽 동에도 반영해요. ` +
-  `${FC ? "지난 기록 칸은" : "지금은 서버 예보를 받지 못해"} 확산 계산만 써요.</p>`);
-
-/* ── 악취 예보 전망: 앞으로 1·3·6시간 예측을 고른다(처음에는 6시간) ── */
-const HORIZONS = [1, 3, 6];
-function renderHourly() {
-  if (!HORIZONS.includes(S.horizon)) S.horizon = 6;
-  const b = base(), cur = b.cols[b.i], after = b.cols.slice(b.i + 1), fut = after.slice(0, S.horizon), zs = zonesShown();
-  $("title").textContent = "악취 예보 전망";
-  $("sub").textContent = fut.length ? `예보 구간 ${bare(fut[0].full)} ~ ${bare(fut.at(-1).full)} (앞으로 ${fut.length}시간)` : "그 뒤 자료가 없어요";
-  if (!fut.length) { $("kpis").innerHTML = ""; $("mainCard").innerHTML = `<div class="empty">기준 시각 뒤의 자료가 없어요.</div>`; M = { cols: b.cols, idx: b.i, live: b.live }; return; }
-  // 정점: 짙음 이상인 동이 가장 많은 시각(같으면 최고 단계가 높은, 이른 시각)
-  const stat = fut.map((c, k) => { const ls = zs.map(z => lvOf(c.t, z.id)); return { k, high: ls.filter(l => l >= HIGH).length, max: Math.max(...ls) }; });
-  const pk = stat.reduce((a, x) => (x.high > a.high || (x.high === a.high && x.max > a.max) ? x : a)).k;
-  const per = zs.map(z => { const ls = fut.map(c => lvOf(c.t, z.id)), peak = Math.max(...ls); return { z, now: lvOf(cur.t, z.id), ls, peak, peakAt: fut[ls.indexOf(peak)], high: ls.filter(l => l >= HIGH).length }; })
-    .sort((a, b) => b.peak - a.peak || b.high - a.high || b.now - a.now);
-  const top = per[0], highs = per.filter(p => p.peak >= HIGH), longest = maxBy(per, p => p.high);
-  $("kpis").innerHTML = [
-    kpi(`앞으로 ${fut.length}시간 최고 단계`, TAG.pred, `${top.peak}단계`, `${top.z.name} ${top.peakAt.head} 예상 · ${WORD[top.peak]}`),
-    kpi("4단계 이상 예상 동", TAG.pred, `${highs.length}곳`, highs.length ? highs.map(p => p.z.name).join(" · ") : "짙음 이상이 되는 동이 없어요"),
-    kpi("예상 정점 시각", b.live ? TAG.pred : TAG.obs, fut[pk].head, `${windText(fut[pk].t)} · 짙음 이상 ${stat[pk].high}곳`),
-    kpi("짙음 이상이 가장 오래 가는 동", TAG.pred, longest.high ? longest.z.name : "없음", longest.high ? `${longest.high}시간 · 가장 짙을 때 ${longest.peakAt.head}` : "짙음 이상이 되는 동이 없어요"),
-  ].join("");
-
-  // 칸이 너무 많으면 건너뛰어 보여 주되 정점 칸은 꼭 넣는다
-  const step = Math.max(1, Math.ceil(fut.length / 8));
-  const ks = [...new Set(fut.map((_, k) => k).filter(k => k % step === 0).concat(pk))].sort((a, b) => a - b);
-  if (S.hSel == null || S.hSel >= fut.length) S.hSel = pk;
-  const watch = per.filter(p => p.peak >= WATCH || p.now >= WATCH), rest = per.filter(p => !watch.includes(p)), rows = S.all ? per : watch;
-  const hz = HORIZONS.map(v => [v, `${v}시간`]).map(([v, w]) => `<button data-hz="${v}" aria-pressed="${S.horizon === v}">${w}</button>`).join("");
-  $("mainCard").innerHTML =
-    `<div class="cardhead"><h2>동별 악취 단계 (앞으로 ${fut.length}시간) ${TAG.pred}</h2><span class="r"><div class="seg small">${hz}</div>${guSeg()}</span></div>` +
-    `<p class="note" style="margin:-4px 0 10px">시각 이름을 누르면 지도가 그 시각으로 바뀌어요. 지금 지도: ${bare(fut[S.hSel].full)}${step > 1 ? ` · ${step}시간 간격으로 보여 줘요` : ""}</p>` +
-    `<div class="scroll"><table class="list hourly"><thead><tr><th scope="col">동</th><th scope="col">${cur.now ? "지금" : "기준"} (${cur.now ? cur.t.label.split(" ").pop() : cur.head})</th>` +
-    ks.map(k => `<th scope="col" class="${k === pk ? "peak" : ""} ${k === S.hSel ? "cur" : ""}"><button data-h="${k}">${fut[k].head}${k === pk ? " (정점)" : ""}</button></th>`).join("") +
-    `<th scope="col">짙음 이상</th></tr></thead><tbody>` +
-    (rows.length ? rows.map(p => `<tr class="row ${p.z.id === S.zone ? "sel" : ""}" data-z="${p.z.id}"><td><button type="button" class="rowbtn" aria-pressed="${p.z.id === S.zone}">${p.z.name}</button><small>${p.z.gu}${sensorTag(p.z.id)}</small></td><td>${cellLv(p.now)}</td>` +
-      ks.map(k => `<td class="${k === pk ? "peak" : ""}">${cellLv(p.ls[k])}</td>`).join("") +
-      `<td>${p.high ? `${p.high}시간` : '<span class="dash">없음</span>'}</td></tr>`).join("")
-      : `<tr><td colspan="${ks.length + 3}" class="note">보통 이상으로 올라가는 동이 없어요.</td></tr>`) + `</tbody></table></div>` +
-    (rest.length ? `<button class="more" id="more">${S.all ? "냄새가 약한 동 접기" : `냄새가 약하게 이어지는 동 ${rest.length}곳도 보기`}</button>` : "") + legend() + verifyHtml(VER);
-  M = { cols: b.cols, idx: b.i + 1 + S.hSel, live: b.live };
-}
+const legend = () => `<div class="scale">${[1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i><b>${l}단계</b>${WORD[l]}</span>`).join("")}</div>`;
 
 /* ── 의심 구역: 고른 동에서 바람이 불어온 쪽의 배출원을 의심 후보로(원인 확정 아님) ── */
 const sourcesOf = (t, zid) => ((D.zoneSources[keyOf(t)] || {})[zid] || []).map((v, i) => [v, D.meta.groups[i].label]).filter(([v]) => v > 0).sort((a, b) => b[0] - a[0]);
@@ -1391,7 +1337,6 @@ function renderZone() {
     `<h3>냄새가 온 쪽 <span class="note">· 의심 후보 · 배출원 종류</span></h3>` +
     (src.length ? `<div class="bars">${barsHtml(src)}</div>` : `<div class="empty">이 시각에는 냄새가 거의 없어 원인 비율을 계산하지 않았어요.</div>`) +
     // 실시간 악취 현황 → 의심 구역(2026-12-14 이찬영 확인): 같은 동·같은 기준 시각으로 바람이 불어온 쪽을 거꾸로 짚는다.
-    // 악취 예보 전망(앞으로 시각)에는 두지 않는다. 의심 구역은 지금 시각 바람으로 짚기 때문이다
     (S.view === "live" ? (traceable(z.id) ? `<button type="button" class="go" data-view="suspect" data-trace>의심 구역에서 역추적 보기 ›</button>`
       : `<p class="note">이 시각 ${z.name}은 냄새가 거의 닿지 않아(1단계) 역추적하지 않아요. 역추적은 냄새가 닿는 동(2단계 이상)에서 해요.</p>`) : "") +
     `<p>${z.cover && z.cover < 95 ? `이 동은 지도 범위에 든 ${z.cover}%만 계산했어요. ` : ""}표의 줄을 누르면 이 칸과 지도가 그 동으로 바뀌어요.</p>`;
@@ -1431,12 +1376,11 @@ function render() {
   // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
   document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
   $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
-  const usesLive = ["live", "hourly"].includes(S.view) || S.view === "suspect";
+  const usesLive = ["live", "suspect"].includes(S.view);
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
   $("grid").classList.toggle("full", ["suspect", "weekly"].includes(S.view));
-  $("grid").classList.toggle("mapfirst", ["live", "hourly"].includes(S.view));  // 실시간 악취 현황·악취 예보 전망은 지도를 맨 앞에 넓게
+  $("grid").classList.toggle("mapfirst", S.view === "live");  // 실시간 악취 현황은 지도를 맨 앞에 넓게
   if (S.view === "live") renderSituation();
-  else if (S.view === "hourly") renderHourly();
   else if (S.view === "suspect") renderSuspect();
   else renderWeekly();
   if (live && usesLive && S.view !== "live") $("sub").textContent += ` · ${live.obsAt ? live.obsAt + " 실측, " : ""}${live.fcstBase || ""} 발표 예보` + (live.stale ? " (일부 늦은 값)" : "");
@@ -1544,12 +1488,10 @@ document.addEventListener("click", async e => {
 
 // 누르기
 document.addEventListener("click", e => {
-  const el = e.target.closest("[data-view],[data-gu],[data-hz],[data-h],[data-cand],#more,[data-z],[data-sall]"); if (!el) return;
+  const el = e.target.closest("[data-view],[data-gu],[data-cand],#more,[data-z],[data-sall]"); if (!el) return;
   const d = el.dataset;
   if (d.view) { if (S.view !== d.view) { S.view = d.view; S.all = false; if (d.view === "weekly") logUse("weekly"); } if (d.trace != null) S.sAll = false; }  // 동 설명의 「의심 구역에서 역추적 보기」는 그 동으로
   else if (d.gu) S.gu = d.gu;
-  else if (d.hz != null) { S.horizon = +d.hz; S.hSel = null; }
-  else if (d.h != null) S.hSel = +d.h;
   else if (d.cand != null) { S.cand = +d.cand; S.syncPark = true; }
   else if (el.id === "more") S.all = !S.all;
   else if (d.z && S.view === "live") { location.href = `/screens/address_detail.html?zone=${encodeURIComponent(d.z)}`; return; }  // 실시간 악취 현황의 동 → 동 상세 화면(2026-12-15 윤가언 확인)
@@ -1705,59 +1647,27 @@ $("map").addEventListener("load", () => setTimeout(syncMap, 500));
    숫자와 등급은 모두 코드가 낸 것만 쓴다. AI 평가 글(content)은 숨길 관리자에게 쓰는 고칠 점이라 싣지 않는다 ── */
 let VER;  // undefined: 불러오는 중, null: 못 불러옴
 const pct = x => x == null ? "—" : `${+(x * 100).toFixed(1)}%`;
-const LEAD = ["0~2시간", "3~5시간", "6~11시간", "12시간 이상"];
-const gOrder = k => { const [a, b] = k.split(":"); return a === "예보 시간" ? LEAD.indexOf(b) : a === "낮밤" ? 10 + (b === "밤") : 20; };
-const gName = k => { const [a, b] = k.split(":"); return a === "예보 시간" ? `${b} 앞 예보` : a === "풍향" ? `${b}풍` : b; };
-const GRADE_CLS = { "좋음": "good", "나쁨": "bad" };
-function verifyHtml(v) {
-  const head = `<section class="ver" id="ver"><div class="cardhead"><h2>이 예보는 얼마나 맞았나요 <small>예측 검증 · 서구청 센서와 비교</small></h2></div>`;
-  const foot = `<p class="note">정답은 서구청 악취 센서(간이 측정, 참고용)예요. 물질(암모니아·황화수소·휘발성유기화합물)마다 서구청 환산식으로 악취 농도(OU)로 바꿔 가장 큰 값을 같은 1~5단계로 나누고, 3단계(10 OU) 이상이면 '냄새 의심'으로 보며, 센서가 없는 동은 채점하지 않아요. ` +
-    `3단계(보통) 이상 예보를 '냄새 예보'로 보고, 숫자는 모두 코드가 계산했어요. 출처: 대구광역시 서구청 대기정보시스템</p></section>`;
-  if (v === undefined) return head + `<div class="empty">검증 결과를 불러오고 있어요.</div>` + foot;
-  if (!v) return head + `<div class="empty">검증 결과를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>` + foot;
-  const L = v.live;
-  if (!L || !L.metrics || !L.metrics.n) return head + `<div class="empty">검증 기록 없음. 1시간마다 지난 예보를 센서와 맞춰 채점하는데, 아직 채점한 결과가 없어요.</div>` + foot;
-  const m = L.metrics, mo = m.model || {}, ps = m.persistence, grade = (L.meta || {}).rule_grade || "판단 보류";
-  const hrs = Math.floor((Date.now() - new Date(L.created_at)) / 36e5);
-  const vs = (h, b, sub) => `<div class="vstat"><span class="h">${h}</span><b>${b}</b><span class="s">${sub}</span></div>`;
-  const vsRef = x => ps ? ` · 그대로 예측 ${pct(x)}` : "";
-  const rows = Object.entries(m.groups || {}).filter(([, g]) => g.n >= 20).sort((a, b) => gOrder(a[0]) - gOrder(b[0]) || b[1].n - a[1].n);  // 20칸보다 적은 조건은 판단하지 않는다(backend claim_ok 와 같다)
-  // 단계 오차(level_error): 실제 단계(observed_level)가 있는 칸만 센다. 그 칸이 지금 기준(OU 단계)으로 채점한 칸이고,
-  // 나머지는 기준을 바꾸기 전에 채점한 칸이다(supabase/migrations/20261213140000_forecast_checks_observed_level.sql)
-  const le = m.level_error && m.level_error.n ? m.level_error : null, oldN = m.n - (le ? le.n : 0);
-  const lv = x => x == null ? "—" : `${(+x).toFixed(2)}단계`;
-  const leanText = b => b == null ? "" : b < 0 ? ` · 평균 ${(-b).toFixed(2)}단계 낮게 예보` : b > 0 ? ` · 평균 ${b.toFixed(2)}단계 높게 예보` : " · 높낮이 치우침 없음";
-  const diff = b => { const pp = `${b > 0 ? "+" : ""}${+(b * 100).toFixed(1)}%p`; return b > 0.05 ? `<span class="off">많이 예보 ${pp}</span>` : b < -0.05 ? `<span class="off">적게 예보 ${pp}</span>` : `비슷 <span class="dash">${pp}</span>`; };
-  return head +
-    `<p class="note" style="margin:-4px 0 0">대상 ${mdhm(L.period_start)} ~ ${mdhm(L.period_end)} · 마지막 채점 ${mdhm(L.created_at)}</p>` +
-    (hrs >= 3 ? `<p class="stale">마지막 채점이 ${hrs}시간 전이에요. 1시간마다 채점하는데 그 뒤로 새 결과가 없어요.</p>` : "") +
-    (oldN > 0 ? `<p class="mix">채점한 ${m.n.toLocaleString("ko-KR")}칸 가운데 ${oldN.toLocaleString("ko-KR")}칸은 정답 기준을 바꾸기 전에 채점해, '냄새 의심'을 예전 기준(센서·물질마다 1년 가운데 상위 1%)으로 봤어요. ` +
-      `지금 기준(악취 농도 3단계 이상)으로 채점한 칸은 ${(le ? le.n : 0).toLocaleString("ko-KR")}칸이에요. 이미 채점한 칸은 다시 채점하지 않아, 7일이 지나면 모두 지금 기준이 돼요.</p>` : "") +
-    `<div class="vstats">` +
-      vs("채점한 칸 (동×시간)", `${m.n.toLocaleString("ko-KR")}칸`, `그중 센서 냄새 의심 ${m.events.toLocaleString("ko-KR")}칸(${pct(m.event_rate)})`) +
-      vs("적중률", pct(mo.hit_rate), `센서가 냄새 의심일 때 3단계 이상으로 예보한 비율${vsRef(ps && ps.hit_rate)}`) +
-      vs("헛경보율", pct(mo.false_alarm), `3단계 이상 예보 가운데 센서가 냄새 의심이 아니었던 비율${vsRef(ps && ps.false_alarm)}`) +
-      vs("구분력 (AUC)", mo.auc == null ? "—" : mo.auc.toFixed(2), "0.5는 찍기와 같고, 1에 가까울수록 냄새 의심 때를 잘 가려요") +
-    `</div>` +
-    `<p class="note">등급 <span class="grade ${GRADE_CLS[grade] || ""}">${escH(grade)}</span> 구분력이 0.65 이상이면서 '그대로 예측'보다 적중률이 같거나 높으면 좋음, 0.55 이상이면 보통, 그 밖은 나쁨이에요. ` +
-      `채점 칸이 30칸보다 적거나 냄새 의심이 5칸보다 적으면 판단 보류예요.${ps ? " '그대로 예측'은 예보를 낸 시각에 냄새 의심이었으면 계속 그렇다고 보는 단순한 기준이에요." : ""}</p>` +
-    `<h4 style="margin:14px 0 6px;font-size:13px">단계 오차 <span class="note">· 예보 단계와 센서 실제 단계(1~5)의 차이${le ? `, ${le.n.toLocaleString("ko-KR")}칸` : ""}</span></h4>` +
-    (le ? `<div class="vstats">` +
-      vs("평균 오차", lv(le.mae), "예보 단계와 실제 단계가 평균 몇 단계 벌어졌는지") +
-      vs("단계까지 맞힘", pct(le.exact), "예보 단계가 실제 단계와 같았던 비율") +
-      vs("1단계 안으로 맞힘", pct(le.within1), "차이가 1단계 이하였던 비율") +
-      vs("실제 3단계 이상일 때 오차", le.events ? lv(le.event_mae) : "—", le.events ? `실제 3단계 이상 ${le.events.toLocaleString("ko-KR")}칸${leanText(le.event_bias)}` : "실제 3단계 이상인 칸이 아직 없어요") +
-      `</div><p class="note">실제 단계는 센서 값을 악취 농도(OU)로 바꿔 예보와 같은 경계(1·10·15·20 OU)로 나눈 단계예요. 대부분 시간이 낮은 단계라 평균 오차는 작게 나오기 쉬워, 실제 3단계 이상인 때를 따로 봐요.</p>`
-      : `<div class="empty">아직 지금 기준으로 채점한 칸이 없어요. 다음 채점부터 보여요.</div>`) +
-    (rows.length ? `<h4 style="margin:14px 0 6px;font-size:13px">조건별로 보면</h4><div class="scroll"><table class="list"><thead><tr><th scope="col">조건</th><th scope="col">채점 칸</th><th scope="col">냄새 예보 비율</th><th scope="col">센서 냄새 의심 비율</th><th scope="col">차이</th></tr></thead><tbody>` +
-      rows.map(([k, g]) => `<tr><td>${escH(gName(k))}</td><td>${g.n.toLocaleString("ko-KR")}칸</td><td>${pct(g.pred_rate)}</td><td>${pct(g.obs_rate)}</td><td>${diff(g.bias)}</td></tr>`).join("") +
-      `</tbody></table></div><p class="note">차이가 ±5%p를 넘으면 많이·적게 예보한 것으로 봐요. 채점 칸이 20칸보다 적은 조건은 빼요.</p>` : "") +
-    foot;
+// 예보 정확도(실시간 악취 현황의 동별 표 아래): 예측 검증(/api/verification, backend/verify.py)이 지난 7일 예보를 서구청 센서와 맞춰 채점한 값 가운데 네 가지만 보여 준다.
+// 적중률·헛경보율은 3단계 이상을 '냄새'로 본 값, 단계 일치율·평균 오차는 예보 단계와 센서 실제 단계를 견준 값이다. 숫자는 모두 서버가 계산했고 화면은 만들지 않는다
+function accHtml(v) {
+  const box = t => `<div class="cardhead"><h2>예보 정확도</h2></div>${t}<p class="src">출처: 대구광역시 서구청 대기정보시스템</p>`;
+  if (v === undefined) return box(`<div class="empty">검증 결과를 불러오고 있어요.</div>`);
+  if (!v) return box(`<div class="empty">검증 결과를 불러오지 못했어요. 잠시 뒤 다시 열어 주세요.</div>`);
+  const m = v.live && v.live.metrics;
+  if (!m || !m.n) return box(`<div class="empty">검증 기록 없음. 아직 채점한 결과가 없어요.</div>`);
+  const mo = m.model || {}, le = m.level_error && m.level_error.n ? m.level_error : null;
+  // w: 막대 길이(전체에 대한 비율, %). 평균 오차는 가장 크게 벌어질 수 있는 4단계에 대한 비율이다
+  const t = (h, b, w) => `<div class="t"><span class="h">${h}</span><b>${b}</b><div class="bar"><i style="width:${Math.max(0, Math.min(100, w || 0))}%"></i></div></div>`;
+  return box(`<div class="acc">` +
+    t("적중률", pct(mo.hit_rate), mo.hit_rate * 100) +
+    t("헛경보율", pct(mo.false_alarm), mo.false_alarm * 100) +
+    t("단계 일치율", pct(le && le.exact), le ? le.exact * 100 : 0) +
+    t("평균 오차", le && le.mae != null ? `${(+le.mae).toFixed(2)}단계` : "—", le ? le.mae / 4 * 100 : 0) + `</div>`);
 }
 async function loadVer() {
   try { const r = await fetch("/api/verification", { cache: "no-store", signal: AbortSignal.timeout(20000) }); VER = r.ok ? await r.json() : null; }
   catch { VER = null; }
-  const el = $("ver"); if (el) el.outerHTML = verifyHtml(VER);
+  $("accCard").innerHTML = accHtml(VER);
 }
 
 async function loadLive() {
@@ -1765,7 +1675,6 @@ async function loadLive() {
     const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
     const d = await r.json();
     if (!d.timeline.length) throw new Error("바람 자료 없음");
-    if (!live) S.hSel = null;  // 지난 기록에서 실시간으로 바뀌면 시간별 표의 지도 시각을 정점으로 다시 맞춘다
     live = d; lost = false;
   } catch { lost = true; }
   render();

@@ -1,4 +1,6 @@
-"""구청 화면 "예측 검증" 칸: /api/verification 결과를 어떻게 보여 주는지 본다(화면 코드의 약속 확인).
+"""구청 화면 「예보 정확도」 칸: /api/verification 결과 가운데 네 지표(적중률 · 헛경보율 · 단계 일치율 · 평균 오차)를 어떻게 보여 주는지 본다.
+
+실시간 악취 현황의 동별 표 아래에 둔다. 예전의 긴 예측 검증 칸은 악취 예보 전망 탭과 함께 없앴다(2026-12-15 윤가언 요청).
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -19,13 +21,13 @@ def render(v) -> str:
     code = HTML[i:HTML.index("async function loadVer(", i)]
     src = ("const escH = t => String(t ?? '').replace(/[&<>\"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '\"': '&quot;' })[c]);\n"
            "const mdhm = d => 'T(' + d + ')';\n" + code +
-           f"\nconst v = {json.dumps(v) if v is not None else 'null'};\nconsole.log(JSON.stringify(verifyHtml(v === 'UNDEF' ? undefined : v)));")
+           f"\nconst v = {json.dumps(v) if v is not None else 'null'};\nconsole.log(JSON.stringify(accHtml(v === 'UNDEF' ? undefined : v)));")
     return json.loads(subprocess.run([NODE, "-e", src], capture_output=True, text=True, check=True).stdout)
 
 
 def live(created_at: datetime) -> dict:
     return {"live": {"period_start": "2026-12-05T01:25:11+00:00", "period_end": "2026-12-12T01:25:11+00:00", "created_at": created_at.isoformat(),
-                     "metrics": {"n": 1000, "events": 121, "event_rate": 0.121,
+                     "metrics": {"n": 1000, "events": 121, "event_rate": 0.121, "level_error": {"n": 900, "mae": 0.31, "exact": 0.72, "within1": 0.95, "events": 100},
                                  "model": {"auc": 0.572, "accuracy": 0.814, "hit_rate": 0.107, "false_alarm": 0.857},
                                  "never": {"accuracy": 0.879, "hit_rate": 0.0, "false_alarm": None},
                                  "persistence": {"n": 497, "accuracy": 0.811, "hit_rate": 0.288, "false_alarm": 0.792},
@@ -44,32 +46,29 @@ class VerifyCardTest(unittest.TestCase):
     def setUp(self):
         self.now = datetime.now(timezone.utc)
 
-    def test_code_numbers_and_grade(self):
+    def test_four_metrics_with_their_totals(self):
         h = render(live(self.now))
-        for t in ("1,000칸", "121칸(12.1%)", ">10.7%<", ">85.7%<", ">0.57<", "그대로 예측 28.8%", "그대로 예측 79.2%", 'class="grade ">보통<'):
+        for t in (">적중률<", ">10.7%<", ">헛경보율<", ">85.7%<", ">단계 일치율<", ">72%<", ">평균 오차<", ">0.31단계<"):
             self.assertIn(t, h)
+        self.assertIn('style="width:72%"', h)      # 막대는 전체에 대한 비율
+        self.assertIn('style="width:7.75%"', h)    # 평균 오차는 4단계에 대한 비율
+        self.assertNotIn("단계까지 맞힘", h)
+        self.assertNotIn("가운데", h)  # 지표 아래 설명 글은 두지 않는다(2026-12-15 윤가언 요청)
+
+    def test_missing_values_show_dash(self):
+        v = live(self.now)
+        v["live"]["metrics"]["model"]["hit_rate"] = None   # 냄새 의심인 칸이 없으면 적중률을 계산할 수 없다
+        v["live"]["metrics"]["events"] = 0
+        del v["live"]["metrics"]["level_error"]
+        h = render(v)
+        self.assertIn("<b>—</b>", h)
 
     def test_ai_text_is_not_shown(self):
-        h = render(live(self.now))
-        self.assertNotIn("AI가 쓴", h)
+        self.assertNotIn("AI가 쓴", render(live(self.now)))
 
     def test_source_is_shown(self):
         for v in (live(self.now), None, "UNDEF", {"live": None, "backtest": None}):
             self.assertIn("출처: 대구광역시 서구청 대기정보시스템", render(v))
-
-    def test_groups_order_and_small_groups_dropped(self):
-        h = render(live(self.now))
-        self.assertNotIn(">북풍<", h)  # 9칸이라 뺀다
-        self.assertLess(h.index("0~2시간 앞 예보"), h.index("12시간 이상 앞 예보"))
-        self.assertLess(h.index("12시간 이상 앞 예보"), h.index(">낮<"))
-        self.assertLess(h.index(">낮<"), h.index("북서풍"))
-        self.assertIn('<span class="off">많이 예보 +14.2%p</span>', h)
-        self.assertIn('<span class="off">적게 예보 -10.4%p</span>', h)
-        self.assertIn('비슷 <span class="dash">-0.9%p</span>', h)
-
-    def test_stale_note(self):
-        self.assertNotIn('class="stale"', render(live(self.now)))
-        self.assertIn("마지막 채점이 7시간 전이에요", render(live(self.now - timedelta(hours=7, minutes=5))))
 
     def test_empty_states(self):
         self.assertIn("검증 결과를 불러오고 있어요", render("UNDEF"))
@@ -83,8 +82,9 @@ class VerifyCardTest(unittest.TestCase):
 
 
 class WiringTest(unittest.TestCase):
-    def test_card_sits_under_hourly_table_and_loads(self):
-        self.assertIn("legend() + verifyHtml(VER);", HTML)
+    def test_card_sits_under_live_table_and_loads(self):
+        self.assertIn('<section class="card" id="mainCard"></section>\n    <section class="card" id="accCard"></section>', HTML)
+        self.assertIn('$("accCard").innerHTML = accHtml(VER);', HTML)
         self.assertIn('fetch("/api/verification"', HTML)
         self.assertIn("loadVer(); setInterval(loadVer,", HTML)
 
