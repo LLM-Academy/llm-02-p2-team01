@@ -258,7 +258,8 @@ function renderDoc() {
   // 기간: 고른 기록의 실제 날짜 범위만 적는다(예: 2026.12.14 ~ 12.15 (2건))
   const a0 = myParts(Math.min(...rows.map(x => x.at))), a1 = myParts(Math.max(...rows.map(x => x.at)));
   const ymd = p => `${p.y}.${p2(p.mo)}.${p2(p.d)}`, sameDay = ymd(a0) === ymd(a1);
-  const period = `${ymd(a0)}${sameDay ? "" : ` ~ ${a1.y === a0.y ? `${p2(a1.mo)}.${p2(a1.d)}` : ymd(a1)}`} (${rows.length}건)`;
+  const period = `${ymd(a0)}(${a0.w})${sameDay ? "" : ` ~ ${a1.y === a0.y ? `${p2(a1.mo)}.${p2(a1.d)}` : ymd(a1)}(${a1.w})`}`;   // 예: 2026.12.14(월) ~ 12.15(화)
+  const at = ms => { const p = myParts(ms); return `${p2(p.mo)}.${p2(p.d)}(${p.w}) ${p2(p.h)}:${p2(p.mi)}`; };   // PDF 표 일시: 12.14(월) 15:03
   const p0 = myParts(Date.now()), file = `악취기록_대구${gus.join("")}_${p2(p0.mo)}${p2(p0.d)}`;
   const old = [...rows].sort((a, b) => a.at - b.at);
   const when = r => { const p = myParts(r.at); return `${p.mo}월 ${p.d}일(${p.w}) ${p.h}시 ${p.mi}분, ${zoneName(r.zone)} ${DOC_PLACE[r.place] || DOC_PLACE.out}`; };
@@ -289,10 +290,15 @@ function renderDoc() {
         <div class="docwhere"><p>처리 기관을 <b>${office}</b>로 골라 직접 내 주세요 · 숨길과 관계없는 사이트예요</p>
           <div class="docsites">${DOC_SITES.map(([t, s, u], i) => `<a class="docsite${i ? "" : " main"}" href="${u}" target="_blank" rel="noopener noreferrer"><b>${t}</b><small>${s}</small>${ICON_OUT}</a>`).join("")}</div></div></section>
     </div>
-    <article class="docprint" aria-hidden="true"><h1>악취 기록</h1><p>작성일 ${ymd(p0)} · 주민이 '숨길'에 직접 남긴 기록을 정리했어요</p><p>대상 지역: ${esc(area)} · 기간: ${esc(period)}</p>
-      <table class="doctable"><thead><tr><th>제보 시각</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
-        <tbody>${rows.map(r => `<tr><td>${myFull(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
-      <p>주민이 직접 느낀 냄새를 적은 기록이에요. 위치는 동까지만 적었고, 특정 사업장을 지목하지 않아요. 그때 바람은 기상청 예보예요.</p></article>`;
+    <article class="docprint" aria-hidden="true"><h1>악취 기록</h1>
+      <table class="docinfo"><tbody>
+        <tr><th>대상 지역</th><td>${esc(area)}</td></tr><tr><th>기간</th><td>${esc(period)}</td></tr>
+        <tr><th>기록 수</th><td>${rows.length}건</td></tr><tr><th>작성일</th><td>${ymd(p0)}</td></tr>
+        <tr><th>출처</th><td>숨길(대구 서구·북구 악취 예보)에서 주민이 남긴 기록</td></tr></tbody></table>
+      <table class="doctable"><thead><tr><th>일시</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
+        <tbody>${old.map(r => `<tr><td>${at(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
+      <p class="docnote">주민이 직접 느낀 냄새를 기록한 자료입니다. 위치는 동 단위로만 적었으며, 특정 사업장을 지목하지 않습니다. 바람은 기상청 예보 값입니다.</p>
+      <p class="docask"><b>요청 사항</b> 위 일시에 악취가 발생했는지 확인해 주시고, 반복될 경우 원인을 살펴봐 주시기 바랍니다.</p></article>`;
   const texts = { docTitle: title, docBody: body };
   el.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     try {

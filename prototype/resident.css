@@ -836,9 +836,16 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
   .top, .toast, .modal, .myback, .dochd, .docgrid { display: none !important; }
   .body { display: block; height: auto; }
   body[data-view="doc"] .left { padding: 0; background: #fff; overflow: visible; }
-  .docprint { display: block; }
-  .docprint h1 { margin: 0 0 6px; font-size: 20px; }
-  .docprint p { margin: 0 0 10px; font-size: 13px; }
+  .docprint { display: block; color: #000; }
+  .docprint h1 { margin: 0 0 14px; font-size: 22px; }
+  .docinfo { width: 100%; border-collapse: collapse; margin-bottom: 18px; font-size: 13px; border-top: 1.5px solid #333; }
+  .docinfo th, .docinfo td { padding: 7px 10px; border-bottom: 1px solid #ccc; text-align: left; vertical-align: top; }
+  .docinfo th { width: 22mm; background: #f4f4f4; font-weight: 700; white-space: nowrap; }
+  .docprint .doctable { font-size: 12.5px; border-top: 1.5px solid #333; }
+  .docprint .doctable th { color: #333; background: #f4f4f4; }
+  .docprint .docnote { margin: 12px 0 0; font-size: 12px; color: #444; }
+  .docprint .docask { margin: 14px 0 0; padding: 10px 12px; border: 1px solid #999; font-size: 13px; }
+  .docprint .docask b { margin-right: 8px; }
   .doctable td, .doctable th { white-space: normal; }
 }
 
@@ -1132,7 +1139,7 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .doctable tr { padding: 10px 0; border-bottom: 1px solid var(--rule); }
   .doctable td { display: block; position: relative; padding: 2px 0 2px 6.5em; border: 0; white-space: normal; }
   .doctable td::before { position: absolute; left: 0; color: var(--sub); font-weight: 600; }
-  .doctable td:nth-child(1)::before { content: "제보 시각"; } .doctable td:nth-child(2)::before { content: "동"; }
+  .doctable td:nth-child(1)::before { content: "일시"; } .doctable td:nth-child(2)::before { content: "동"; }
   .doctable td:nth-child(3)::before { content: "냄새 종류"; } .doctable td:nth-child(4)::before { content: "세기"; }
   .doctable td:nth-child(5)::before { content: "느낀 곳"; } .doctable td:nth-child(6)::before { content: "그때 바람"; }
   .doctable td:nth-child(7)::before { content: "바람 출처"; }
