@@ -18,11 +18,11 @@
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-wordmark.webp" alt="숨길" width="43" height="24"><span>관리자용</span></a>
+  <a class="brand" href="/screens/admin.html" aria-label="관리자 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 관리자용</span></a>
   <nav class="seg tabs" id="nav" aria-label="화면 고르기"></nav>
   <div class="right">
-    <a href="/">주민 화면</a>
-    <a href="/screens/public.html">구청 화면</a>
+    <a href="/" target="_blank" rel="noopener">주민 화면</a>
+    <a href="/screens/public.html" target="_blank" rel="noopener">구청 화면</a>
   </div>
 </header>
 
@@ -87,7 +87,6 @@ window.render = function () {
     <div class="d1cols">
       <div class="d1left">
         <div class="d1tbl">${kv.join("")}${cell("AI 판단", ai ? `${aiCell(cur, reason)}${cur.status === "filtered" && REASONS[cur.reason_code] ? `<small>걸러 낸 이유 종류: ${esc(REASONS[cur.reason_code])}</small>` : ""}` : `<span class="plain">AI가 확인한 기록이 없어요.</span>`, 1)}</div>
-        ${ai ? `<p class="note">AI는 자료를 읽고 판단과 이유만 써요. 숫자(센서·바람·예보)는 서버가 계산한 값이에요.</p>` : ""}
       </div>
       ${act}
     </div>`;

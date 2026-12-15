@@ -3,7 +3,6 @@
 - 두 탭은 같은 기준 시각(base())과 같은 동(S.zone)을 보는 한 흐름이라 탭 줄에서 한 테두리로 묶고 사이를 세로줄(|)로 나눈다(› 화살표는 빼기로 함, 2026-12-14 이찬영 요청).
   구청 화면(public.html)과 시뮬레이션(public-sim.html)의 탭 줄이 같다.
 - 실시간 악취 현황의 동 설명 칸에 「의심 구역에서 역추적 보기 ›」를 둔다. 누르면 의심 구역 탭이 같은 동으로 열린다.
-  악취 예보 전망(앞으로 시각)에는 두지 않는다.
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -46,7 +45,7 @@ class TraceLinkTest(unittest.TestCase):
         self.assertIn('if (d.trace != null) { scrollTo({ top: 0 }); $("tab-suspect").focus({ preventScroll: true }); }', PAGE)
 
     def test_both_tabs_share_time_and_zone(self):
-        self.assertIn("const b = base(), cur = b.cols[b.i], t = cur.t, z = D.zones.find(q => q.id === S.zone)", PAGE)  # 의심 구역
+        self.assertIn("const b = base(), cur = b.cols[b.i], t = cur.t, zs = traceZones(t), all = S.sAll, z = all ? null : D.zones.find(q => q.id === S.zone);", PAGE)  # 의심 구역(전체면 동 없음)
         self.assertIn("function renderSituation() {\n  const b = base()", PAGE)  # 실시간 악취 현황
 
 

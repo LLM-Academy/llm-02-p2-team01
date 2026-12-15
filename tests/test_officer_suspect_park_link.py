@@ -24,7 +24,7 @@ class ParkOfCandidateTest(unittest.TestCase):
         self.assertIn("const share = CANDS.filter(c => c.park === k.name).reduce((a, c) => a + candShare(t, z.id, c), 0) + areaShare(t, z.id, k.name);", PAGE)
 
     def test_candidate_row_says_park(self):
-        self.assertIn('${x.park ? `<br><span class="note">${escH(x.park)} 경계 안</span>` : ""}', PAGE)
+        self.assertIn('<td class="note">${x.park ? `${escH(x.park)} 안` : "산업단지 밖"}</td>', PAGE)  # 후보 표의 「산업단지」 칸
 
 
 class SyncTest(unittest.TestCase):
@@ -33,7 +33,8 @@ class SyncTest(unittest.TestCase):
         self.assertIn("if (S.syncPark && c && c.park) S.park = c.park;", PAGE)
         self.assertIn("S.park = el.dataset.park; S.syncCand = true; render();", PAGE)  # 산단 고르기
         self.assertIn("else if (d.cand != null) { S.cand = +d.cand; S.syncPark = true; }", PAGE)  # 후보 고르기
-        self.assertIn('S.zone = e.target.value; S.cand = 0; S.syncPark = true;', PAGE)  # 동 바꾸기 → 후보 A의 산단
+        self.assertIn("else if (d.z) { S.zone = d.z; S.cand = 0; S.syncPark = true; S.sAll = false; }", PAGE)  # 동 바꾸기 → 후보 A의 산단
+        self.assertIn("else if (d.sall != null) { S.sAll = true; S.cand = 0; S.syncPark = true; }", PAGE)  # 대상 동 전체로 → 후보 A의 산단
 
     def test_default_park_is_the_chosen_candidates(self):
         self.assertIn("S.park = c && c.park ? c.park : parks.length ? parks[0].name : null;", PAGE)
@@ -41,12 +42,12 @@ class SyncTest(unittest.TestCase):
 
 class ParkCardLinkTest(unittest.TestCase):
     def test_link_lists_candidates_or_reason(self):
-        self.assertIn("function parkLink(k, cands, { t, z })", PAGE)
+        self.assertIn("function parkLink(k, cands, { where, share })", PAGE)  # 동 하나면 그 동, 전체면 냄새가 닿는 동들의 평균 몫
         self.assertIn('class="go" data-cand="${i}" aria-pressed="${i === S.cand}">후보 ${LETTER[i]}</button>', PAGE)
         self.assertIn("가 이 산단 안이에요.", PAGE)
         self.assertIn("이 산단 안 배출원 점의 예측 냄새 몫(가장 큰 묶음 ${pctText(top)})이 의심 후보 3곳보다 작아 목록에 들지 않았어요.", PAGE)
         self.assertIn("예측은 이 산단 전체에 냄새를 고르게 나눠 계산해요. 공장 하나하나의 자리를 쓰지 않아 의심 후보 목록에는 나오지 않아요.", PAGE)  # 제3산단
-        self.assertIn("이 시각 예측 계산에서 ${z.name} 냄새에 닿지 않는 산단이에요.", PAGE)
+        self.assertIn("이 시각 예측 계산에서 ${where} 냄새에 닿지 않는 산단이에요.", PAGE)
         self.assertNotIn("빨간 부채꼴", PAGE)  # 바람 위쪽 부채꼴로 거르지 않고 그리지도 않는다(2026-12-15)
 
     def test_empty_messages_point_to_each_other(self):

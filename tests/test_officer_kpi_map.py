@@ -32,8 +32,8 @@ class OfficerSideTest(unittest.TestCase):
     def test_live_table_and_legend(self):
         # 표의 현재·6시간 후 예측은 단계 색 바탕에 단계 말만, 범례는 이어 붙인 색 띠이고 설명 글은 두지 않는다(2026-12-15 윤가언 요청)
         self.assertIn('const chipW = l => `<i class="lv w l${l}">${WORD[l]}</i>`;', PUBLIC)
-        self.assertIn('<th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">${s.fut.length}시간 후 예측</th>', PUBLIC)
-        self.assertIn("곳도 보기`}</button>` : \"\") + legend(false);", PUBLIC)
+        self.assertIn('<th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">1시간 후</th>', PUBLIC)
+        self.assertIn("${S.all ? \"접기\" : \"전체 보기\"}</button>` : \"\") + legend();", PUBLIC)
         self.assertIn('["북구", "북구"]].map(([k, w]) => `<button data-gu=', PUBLIC)
         self.assertIn("table.live .lv.w { min-width: 100px; }", PUBLIC)  # 단계 칸 너비를 맞춘다
         self.assertIn('aria-pressed="${r.z.id === S.zone}">${r.z.name}</button></td><td>${chipW(r.l)}</td>', PUBLIC)  # 동 이름 옆 작은 글(구·센서)은 두지 않는다
@@ -56,10 +56,13 @@ class OfficerSideTest(unittest.TestCase):
         self.assertIn('if (S.view !== "live") S.kpi = null;', PUBLIC)
         self.assertIn('const zs = S.view === "live" && S.kpi != null ? KZ[S.kpi] || [] : [];', PUBLIC)
 
-    def test_hourly_cards_stay_plain(self):
-        hourly = PUBLIC[PUBLIC.index("function renderHourly"):]
-        hourly = hourly[:hourly.index("\nfunction ", 10)]
-        self.assertNotIn("kpiPick(", hourly)
+    def test_forecast_tab_is_gone(self):
+        # 악취 예보 전망 탭과 그 내용은 없앴다(2026-12-15 윤가언 요청). 예보는 실시간 악취 현황의 「6시간 후 예측」·「1시간 뒤」와 동 상세에서 본다
+        for page in ("public.html", "public-sim.html", "address_detail.html"):
+            text = (ROOT / "prototype" / "screens" / page).read_text(encoding="utf-8")
+            self.assertNotIn("악취 예보 전망", text)
+            self.assertNotIn("view=hourly", text)
+        self.assertNotIn("renderHourly", PUBLIC)
 
 
 class MapSideTest(unittest.TestCase):
