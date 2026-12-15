@@ -195,7 +195,7 @@ function myOpen(r, from) {
     ${myCompare(r)}
     <div class="mdfacts">
       <div><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
-      <div><small>맡은 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
+      <div><small>느낀 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
       <div><small>제보 당시 풍향·풍속</small><b>${myWind(r)}</b></div>
     </div>
     <section class="mdstat ${ms.met ? "met" : ""}">
