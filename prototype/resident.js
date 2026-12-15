@@ -599,7 +599,7 @@ function renderReport() {
     <div class="rfrow">
       <span class="rflb">느낀 곳 · 메모</span>
       <div class="rfline"><div class="rffill place">${segBtns(PLACES, R.place, "pl")}</div>
-        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 기록과 신고 자료에만 저장해요" placeholder="메모(선택)"></div>
+        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 제보 내역에만 보여요" placeholder="메모(선택)"></div>
     </div>
     <div class="sec last rffoot">
       <div class="rfbar"><div class="rpstat">${stat}</div>
