@@ -2,7 +2,7 @@
 //
 // 오른쪽 위 포인트 칩과 내 메뉴(usermenu.js)로만 들어온다(탭줄에는 두지 않는다).
 // 출석은 "출석 도장 찍기" 단추로 한다(작업자 결정, 2026-12-13. BM 최종본의 "예보를 보면 출석"과 다르다).
-// 출석·포인트는 서버(backend/points.py: GET /api/me/points, POST /api/me/attend)에서 받는다. 못 받으면 "준비 중"으로 보여 준다. 가상 숫자를 넣지 않는다.
+// 출석·포인트는 서버(backend/points.py: GET /api/me/points, POST /api/me/attend)에서 받는다. 못 받으면 "불러오지 못했어요 · 다시 시도"를 보여 준다. 가상 숫자를 넣지 않는다.
 // 포인트 규칙의 숫자는 BM 최종본(research/1211/1211_BM모델_최종본.md 14절)의 가정값이다.
 const MP_EARN = [
   ["📅", "출석 도장", "+10P"],
@@ -22,27 +22,36 @@ const MP_RULES = [
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
 const MP_LV = { 1: "거의 없음(1단계) 이상", 2: "약함(2단계) 이상", 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
-// pts: 서버의 포인트·출석 자료(GET /api/me/points). 받기 전이나 못 받으면 null 이고, 그동안은 "준비 중"으로 그린다. 모양은 아래와 같다
+// pts: 서버의 포인트·출석 자료(GET /api/me/points). 받기 전이나 못 받으면 null 이고, 그동안은 "불러오는 중…"(못 받으면 다시 시도 단추)으로 그린다. 모양은 아래와 같다
 //   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스(연속 출석, 화면에서는 출석에 합친다)·제보로 나눈 값
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
 //     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
 //     months: { "2026-11": [2, 5, ...] }, 지난달들 출석한 날(달력 ‹ › 로 넘겨 본다)
 //     expiring,                         30일 안에 사라질 포인트
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
-const MP = { user: null, alert: null, loading: false, pts: null, tab: "all", mon: 0, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
+const MP = { user: null, alert: null, busy: {}, err: {}, pts: null, tab: "all", mon: 0, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
 const MP_COUPON = 1000, MP_MONTH_MAX = 450, ATTEND_P = 10;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
-// 이메일·가입 방법은 로그인 세션에서, 알림 단계는 알림 설정 서버(/api/me/alerts)에서 받는다
-function mpLoad() {
-  if (MP.loading || !S.token) return; MP.loading = true;
-  sb?.auth.getUser().then(({ data }) => { MP.user = data.user || null; renderMypage(); }).catch(() => { });
-  fetch("/api/me/alerts", { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject())
-    .then(j => { MP.alert = j.settings ? (j.settings.on === false ? "꺼짐" : MP_LV[j.settings.lv] || MP_LV[4]) : "설정 전"; renderMypage(); })
-    .catch(() => { MP.alert = "불러오지 못했어요"; renderMypage(); });
-  fetch("/api/me/points", { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject())
-    .then(j => { MP.pts = j; render(); }).catch(() => { });  // render: 오른쪽 위 포인트 칩도 같이 고친다
+// 이메일·가입 방법은 로그인 세션에서, 알림 단계는 알림 설정 서버(/api/me/alerts)에서, 포인트는 /api/me/points 에서 받는다.
+// 셋을 따로 받는다: 받는 중(busy)이거나, 이미 받았거나, 못 받았으면(err) 다시 부르지 않는다. 못 받은 칸은 "다시 시도"를 누르면(retry) 다시 받는다
+const MP_GET = path => fetch(path, { headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject());
+function mpLoad(retry) {
+  if (!S.token) return;
+  if (retry) MP.err = {};
+  const go = (k, has, get, put, redraw) => {
+    if (has || MP.busy[k] || MP.err[k]) return;
+    MP.busy[k] = true;
+    get().then(put).catch(() => { MP.err[k] = true; }).finally(() => { MP.busy[k] = false; redraw(); });
+  };
+  go("user", MP.user, () => sb ? sb.auth.getUser().then(({ data }) => data.user || Promise.reject()) : Promise.reject(), u => { MP.user = u; }, renderMypage);
+  go("alert", MP.alert, () => MP_GET("/api/me/alerts"),
+    j => { MP.alert = j.settings ? (j.settings.on === false ? "꺼짐" : MP_LV[j.settings.lv] || MP_LV[4]) : "설정 전"; }, renderMypage);
+  go("pts", MP.pts, () => MP_GET("/api/me/points"), j => { MP.pts = j; }, render);  // render: 오른쪽 위 포인트 칩도 같이 고친다
 }
+// 못 받은 칸에 붙이는 "다시 시도" 단추(renderMypage 가 data-mpretry 에 연결한다)
+const MP_RETRY = `<button class="mpretry" type="button" data-mpretry>다시 시도</button>`;
+const mpFail = `<span class="mpfail">불러오지 못했어요 · ${MP_RETRY}</span>`;
 
 // 이번 달 달력(한국 시간). 출석한 날(days)을 칠하고, 연속 출석이 이어지면 받을 보너스 날을 금색으로 표시한다
 function mpCalendar(days = [], streak = 0, on = false, off = 0) {
@@ -94,7 +103,7 @@ function mpHero(real, mon) {
   // 위: 내 포인트 · 쿠폰까지 남은 포인트(알약) · 큰 숫자 · 쿠폰 막대. 가운데 흰 칸: 적립·소멸·이번 달 제보. 아래: 쿠폰 단추
   const row = (k, v) => `<li><span>${k}</span><b class="num">${v}</b></li>`;
   return `<section class="mpcard mphero" aria-label="내 포인트">
-    <div class="mprow"><b>내 포인트</b><span class="mppill">${!real ? "준비 중" : left ? `쿠폰까지 <b class="num">${mpP(left)}</b>` : "쿠폰으로 바꿀 수 있어요"}</span></div>
+    <div class="mprow"><b>내 포인트</b><span class="mppill">${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b>` : "쿠폰으로 바꿀 수 있어요"}</span></div>
     <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
     <ul class="mpbox">
@@ -133,10 +142,10 @@ function mpSide(pt) {
 function mpMe(u, kakao) {
   const row = (icon, label, value, href, act) => `<li><span class="mpico" aria-hidden="true">${icon}</span><div><small>${label}</small><b>${value}</b></div><a class="mpact" href="${href}">${act}</a></li>`;
   return `<section class="mpcard mpme" aria-label="내 정보">
-    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div><button class="mpout" data-mpleave>회원 탈퇴</button></div>
+    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : MP.err.user ? mpFail : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div><button class="mpout" data-mpleave>회원 탈퇴</button></div>
     <ul class="mprows">
       ${row("🏠", "우리 집", esc(HOME.addr || "") || "자료 없음", "/screens/account.html?edit", "바꾸기")}
-      ${row("🔔", "냄새 알림", MP.alert || "불러오는 중…", "/screens/alerts.html", MP.alert === "설정 전" ? "켜기" : "설정")}
+      ${row("🔔", "냄새 알림", MP.alert || (MP.err.alert ? mpFail : "불러오는 중…"), "/screens/alerts.html", MP.alert === "설정 전" ? "켜기" : "설정")}
     </ul></section>`;
 }
 
@@ -209,4 +218,5 @@ function renderMypage() {
   el.querySelectorAll("[data-mpside]").forEach(b => b.onclick = () => { MP.side = b.dataset.mpside; renderMypage(); });
   el.querySelectorAll("[data-mpcheck]").forEach(b => b.onclick = mpCheckIn);
   el.querySelector("[data-mpleave]").onclick = mpLeave;
+  el.querySelectorAll("[data-mpretry]").forEach(b => b.onclick = () => { mpLoad(true); renderMypage(); });
 }
