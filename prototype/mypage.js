@@ -211,8 +211,8 @@ function renderMypage() {
   const kakao = u && (u.app_metadata?.provider === "kakao" || (u.identities || []).some(i => i.provider === "kakao"));
   el.innerHTML = `<div class="mpgrid">
     <div class="mpcol">${mpMe(u, kakao)}${mpHero(pt, mon)}</div>
-    ${mpAttend(pt)}
     ${mpSide(pt)}
+    ${mpAttend(pt)}
   </div>`;
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
   el.querySelectorAll("[data-mpmon]").forEach(b => b.onclick = () => { MP.mon = Math.max(0, Math.min(12, MP.mon + Number(b.dataset.mpmon))); renderMypage(); });
