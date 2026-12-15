@@ -773,35 +773,35 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alsec + .alsec { border-top: 1px solid var(--rule); }
 .alcol + .alcol .alsec:first-child { padding-top: 0; }
 .alcol + .alcol .alsec:last-child { padding-bottom: 4px; }
-.alcard.off .albody { opacity: .45; pointer-events: none; }
+.alcard.off .albody, .alcard.off .alwide { opacity: .45; pointer-events: none; }
 .alt { margin: 0 0 12px; font-size: 14px; font-weight: 600; color: var(--sub); }
 .alth { display: flex; justify-content: space-between; align-items: baseline; }
 .aladdl { border: 0; background: none; padding: 0; font-size: 14px; font-weight: 800; color: var(--ink); cursor: pointer; }
 .aladdl small { font-weight: 500; color: var(--faint); font-size: 12px; margin-left: 2px; }
 .alhint { margin: 10px 0 0; font-size: 13px; color: var(--sub); }
-.alname { height: 32px; width: 150px; border: 1px solid #cfd8dc; border-radius: 7px; padding: 0 10px; font-size: 14px; font-family: inherit; }
-.alname:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
-.alsmall { font-size: 12px; }
 .alred { color: #b4251a; }
 .alpls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .alpl { display: inline-flex; align-items: center; gap: 4px; border: 1px solid #cfd8dc; border-radius: 7px; padding: 8px 10px 8px 14px; font-size: 14px; background: var(--white); color: var(--ink); }
-.alpl.home { background: #eef1f2; border-color: #eef1f2; padding-right: 14px; }
+.alpl.home { gap: 8px; background: #eef1f2; border-color: #eef1f2; padding: 9px 16px; }
+.alpl.home b { font-size: 15px; }
+.alpl.home small { font-size: 13px; color: var(--sub); }
 .alpl.dim { opacity: .5; }
 .alpt { border: 0; background: none; padding: 0; font-size: 14px; color: inherit; cursor: pointer; }
 .alx { border: 0; background: none; color: var(--sub); font-size: 13px; padding: 0 2px 0 6px; cursor: pointer; }
 .alx:hover { color: #b4461a; }
-.aladd { margin-top: 12px; border: 1px solid #cfd8dc; border-radius: 10px; padding: 12px 14px; display: flex; flex-direction: column; gap: 10px; background: var(--paper); }
-.alrow { display: flex; align-items: center; gap: 12px; }
-.alrow .alchips { flex: 1; min-width: 0; }
-.alrow .lbl { width: 52px; font-size: 14px; font-weight: 700; color: var(--sub); flex: none; }
-.alrow.end { justify-content: flex-end; }
-.alrow select { height: 36px; border: 1px solid var(--rule); border-radius: 8px; background: var(--white); padding: 0 10px; font-size: 14px; font-family: inherit; }
-.alchips { display: flex; flex-wrap: wrap; gap: 6px; }
-.alchip { border: 1px solid #cfd8dc; background: var(--white); border-radius: 7px; padding: 5px 12px; font-size: 14px; font-weight: 600; cursor: pointer; }
-.alchip.on { border-color: var(--accent); background: var(--accent); color: #fff; }
 .alnoti { margin: 12px 0 0; font-size: 14px; display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
 .allink { border: 0; background: none; padding: 0 0 2px; font-size: 14px; font-weight: 800; color: var(--ink); border-bottom: 1.5px solid var(--ink); cursor: pointer; white-space: nowrap; }
 .alok { color: var(--accent); font-weight: 700; }
+.alwide { padding-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.aladd { margin-top: 14px; border: 1px solid var(--rule); border-radius: 14px; padding: 16px 20px; }
+.alfrow { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) auto; gap: 10px; align-items: end; }
+.alf { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.alf > span:first-child { font-size: 13px; color: var(--sub); }
+.alsel input, .alsel select { width: 100%; height: 44px; border: 1px solid #cfd8dc; border-radius: 10px; background: var(--white); padding: 0 12px; font-size: 15px; font-family: inherit; color: var(--ink); }
+.alsel input:focus, .alsel select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+.alsel select:invalid, .alsel select option[value=""] { color: var(--faint); }
+.cta.alsm.alok2 { min-height: 44px; padding: 0 22px; border-radius: 10px; }
+.aladd .alred { margin-top: 10px; font-size: 13px; }
 .alwarn { color: #b4251a; font-weight: 500; }
 .alck { display: flex; align-items: center; gap: 10px; padding: 5px 0; font-size: 15px; color: var(--ink); cursor: pointer; }
 .alck input { width: 17px; height: 17px; margin: 0; accent-color: var(--accent); flex: none; cursor: pointer; }
