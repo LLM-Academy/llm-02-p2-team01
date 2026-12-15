@@ -231,43 +231,55 @@ function renderDoc() {
   if (!S.logged) return myNeed(el, "신고 자료");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   let pick = null;
+// 민원 첨부 자료: 왼쪽은 PDF로 저장할 기록, 오른쪽은 민원 사이트에 붙여 넣을 제목·내용. 숨길은 대신 신고하지 않는다
+const ICON_OUT = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 16 16 8M9 8h7v7"/></svg>`;
+const DOC_SITES = [["두드리소 열기", "대구시 민원", "https://dudeuriso.daegu.go.kr/"], ["국민신문고 열기", "", "https://www.epeople.go.kr/"]];
+const docDay = ms => { const p = myParts(ms); return `${p2(p.mo)}.${p2(p.d)}(${p.w})`; };
+const docTag = l => `<em class="doctag" style="color:${T[l] || "var(--sub)"};background:color-mix(in srgb, ${F[l] || "#ccc"} 22%, #fff)">${l}단계 ${POWERS[l - 1] ? POWERS[l - 1][1] : ""}</em>`;
   try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
-  const back = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a>`;
   if (!rows.length) {
-    el.innerHTML = `${back}<div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 신고 자료를 만들어 주세요.</p></div>`;
+    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 신고 자료를 만들어 주세요.</p></div>`;
     return;
   }
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
-  const office = gus.length === 1 ? `${gus[0]}청` : "구청";
-  const area = `대구광역시 ${gus.join("·")} ${dongs.join(", ")}`;
-  const period = `${pick.days === 0 ? "전체 기간" : MY_PERIODS.find(p => p[0] === pick.days)?.[1] || "최근"} (전체 ${pick.total}건 중 ${rows.length}건)`;
-  const srcTxt = () => "기상청 예보 바람(제보할 때 그 동 예보)";
-  el.innerHTML = `${back}
-    <article class="card mycard docpaper" id="docPaper">
-      <header class="dochead">
-        <div><h1>${office} 악취 민원 첨부용 신고 자료</h1>
-        <p class="docmeta">대상 지역: ${esc(area)} · 기간: ${esc(period)}</p></div>
-      </header>
-      <table class="doctable">
-        <thead><tr><th>제보 시각</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th><th>바람 출처</th></tr></thead>
-        <tbody>${rows.map(r => `<tr><td class="num">${myFull(r.at)}</td><td><b>${esc(zoneName(r.zone))}</b></td><td>${esc(r.kind)}</td><td>${esc(r.power)}</td><td>${PLACE_TXT[r.place] || "실외"}</td>
-          <td>${myWind(r)}</td><td class="docsrc">${srcTxt(r)}</td></tr>`).join("")}</tbody>
-      </table>
-      <p class="docnote">이 자료는 주민이 직접 느낀 냄새를 적은 기록이에요. 위치는 동까지만 적었고, 특정 사업장을 지목하지 않아요.</p>
-      <footer class="docact">
-        <button class="sub-btn" id="docCopy">복사하기</button>
-        <button class="cta" id="docPdf">PDF로 저장</button>
-      </footer>
-    </article>
-    <p class="muted doctail">숨길이 대신 신고하지 않아요. 이 자료로 ${office}에 직접 신고해 주세요.</p>`;
-  $("docCopy").onclick = async () => {
-    const text = [`${office} 악취 민원 첨부용 신고 자료`, `대상 지역: ${area}`, `기간: ${period}`, "",
-      ...rows.map(r => `${myFull(r.at)} | ${zoneName(r.zone)} | ${r.kind} | ${r.power} | ${PLACE_TXT[r.place] || "실외"} | ${myWind(r)} | ${srcTxt(r)}`),
-      "", "주민이 직접 느낀 냄새를 적은 기록이에요. 위치는 동까지만 적었어요."].join("\n");
-    try { await navigator.clipboard.writeText(text); toast("신고 자료를 복사했어요"); }
-    catch { toast("복사하지 못했어요. 표를 직접 선택해 복사해 주세요"); }
-  };
-  $("docPdf").onclick = () => window.print();   // 인쇄 창에서 "PDF로 저장"을 고른다
+  const guTxt = gus.join("·"), office = gus.length === 1 ? `대구광역시 ${gus[0]}` : "대구광역시 해당 구";
+  const area = `대구광역시 ${guTxt} ${dongs.join(", ")}`;
+  const per = MY_PERIODS.find(p => p[0] === pick.days);
+  const period = `${pick.days === 0 ? "전체 기간" : per ? per[1] : "최근"} (전체 ${pick.total}건 중 ${rows.length}건)`;
+  const p0 = myParts(Date.now()), file = `악취기록_대구${gus.join("")}_${p2(p0.mo)}${p2(p0.d)}`;
+  const old = [...rows].sort((a, b) => a.at - b.at);
+  const line = r => { const p = myParts(r.at); return `· ${p.mo}월 ${p.d}일(${p.w}) ${p.h}시 ${p.mi}분, ${zoneName(r.zone)} ${PLACE_TXT[r.place] || "실외"}에서 ${r.kind}${r.level ? `(${r.level}단계 ${r.power})` : ""}`; };
+  const title = `대구 ${guTxt} ${dongs.join("·")} 악취 확인 요청`;
+  const body = [`대구 ${guTxt}에 사는 주민입니다.`, `${pick.days ? `최근 ${pick.days}일 동안` : "그동안"} 악취를 ${rows.length}번 기록했습니다.`, "",
+    ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."].join("\n");
+  el.innerHTML = `
+    <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
+      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html">다시 고르기</a></p></header>
+    <div class="docgrid">
+      <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">저장해서 민원에 첨부해 주세요</p>
+        <div class="docpdf"><span class="docpdf-i" aria-hidden="true">PDF</span><div><b>${esc(file)}.pdf</b><small>기록 ${rows.length}건</small></div></div>
+        <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
+          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : ""}</li>`; }).join("")}</ul>
+        <p class="docfoot">직접 느낀 기록이에요. 위치는 동까지만 적고, 사업장 이름은 넣지 않아요. 바람은 기상청 예보예요.</p>
+        <button class="cta docsave" id="docPdf">PDF로 저장</button></section>
+      <section class="card doctext"><h2>민원 글</h2><p class="docsub">칸마다 복사해서 민원 사이트에 붙여 넣어 주세요</p>
+        <p class="doclbl">제목</p><div class="docbox doct"><b id="docTitle">${esc(title)}</b><button class="doccopy" data-copy="docTitle">복사</button></div>
+        <p class="doclbl">내용</p><div class="docbox docb"><p id="docBody">${esc(body).replace(/\n/g, "<br>")}</p><button class="doccopy" data-copy="docBody">복사</button></div>
+        <div class="docwhere"><p>어디에 낼까요 · 처리 기관은 <b>${office}</b>를 고르세요</p>
+          <div class="docsites">${DOC_SITES.map(([t, s, u], i) => `<a class="docsite${i ? "" : " main"}" href="${u}" target="_blank" rel="noopener"><b>${t}</b><small>${s}</small>${ICON_OUT}</a>`).join("")}</div>
+          <p class="docsub">숨길은 이 사이트들과 관계없어요. 민원은 직접 내 주세요.</p></div></section>
+    </div>
+    <article class="docprint" aria-hidden="true"><h1>악취 기록</h1><p>대상 지역: ${esc(area)} · 기간: ${esc(period)}</p>
+      <table class="doctable"><thead><tr><th>제보 시각</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
+        <tbody>${rows.map(r => `<tr><td>${myFull(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${r.level ? `${r.level}단계 ` : ""}${esc(r.power)}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))} (기상청 예보)</td></tr>`).join("")}</tbody></table>
+      <p>주민이 직접 느낀 냄새를 적은 기록이에요. 위치는 동까지만 적었고, 특정 사업장을 지목하지 않아요.</p></article>`;
+  const texts = { docTitle: title, docBody: body };
+  el.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
+    try { await navigator.clipboard.writeText(texts[b.dataset.copy]); toast(b.dataset.copy === "docTitle" ? "제목을 복사했어요" : "내용을 복사했어요"); }
+    catch { toast("복사하지 못했어요. 글을 직접 선택해 복사해 주세요"); }
+  });
+  // 인쇄 창에서 'PDF로 저장'을 고른다. 저장 이름이 파일 이름과 같게 잠깐 제목을 바꾼다
+  $("docPdf").onclick = () => { const t = document.title; document.title = file; window.print(); document.title = t; };
 }
 

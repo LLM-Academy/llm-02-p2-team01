@@ -728,7 +728,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mykind b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .myrow.canceled .myopen { opacity: .55; }
 .mycol > .myempty { margin-top: 20px; }
-#doc { width: 100%; max-width: 940px; margin: 0 auto; flex: none; gap: 12px; }
+#doc { width: 100%; max-width: 1060px; margin: 0 auto; flex: none; gap: 12px; }
 .mycard { padding: 18px 20px; }
 .mycard h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
 .mycard h1 .vtag { font-size: 12px; font-weight: 600; letter-spacing: 0; }
@@ -760,25 +760,77 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mypickbox .mygo { border-radius: 12px; }
 .myback:hover { text-decoration: underline; }
 .docpaper { padding: 28px 32px 22px; }
-.dochead { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--rule); }
-.docmeta { margin: 6px 0 0 !important; font-size: 15px !important; color: var(--accent); }
 .doctable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
 .doctable th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sub); padding: 10px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 .doctable td { padding: 11px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
 .doctable .vtag { margin-left: 4px; }
-.docsrc { color: var(--accent); }
-.docnote { margin: 14px 0 0 !important; font-size: 13px !important; color: var(--sub); }
-.docact { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; padding-top: 16px; border-top: 1px solid var(--rule); }
-.docact .cta { width: auto; min-height: 44px; padding: 0 22px; font-size: 15px; }
-.docact .sub-btn { min-height: 44px; padding: 0 20px; font-size: 15px; border-color: var(--accent); color: var(--accent); }
-.doctail { text-align: center; font-size: 13px; margin: 4px 0 0; }
 /* PDF로 저장(인쇄): 신고 자료 종이만 남긴다 */
+/* 민원 첨부 자료(report-doc.html): 왼쪽 첨부 파일 카드 · 오른쪽 민원 글 카드 */
+.dochd { display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; margin-bottom: 4px; }
+.dochd h1 { margin: 0; font-size: 26px; font-weight: 800; letter-spacing: -.03em; }
+.dochd .muted { margin: 4px 0 0; font-size: 14px; }
+.dochd-r { margin: 0; font-size: 14px; color: var(--sub); white-space: nowrap; }
+.dochd-r b { color: var(--ink); margin: 0 2px; }
+.dochd-r a { margin-left: 4px; color: var(--accent); font-weight: 700; text-decoration: none; }
+.docgrid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.65fr); gap: 16px; align-items: stretch; }
+.docgrid .card { border: 0; border-radius: 20px; box-shadow: 0 1px 3px rgba(25, 31, 40, .04); padding: 22px 24px; display: flex; flex-direction: column; }
+.docgrid h2 { margin: 0; font-size: 17px; font-weight: 800; }
+.docgrid .docsub { margin: 4px 0 0; font-size: 13px; color: var(--faint); }
+.docpdf { display: flex; align-items: center; gap: 14px; margin-top: 18px; padding: 14px 16px; border: 1px solid #e5e8eb; border-radius: 14px; background: #f9fafb; }
+.docpdf-i { width: 38px; height: 46px; border-radius: 6px; background: #fff; border: 1px solid #e5e8eb; display: grid; align-content: end; justify-items: center; padding-bottom: 6px; font-size: 10px; font-weight: 800; color: #e0383e; flex: none; }
+.docpdf b { display: block; font-size: 15px; word-break: break-all; }
+.docpdf small { font-size: 12.5px; color: var(--faint); }
+.docrows { list-style: none; margin: 10px 0 0; padding: 0; }
+.docrows li { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 4px; }
+.docrows li + li { border-top: 1px solid #eef0f2; }
+.docwhen b, .docwhat b { display: block; font-size: 15px; font-weight: 800; }
+.docwhen small, .docwhat small { display: block; font-size: 12.5px; color: var(--faint); margin-top: 2px; }
+.docwhat b, .docwhat small { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.doctag { font-style: normal; font-size: 12.5px; font-weight: 800; padding: 4px 9px; border-radius: 8px; white-space: nowrap; }
+.docgrid .docfoot { margin: auto 0 0; padding-top: 16px; font-size: 12.5px; line-height: 1.6; color: var(--faint); }
+.docsave { margin-top: 12px; min-height: 54px; border-radius: 14px; font-size: 16px; }
+.docgrid .doclbl { margin: 12px 0 6px; font-size: 13px; color: var(--sub); }
+.docbox { position: relative; background: #f2f4f6; border-radius: 14px; padding: 16px 84px 16px 18px; }
+.doct b { font-size: 15px; }
+.docb p { margin: 0; font-size: 14.5px; line-height: 1.75; color: var(--ink); }
+.doccopy { position: absolute; top: 10px; right: 10px; height: 32px; padding: 0 14px; border: 0; border-radius: 9px; background: #fff; color: var(--accent); font-size: 13px; font-weight: 800; cursor: pointer; box-shadow: 0 1px 2px rgba(0, 0, 0, .06); }
+.doccopy:hover { background: #e8f0f3; }
+.docwhere { margin-top: auto; padding-top: 14px; border-top: 1px solid #eef0f2; }
+.docgrid .doctext .docb { margin-bottom: 16px; }
+.docwhere > p:first-child { margin: 0 0 10px; font-size: 13px; color: var(--sub); }
+.docwhere > p:first-child b { color: var(--ink); }
+.docsites { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.docsite { display: flex; align-items: center; gap: 8px; padding: 14px 18px; border-radius: 14px; background: #f2f4f6; color: var(--ink); text-decoration: none; }
+.docsite.main { background: #e8f0f3; }
+.docsite b { font-size: 15px; font-weight: 800; }
+.docsite small { margin-left: auto; font-size: 12.5px; font-weight: 700; color: var(--accent); }
+.docsite svg { flex: none; color: var(--accent); }
+.docsite:not(.main) svg { margin-left: auto; color: var(--faint); }
+.docsite:hover { filter: brightness(.97); }
+.docwhere .docsub { margin-top: 8px; }
+.docprint { display: none; }
+@media (max-width: 900px) { .docgrid { grid-template-columns: minmax(0, 1fr); } .dochd { flex-direction: column; align-items: flex-start; } }
+/* 낮은 화면(768px 등): 한 화면에 들어가게 여백·줄 간격을 줄인다 */
+@media (max-height: 820px) {
+  .dochd h1 { font-size: 22px; }
+  .docgrid .card { padding: 18px 22px; }
+  .docpdf { margin-top: 12px; padding: 10px 14px; }
+  .docrows li { padding: 9px 4px; }
+  .docgrid .doclbl { margin: 8px 0 4px; }
+  .docbox { padding: 12px 84px 12px 16px; }
+  .docb p { line-height: 1.6; }
+  .docsite { padding: 11px 16px; }
+  .docsave { min-height: 48px; }
+}
+/* PDF로 저장(인쇄): 화면 카드는 숨기고 기록 표만 찍는다 */
 @media print {
   html, body { height: auto; overflow: visible; background: #fff; }
-  .top, .toast, .modal, .myback, .doctail, .docact { display: none !important; }
+  .top, .toast, .modal, .myback, .dochd, .docgrid { display: none !important; }
   .body { display: block; height: auto; }
   body[data-view="doc"] .left { padding: 0; background: #fff; overflow: visible; }
-  .docpaper { border: 0; padding: 0; }
+  .docprint { display: block; }
+  .docprint h1 { margin: 0 0 6px; font-size: 20px; }
+  .docprint p { margin: 0 0 10px; font-size: 13px; }
   .doctable td, .doctable th { white-space: normal; }
 }
 
