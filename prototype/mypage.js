@@ -8,12 +8,12 @@ const MP_EARN = [
   ["📅", "출석 도장", "+10P"],
   ["🔥", "7일 연속 출석", "+20P"],
   ["🏆", "30일 개근", "+120P"],
-  ["✅", "첫 번째 제보 반영", "+50P"],
-  ["✅", "두 번째 제보 반영", "+100P"],
+  ["✅", "그날 첫 번째 제보 반영", "+50P"],
+  ["✅", "그날 두 번째 제보 반영", "+100P"],
 ];
 const MP_RULES = [
   "제보가 <b>예보에 반영</b>되면 포인트를 줘요.<br>숨길 AI가 믿을 만한 제보로 보면 바로 반영돼요.",
-  "30분 안에 같은 냄새를 다시 보내면 세지 않아요.<br>30분 안에 다시 제보하면 숨길이 확인해요.",
+  "같은 냄새를 30분 안에 다시 보내면 한 번으로 세요.",
   "제보 보상은 하루 2건, 한 달 450P까지예요.",
   "거짓 제보로 확인되면 포인트가 취소돼요.",
   "적립한 날부터 1년 뒤 사라져요.<br>사라지기 30일 전에 알려 드려요.",
@@ -23,7 +23,7 @@ const MP_RULES = [
 ];
 const MP_LV = { 1: "거의 없음(1단계) 이상", 2: "약함(2단계) 이상", 3: "보통(3단계) 이상", 4: "짙음(4단계) 이상", 5: "매우 짙음(5단계)만" };
 // pts: 서버의 포인트·출석 자료(GET /api/me/points). 받기 전이나 못 받으면 null 이고, 그동안은 "준비 중"으로 그린다. 모양은 아래와 같다
-//   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스·제보로 나눈 값
+//   { total, att, bonus, report,        모은 포인트 합계와 출석·보너스(연속 출석, 화면에서는 출석에 합친다)·제보로 나눈 값
 //     month: { report },                이번 달 제보 보상(한 달 450P 한도)
 //     streak, days: [1, 3, ...],        연속 출석 일수, 이번 달 출석한 날
 //     months: { "2026-11": [2, 5, ...] }, 지난달들 출석한 날(달력 ‹ › 로 넘겨 본다)
@@ -86,7 +86,6 @@ function mpNext(streak, every, todayDone) {
 }
 
 function mpHero(real, mon) {
-  const mine = `<div class="mpline"><span>이번 달 내 제보</span><b class="num">${S.mine ? `${mon.n}건 · 예보에 반영 ${mon.on}건` : "불러오는 중…"}</b></div>`;
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
   return `<section class="mpcard mphero" aria-label="내 포인트">
@@ -96,10 +95,9 @@ function mpHero(real, mon) {
       <div class="mpleft">${left ? `쿠폰까지<br><b class="num">${mpP(left)}</b>` : "<b>쿠폰으로<br>바꿀 수 있어요</b>"}</div>
     </div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
-    <div class="mpsplit"><span>출석 <b class="num">${mpP(pt.att || 0)}</b></span><span>보너스 <b class="num">${mpP(pt.bonus || 0)}</b></span><span>제보 <b class="num">${mpP(pt.report || 0)}</b></span></div>
+    <div class="mpsplit"><span>출석 <b class="num">${mpP((pt.att || 0) + (pt.bonus || 0))}</b></span><span>제보 <b class="num">${mpP(pt.report || 0)}</b></span></div>
     <div class="mpline"><span>30일 안에 사라질 포인트</span><b class="num">${mpP(pt.expiring || 0)}</b></div>
-    <div class="mpline"><span>이번 달 제보 보상</span><div class="mpbar sm"><i style="width:${Math.min(100, mr / MP_MONTH_MAX * 100)}%"></i></div><b class="num">${mr} / ${MP_MONTH_MAX}P</b></div>
-    ${mine}
+    <div class="mpline"><span>이번 달 제보 <b class="num">${S.mine ? `${mon.n}건` : "…"}</b></span><div class="mpbar sm" title="한 달 제보 보상 ${MP_MONTH_MAX}P까지"><i style="width:${Math.min(100, mr / MP_MONTH_MAX * 100)}%"></i></div><b class="num">${S.mine ? `반영 ${mon.on}건 · ` : ""}${mr} / ${MP_MONTH_MAX}P</b></div>
     <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰으로 바꿀 수 있어요" : "쿠폰으로 바꾸기"}</button></section>`;
 }
 
@@ -158,7 +156,7 @@ async function mpCheckIn(e) {
   if (!j) { if (b) b.disabled = false; toast("출석 도장을 찍지 못했어요. 잠시 뒤 다시 해 주세요"); return; }
   MP.pts = j;
   MP.stamp = j.got > 0; render(); MP.stamp = false;
-  toast(!j.got ? "오늘은 이미 출석했어요" : j.got > ATTEND_P ? `출석 완료! 보너스까지 +${j.got}P` : `출석 완료! +${j.got}P`);
+  toast(!j.got ? "오늘은 이미 출석했어요" : j.got > ATTEND_P ? `출석 완료! ${j.streak ? `${j.streak}일 연속이라 ` : "연속 출석이라 "}+${j.got}P` : `출석 완료! +${j.got}P`);
 }
 
 // 회원 탈퇴 확인 창. 확인하면 서버(DELETE /api/me, backend/points.py)가 계정과 그 계정의 자료를 지운다
