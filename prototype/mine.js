@@ -105,7 +105,7 @@ function renderMine() {
   const el = $("my");
   if (!el) return;
   if (!S.logged) return myNeed(el, "제보 내역");
-  if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
+  if (!S.mine) { el.classList.add("need"); el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
@@ -126,46 +126,49 @@ function renderMine() {
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
+  // 한 줄 = 표 한 행: 체크 · 시각 · 동·장소 · 냄새·세기 · 상태
   const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
         <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 신고 자료에 넣기"></label>
-        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기"><span class="mymain"><span class="mytop"><b class="num">${myTime(r.at)}</b><small>${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</small>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}${MY.news.has(r.key) ? `<em class="pgnew">새 소식</em>` : ""}</span>
-          <span class="mykind">${esc(r.kind)} · ${esc(r.power)}</span></span>
-        <span class="myside">${myChip(r)}${CHEV}</span></button></li>`;
+        <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
+          <b class="mytime num">${myTime(r.at)}</b>
+          <span class="myplace">${esc(zoneName(r.zone))} · ${PLACE_TXT[r.place] || "실외"}</span>
+          <span class="mykind"><b>${esc(r.kind)} · ${esc(r.power)}</b>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}</span>
+          <span class="myside">${myChip(r)}${CHEV}</span></button></li>`;
   const empty = !all.length && S.mineErr ? `<div class="card mycard myempty"><p>제보 내역을 불러오지 못했어요. 잠시 뒤 다시 보여 드려요.</p></div>`
     : !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
     : !list.length ? `<p class="muted">이 상태의 제보가 없어요.</p>` : "";
   const hidden = MY.filter === "all" ? count("canceled") : 0;
 
+
   el.innerHTML = `
-    <div class="mycol">
-      <section class="card mycard">
-        <div class="myhead">
-          <div class="mytitle"><h1>제보 내역</h1><p class="muted">골라서 신고 자료로 만들 수 있어요</p></div>
-          <div class="mytools">
-            <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
-            <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
-          </div>
-        </div>
-        ${all.length ? `<div class="mytabs"><div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>
-          ${live.length ? `<p class="mysum">주요 <b>${p2(bh)}:00~${p2((bh + 3) % 24)}:00 · ${esc(topKind[0])} ${topKind[1]}건</b></p>` : ""}</div>` : ""}
-      </section>
-      ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
-      ${empty}
-      ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
-    </div>
     <aside class="myaside">
-      <section class="card mycard">
-        <h3>고른 기록 위치 <span class="muted">동 단위</span></h3>
-        ${myMap(live.map(r => r.zone), picked.map(r => r.zone))}
-        <p class="muted mycap">동을 누르면 그 동 기록을 한꺼번에 고르거나 풀어요. 기록 하나씩은 목록의 네모 칸으로 골라요. 위치는 동까지만 보여 줘요.</p>
+      <section class="mysec">
+        <h1>제보 내역</h1>
+        ${live.length ? `<p class="mysum">총 ${live.length}건 · 지도에 반영 ${count("on")}건 · ${bh}~${(bh + 3) % 24}시 ${esc(topKind[0].replace(/ 냄새$/, ""))}</p>` : `<p class="mysum">아직 제보가 없어요</p>`}
       </section>
-      <section class="card mycard">
-        <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택됨</span></h3>
-        <p class="muted">고른 기록의 시각·냄새·바람을 한 장으로 정리해요.<br>구청에 신고할 때 첨부해 주세요.</p>
+      <section class="mysec">
+        <h3>동별 기록 위치 <small>동을 누르면 한꺼번에 골라요</small></h3>
+        ${myMap(live.map(r => r.zone), picked.map(r => r.zone))}
+      </section>
+      <section class="mysec">
+        <h3>신고 자료 만들기 <span class="mycnt">${picked.length}건 선택</span></h3>
+        <p class="muted">시각·냄새·바람을 1장으로 정리해요 · 구청에 직접 신고할 때 첨부</p>
         <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>${picked.length ? `선택 ${picked.length}건 · 신고 자료 만들기` : "기록을 골라 주세요"}</button>
         <p class="muted mycap">숨길이 대신 신고하지 않아요.</p>
       </section>
-    </aside>`;
+    </aside>
+    <div class="mycol">
+      <div class="mybar">
+        ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
+        <div class="mytools">
+          <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
+          <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
+        </div>
+      </div>
+      ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
+      ${empty}
+      ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
+    </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });

@@ -580,55 +580,59 @@ body[data-view="history"] .left { background: var(--paper); border-right: 0; pad
 body[data-view="mine"] .body, body[data-view="doc"] .body { grid-template-columns: 1fr 0; }
 body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.4vh, 28px) clamp(24px, 5vw, 96px); overflow-y: auto; }
 .nav[aria-current="page"] { color: var(--accent); font-weight: 800; }
-#my { display: grid; grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); gap: 16px; align-items: start; width: 100%; max-width: 1240px; margin: 0 auto; flex: none; }
+/* 제보 내역: 한 판을 왼쪽 회색 칸(요약·동 지도·신고 자료)과 오른쪽 표(탭·날짜별 기록)로 나눈다 */
+#my { display: grid; grid-template-columns: 300px minmax(0, 1fr); align-items: start; width: 100%; max-width: 1240px; min-height: 100%; margin: 0 auto; flex: none;
+  background: linear-gradient(to right, #f3f5f6 299px, var(--rule) 299px, var(--rule) 300px, var(--white) 300px); border: 1px solid var(--rule); border-radius: 12px; }
+#my.need { display: block; background: none; border: 0; min-height: 0; }
+.myaside { position: sticky; top: calc(-1 * clamp(14px, 2.4vh, 28px)); display: flex; flex-direction: column; padding: 24px 22px; min-width: 0; }
+.mysec { padding-bottom: 20px; margin-bottom: 20px; border-bottom: 1px solid var(--rule); }
+.mysec:last-child { padding-bottom: 0; margin-bottom: 0; border-bottom: 0; }
+.mysec h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
+.mysum { margin: 6px 0 0; font-size: 13px; color: var(--sub); }
+.mysec h3 { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; margin: 0 0 8px; font-size: 15px; }
+.mysec h3 small { font-size: 12px; font-weight: 600; color: var(--sub); }
+.myaside h3 .mycnt { font-size: 13px; color: var(--accent); font-weight: 700; }
+.myaside p { font-size: 13px; margin: 0; }
+.mymap { display: block; width: 100%; height: 200px; margin-top: 4px; }
+.mygo { margin-top: 12px; min-height: 46px; font-size: 15px; }
+.mycol { display: flex; flex-direction: column; min-width: 0; padding: 0 28px 28px; }
+.mybar { position: sticky; top: calc(-1 * clamp(14px, 2.4vh, 28px));  /* 바깥 칸 위 여백만큼 올려 붙인다 */ z-index: 2; display: flex; justify-content: space-between; align-items: center; gap: 12px; padding-top: 14px; background: var(--white); border-bottom: 1px solid var(--rule); }
+.myfilter { display: flex; flex-wrap: wrap; gap: 22px; }
+.mytab { border: 0; background: none; padding: 6px 0 12px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--sub); cursor: pointer; }
+.mytab span { margin-left: 2px; }
+.mytab[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--ink); }
+.mytab:hover { color: var(--ink); }
+.mytools { display: flex; gap: 8px; flex: none; padding-bottom: 10px; }
+.mytools select, .mytools .sub-btn { height: 34px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 13px; font-weight: 600; width: auto; min-height: 0; }
+.myday { margin-top: 20px; }
+.mydayh { margin: 0; padding: 0 2px 8px; font-size: 15px; font-weight: 800; color: var(--ink); border-bottom: 1px solid var(--rule); }
+.mydayh span { font-size: 13px; font-weight: 600; color: var(--faint); margin-left: 4px; }
+.mylist { list-style: none; margin: 0; padding: 0; }
+.myrow { display: flex; align-items: center; border-bottom: 1px solid #edf0f1; }
+.myrow:hover { background: var(--paper); }
+.myrow.on { background: var(--accent-soft); }
+.mychk { display: flex; align-items: center; padding: 0 8px 0 6px; cursor: pointer; align-self: stretch; }
+.myopen { flex: 1; min-width: 0; display: grid; grid-template-columns: 64px 160px minmax(0, 1fr) auto; align-items: center; gap: 12px; border: 0; background: none; text-align: left; padding: 13px 4px 13px 6px; font: inherit; color: inherit; cursor: pointer; }
+.mytime { font-size: 15px; font-weight: 700; }
+.myplace { font-size: 13px; color: var(--sub); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mykind { display: flex; align-items: center; gap: 8px; min-width: 0; font-size: 15px; }
+.mykind b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.myrow.canceled .myopen { opacity: .55; }
+.mycol > .myempty { margin-top: 20px; }
 #doc { width: 100%; max-width: 940px; margin: 0 auto; flex: none; gap: 12px; }
 .mycard { padding: 18px 20px; }
 .mycard h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; display: flex; align-items: center; gap: 8px; }
 .mycard h1 .vtag { font-size: 12px; font-weight: 600; letter-spacing: 0; }
-.mycol, .myaside { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
-.myaside { position: sticky; top: 0; }
-#my.need { display: block; }
-.myhead { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
-.mytitle { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.mytitle p { margin: 0; font-size: 13px; }
-.mytools { display: flex; gap: 8px; flex: none; }
-.mytabs { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-top: 16px; border-bottom: 1px solid var(--rule); }
-.myfilter { display: flex; flex-wrap: wrap; gap: 22px; }
-.mytab { border: 0; background: none; padding: 0 0 10px; margin-bottom: -1px; border-bottom: 2px solid transparent; font: inherit; font-size: 14px; font-weight: 600; color: var(--sub); cursor: pointer; }
-.mytab span { margin-left: 2px; }
-.mytab[aria-pressed="true"] { color: var(--ink); font-weight: 700; border-bottom-color: var(--accent); }
-.mytab:hover { color: var(--ink); }
-.mysum { margin: 0 0 10px; font-size: 13px; color: var(--sub); white-space: nowrap; }
-.mysum b { color: var(--ink); }
-.mytools select { height: 40px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 14px; font-weight: 600; }
 /* 날짜 머리글 · 빈 화면 */
-.myday { display: flex; flex-direction: column; gap: 8px; }
-.mydayh { margin: 6px 2px 0; font-size: 15px; font-weight: 800; color: var(--ink); }
-.mydayh span { font-size: 13px; font-weight: 600; color: var(--faint); margin-left: 4px; }
 .myempty { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .myempty p { margin: 0; font-size: 15px; }
 .myempty .cta { width: auto; min-height: 44px; padding: 0 20px; font-size: 15px; display: inline-flex; align-items: center; text-decoration: none; }
-.mylist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.myrow { display: flex; align-items: stretch; background: var(--white); border: 1px solid var(--rule); border-radius: 10px; overflow: hidden; }
-.myrow:hover { border-color: var(--faint); }
-.myrow.on { border-color: var(--accent); box-shadow: inset 0 0 0 .5px var(--accent); }
-.mychk { display: flex; align-items: center; padding: 0 6px 0 18px; cursor: pointer; }
-.myopen { flex: 1; min-width: 0; display: flex; align-items: center; gap: 14px; border: 0; background: none; text-align: left; padding: 14px 14px 14px 10px; }
-.myopen:hover { background: var(--paper); }
 .mychev { color: var(--faint); flex: none; }
 .myrow input { width: 18px; height: 18px; accent-color: var(--accent); flex: none; margin: 0; }
-.mymain { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
-.mytop { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; }
-.mytop b { font-size: 16px; }
-.mytop small { font-size: 13px; color: var(--accent); }
 .mynew { font-style: normal; font-size: 12px; font-weight: 700; color: #fff; background: var(--accent); border-radius: 999px; padding: 0 8px; }
-.mykind { font-size: 16px; }
 .myside { display: flex; align-items: center; gap: 8px; flex: none; }
 .myside small { font-size: 13px; color: var(--sub); }
 .myside .vtag { margin-left: 0; }
-.myaside .card h3 .mycnt { font-size: 13px; color: var(--accent); font-weight: 700; }
-.myaside .card p { font-size: 14px; }
-.mymap { display: block; width: 100%; height: 220px; margin-top: 4px; }
 .mymap path { fill: #eef2f4; stroke: #fff; stroke-width: 1.2; vector-effect: non-scaling-stroke; }
 .mymap path.on { fill: #f9d9c4; stroke: var(--ink); stroke-width: 2; }
 .mymap path.has { fill: #fff; stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 4 3; }
@@ -637,7 +641,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .mymap text { pointer-events: none; }
 .mymap text { font-weight: 800; fill: var(--ink); paint-order: stroke; stroke: #fff; font-family: inherit; }
 .mycap { margin-top: 8px !important; font-size: 13px !important; }
-.mygo { margin-top: 14px; min-height: 52px; font-size: 16px; }
 .mygo:disabled { background: #b9c6cd; cursor: default; }
 .myneed { max-width: 560px; margin: 40px auto 0; display: flex; flex-direction: column; gap: 14px; }
 .myneed p { margin: 0; }
@@ -677,7 +680,6 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myx { border: 0; background: none; font-size: 26px; line-height: 1; color: var(--sub); padding: 2px 6px; border-radius: 6px; }
 .myx:hover { background: var(--paper); color: var(--ink); }
 .mycancel { margin-right: auto; color: #b3261e; }
-.myrow.canceled .mymain { opacity: .55; }
 .myask { width: 360px; max-width: calc(100vw - 32px); padding: 24px; border: 0; border-radius: 8px; color: inherit; }
 .myask::backdrop { background: rgba(22,32,42,.4); }
 .myask h3 { margin: 0 0 6px; font-size: 19px; }
