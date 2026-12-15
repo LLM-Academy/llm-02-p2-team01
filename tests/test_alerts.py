@@ -83,6 +83,15 @@ class PlanAlertsTest(unittest.TestCase):
         self.assertEqual(kinds([2, 2, 2]), [])               # 종일 2단계인 동에 되풀이해 보내지 않는다
         self.assertEqual(kinds([2, 2, 4]), [("before", 4)])  # 그래도 더 짙어지면 알린다
 
+    def test_level_one_same_as_two(self):
+        daily = {"before": True, "clear": True, "daily": True, "neigh": True}
+        evening = self.now.replace(hour=18)
+        for risks in ([1] * 30, [1, 1, 2], [2, 1, 1], [2, 2, 4]):
+            one, two = (al.plan_alerts(st(lv=lv, what=daily), Z, fc(evening, risks), evening, [], NAMES) for lv in (1, 2))
+            self.assertEqual(one, two)
+        calm = al.plan_alerts(st(lv=1), Z, fc(self.now, [1, 1], start=1), self.now, [], NAMES)  # 지금 칸이 비어도 1단계로는 안 보낸다
+        self.assertEqual(calm, [])
+
     def test_no_certain_words(self):
         out = al.plan_alerts(st(), Z, fc(self.now, [2, 2, 4]), self.now, [], NAMES)
         for w in ("무조건", "100%", "확실히", "보장"):
@@ -144,11 +153,11 @@ class AlertApiTest(unittest.TestCase):
         self.assertEqual(c.post("/api/me/kakao", json={"access_token": "a" * 20}).status_code, 401)
         self.assertEqual(c.delete("/api/me/kakao").status_code, 401)
 
-    def test_levels_two_to_five(self):
+    def test_levels_one_to_five(self):
         c = TestClient(server.app)
         with patch.object(al, "current_user_id", return_value="u1"), patch.object(al, "get_db", return_value=MagicMock()):
-            got = [c.put("/api/me/alerts", json={**self.ok, "lv": lv}).status_code for lv in (1, 2, 3, 4, 5, 6)]
-        self.assertEqual(got, [422, 200, 200, 200, 200, 422])
+            got = [c.put("/api/me/alerts", json={**self.ok, "lv": lv}).status_code for lv in (0, 1, 2, 3, 4, 5, 6)]
+        self.assertEqual(got, [422, 200, 200, 200, 200, 200, 422])
 
     def test_shape(self):
         c = TestClient(server.app)
