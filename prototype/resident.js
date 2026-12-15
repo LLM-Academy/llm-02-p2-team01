@@ -620,10 +620,12 @@ function renderReport() {
 function rpAsk(sum, redo) {
   keepInputs();
   const d = document.createElement("dialog");
-  d.className = "myask rpask"; d.setAttribute("aria-label", "이대로 제보할까요?");
-  d.innerHTML = `<form method="dialog"><div class="rpask-top"><img src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
-      <p class="rpask-say"><small>이렇게 받아 적었어요. 맞나요?</small>${sum}${redo ? `<small class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)를 이 내용으로 고쳐요. 냄새가 난 시각은 처음 그대로예요.</small>` : ""}</p></div>
-    <div class="btnrow"><button class="sub-btn" value="no">고치기</button><button class="cta" value="yes" autofocus>${redo ? "고쳐서 보내기" : "제보하기"}</button></div></form>`;
+  // 제보 확인 창: 제보 취소 확인 창(mine.js myAsk)과 같은 모양. 가운데 캐릭터 · 제목 · 받아 적은 문장 · 같은 폭 두 단추
+  d.className = "myask askc rpask"; d.setAttribute("aria-labelledby", "rpAskT");
+  d.innerHTML = `<form method="dialog"><img class="rpask-char" src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
+      <h3 id="rpAskT">${redo ? "이 내용으로 고칠까요?" : "이대로 제보할까요?"}</h3>
+      <p class="rpask-sum">${sum}</p>${redo ? `<p class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)를 이 내용으로 고쳐요. 냄새가 난 시각은 처음 그대로예요.</p>` : ""}
+    <div class="askc-btns"><button class="askc-no" value="no">고치기</button><button class="askc-yes rpask-go" value="yes" autofocus>${redo ? "고쳐서 보내기" : "제보하기"}</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
 }

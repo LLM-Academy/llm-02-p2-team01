@@ -500,14 +500,13 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rfmemo { flex: 1; min-width: 0; height: clamp(36px, 5.2vh, 44px); border: 1px solid var(--rule); background: #f6f8f8; border-radius: 10px; padding: 0 12px; font-size: 14px; }
 .rffoot { border-top: 1px solid var(--rule); padding-top: clamp(8px, 1.4vh, 13px); }
 /* 제보 확인 창: 문장이 한 줄에 들어가게 창 너비를 글 길이에 맞춘다(화면보다 길면 줄을 바꾼다) */
-.myask.rpask { width: max-content; max-width: min(760px, calc(100vw - 32px)); padding: 22px 26px 24px; border-radius: 14px; }
-.rpask-top { display: flex; align-items: flex-end; gap: 8px; }
-.rpask-top img { flex: none; width: 96px; height: 90px; object-fit: contain; margin: 0 0 -2px -8px; }
-.rpask-say { position: relative; margin: 0 0 14px; padding: 13px 18px; border-radius: 14px; background: var(--accent-soft); font-size: 16px; line-height: 1.6; word-break: keep-all; }
-.rpask-say::before { content: ""; position: absolute; left: -6px; bottom: 16px; width: 14px; height: 14px; background: var(--accent-soft); transform: rotate(45deg); border-radius: 2px; }
-.rpask-say small { display: block; font-size: 13px; color: var(--sub); } .rpask-say small.rpask-redo { margin-top: 8px; color: var(--t5); font-weight: 600; } .rpask-say em { font-style: normal; font-weight: 700; }
-.myask.rpask .btnrow { margin-top: 14px; gap: 8px; }
-.myask.rpask .btnrow button { min-height: 0; height: 40px; padding: 0 20px; font-size: 15px; border-radius: 10px; }
+/* 제보 확인 창: 제보 취소 확인 창(.askc)과 같은 카드. 캐릭터는 위 가운데, 받아 적은 문장은 회색 칸, 제보하기는 파란 단추 */
+.myask.askc.rpask { width: 460px; }  /* 받아 적은 문장이 두 줄 안에 들어가게 */
+.rpask-char { display: block; width: 84px; height: auto; margin: -4px auto 10px; }
+.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; word-break: keep-all; }
+.rpask-sum em { font-style: normal; font-weight: 700; }
+.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; }
+.askc-btns .rpask-go { background: var(--accent); }
 .rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
 .rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
 .rfbar { display: flex; align-items: center; gap: 12px; } .rfbar .rpstat { flex: 1; margin: 0; }
