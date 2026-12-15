@@ -8,7 +8,7 @@ const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 i
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
 const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
 // 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
-const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "대기 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
+const MY_FILTERS = [["all", "전체"], ["on", "예보에 반영"], ["wait", "대기 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
 const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
 
@@ -36,7 +36,7 @@ function mySteps(r) {
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
-const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "반영 안 됨", on: "지도에 반영", off: "반영 안 됨", canceled: "취소한 제보" };
+const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "반영 안 됨", on: "예보에 반영", off: "반영 안 됨", canceled: "취소한 제보" };
 function myChip(r) {
   const st = myGet(r);
   return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
@@ -54,11 +54,11 @@ function myStatus(r) {
   const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
   const [t, say] = {
     wait: ["이웃 제보를 기다리고 있어요", "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요."],
-    few: ["지도에는 반영되지 않았어요", "30분 안에 같은 동 이웃 3명의 제보가 모이지 않았어요."],
+    few: ["예보에는 반영되지 않았어요", "30분 안에 같은 동 이웃 3명의 제보가 모이지 않았어요."],
     hold: ["관리자가 확인하고 있어요", ""],
-    on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
-      : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
-    off: ["지도에는 반영하지 않았어요", MY_WHY[r.reasonCode] || "관리자가 확인한 뒤 반영하지 않기로 했어요."],
+    on: live ? ["예보에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
+      : ["예보에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 예보에는 없어요.`],
+    off: ["예보에는 반영하지 않았어요", MY_WHY[r.reasonCode] || "관리자가 확인한 뒤 반영하지 않기로 했어요."],
     canceled: ["취소한 제보예요", "제보한 사람 수에 넣지 않아요."],
   }[st.state] || ["", ""];
   return { st, t, say, met: st.state === "on" && live };

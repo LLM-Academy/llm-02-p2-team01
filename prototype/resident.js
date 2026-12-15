@@ -762,7 +762,7 @@ function renderDone() {
   const n = Math.max(1, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
   // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
   const cnt = x.held ? "관리자가 확인하고 있어요"
-    : x.off ? "관리자가 확인했고 지도에는 반영하지 않았어요"
+    : x.off ? "관리자가 확인했고 예보에는 반영하지 않았어요"
     : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
     : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
