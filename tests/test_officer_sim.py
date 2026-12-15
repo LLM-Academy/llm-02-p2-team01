@@ -162,7 +162,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn("건물·지형 효과는 없다고 보고 계산한 모양을 옮겨 붙인 근사예요(가정)", SIM)
 
     def test_inputs_for_emission_hours_and_place(self):
-        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 자리 고르기", "천 OU·m³/분"):
+        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):
             self.assertIn(w, SIM)
 
     def test_nothing_sent_or_saved(self):
