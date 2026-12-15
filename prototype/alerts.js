@@ -163,7 +163,7 @@ function renderAlerts() {
   const seg = (attr, cur, opts, label) => `<div class="alseg" role="group" aria-label="${label}">${opts.map(([v, t]) =>
     `<button class="${cur === v ? "on" : ""}" data-${attr}="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</div>`;
   const chk = (key, v, t, s = "") => `<label class="alck"><input type="checkbox" data-ck="${key}" ${v ? "checked" : ""}><span>${t}${s ? `<small>${s}</small>` : ""}</span></label>`;
-  const kakaoLine = AL_LINK.kakao ? `<span class="alok">카카오톡(나와의 채팅)으로 받아요</span><button class="allink" id="alKakaoOff">연결 끊기</button>`
+  const kakaoLine = AL_LINK.kakao ? `<span class="alok" title="카카오톡 나와의 채팅으로 받아요">카카오톡 연결됨</span><button class="allink" id="alKakaoOff">연결 끊기</button>`
     : AL_LINK.kakaoUser ? `<span class="alwarn">카카오톡 연결 필요</span><button class="allink" id="alKakao">연결하기</button>`
     : `<span class="alwarn">카카오로 로그인한 계정만 쓸 수 있어요</span>`;
   const notiLine = AL.how === "kakao" ? kakaoLine
