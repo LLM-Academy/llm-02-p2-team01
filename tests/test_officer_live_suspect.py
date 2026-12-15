@@ -39,7 +39,8 @@ class TabGroupTest(unittest.TestCase):
 
 class TraceLinkTest(unittest.TestCase):
     def test_link_only_on_live_tab(self):
-        self.assertIn('(S.view === "live" ? `<button type="button" class="go" data-view="suspect" data-trace>의심 구역에서 역추적 보기 ›</button>` : "")', PAGE)
+        # 냄새가 닿는(2단계 이상) 동에만 둔다(2026-12-15 이찬영 결정, tests/test_officer_trace.py)
+        self.assertIn('(S.view === "live" ? (traceable(z.id) ? `<button type="button" class="go" data-view="suspect" data-trace>의심 구역에서 역추적 보기 ›</button>`', PAGE)
 
     def test_link_goes_to_top_and_focuses_suspect_tab(self):
         self.assertIn('if (d.trace != null) { scrollTo({ top: 0 }); $("tab-suspect").focus({ preventScroll: true }); }', PAGE)

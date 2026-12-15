@@ -41,12 +41,12 @@ window.SUMGIL_MENU = (() => {
   function html({ email = "", place = "", pts = null, streak = 0, news = false, here = "" } = {}) {
     const cur = k => here === k ? 'aria-current="page"' : "";
     return `<div class="um">
-      <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "내 포인트 · 내 숨길"}">${COIN}${P(pts)}</a>
+      <a class="um-pts" href="/screens/mypage.html" title="${pts == null ? "포인트는 준비 중이에요" : "나의 포인트"}">${COIN}${P(pts)}</a>
       <button class="um-me" type="button" aria-haspopup="menu" aria-expanded="${open}" aria-label="내 메뉴${news ? " · 새 소식 있음" : ""}" data-um="toggle">
         <span class="um-av">${USER}${news ? '<i class="um-dot" aria-hidden="true"></i>' : ""}</span>${CHEV}</button>
       <div class="um-pop" role="menu" ${open ? "" : "hidden"}>
         <div class="um-head"><span class="um-av sm" aria-hidden="true">${USER}</span><div class="um-who"><b>${esc(email || (place ? `${place} 우리 집` : "우리 집"))}</b></div></div>
-        <a class="um-item" role="menuitem" href="/screens/mypage.html" ${cur("mypage")}>내 숨길${ARROW}</a>
+        <a class="um-item" role="menuitem" href="/screens/mypage.html" ${cur("mypage")}>나의 포인트${ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/myreports.html" ${cur("mine")}>제보 내역${news ? '<i title="진행 단계가 바뀐 제보가 있어요"></i>' : ARROW}</a>
         <a class="um-item" role="menuitem" href="/screens/alerts.html" ${cur("alerts")}>알림 설정${ARROW}</a>
         <div class="um-sep" role="separator"></div>
@@ -77,7 +77,7 @@ window.SUMGIL_MENU = (() => {
     if (!token || tried === token) return;
     tried = token;
     fetch("/api/me/points", { headers: { Authorization: `Bearer ${token}` } }).then(r => r.ok ? r.json() : Promise.reject())
-      .then(j => { pts = j; then && then(); }).catch(() => { });
+      .then(j => { pts = j; then && then(); }).catch(() => { tried = null; });  // 못 받으면 다음에 그릴 때 다시 받는다
   }
   const clear = () => { pts = null; tried = null; };
   return { html, bind, load, clear, get pts() { return pts; } };

@@ -103,7 +103,7 @@ const stTag = r => `<span class="tag ${STCLS[r.status] || ""}">${STATUS[r.status
 const vTag = r => r.ai_verdict && VERDICT[r.ai_verdict] ? `<span class="tag ${VERDICT[r.ai_verdict][1]}">${VERDICT[r.ai_verdict][0]}</span>` : `<span class="sub">-</span>`;
 const lv = n => (n ? `${n}단계` : "-");
 // 세기와 제보 당시 예보를 같은 모양(색 · 숫자 · 이름)으로. 색은 /levels.css
-const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${n} ${STRENGTH[n]}</span>` : "-");
+const lvTag = n => (n ? `<span class="lvt"><i style="background:var(--l${n})"></i>${STRENGTH[n]}</span>` : "-");
 // 처리할 제보가 접수 뒤 얼마나 기다렸는지
 function waited(r) {
   const m = Math.max(0, Math.floor((Date.now() - new Date(r.created_at)) / 6e4));
@@ -139,8 +139,8 @@ function hstepsHtml(r) {
     ["접수", true, when(r.created_at)],
     ["AI 확인", ai, ai ? vTag(r) : "기록 없음"],
     ["판정", judged, stTag(r)],
-    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "지금 할 일" : "-"],
-    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : "반영 안 됨"],
+    ["관리자 처리", !open, r.handled_by === "admin" ? `관리자 ${when(r.handled_at)}` : r.handled_by === "auto" ? "기준을 채워 자동 처리" : r.status === "canceled" ? "주민이 취소" : open ? "" : "-"],
+    ["예보 반영", applied, applied ? `${lv(r.forecast_risk)} → 지금 ${now ? lv(now) : "확인 중"} <span class="inl">예측</span>` : ""],
   ];
   const cur = open ? 3 : -1;
   return `<ol class="hsteps">${S.map(([n, done, sub], i) => `<li class="${done ? "done" : ""} ${i === cur ? "cur" : ""}"><i>${i + 1}</i><b>${n}</b><small>${sub}</small></li>`).join("")}</ol>`;
