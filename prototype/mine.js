@@ -306,6 +306,11 @@ function renderDoc() {
     catch { toast("복사하지 못했어요. 글을 직접 선택해 복사해 주세요"); }
   });
   // 인쇄 창에서 'PDF로 저장'을 고른다. 저장 이름이 파일 이름과 같게 잠깐 제목을 바꾼다
-  $("docPdf").onclick = () => { const t = document.title; document.title = file; window.print(); document.title = t; };
+  // 제목은 인쇄 창이 닫힌 뒤(afterprint)에 되돌린다. 사파리는 print() 가 바로 돌아와 그 전에 되돌리면 원래 제목으로 저장된다
+  $("docPdf").onclick = () => {
+    const t = document.title; document.title = file;
+    addEventListener("afterprint", () => { document.title = t; }, { once: true });
+    window.print();
+  };
 }
 
