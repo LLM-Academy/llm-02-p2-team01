@@ -50,7 +50,7 @@
   const mineState = r => { const st = get(r); return st.state === "filtered" ? { ...st, state: "hold", why: "" } : st; };  // 주민에게 보일 상태
   const label = st => LABEL[st.state];
   function say(st) {
-    return { wait: "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요.", few: "예보에는 반영하지 않았어요. 기록은 남아 있어요.",
+    return { wait: "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요.", few: "예보에는 반영되지 않았어요.",
       hold: "관리자가 확인하고 있어요.", on: "예보에 반영됐어요.",
       filtered: "제보 확인 에이전트가 거짓 제보로 의심해 걸렀어요. 되살리면 다시 사람 수에 넣어요.",
       off: "예보에는 반영하지 않았어요.", canceled: "취소한 제보예요. 사람 수에 넣지 않아요." }[st.state];
