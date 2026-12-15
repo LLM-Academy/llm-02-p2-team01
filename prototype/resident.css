@@ -780,7 +780,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .docpdf-i { width: 38px; height: 46px; border-radius: 6px; background: #fff; border: 1px solid #e5e8eb; display: grid; align-content: end; justify-items: center; padding-bottom: 6px; font-size: 10px; font-weight: 800; color: #e0383e; flex: none; }
 .docpdf b { display: block; font-size: 15px; word-break: break-all; }
 .docpdf small { font-size: 12.5px; color: var(--faint); }
-.docrows { list-style: none; margin: 10px 0 0; padding: 0; }
+.docrows { list-style: none; margin: 10px 0 0; padding: 0 6px 0 0; flex: 1 1 auto; min-height: 150px; contain: size; overflow-y: auto; scrollbar-width: thin; }  /* 기록이 많으면 오른쪽 민원 글 칸 높이에 맞춰 이 안에서만 스크롤. contain: size 라 줄 수가 카드 높이를 키우지 않는다 */
 .docrows li { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 12px 4px; }
 .docrows li + li { border-top: 1px solid #eef0f2; }
 .docwhen b, .docwhat b { display: block; font-size: 15px; font-weight: 800; }
@@ -809,7 +809,19 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .docsite:hover { filter: brightness(.97); }
 .docwhere .docsub { margin-top: 8px; }
 .docprint { display: none; }
-@media (max-width: 900px) { .docgrid { grid-template-columns: minmax(0, 1fr); } .dochd { flex-direction: column; align-items: flex-start; } }
+@media (max-width: 900px) { .docgrid { grid-template-columns: minmax(0, 1fr); } .docrows { contain: none; min-height: 0; max-height: 320px; } .dochd { flex-direction: column; align-items: flex-start; } }
+/* 넓은 화면: 페이지는 화면 높이에 고정하고, 기록이 많으면 왼쪽 첨부 파일 목록만 스크롤한다.
+   민원 글은 다 보이게 두고, 글이 화면보다 길어질 때만 내용 칸 안에서 줄인다 */
+@media (min-width: 901px) {
+  body[data-view="doc"] .left { overflow: hidden; }
+  #doc { flex: 1; min-height: 0; }
+  .docgrid { flex: 0 1 auto; min-height: 0; grid-template-rows: minmax(0, 1fr); }  /* 내용만큼만 크고, 화면보다 길면 줄어든다 */
+  .docgrid .card { min-height: 0; }
+  .docgrid .card > * { flex-shrink: 0; }
+  .docgrid .docrows { flex: 1 1 auto; min-height: 0; contain: none; }
+  .docgrid .doctext .docb { flex-shrink: 1; min-height: 72px; display: flex; }
+  .docgrid .doctext .docb p { flex: 1; min-height: 0; overflow-y: auto; scrollbar-width: thin; }
+}
 /* 낮은 화면(768px 등): 한 화면에 들어가게 여백·줄 간격을 줄인다 */
 @media (max-height: 820px) {
   .dochd h1 { font-size: 22px; }
