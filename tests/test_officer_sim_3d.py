@@ -2,6 +2,7 @@
 
 - 3D 는 평면 지도와 같은 칸 단계를 칠하기만 한다(확산을 새로 계산하지 않는다). 격자도 시뮬레이션 계산 격자와 같다.
 - 화면을 열 때 불러오고(평면 지도는 3D 를 못 열 때만), 첫 화면 3D 지도(index.html)와 같은 Three.js 판을 쓴다.
+- 바꾸기 전·바꾼 뒤 지도를 하나씩 만든다(2026-12-15). 나란히 둔 배치와 같이 움직이기는 test_officer_sim_compare.py 가 본다.
 - 저장·전송 없음, "가정" 표시, 배출원 자리 고르기는 3D 지도를 눌러서, 재생 단추.
 - 보이는 색을 만드는 도우미(칠하기·섞기·건물 물들이기·바람 화살표·동 이름표 글자)를 node 로 돌려 본다.
 실행: .venv/bin/python -m unittest discover -s tests
@@ -160,9 +161,9 @@ class RulesTest(unittest.TestCase):
 
     def test_draws_the_same_levels_as_the_flat_map(self):
         """3D 도 평면 지도와 같은 칸 단계(R)를 받는다. 3D 쪽에는 농도·단계 계산이 없다."""
-        self.assertIn("drawView(shownR(), t);", SIM)
-        self.assertIn('if (view === "3d" && v3) v3.show(frame3d(R, t, cf)); else drawMap(R, t, cf);', SIM)  # 잔잔한 시각도 같은 그림(cf)
-        self.assertIn("lv: cf ? cf.g : R.lv, mode: mapMode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null", SIM)
+        self.assertIn("drawView(m, resOf(m), t);", SIM)  # 지도마다 그 지도의 계산 결과(바꾸기 전·바꾼 뒤)
+        self.assertIn('if (view === "3d" && m.v3) m.v3.show(frame3d(m.mode, R, t, cf)); else drawMap(m, R, t, cf);', SIM)  # 잔잔한 시각도 같은 그림(cf)
+        self.assertIn("lv: cf ? cf.g : R.lv, mode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null", SIM)
         self.assertIn("const cells = cf ? cf.g : R.lv;", SIM)
         for w in ("ouAt", "levelsOf", "fieldsOf", "ouEdges", "SUMGIL_SIM", "SUMGIL_DATA"):
             self.assertFalse(w in JS3D, f"sim3d.js 에 {w} 가 있다")
@@ -192,13 +193,14 @@ class RulesTest(unittest.TestCase):
         self.assertIn("Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5", SIM)
         self.assertIn("ray.intersectObject(ground, false)", JS3D)
         self.assertNotIn('setView("flat")', SIM)
-        self.assertEqual(SIM.count("startPick({"), 2)  # 「옮기기」, 「지도에서 새 배출원 자리 고르기」
+        self.assertEqual(SIM.count("startPick({"), 2)  # 「옮기기」, 「지도에서 새 배출원 놓기」
 
     def test_dong_table_and_map_linked(self):
-        """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 지도는 그 동으로 다가가 테두리를 긋고, 표는 그 줄을 칠한다."""
+        """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 두 지도에 그 동 테두리를 긋고 그 동으로 다가가며, 표는 그 줄을 칠한다."""
         self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });', SIM)
         self.assertIn("setSel(z == null ? selZ : z, z != null);", SIM)  # 지도에서 동 밖을 누르면 풀린다
-        self.assertIn("if (v3) v3.selectZone(selZ);", SIM)
+        self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, m === AFTER_MAP); });", SIM)  # 다가가기는 한 지도만, 다른 지도는 따라온다
+        self.assertIn("function selectZone(i, go = true) {", JS3D)
         self.assertIn("selectZone,", JS3D)
         self.assertIn('controls.addEventListener("start", () => { fly = null; });', JS3D)  # 끌면 다가가기를 멈춘다
 
@@ -211,7 +213,7 @@ class RulesTest(unittest.TestCase):
 
     def test_falls_back_to_flat_when_3d_fails(self):
         self.assertIn("3D 지도를 열지 못했어요", SIM)
-        self.assertIn('view = "flat"; $("mapwrap").classList.remove("is3d");', SIM)
+        self.assertIn('view = "flat"; MAPS.forEach(m => m.wrap.classList.remove("is3d"));', SIM)
 
     def test_no_absolute_words_or_business_names(self):
         for w in ("무조건", "100%", "확실히", "보장", "의심 후보"):
