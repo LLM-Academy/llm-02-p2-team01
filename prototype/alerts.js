@@ -234,7 +234,8 @@ function renderAlerts() {
     </div>`;
 
   const set = fn => { fn(); renderAlerts(); };
-  el.querySelectorAll("[data-on]").forEach(b => b.onclick = () => set(() => { AL.on = b.dataset.on === "1"; }));
+  // 맨 위 켜짐/꺼짐은 누르는 즉시 저장한다(저장 단추를 따로 누르지 않아도 마이페이지 등에 바로 반영되게)
+  el.querySelectorAll("[data-on]").forEach(b => b.onclick = () => { if (AL.on === (b.dataset.on === "1")) return; set(() => { AL.on = b.dataset.on === "1"; }); $("alSave").click(); });
   el.querySelectorAll("[data-ck]").forEach(b => b.onchange = () => set(() => {
     const k = b.dataset.ck;
     if (k === "quiet") AL.quiet = b.checked; else AL.what[k.slice(2)] = b.checked;
