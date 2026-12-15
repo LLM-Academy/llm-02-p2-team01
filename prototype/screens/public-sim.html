@@ -15,11 +15,15 @@
     /data/sim.js 에 바꾼 배율을 곱해 더한다(냄새 농도는 배출량에 정비례). 새 배출원은 건물·지형 효과 없이 계산한 모양을 옮겨 붙인다(가정).
   - 결과는 "가정"이다. 서버에 보내거나 저장하지 않고, 리포트에도 넣지 않는다.
   - 사업장 이름은 쓰지 않는다. 배출원은 종류와 동 이름으로만 보여 준다.
-  - 지도는 3D 하나다(2026-12-15 이찬영 요청: 평면 지도를 빼고, 3D 를 평면과 같은 범위·방향(바로 위, 북쪽 위)으로 두고 3D 위에서 배출원 자리를 고른다).
+  - 화면 구성(2026-12-15 이찬영 요청): 바꾸기 전(왼쪽)·바꾼 뒤(오른쪽) 3D 지도를 나란히 두고, 지도마다 아래에 현황(고른 시각의 가장 높은 단계,
+    3단계 이상 동 수, 동 6곳)을 둔다. 「배출량 바꾸기 →」는 왼쪽 칸에 배출원 표를, 「동별 표로 이동 →」은 왼쪽 칸에 동별 표를 열고, 「닫기」로 바꾸기 전 지도로 돌아온다.
+    맨 아래는 시간별 가장 높은 단계 띠(바꾸기 전·바꾼 뒤 두 줄)와 바람(「예보 바람 | 직접 고르기」, 직접 고르기는 단추 아래 작은 창)·재생이다.
+  - 지도는 3D 다(2026-12-15 이찬영 요청: 평면 지도를 빼고, 3D 를 평면과 같은 범위·방향(바로 위, 북쪽 위)으로 두고 3D 위에서 배출원 자리를 고른다).
+    두 지도는 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직인다(2026-12-15 이찬영 확인). 지도 오른쪽 위에는 염색산단 둘레를 크게 본 작은 그림을 둔다.
     3D 는 /sim3d.js 가 그리는 가벼운 3D 이고 화면을 열 때 불러온다. 열지 못하면 평면 지도로 대신 보여 준다.
     첫 화면 3D 지도(index.html)는 쓰지도 고치지도 않는다. 3D 도 시뮬레이션이 계산한 칸 단계를 칠하기만 한다.
-  - 「재생」은 시간별 띠의 시각을 2초에 한 칸씩 넘긴다. 「바꾼 뒤 / 바꾸기 전」을 바꾸면 3D 색이 부드럽게 넘어간다.
-  - 바람이 거의 없는 시각(기상청 예보 바람 0.5m/s 미만)은 첫 화면 지도와 같이 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에
+  - 「재생」은 시간별 띠의 시각을 2초에 한 칸씩 넘긴다.
+  - 바람이 거의 없는 시각(기상청 예보 바람 0.3m/s 미만)은 첫 화면 지도와 같이 흐름 모양을 그리지 않고, 단계 2 이상인 실제 배출원 자리에
     고인 색으로 그린다. 3D 는 그 자리에서 연기가 피어오른다. 동 단계 숫자는 바꾸지 않는다(2026-12-13 이찬영 확인).
   - AGENTS.md "구청 화면은 보기 전용, 누르는 것은 리포트 작성 하나"와 다르다. 팀이 PR #228·#229 로 승인했다(2026-12-12 머지). AGENTS.md 줄은 그 파일 담당자가 고친다.
   - 흐름은 docs/06_유저플로우_에이전트플로우.md "배출 변경 시뮬레이션"에 적었다.
@@ -31,10 +35,11 @@
   "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
 } }
 </script>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
 <style>
   :root {
     --bg: #f3f5f7; --panel: #fff; --ink: #1b2430; --sub: #5b6573; --faint: #8b95a1; --line: #e4e8ec; --chip: #eef2f5;
-    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #c2410c;
+    --accent: #1d5a78; --accent-soft: #e3eef4; --up: #c2410c; --up-soft: #fff3ea;
   }
   * { box-sizing: border-box; }
   html, body { margin: 0; background: var(--bg); color: var(--ink);
@@ -45,9 +50,9 @@
   /* 헤더는 스크롤해도 늘 화면 맨 위에 붙어 있다. 높이는 넓은 화면·좁은 화면 모두 60px 로 같다 */
   html { scroll-padding-top: 72px; }  /* 건너뛰기 링크로 옮겨 간 곳이 헤더에 가리지 않게 */
   .top { position: sticky; top: 0; z-index: 40; height: 60px; display: flex; align-items: center; gap: 12px; padding: 0 24px; background: var(--panel); border-bottom: 1px solid var(--line); }
-  .brand { display: flex; align-items: baseline; gap: 10px; color: inherit; text-decoration: none; }
-  .brand b { font-size: 18px; }
-  .brand span { color: var(--sub); font-size: 13px; padding-left: 10px; border-left: 1px solid var(--line); }
+  .brand { display: flex; align-items: center; gap: 10px; color: inherit; text-decoration: none; }
+  .brand img { display: block; height: 38px; width: auto; }
+  .brand span { color: var(--sub); font-family: "Pretendard Variable", Pretendard, sans-serif; font-size: 13px; font-weight: 700; padding-left: 10px; border-left: 1px solid var(--line); }
   .top .right { margin-left: auto; display: flex; align-items: center; gap: 8px; }
   .top a, .link { border: 0; background: none; padding: 0 0 0 8px; color: var(--sub); font-size: 13px; text-decoration: none; }
   .top a:hover, .link:hover { color: var(--ink); text-decoration: underline; }
@@ -80,20 +85,14 @@
   }
   .tag { display: inline-block; font-size: 11px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: var(--chip); color: var(--sub); white-space: nowrap; vertical-align: middle; }
   .tag.virt { background: #fff4e5; color: #9a4a00; border: 1px solid #f3d3a6; }
-  main { max-width: 1480px; margin: 0 auto; padding: 20px 24px 40px; display: grid; gap: 16px; }
-  .banner { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fff4e5; border: 1px solid #f3d3a6; color: #7a3e00; font-size: 13px; line-height: 1.6; }
-  .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 6px 12px; }
+  main { max-width: 1480px; margin: 0 auto; padding: 16px 24px 40px; display: grid; gap: 14px; }
+  .titlerow { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
   h1 { font-size: 20px; margin: 0; }
-  .sub { color: var(--sub); font-size: 13px; }
-  .grid2 { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
-  .grid2.wide { grid-template-columns: minmax(0, 1fr) minmax(0, 620px); }
-  .grid2.wide > .mapcol { order: 2; }  /* 지도는 오른쪽(2026-12-14 이찬영 요청: 모든 탭의 지도는 오른쪽). 좁은 화면은 지도부터 */
+  .sub { color: var(--sub); font-size: 14px; font-weight: 600; }
   .card { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 16px 18px; min-width: 0; }
   .card h2 { font-size: 15px; margin: 0 0 8px; }
-  .h2row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
-  .h2row h2 { margin: 0; }
   .note { font-weight: 400; color: var(--sub); font-size: 12px; line-height: 1.6; margin: 4px 0 8px; }
-  .field { margin: 0 0 14px; }
+  .field { margin: 0 0 12px; }
   .field > b { display: block; font-size: 13px; margin-bottom: 6px; }
   .field > b small { font-weight: 400; color: var(--sub); }
   .seg { display: inline-flex; flex-wrap: wrap; gap: 2px; padding: 3px; background: var(--chip); border-radius: 10px; }
@@ -104,20 +103,17 @@
   .compass button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; font-weight: 600; font-size: 13px; color: var(--sub); }
   .compass button[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: #fff; }
   .compass span { display: grid; place-items: center; font-size: 11px; color: var(--faint); }
-  .btn { border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; background: var(--accent); color: #fff; }
+  .btn { border: 0; border-radius: 8px; padding: 8px 14px; font-size: 13px; font-weight: 700; background: var(--accent); color: #fff; white-space: nowrap; }
   .btn.ghost { background: var(--chip); color: var(--ink); }
-  .btn.small { padding: 4px 10px; font-size: 12px; }
+  .btn.line { background: var(--panel); color: var(--ink); box-shadow: inset 0 0 0 1px #cfd8e0; }
+  .btn.dark { background: var(--ink); color: #fff; }
+  .btn.small { padding: 5px 10px; font-size: 12px; }
   .btn:disabled { opacity: .5; cursor: default; }
+  .btn[aria-pressed="true"] { background: var(--up-soft); color: var(--up); box-shadow: inset 0 0 0 2px var(--up); }
   .btns { display: flex; flex-wrap: wrap; gap: 8px; }
   input[type="number"] { width: 76px; padding: 4px 6px; border: 1px solid var(--line); border-radius: 6px; text-align: right; background: #fff; }
   input.wide { width: 96px; }
-  select { padding: 3px 4px; border: 1px solid var(--line); border-radius: 6px; background: #fff; }
-  input:disabled, select:disabled { opacity: .45; }
-  .kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
-  .kpi { background: var(--panel); border: 1px solid var(--line); border-radius: 14px; padding: 14px 16px; }
-  .kpi .h { display: flex; justify-content: space-between; gap: 8px; color: var(--sub); font-size: 12px; }
-  .kpi b { display: block; font-size: 22px; margin: 4px 0 2px; }
-  .kpi .s { color: var(--sub); font-size: 12px; }
+  input:disabled { opacity: .45; }
   .scroll { overflow-x: auto; }
   table.list { width: 100%; border-collapse: collapse; font-size: 13px; }
   table.list th { text-align: left; color: var(--sub); font-weight: 500; font-size: 12px; padding: 8px 10px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -125,43 +121,107 @@
   table.list td:first-child { font-weight: 700; }
   #tbl td:last-child { white-space: normal; min-width: 150px; }
   table.list td:first-child small { display: block; font-weight: 400; color: var(--faint); font-size: 11px; }
-  table.list tr.changed td:first-child { box-shadow: inset 3px 0 0 var(--up); }
-  /* 왼쪽 조작 · 오른쪽 지도. 지도는 화면 위쪽에 붙어 있어 왼쪽을 내려도 계속 보인다 */
-  .simlay { display: grid; grid-template-columns: minmax(0, 1fr) minmax(380px, 560px); gap: 16px; align-items: start; }
-  .simlay > .ctrl { display: grid; gap: 16px; min-width: 0; }
-  .simlay > .mapside { position: sticky; top: 76px; max-height: calc(100vh - 92px); overflow-y: auto; overscroll-behavior: contain; }
-  .mapside .mapwrap { width: min(100%, calc(100vh - 360px)); min-width: 300px; }
-  /* 지도 카드 안의 2번·3번: 지도 바로 위 한 줄 */
-  .mtools { display: flex; flex-wrap: wrap; gap: 10px 20px; margin: 4px 0 6px; }
-  .msub h3 { margin: 0 0 4px; font-size: 12px; color: var(--sub); font-weight: 600; }
-  #fixedBox { display: flex; flex-wrap: wrap; gap: 4px 20px; }
-  #fixedBox[hidden] { display: none; }
-  #fixedBox .field { margin: 4px 0 6px; }
-  #fixedBox .field > b { font-size: 12px; margin-bottom: 4px; }
-  #fixedBox .compass { grid-template-columns: repeat(3, 46px); grid-template-rows: repeat(3, 26px); gap: 3px; }
-  #fixedBox .compass button { font-size: 12px; padding: 0; }
-  #fixedBox #speed { flex-direction: column; flex-wrap: nowrap; }
-  #fixedBox #speed button { text-align: left; padding: 4px 10px; font-size: 12px; }
-  .mapside #addList .add:first-child { margin-top: 10px; }
-  .about .note { font-size: 12px; margin: 0 0 6px; }
-  @media (max-width: 1100px) {
-    .simlay { grid-template-columns: 1fr; }
-    .simlay > .mapside { order: -1; position: static; max-height: none; overflow: visible; }
-    .mapside .mapwrap { width: 100%; min-width: 0; }
-  }
-  /* 1번 표: 칸 너비를 정해 두어 줄마다 막대가 같은 자리에 오게 한다. 조업 시간과 배출량은 끌어서 바꾼다 */
-  /* 1번 배출원 카드: 왼쪽 칸 너비에 따라 한 줄에 2~3장. 카드 안은 이름·옮기기 → 조업 시간 → 조업 중 → 조업 밖 */
-  .ghead { padding: 0 2px; }
-  .ghead .note { margin-bottom: 0; }
-  .scards { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 12px; }
-  .scard { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm mv" "tl tl" "on on" "off off"; align-items: center; gap: 8px 10px; padding: 14px 16px; }
-  .scard .nm { grid-area: nm; font-weight: 700; font-size: 14px; line-height: 1.4; }
-  .scard .nm small { display: block; font-weight: 400; color: var(--faint); font-size: 11px; }
-  .scard .mv { grid-area: mv; align-self: start; } .scard .c-tl { grid-area: tl; margin-top: 4px; } .scard .c-on { grid-area: on; } .scard .c-off { grid-area: off; }
-  .scard .c-on, .scard .c-off { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; }
-  .scard .lab { color: var(--sub); font-size: 12px; }
-  .scard.changed { border-color: #f3c7a6; box-shadow: inset 3px 0 0 var(--up); }
-  /* 조업 시간 막대: 0~24시 길 위에 조업하는 시간을 둥근 띠로 칠하고, 양 끝 동그라미를 끌어서 바꾼다 */
+  /* 비교: 왼쪽 칸은 바꾸기 전 지도(또는 배출량 바꾸기·동별 표), 오른쪽 칸은 바꾼 뒤 지도. 지도마다 아래에 현황(2026-12-15 이찬영 요청) */
+  .cmp { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .cmp > .card { padding: 12px 12px 14px; }
+  .cmp > .side.open { border-color: #f3c7a6; box-shadow: 0 8px 28px rgba(27,36,48,.12); }
+  .pane[hidden] { display: none; }
+  /* clip: 가장자리에 걸친 동 이름표 때문에 지도 칸이 안쪽에서 밀려 올라가지(스크롤되지) 않게 한다. hidden 은 clip 을 모르는 브라우저용 */
+  .mapwrap { position: relative; width: 100%; aspect-ratio: 4 / 3; border-radius: 10px; overflow: hidden; overflow: clip; background: #f7f8f6; }
+  .mapwrap canvas { width: 100%; height: 100%; display: block; }
+  .mapwrap.picking { outline: 3px solid var(--up); outline-offset: -3px; }
+  .mapwrap.picking canvas { cursor: crosshair; }
+  /* 3D 보기(/sim3d.js): 평면 지도 자리에 겹쳐 놓고, 3D 를 못 열었을 때만 평면 지도가 보인다 */
+  .mapwrap.is3d > .flat, .mapwrap:not(.is3d) > .v3 { display: none; }
+  .v3 { position: absolute; inset: 0; background: #e6edf1; overflow: hidden; overflow: clip; }
+  .v3 canvas { cursor: grab; touch-action: none; }
+  .v3 canvas:active { cursor: grabbing; }
+  .lab3 { position: absolute; inset: 0; pointer-events: none; }
+  .zl3, .mk3 { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 1.3;
+    padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.9); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
+  .zl3 i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
+  .zl3.sel { outline: 2px solid var(--accent); z-index: 2; }
+  #tbl tr.sel td { background: var(--accent-soft); }
+  .zbtn { border: 0; background: none; padding: 0; font-weight: 700; color: var(--ink); text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+  .zbtn:hover, .zbtn[aria-pressed="true"] { color: var(--accent); }
+  .zl3.dn b { color: var(--accent); } .zl3.up b { color: var(--up); }
+  .mk3 { color: var(--up); border: 1px solid #f3c7a6; }
+  .mk3.add { background: var(--up); border-color: var(--up); color: #fff; }
+  .mk3.add.off { background: #fff; color: var(--up); }
+  /* 지도 왼쪽 위: 바꾸기 전(검정)·바꾼 뒤(주황) 표와 가정 표시, 그 아래 나침반(바람 화살표·풍속). 오른쪽 위: 염색산단 둘레 작은 그림 */
+  .ov3 { position: absolute; left: 8px; top: 8px; display: flex; align-items: center; gap: 6px; margin: 0; pointer-events: none; }
+  .ov3 .t { padding: 3px 10px; border-radius: 999px; font-size: 12px; font-weight: 700; background: var(--ink); color: #fff; }
+  .ov3.after .t { background: var(--up); }
+  .ov3 .t:empty { display: none; }
+  .cmp3 { position: absolute; left: 8px; top: 40px; width: 62px; height: 78px; pointer-events: none; }
+  .cmp3 circle, .cmp3 rect { fill: rgba(255,255,255,.92); }
+  .cmp3 text { font: 600 10px -apple-system, sans-serif; fill: #1b2430; text-anchor: middle; dominant-baseline: middle; }
+  .cmp3 line { stroke: #1d5a78; stroke-width: 3; } .cmp3 path { fill: #1d5a78; }
+  .cmp3 text.calm { font-size: 12px; font-weight: 700; fill: #1d5a78; }
+  .cmp3 text.ws { font-size: 11px; font-weight: 700; }
+  .in3 { position: absolute; right: 8px; top: 8px; width: clamp(96px, 27%, 172px); aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #e6edf1;
+    border: 2px solid #fff; box-shadow: 0 1px 4px rgba(0,0,0,.25); pointer-events: none; }
+  .in3 canvas { width: 100%; height: 100%; display: block; }
+  .in3 span { position: absolute; left: 4px; top: 4px; padding: 1px 6px; border-radius: 999px; background: rgba(255,255,255,.92); font-size: 11px; font-weight: 700; color: var(--ink); }
+  .home3 { position: absolute; right: 8px; bottom: 8px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
+  .sc3 { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.75); font-size: 11px; color: var(--sub); }
+  .msg3 { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 20px; text-align: center; color: var(--sub); font-size: 13px; }
+  #play.on { background: var(--accent); color: #fff; }
+  .pickbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 0 8px; padding: 7px 12px; border-radius: 8px; background: var(--up-soft); color: var(--up); font-size: 13px; font-weight: 600; }
+  .pickbar[hidden] { display: none; }
+  .pickbar .link { color: var(--up); font-weight: 600; }
+  .selnote { margin: 0; padding: 6px 12px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); font-size: 13px; line-height: 1.6; }
+  .selnote[hidden] { display: none; }
+  .selnote .link { padding: 0 0 0 10px; color: var(--accent); }
+  /* 현황: 고른 시각의 가장 높은 단계 · 3단계 이상 동 수(둥근 띠), 동 6곳(고른 시각 단계 / 보는 시각 가운데 가장 높은 단계) */
+  .sum { padding: 12px 2px 0; }
+  .sh { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 8px; }
+  .sh h2 { margin: 0; font-size: 14px; }
+  .sh h2 small { font-size: 12px; font-weight: 500; color: var(--sub); }
+  .sh h2 small.chg { color: var(--up); font-weight: 700; }
+  .sbody { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 18px; margin-top: 10px; }
+  .gauges { display: flex; gap: 16px; flex: none; }
+  .gauge { display: flex; align-items: center; gap: 8px; }
+  .ring { position: relative; width: 54px; height: 54px; flex: none; }
+  .ring svg { display: block; width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 5; }
+  .ring .bg { stroke: var(--chip); }
+  .ring .fg { stroke-linecap: round; transition: stroke-dasharray .4s ease; }
+  .ring b { position: absolute; inset: 0; display: grid; place-items: center; font-size: 18px; }
+  .gl { display: grid; gap: 1px; font-size: 12px; color: var(--sub); line-height: 1.35; white-space: nowrap; }
+  .gl small { font-size: 11px; color: var(--faint); }
+  .zcards { flex: 1 1 300px; display: grid; grid-template-columns: repeat(auto-fill, minmax(116px, 1fr)); gap: 6px; }
+  .zc { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 1px 6px; padding: 6px 9px; border: 1px solid var(--line); border-radius: 8px;
+    background: var(--panel); text-align: left; font-size: 12px; color: var(--sub); }
+  .zc:hover { border-color: #cfd8e0; }
+  .zc i { width: 9px; height: 9px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); }
+  .zc .nm { font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .zc .v { grid-column: 2; white-space: nowrap; }
+  .zc .v b { color: var(--ink); font-size: 14px; }
+  .zc[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
+  .lv { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; padding: 1px 6px; font-weight: 700; font-size: 12px; }
+  .up { color: var(--up); font-weight: 600; } .dn { color: var(--accent); font-weight: 600; } .dash { color: var(--faint); }
+  /* 배출량 바꾸기(왼쪽 칸): 한 줄에 배출원 · 조업 시간 · 조업 중 배출량 · 옮기기. 바꾼 줄은 옅은 주황. 조업 시간을 줄이면 '조업 밖' 칸이 나온다 */
+  .ehead { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px; }
+  .ehead h2 { margin: 0; font-size: 15px; }
+  .ehead h2:focus { outline: none; }
+  .ehead .cnt { color: var(--up); font-weight: 700; font-size: 13px; }
+  .ehead .cnt.none { color: var(--faint); font-weight: 500; }
+  .ehead .btns { margin-left: auto; }
+  .erow { display: grid; grid-template-columns: minmax(118px, 1.1fr) minmax(150px, 1.3fr) minmax(140px, 1.1fr) 64px; align-items: center; gap: 6px 14px; padding: 10px 8px; border-radius: 8px; }
+  .erow + .erow { margin-top: 2px; }
+  .erow.hd { padding: 4px 8px 6px; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--sub); font-size: 12px; }
+  .erow.changed { background: var(--up-soft); }
+  .erow .nm { font-weight: 700; font-size: 13px; line-height: 1.35; }
+  .erow .nm small { display: block; font-weight: 400; color: var(--faint); font-size: 11px; }
+  .erow .mv { justify-self: end; text-align: right; font-size: 12px; }
+  .c-off { margin-top: 6px; }
+  .c-off[hidden] { display: none; }
+  .c-off .lab { display: block; margin-bottom: 2px; color: var(--sub); font-size: 11px; }
+  #addList { margin-top: 6px; padding-top: 4px; border-top: 1px dashed var(--line); }
+  #addList:empty { display: none; }
+  .efoot { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 12px; }
+  .efoot .note { margin: 0; }
   .tl { position: relative; height: 40px; touch-action: none; user-select: none; }
   .tl .val { position: absolute; left: 0; top: 0; font-size: 12px; font-weight: 600; }
   .tl .trk { position: absolute; left: 9px; right: 9px; top: 18px; height: 12px; border-radius: 999px; background: var(--chip); cursor: pointer; }
@@ -175,7 +235,7 @@
   .tl .tk { position: absolute; left: 9px; right: 9px; top: 32px; height: 8px; font-size: 9px; color: var(--faint); }
   .tl .tk span { position: absolute; transform: translateX(-50%); line-height: 1; }
   /* 배출량 막대 */
-  .amt { display: flex; align-items: center; gap: 6px; font-size: 12px; color: var(--sub); }
+  .amt { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 6px; font-size: 12px; color: var(--sub); }
   .amt input[type="range"] { flex: 1; min-width: 0; height: 18px; margin: 0; background: none; -webkit-appearance: none; appearance: none; cursor: pointer; --p: 33%; }
   .amt input[type="range"]::-webkit-slider-runnable-track { height: 8px; border-radius: 999px; background: linear-gradient(to right, var(--accent) var(--p), var(--chip) var(--p)); }
   .amt input[type="range"]::-moz-range-track { height: 8px; border-radius: 999px; background: linear-gradient(to right, var(--accent) var(--p), var(--chip) var(--p)); }
@@ -183,64 +243,49 @@
   .amt input[type="range"]::-moz-range-thumb { width: 14px; height: 14px; border-radius: 50%; border: 2px solid var(--accent); background: #fff; }
   .amt input[type="range"]:hover::-webkit-slider-thumb, .amt input[type="range"]:focus-visible::-webkit-slider-thumb { transform: scale(1.15); }
   .amt input[type="range"]:focus-visible { outline: none; }
-  .amt input[type="number"] { width: 58px; padding: 3px 5px; }
+  .amt input[type="range"] { flex: 1 1 72px; }
+  .amt .num { white-space: nowrap; }
+  .amt input[type="number"] { width: 56px; padding: 3px 5px; }
+  .amt input[type="number"].wide { width: 84px; }
+  .amt input[type="number"].chg { color: var(--up); font-weight: 700; border-color: #f3c7a6; }
   .amt :disabled { cursor: default; }
-  .lv { display: inline-block; min-width: 22px; text-align: center; border-radius: 6px; padding: 1px 6px; font-weight: 700; font-size: 12px; }
-  .up { color: var(--up); font-weight: 600; } .dn { color: var(--accent); font-weight: 600; } .dash { color: var(--faint); }
-  .add { display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: center; gap: 8px 12px; padding: 12px 0; border-top: 1px solid var(--line); font-size: 13px; }
-  .add .ah { grid-column: 1 / -1; display: flex; align-items: center; justify-content: space-between; gap: 8px; }
-  .add small { color: var(--sub); font-weight: 400; margin-left: 6px; }
-  .add .lab { color: var(--sub); font-size: 12px; }
-  .pick { color: var(--up); font-weight: 600; }
+  /* 시간별 가장 높은 단계: 위에 요약 줄 · 단계 색 · 바람 · 재생, 아래에 시각마다 바꾸기 전·바꾼 뒤 두 줄 */
+  .thead { display: flex; align-items: flex-start; justify-content: space-between; flex-wrap: wrap; gap: 8px 16px; margin-bottom: 10px; }
+  .thead h2 { margin: 0 0 2px; }
+  .tsum { font-size: 13px; color: var(--sub); }
+  .tsum b { color: var(--ink); }
+  .tctl { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+  .legend { display: flex; flex-wrap: wrap; gap: 4px 10px; font-size: 12px; color: var(--sub); }
+  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
+  .wsel { position: relative; }
+  .pop { position: absolute; right: 0; top: calc(100% + 6px); z-index: 30; width: 252px; max-width: calc(100vw - 32px); padding: 12px 14px 4px; background: var(--panel);
+    border: 1px solid var(--line); border-radius: 12px; box-shadow: 0 8px 24px rgba(27,36,48,.18); }
+  .pop.up { top: auto; bottom: calc(100% + 6px); }
+  .pop[hidden] { display: none; }
+  .pop .ph { display: flex; align-items: center; justify-content: space-between; margin-bottom: 8px; font-size: 13px; }
+  #speed { display: flex; flex-direction: column; flex-wrap: nowrap; }
+  #speed button { text-align: left; }
   .strip { display: flex; gap: 4px; min-width: max-content; padding-bottom: 4px; }
-  .strip > * { display: grid; grid-template-rows: 18px 24px 24px 16px; align-items: center; justify-items: center; gap: 2px; min-width: 46px; font-size: 12px; }
-  .strip .lab { justify-items: end; color: var(--sub); min-width: 64px; padding-right: 4px; }
+  .strip > * { display: grid; grid-template-rows: 18px 24px 24px; align-items: center; justify-items: center; gap: 3px; min-width: 44px; font-size: 12px; }
+  .strip .lab { justify-items: end; color: var(--sub); min-width: 64px; padding: 5px 4px 5px 0; }
   .strip button { border: 1px solid var(--line); background: var(--panel); border-radius: 8px; padding: 4px; }
   .strip button[aria-pressed="true"] { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent-soft); }
   .strip .hd { color: var(--sub); }
-  .strip .mk { font-size: 10px; color: var(--up); }
-  .mapwrap { position: relative; width: 100%; max-width: 620px; aspect-ratio: 1; margin: 0 auto; border-radius: 10px; overflow: hidden; background: #f7f8f6; }
-  .mapwrap canvas { width: 100%; height: 100%; display: block; }
-  .mapwrap.picking { outline: 3px solid var(--up); }
-  .mapwrap.picking canvas { cursor: crosshair; }
-  /* 3D 보기(/sim3d.js): 평면 지도 자리에 겹쳐 놓고, 고른 쪽만 보인다 */
-  .mapwrap.is3d > #cv, .mapwrap:not(.is3d) > .v3 { display: none; }
-  .v3 { position: absolute; inset: 0; background: #e6edf1; overflow: hidden; }
-  .v3 canvas { cursor: grab; touch-action: none; }
-  .v3 canvas:active { cursor: grabbing; }
-  .lab3 { position: absolute; inset: 0; pointer-events: none; }
-  .zl3, .mk3 { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 1.3;
-    padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.9); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
-  .zl3 i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
-  .zl3.sel { outline: 2px solid var(--accent); z-index: 2; }
-  #tbl tr.sel td { background: var(--accent-soft); }
-  .zbtn { border: 0; background: none; padding: 0; font-weight: 700; color: var(--ink); text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
-  .zbtn:hover, .zbtn[aria-pressed="true"] { color: var(--accent); }
-  .selnote { padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); }
-  .selnote .link { padding: 0 0 0 4px; color: var(--accent); }
-  .zl3.dn b { color: var(--accent); } .zl3.up b { color: var(--up); }
-  .mk3 { color: var(--up); border: 1px solid #f3c7a6; }
-  .mk3.add { background: var(--up); border-color: var(--up); color: #fff; }
-  .mk3.add.off { background: #fff; color: var(--up); }
-  .ov3 { position: absolute; left: 8px; top: 8px; right: 84px; width: fit-content; margin: 0; padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,.9); font-size: 12px; line-height: 1.5; }
-  .cmp3 { position: absolute; right: 8px; top: 8px; width: 68px; height: 68px; }
-  .cmp3 circle { fill: rgba(255,255,255,.92); }
-  .cmp3 text { font: 600 10px -apple-system, sans-serif; fill: #1b2430; text-anchor: middle; dominant-baseline: middle; }
-  .cmp3 line { stroke: #1d5a78; stroke-width: 3; } .cmp3 path { fill: #1d5a78; }
-  .cmp3 text.calm { font-size: 12px; font-weight: 700; fill: #1d5a78; }
   #calmNote { color: #1d5a78; }
-  .home3 { position: absolute; right: 8px; bottom: 8px; border: 1px solid var(--line); background: #fff; border-radius: 8px; padding: 4px 10px; font-size: 12px; font-weight: 600; }
-  .sc3 { position: absolute; left: 8px; bottom: 8px; margin: 0; padding: 2px 6px; border-radius: 6px; background: rgba(255,255,255,.75); font-size: 11px; color: var(--sub); }
-  .msg3 { position: absolute; inset: 0; display: grid; place-items: center; margin: 0; padding: 0 20px; text-align: center; color: var(--sub); font-size: 13px; }
-  #play.on { background: var(--accent); color: #fff; }
-  .legend { display: flex; flex-wrap: wrap; gap: 6px 14px; margin-top: 10px; font-size: 12px; color: var(--sub); }
-  .legend i { display: inline-block; width: 12px; height: 12px; border-radius: 3px; vertical-align: -2px; margin-right: 4px; }
-  @media (max-width: 1100px) { .grid2, .grid2.wide { grid-template-columns: 1fr; } .grid2.wide > .mapcol { order: 0; } .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .footnote { margin: 0; padding: 10px 14px; border-radius: 10px; background: #fff4e5; border: 1px solid #f3d3a6; color: #7a3e00; font-size: 13px; line-height: 1.6; }
+  .about .note { font-size: 12px; margin: 0 0 6px; }
+  .about .legend { margin: 0 0 8px; }
+  @media (max-width: 1100px) { .cmp { grid-template-columns: 1fr; } }
+  @media (max-width: 700px) {
+    .erow { grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "nm mv" "tl tl" "on on"; }
+    .erow .nm { grid-area: nm; } .erow .mv { grid-area: mv; } .erow .c-tl { grid-area: tl; } .erow .c-on { grid-area: on; }
+    .erow.hd { display: none; }
+  }
 </style>
 </head>
 <body>
 <header class="top">
-  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><b>숨길</b><span>서구청 환경관제</span></a>
+  <a class="brand" href="/screens/public.html" aria-label="구청 화면 처음으로"><img src="/brand/logo-soomgil.webp" alt="숨길" width="584" height="264"><span>서구청 환경관제</span></a>
   <!-- 화면 탭: 구청 화면(public.html)과 같은 줄. 다른 탭을 누르면 구청 화면의 그 탭으로 간다 -->
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs">
@@ -256,65 +301,74 @@
   </div>
 </header>
 <main>
-  <p class="banner" role="note">배출량·조업 시간·배출원 자리를 바꾸면 동네 냄새가 어떻게 달라지는지 미리 보는 <b>가정 화면</b>이에요. 실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요.</p>
   <div class="titlerow"><h1>배출 변경 시뮬레이션</h1><span class="sub" id="sub"></span></div>
+  <p class="selnote" id="selNote" hidden></p>
 
-  <!-- 바꾸는 조작은 왼쪽, 그 결과 지도는 오른쪽 위에 붙여 두어 조작하면서 바로 본다(2026-12-15 이찬영 요청) -->
-  <div class="simlay">
-    <div class="ctrl">
-      <!-- 1번: 배출원마다 카드 하나(2026-12-15 이찬영 요청) -->
-      <div class="ghead" role="group" aria-label="배출원별 배출량과 조업 시간">
-        <div class="h2row"><h2>1. 배출원별 배출량·조업 시간</h2><button class="btn ghost small" id="resetBtn">처음 값으로</button></div>
+  <!-- 바꾸기 전과 바꾼 뒤를 나란히 본다(2026-12-15 이찬영 요청). 왼쪽 칸은 바꾸기 전 지도 · 배출량 바꾸기 · 동별 표 가운데 하나를 보여 준다 -->
+  <div class="cmp">
+    <section class="card side" id="side">
+      <div class="pane" id="paneMap">
+        <div class="mapwrap is3d" id="map_before"><canvas class="flat" id="cv_before" role="img" aria-label="바꾸기 전 냄새 확산 모양(평면)"></canvas><div class="v3" id="v3_before"></div></div>
+        <div class="sum">
+          <div class="sh"><h2>바꾸기 전 현황 <small>· 지금 예보와 같은 계산</small></h2><button class="btn line small" id="toTbl" aria-controls="paneTbl" aria-expanded="false">동별 표로 이동 →</button></div>
+          <div class="sbody" id="sumBefore"></div>
+        </div>
+      </div>
+      <div class="pane" id="paneEdit" role="group" aria-labelledby="editTitle" hidden>
+        <div class="ehead"><h2 id="editTitle" tabindex="-1">배출량 바꾸기 <span class="tag virt">가정</span></h2><span class="cnt" id="editCnt"></span>
+          <div class="btns"><button class="btn line small" id="resetBtn">처음 값으로</button><button class="btn ghost small" id="editClose">닫기 ×</button></div></div>
         <p class="note">배출량 100%는 지금 예보에 쓰는 값이에요. 조업 시간 밖에는 '조업 밖' 비율만큼 내뿜어요(0%면 멈춤). 22시~6시처럼 밤을 넘겨도 돼요.</p>
+        <div id="siteTbl"></div>
+        <div id="addList"></div>
+        <div class="efoot"><button class="btn small" id="addBtn" aria-pressed="false">+ 지도에서 새 배출원 놓기</button><p class="note">조업 시간을 줄이면 '조업 밖' 배출량 칸이 나와요.</p></div>
       </div>
-      <div class="scards" id="siteTbl"></div>
-    </div>
-    <section class="card mapside" aria-label="냄새가 퍼지는 모양">
-      <div class="h2row"><h2>냄새가 퍼지는 모양 <span class="tag virt">가정</span></h2>
-        <div class="btns"><div class="seg" id="mapMode"></div><button class="btn ghost small" id="play">▶ 재생</button></div></div>
-      <!-- 2번(배출원 옮기기·새로 놓기)과 3번(바람)은 지도 카드 안, 지도 바로 위에 둔다(2026-12-15 이찬영 요청) -->
-      <div class="mtools">
-        <div class="msub" role="group" aria-label="바람">
-          <h3>3. 바람</h3>
-          <div class="seg" id="windMode"></div>
-        </div>
-        <div class="msub" role="group" aria-label="배출원 옮기기와 새로 놓기">
-          <h3>2. 배출원 옮기기·새로 놓기</h3>
-          <div class="btns"><button class="btn small" id="addBtn">지도에서 새 배출원 자리 고르기</button></div>
-        </div>
+      <div class="pane" id="paneTbl" role="group" aria-labelledby="tblTitle" hidden>
+        <div class="ehead"><h2 id="tblTitle" tabindex="-1">동별 단계 <span class="tag virt">가정</span></h2>
+          <div class="btns"><button class="btn ghost small" id="tblClose">닫기 ×</button></div></div>
+        <p class="note">동 이름을 누르면 오른쪽 지도가 그 동으로 가요. 지도에서 동을 눌러도 여기 칠해져요. 화살표는 바꾼 뒤 달라진 단계 수예요.</p>
+        <div class="scroll"><table class="list" id="tbl"></table></div>
+        <p class="note" id="restNote"></p>
       </div>
-      <div id="fixedBox" hidden>
-        <div class="field"><b>풍향 <small>바람이 불어오는 쪽</small></b><div class="compass" id="dir"></div></div>
-        <div class="field"><b>풍속</b><div class="seg" id="speed"></div></div>
+    </section>
+    <section class="card" aria-label="바꾼 뒤">
+      <p class="pickbar" id="pickNote" role="status" hidden></p>
+      <div class="mapwrap is3d" id="map_after"><canvas class="flat" id="cv_after" role="img" aria-label="바꾼 뒤 냄새 확산 모양(평면)"></canvas><div class="v3" id="v3_after"></div></div>
+      <div class="sum">
+        <div class="sh"><h2>바꾼 뒤 현황 <small id="chgText"></small></h2><button class="btn dark small" id="toEdit" aria-controls="paneEdit" aria-expanded="false">배출량 바꾸기 →</button></div>
+        <div class="sbody" id="sumAfter"></div>
       </div>
-      <p class="note" id="windNote">기상청 바람을 불러오고 있어요.</p>
-      <p class="note pick" id="pickNote" hidden></p>
-      <p class="note" id="mapTitle"></p>
-      <p class="note selnote" id="selNote" hidden></p>
-      <p class="note" id="calmNote" hidden></p>
-      <div class="mapwrap is3d" id="mapwrap"><canvas id="cv" role="img" aria-label="고른 시각의 냄새 확산 모양"></canvas><div class="v3" id="v3"></div></div>
-      <div class="legend" id="legend"></div>
-      <div id="addList"></div>
     </section>
   </div>
 
-  <div class="kpis" id="kpis"></div>
-
-  <section class="card">
-    <h2>시간별 가장 높은 단계 <span class="tag virt">가정</span> <span class="note">· 칸을 누르면 그 시각 지도와 동별 단계를 봐요</span></h2>
+  <section class="card" aria-label="시간별 가장 높은 단계">
+    <div class="thead">
+      <div><h2>시간별 가장 높은 단계 <span class="tag virt">가정</span></h2><div class="tsum" id="tsum"></div></div>
+      <div class="tctl">
+        <div class="legend" id="legend"></div>
+        <div class="wsel">
+          <div class="seg" id="windMode" role="group" aria-label="바람"></div>
+          <div class="pop" id="windPop" role="dialog" aria-label="바람 직접 고르기" hidden>
+            <div class="ph"><b>바람 직접 고르기</b><button class="link" id="windClose">닫기 ×</button></div>
+            <div class="field"><b>풍향 <small>바람이 불어오는 쪽</small></b><div class="compass" id="dir"></div></div>
+            <div class="field"><b>풍속</b><div class="seg" id="speed"></div></div>
+          </div>
+        </div>
+        <button class="btn ghost small" id="play">▶ 재생</button>
+      </div>
+    </div>
     <div class="scroll"><div class="strip" id="strip"></div></div>
+    <p class="note" id="windNote">기상청 바람을 불러오고 있어요.</p>
+    <p class="note" id="calmNote" hidden></p>
   </section>
 
-  <section class="card">
-    <h2>동별 단계 <span class="tag virt">가정</span> <span class="note">· 동 이름을 누르면 지도에서 그 동으로 가요. 지도에서 동을 눌러도 여기 칠해져요</span></h2>
-    <div class="scroll"><table class="list" id="tbl"></table></div>
-    <p class="note" id="restNote"></p>
-  </section>
+  <p class="footnote" role="note">가정 화면이에요. 실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요.</p>
+
   <!-- 지도와 계산 설명은 맨 아래에 모은다(2026-12-15 이찬영 요청) -->
   <section class="card about" aria-label="지도와 계산 설명">
     <h2>지도와 계산 설명</h2>
+    <div class="legend" id="legend3"></div>
     <p class="note" id="note3"></p>
-    <p class="note">카드의 「옮기기」나 지도 카드의 「지도에서 새 배출원 자리 고르기」를 누른 뒤 지도에서 자리를 골라요. 옮기면 원래 자리는 0%가 되고 같은 배출량이 새 자리에서 나와요.</p>
+    <p class="note">「배출량 바꾸기」에서 「옮기기」나 「+ 지도에서 새 배출원 놓기」를 누른 뒤 오른쪽 바꾼 뒤 지도에서 자리를 골라요. 옮기면 원래 자리는 0%가 되고 같은 배출량이 새 자리에서 나와요.</p>
     <p class="note" id="addNote"></p>
     <p class="note" id="foot"></p>
   </section>
@@ -394,7 +448,7 @@ function levelsOf(ou) {
 // ---- 계산 끝 ----
 
 // ---- 잔잔할 때 그림 (화면과 tests/test_officer_sim_calm.py 가 같이 쓴다) ----
-// 바람이 거의 없으면(0.5m/s 미만, 낮밤 같음) 냄새가 흘러가지 않는다고 보고, 흐름 모양 대신 단계 2 이상인 실제 배출원 자리에 고인 색으로 그린다.
+// 바람이 거의 없으면(0.3m/s 미만, 낮밤 같음) 냄새가 흘러가지 않는다고 보고, 흐름 모양 대신 단계 2 이상인 실제 배출원 자리에 고인 색으로 그린다.
 // 첫 화면 index.html 의 calmVents·ventPaint 와 같은 값이다(한쪽을 바꾸면 다른 쪽도 바꾼다). 그림만 바꾸고 동 단계 숫자는 그대로 둔다
 // (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 1m/s 확산, backend/forecast.py snap).
 const CALM = 0.3, VENT_GRID = 250, POOL_R = 250, RISE_R = 60;
@@ -450,6 +504,38 @@ function calmFrame(R, t, sc) {
 }
 // ---- 잔잔할 때 그림 끝 ----
 
+// ---- 현황 숫자 (화면과 tests/test_officer_sim_compare.py 가 같이 쓴다) ----
+// R = 시각마다 계산 결과({ zl: 동 단계 }), h = 고른 시각. 동 단계 0 은 1(냄새 거의 없음)로 센다(화면의 disp 와 같다)
+const lv1 = l => Math.max(1, l);
+// 한 현황: 고른 시각의 동 단계(z), 가장 높은 단계(hi), 3단계 이상인 동 수(n3)
+function sumAt(R, h) { const z = R[h].zl.map(lv1); return { z, hi: Math.max(...z), n3: z.filter(l => l >= 3).length }; }
+// 동 i 의 보는 시각 가운데 가장 높은 단계
+const peakOf = (R, i) => Math.max(...R.map(r => lv1(r.zl[i])));
+// 두 현황에 같은 순서로 보여 줄 동 n곳: 가장 높은 단계(바꾸기 전·뒤 가운데 큰 쪽) → 3단계 이상인 시각 수 → 이름 순.
+// 고른 시각으로는 고르지 않아 재생하는 동안에도 카드가 제자리에 있다
+function topZones(B, A, names, n) {
+  const n3 = (R, i) => R.filter(r => lv1(r.zl[i]) >= 3).length;
+  return names.map((nm, i) => ({ i, nm, m: Math.max(peakOf(B, i), peakOf(A, i)), k: Math.max(n3(B, i), n3(A, i)) }))
+    .sort((a, b) => b.m - a.m || b.k - a.k || a.nm.localeCompare(b.nm, "ko")).slice(0, n).map(r => r.i);
+}
+// 시간 띠 위 요약: 3단계 이상인 동·시간의 합(바꾸기 전 b, 바꾼 뒤 a), 어느 시각에든 단계가 낮아지는 동(down)·높아지는 동(up)의 번호
+function stripSum(B, A) {
+  const mid = R => R.reduce((s, r) => s + r.zl.filter(l => lv1(l) >= 3).length, 0), down = [], up = [];
+  (B.length ? B[0].zl : []).forEach((_, i) => {
+    const d = A.map((r, h) => lv1(r.zl[i]) - lv1(B[h].zl[i]));
+    if (d.some(x => x < 0)) down.push(i);
+    if (d.some(x => x > 0)) up.push(i);
+  });
+  return { b: mid(B), a: mid(A), down, up };
+}
+// 점들(pts)을 모두 담는 정사각형(둘레 pad m 여유). 지도 오른쪽 위 작은 그림(염색산단 둘레)이 보여 줄 네모다
+function boxOf(pts, pad) {
+  const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const h = Math.max(x1 - x0, y1 - y0) / 2 + pad, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+  return { x0: cx - h, y0: cy - h, x1: cx + h, y1: cy + h };
+}
+// ---- 현황 숫자 끝 ----
+
 const $ = id => document.getElementById(id);
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];  // 주민·구청 화면과 같은 말
 const DIRNAME = { 0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서" };
@@ -474,22 +560,32 @@ const VB = (() => {
   return { x0: w, y0: s, x1: w + span, y1: s + span, span };
 })();
 const addName = (n, i) => `${i + 1}. ${n.from != null ? SITES[n.from].label.split(" · ")[0] + " 옮긴 자리" : "새 배출원"}`;
+// 염색산단 둘레(지도 오른쪽 위 작은 그림): 염색산단 등록 공장 자리(data.js sources)를 모두 담는 정사각형(둘레 300m 여유)
+const DYE = { ...boxOf(D.sources, 300), title: "염색산단 둘레" };
+// 짧은 배출원 이름(지도 글자·바꾼 것 줄): "염색산단 등록 공장 155곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
+const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장) \d+곳$/, "").trim();
+// 뒤에 숫자(%, 시각)를 붙여 쓸 이름: 숫자로 끝나는 이름(하수 처리 시설 1)에는 가운뎃점을 넣어 '1 0%'가 '10%'로 읽히지 않게 한다
+const tagName = s => { const n = shortName(s); return /\d$/.test(n) ? `${n} ·` : n; };
 
-let SC = blank(), W = { mode: "fcst", dir: 315, speed: 1 }, live = null, sel = 0, mapMode = "after", picking = null;
+let SC = blank(), W = { mode: "fcst", dir: 315, speed: 1 }, live = null, sel = 0, picking = null, left = "map";
 let HOURS = [], BEFORE = [], AFTER = [];
-let view = "3d", v3 = null, v3wait = null, v3err = "", playT = null;  // 지도 보기(평면·3D), 3D 그리기(/sim3d.js), 3D 를 못 연 까닭, 재생 타이머
+let view = "3d", v3wait = null, v3err = "", playT = null;  // 지도 보기(3D·평면), /sim3d.js 불러오기, 3D 를 못 연 까닭, 재생 타이머
+// 두 지도: 왼쪽 바꾸기 전, 오른쪽 바꾼 뒤. 같은 시각(sel)을 보고, 3D 는 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직인다(2026-12-15 이찬영 확인)
+const MAPS = ["before", "after"].map(mode => ({ mode, wrap: $(`map_${mode}`), cv: $(`cv_${mode}`), host: $(`v3_${mode}`), v3: null }));
+const AFTER_MAP = MAPS[1];
+const resOf = m => (m.mode === "after" ? AFTER : BEFORE)[sel];
 const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const rgb = hex => { const h = hex.replace("#", ""); return [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16)); };
 const chip = l => `<span class="lv" style="background:var(--l${l});color:${l <= 3 ? "#1f2328" : "#fff"}">${l}</span>`;
 const pair = (b, a) => `${chip(b)} → ${chip(a)}${a > b ? ` <span class="up">↑${a - b}</span>` : a < b ? ` <span class="dn">↓${b - a}</span>` : ""}`;
-const kpi = (h, b, s) => `<div class="kpi"><div class="h"><span>${h}</span><span class="tag virt">가정</span></div><b>${b}</b><span class="s">${s}</span></div>`;
 const isDefault = o => o.on === 100 && always(o);
 
 // dir·speed 는 계산에 쓰는 그림 칸(잔잔하면 직전 풍향, 1m/s), ws 는 실제 풍속(잔잔한지 가르는 데만 쓴다). 직접 고른 바람은 1m/s 이상이라 잔잔하지 않다
 function hoursOf() {
   const hs = W.mode === "fcst" && live
-    ? live.timeline.map(t => ({ hour: t.hour, dir: t.dir, speed: t.speed, ws: t.ws ?? t.speed, period: t.period, head: t.kind === "obs" ? "지금" : `${t.hour}시`, full: `${t.label} ${t.kind === "obs" ? "실측" : "예보"} 바람` }))
-    : Array.from({ length: 24 }, (_, h) => ({ hour: h, dir: W.dir, speed: W.speed, ws: W.speed, period: h >= 8 && h <= 16 ? "day" : "night", head: `${h}시`, full: `${h}시 · 고른 바람` }));
+    ? live.timeline.map(t => ({ hour: t.hour, dir: t.dir, speed: t.speed, ws: t.ws ?? t.speed, period: t.period, head: t.kind === "obs" ? "지금" : `${t.hour}시`,
+      when: `${t.label} ${t.kind === "obs" ? "실측" : "예보"}`, full: `${t.label} ${t.kind === "obs" ? "실측" : "예보"} 바람` }))
+    : Array.from({ length: 24 }, (_, h) => ({ hour: h, dir: W.dir, speed: W.speed, ws: W.speed, period: h >= 8 && h <= 16 ? "day" : "night", head: `${h}시`, when: `${h}시 · 고른 바람`, full: `${h}시 · 고른 바람` }));
   return hs.filter(t => S.fields[condKey(t)]);
 }
 const windText = t => (calmOf(t) ? `바람 거의 없음 ${t.ws} m/s` : `${DIRNAME[t.dir]}풍 ${t.speed} m/s`);
@@ -509,7 +605,7 @@ const PCT = { max: 300, step: 10, top: 1000, unit: "%" };
 const EMIT = { max: 30000, step: 100, top: 1e6, unit: "천 OU·m³/분", wide: true };  // 30000: 지금 가장 큰 배출원(염색산단 25,180)보다 조금 크게
 const amt = (key, i, f, v, label, dis, m) => { const at = `data-${key}="${i}" data-f="${f}"`, d = dis ? " disabled" : "", r = Math.min(v, m.max);
   return `<div class="amt"><input type="range" min="0" max="${m.max}" step="${m.step}" value="${r}" style="--p:${r / m.max * 100}%" ${at} aria-label="${label}"${d}>` +
-    `<input type="number"${m.wide ? ' class="wide"' : ""} min="0" max="${m.top}" step="${m.step}" value="${v}" ${at} aria-label="${label} 숫자"${d}>${m.unit}</div>`; };
+    `<span class="num"><input type="number"${m.wide ? ' class="wide"' : ""} min="0" max="${m.top}" step="${m.step}" value="${v}" ${at} aria-label="${label} 숫자"${d}>${m.unit}</span></div>`; };
 // 막대와 숫자 칸 중 하나가 바뀌면 다른 쪽도 맞춘다
 function syncAmt(el, v) {
   el.closest(".amt").querySelectorAll("input").forEach(x => {
@@ -517,7 +613,7 @@ function syncAmt(el, v) {
     else if (x !== el) x.value = v;
   });
 }
-const hrsText = o => always(o) ? "0시 ~ 24시 · 하루 내내" : `${o.s}시 ~ ${o.e}시 · ${((o.e - o.s) % 24 + 24) % 24}시간${o.e < o.s ? " (밤 넘김)" : ""}`;
+const hrsText = o => always(o) ? "0시 ~ 24시" : `${o.s}시 ~ ${o.e}시 · ${((o.e - o.s) % 24 + 24) % 24}시간`;
 function tlHtml(key, i, label) {
   return `<div class="tl" data-${key}="${i}"><span class="val"></span><div class="trk"><span class="seg"></span><span class="seg"></span></div>` +
     `<button type="button" class="knob" data-k="s" role="slider" aria-valuemin="0" aria-valuemax="23" aria-label="${label} 조업 시작"></button>` +
@@ -537,30 +633,48 @@ function paintTl(el, o) {
   });
   el.querySelector(".val").textContent = hrsText(o);
 }
+// 배출원 표: 한 줄에 배출원 · 조업 시간 · 조업 중 배출량(조업 시간을 줄이면 그 아래 조업 밖 배출량) · 옮기기
 function renderSites() {
-  $("siteTbl").innerHTML = SITES.map((s, j) => { const o = SC.sites[j];
-    return `<section class="card scard${isDefault(o) ? "" : " changed"}" data-j="${j}" aria-label="${s.label}"><div class="nm">${s.label}<small>지금 배출량 ${fmt(emitOf(s))} 천 OU·m³/분 · ${basisOf(s)}</small></div>` +
-      `<div class="mv">${s.kind === "point" ? `<button class="btn ghost small" data-move="${j}">옮기기</button>` : '<span class="dash">넓은 구역</span>'}</div>` +
-      `<div class="c-tl">${tlHtml("j", j, s.label)}</div>` +
-      `<div class="c-on"><span class="lab">조업 중</span>${amt("j", j, "on", o.on, `${s.label} 조업 중 배출량(%)`, false, PCT)}</div>` +
-      `<div class="c-off"><span class="lab">조업 밖</span>${amt("j", j, "off", o.off, `${s.label} 조업 밖 배출량(%)`, always(o), PCT)}</div></section>`; }).join("");
-  $("siteTbl").querySelectorAll(".tl").forEach(el => paintTl(el, SC.sites[+el.dataset.j]));
+  $("siteTbl").innerHTML = `<div class="erow hd" aria-hidden="true"><span>배출원 ${SITES.length}곳</span><span>조업 시간</span><span>조업 중 배출량</span><span></span></div>` +
+    SITES.map((s, j) => { const o = SC.sites[j];
+      return `<div class="erow${isDefault(o) ? "" : " changed"}" data-j="${j}" role="group" aria-label="${s.label}"><div class="nm">${s.label}<small>${fmt(emitOf(s))} 천 OU·m³/분 · ${basisOf(s)}</small></div>` +
+        `<div class="c-tl">${tlHtml("j", j, s.label)}</div>` +
+        `<div class="c-on">${amt("j", j, "on", o.on, `${s.label} 조업 중 배출량(%)`, false, PCT)}` +
+        `<div class="c-off"${always(o) ? " hidden" : ""}><span class="lab">조업 밖</span>${amt("j", j, "off", o.off, `${s.label} 조업 밖 배출량(%)`, always(o), PCT)}</div></div>` +
+        `<div class="mv">${s.kind === "point" ? `<button class="btn line small" data-move="${j}" aria-pressed="${!!picking && picking.from === j}">옮기기</button>` : '<span class="dash">넓은 구역</span>'}</div></div>`; }).join("");
+  $("siteTbl").querySelectorAll(".erow[data-j]").forEach(row => { const o = SC.sites[+row.dataset.j]; paintTl(row.querySelector(".tl"), o); markChg(row, o); });
+  renderEditHead();
+}
+// 바꾼 숫자는 주황으로(조업 중 100, 조업 밖 0 이 처음 값)
+function markChg(row, o) {
+  row.querySelector('input[type="number"][data-f="on"]').classList.toggle("chg", o.on !== 100);
+  row.querySelector('input[type="number"][data-f="off"]').classList.toggle("chg", o.off !== 0);
+}
+// 배출량 바꾸기 제목 옆: 바꾼 배출원 수(옮긴 배출원은 한 번, 새 배출원은 하나씩)
+function renderEditHead() {
+  const n = SITES.filter((_, j) => !isDefault(SC.sites[j])).length + SC.adds.filter(a => a.from == null).length;
+  $("editCnt").textContent = n ? `${n}곳 바꿈` : "아직 바꾼 곳 없음";
+  $("editCnt").classList.toggle("none", !n);
 }
 function renderAdds() {
-  $("addBtn").disabled = SC.adds.length >= MAX_ADD;
+  $("addBtn").disabled = SC.adds.length >= MAX_ADD && !(picking && picking.from == null);
+  $("addBtn").setAttribute("aria-pressed", !!picking && picking.from == null);
   $("pickNote").hidden = !picking;
-  $("pickNote").textContent = picking ? (picking.from != null ? `「${SITES[picking.from].label}」을 옮길 자리를 지도에서 눌러 주세요. 그만두려면 Esc 를 눌러요.` : "새 배출원 자리를 지도에서 눌러 주세요. 그만두려면 Esc 를 눌러요.") : "";
-  $("mapwrap").classList.toggle("picking", !!picking);
-  $("addList").innerHTML = SC.adds.map((n, i) => `<div class="add" data-a="${i}"><div class="ah"><b>${addName(n, i)}<small>${dongAt(n.x, n.y)} · 가정</small></b>` +
-    `<button class="btn ghost small" data-del="${i}">지우기</button></div>` +
-    `<span class="lab">조업 시간</span>${tlHtml("a", i, addName(n, i))}` +
-    `<span class="lab">배출량</span>${amt("a", i, "emit", n.emit, `${addName(n, i)} 배출량`, false, EMIT)}</div>`).join("");
+  $("pickNote").innerHTML = picking ? `<span>${picking.from != null ? `「${shortName(SITES[picking.from])}」 옮길 자리를` : "새 배출원 자리를"} 이 지도에서 눌러 주세요.</span><button class="link" id="pickOff">그만두기 (Esc)</button>` : "";
+  MAPS.forEach(m => m.wrap.classList.toggle("picking", !!picking));
+  $("siteTbl").querySelectorAll("[data-move]").forEach(b => b.setAttribute("aria-pressed", !!picking && picking.from === +b.dataset.move));
+  $("addList").innerHTML = SC.adds.map((n, i) => `<div class="erow add" data-a="${i}" role="group" aria-label="${addName(n, i)}">` +
+    `<div class="nm">${addName(n, i)}<small>${dongAt(n.x, n.y)} · 배출량 천 OU·m³/분 · 가정</small></div>` +
+    `<div class="c-tl">${tlHtml("a", i, addName(n, i))}</div>` +
+    `<div class="c-on">${amt("a", i, "emit", n.emit, `${addName(n, i)} 배출량`, false, EMIT)}</div>` +
+    `<div class="mv"><button class="btn ghost small" data-del="${i}">지우기</button></div></div>`).join("");
   $("addList").querySelectorAll(".tl").forEach(el => paintTl(el, SC.adds[+el.dataset.a]));
+  renderEditHead();
 }
 function renderWind() {
-  $("windMode").innerHTML = [["fcst", "기상청 예보 바람"], ["fixed", "바람 직접 고르기"]].map(([v, w]) =>
-    `<button data-v="${v}" aria-pressed="${W.mode === v}"${v === "fcst" && !live ? " disabled" : ""}>${w}</button>`).join("");
-  $("fixedBox").hidden = W.mode !== "fixed";
+  const open = !$("windPop").hidden;
+  $("windMode").innerHTML = [["fcst", "예보 바람"], ["fixed", "직접 고르기"]].map(([v, w]) =>
+    `<button data-v="${v}" aria-pressed="${W.mode === v}"${v === "fcst" && !live ? " disabled" : ""}${v === "fixed" ? ` aria-expanded="${open}" aria-controls="windPop"` : ""}>${w}</button>`).join("");
   const lay = [315, 0, 45, 270, null, 90, 225, 180, 135];
   $("dir").innerHTML = lay.map(d => d == null ? `<span aria-hidden="true">풍향</span>` : `<button data-v="${d}" aria-pressed="${d === W.dir}" aria-label="${DIRNAME[d]}풍">${DIRNAME[d]}</button>`).join("");
   $("speed").innerHTML = SPEEDS.map(([v, w]) => `<button data-v="${v}" aria-pressed="${v === W.speed}">${w} ${v} m/s</button>`).join("");
@@ -570,12 +684,12 @@ function renderWind() {
     : `하루 0~23시 내내 ${DIRNAME[W.dir]}풍 ${W.speed} m/s 로 봐요. 낮(8~16시)과 밤은 시각에 따라 바뀌어요(가정).` + (live ? "" : " 기상청 바람을 불러오지 못했어요.");
 }
 const clampNum = (v, lo, hi) => Math.min(hi, Math.max(lo, Number.isFinite(+v) ? +v : 0));
-// 한 줄의 값이 바뀐 뒤: 표시(막대·숫자 칸·바뀐 표시)를 맞추고 다시 계산한다
+// 한 줄의 값이 바뀐 뒤: 표시(막대·숫자 칸·바뀐 표시·조업 밖 칸)를 맞추고 다시 계산한다
 function siteChanged(j) {
-  const o = SC.sites[j], row = $("siteTbl").querySelector(`.scard[data-j="${j}"]`);
+  const o = SC.sites[j], row = $("siteTbl").querySelector(`.erow[data-j="${j}"]`), off = row.querySelector(".c-off");
   row.classList.toggle("changed", !isDefault(o));
-  row.querySelectorAll('[data-f="off"]').forEach(x => { x.disabled = always(o); });
-  paintTl(row.querySelector(".tl"), o);
+  off.hidden = always(o); off.querySelectorAll("input").forEach(x => { x.disabled = always(o); });
+  paintTl(row.querySelector(".tl"), o); markChg(row, o); renderEditHead();
   later();
 }
 function onSite(e) {
@@ -626,6 +740,7 @@ function onAdd(e) {
 $("siteTbl").addEventListener("click", e => {
   const b = e.target.closest("[data-move]"); if (!b) return;
   const j = +b.dataset.move;
+  if (picking && picking.from === j) { picking = null; renderAdds(); return; }  // 한 번 더 누르면 그만둔다
   if (SC.adds.length >= MAX_ADD && !SC.adds.some(n => n.from === j)) { $("pickNote").hidden = false; $("pickNote").textContent = `새 자리는 ${MAX_ADD}곳까지 놓을 수 있어요. 하나를 지운 뒤 다시 눌러 주세요.`; return; }
   startPick({ from: j });
 });
@@ -635,13 +750,19 @@ $("addList").addEventListener("click", e => {
   if (n.from != null && !SC.adds.some(m => m.from === n.from)) { SC.sites[n.from].on = 100; renderSites(); }  // 옮긴 것을 지우면 원래 자리로 되돌린다
   renderAdds(); later();
 });
-$("addBtn").onclick = () => startPick({ from: null });
-// 자리 고르기는 3D 지도를 눌러서 한다(3D 를 못 열었으면 평면 지도). 재생도 멈춘다
+$("addBtn").onclick = () => { if (picking && picking.from == null) { picking = null; renderAdds(); } else startPick({ from: null }); };
+// 자리 고르기는 오른쪽 바꾼 뒤 3D 지도를 눌러서 한다(3D 를 못 열었으면 평면 지도). 재생도 멈춘다
 function startPick(p) {
   stopPlay(); picking = p;
-  renderAdds(); $("mapwrap").scrollIntoView({ block: "center", behavior: "smooth" });
+  renderAdds(); AFTER_MAP.wrap.scrollIntoView({ block: "nearest", behavior: "smooth" });
 }
-addEventListener("keydown", e => { if (e.key === "Escape" && picking) { picking = null; renderAdds(); } });
+$("pickNote").addEventListener("click", e => { if (e.target.id === "pickOff") { picking = null; renderAdds(); } });
+// Esc: 바람 작은 창이 열려 있으면 닫고, 아니면 자리 고르기를 그만둔다
+addEventListener("keydown", e => {
+  if (e.key !== "Escape") return;
+  if (!$("windPop").hidden) closePop(true);
+  else if (picking) { picking = null; renderAdds(); }
+});
 // 고른 자리(지도 좌표 m)에 배출원을 놓는다. 계산 격자 안으로 당긴다
 function placeAt(px, py) {
   if (!picking || (SC.adds.length >= MAX_ADD && !SC.adds.some(n => n.from === picking.from && n.from != null))) return;
@@ -653,54 +774,91 @@ function placeAt(px, py) {
   if (o) { o.on = 0; o.off = 0; renderSites(); }
   picking = null; renderAdds(); later();
 }
-// 평면 지도(3D 를 못 열었을 때만 보인다)
-$("cv").addEventListener("click", e => {
-  const r = $("cv").getBoundingClientRect(), k = VB.span / r.width;
-  placeAt(VB.x0 + (e.clientX - r.left) * k, VB.y1 - (e.clientY - r.top) * k);
+// 평면 지도(3D 를 못 열었을 때만 보인다): 보여 줄 네모(VB)를 칸 가운데에 꼭 맞춰 그렸다
+MAPS.forEach(m => m.cv.addEventListener("click", e => {
+  const r = m.cv.getBoundingClientRect(), sz = Math.min(r.width, r.height), k = VB.span / sz;
+  placeAt(VB.x0 + (e.clientX - r.left - (r.width - sz) / 2) * k, VB.y1 - (e.clientY - r.top - (r.height - sz) / 2) * k);
+}));
+// 3D 지도(두 지도 모두): 끌지 않고 누르면(5px 안에서 떼면) 그 땅 자리를 고른다. 끌면 지도를 옮기는 것이다. 「처음 보기」 단추는 빼고
+MAPS.forEach(m => {
+  let pdown = null;
+  m.host.addEventListener("pointerdown", e => { pdown = e.button === 0 && e.target.tagName === "CANVAS" ? [e.clientX, e.clientY] : null; });
+  m.host.addEventListener("pointerup", e => {
+    const v3 = m.v3;
+    if (!v3 || !pdown || Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5) return;
+    const g = v3.pickAt(e.clientX, e.clientY);
+    if (picking) { if (g) placeAt(g.x, g.y); return; }
+    // 자리 고르기 중이 아니면: 누른 동을 고른다. 같은 동이나 동 밖을 누르면 풀린다
+    const z = g ? zoneAt(g.x, g.y) : null;
+    setSel(z == null ? selZ : z, z != null);
+  });
 });
-// 3D 지도: 끌지 않고 누르면(5px 안에서 떼면) 그 땅 자리를 고른다. 끌면 지도를 옮기는 것이다
-let pdown = null;
-$("v3").addEventListener("pointerdown", e => { pdown = e.button === 0 ? [e.clientX, e.clientY] : null; });
-$("v3").addEventListener("pointerup", e => {
-  if (!v3 || !pdown || Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5) return;
-  const g = v3.pickAt(e.clientX, e.clientY);
-  if (picking) { if (g) placeAt(g.x, g.y); return; }
-  // 자리 고르기 중이 아니면: 누른 동을 고른다(동별 표에 표시). 같은 동이나 동 밖을 누르면 풀린다
-  const z = g ? zoneAt(g.x, g.y) : null;
-  setSel(z == null ? selZ : z, z != null);
-});
-// ---- 동 고르기: 동별 표의 동 이름이나 3D 지도의 동을 누르면 지도는 그 동으로 다가가 테두리를 긋고, 표는 그 줄을 칠한다(2026-12-15 이찬영 요청)
+// ---- 동 고르기: 현황의 동 카드, 동별 표의 동 이름, 3D 지도의 동을 누르면 두 지도에 그 동 테두리를 긋고 그 동으로 다가간다(2026-12-15 이찬영 요청)
 let selZ = null;
 function setSel(i, fromMap) {
   selZ = i === selZ ? null : i;
-  if (v3) v3.selectZone(selZ);
+  MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, m === AFTER_MAP); });  // 다가가기는 바꾼 뒤 지도가 하고, 바꾸기 전 지도는 같이 움직인다
   $("tbl").querySelectorAll("tr[data-z]").forEach(tr => { const on = +tr.dataset.z === selZ; tr.classList.toggle("sel", on); tr.querySelector(".zbtn").setAttribute("aria-pressed", on); });
+  document.querySelectorAll(".zc").forEach(b => b.setAttribute("aria-pressed", +b.dataset.z === selZ));
   renderSel();
-  if (!fromMap && selZ != null) $("mapwrap").scrollIntoView({ block: "nearest", behavior: "smooth" });  // 좁은 화면에서 표를 누르면 지도가 보이게
+  if (!fromMap && selZ != null) AFTER_MAP.wrap.scrollIntoView({ block: "nearest", behavior: "smooth" });  // 좁은 화면에서 표·카드를 누르면 지도가 보이게
 }
 function renderSel() {
   $("selNote").hidden = selZ == null;
   if (selZ == null || !HOURS.length) return;
-  const z = ZONES[selZ], mx = R => Math.max(...R.map(r => disp(r.zl[selZ]))), inTbl = !!$("tbl").querySelector(`tr[data-z="${selZ}"]`);
-  $("selNote").innerHTML = `고른 동: <b>${z.name}</b> · 가장 높은 단계 ${pair(mx(BEFORE), mx(AFTER))} · ${HOURS[sel].head} ${pair(disp(BEFORE[sel].zl[selZ]), disp(AFTER[sel].zl[selZ]))}` +
-    ` · ${inTbl ? "아래 동별 표에 칠해 두었어요" : "바꾸기 전·뒤 모두 1단계라 동별 표에는 없어요"}. <button class="link" id="selOff">고르기 풀기</button>`;
+  $("selNote").innerHTML = `고른 동: <b>${ZONES[selZ].name}</b> · 가장 높은 단계 ${pair(peakOf(BEFORE, selZ), peakOf(AFTER, selZ))} · ${HOURS[sel].head} ${pair(disp(BEFORE[sel].zl[selZ]), disp(AFTER[sel].zl[selZ]))}` +
+    ` (바꾸기 전 → 바꾼 뒤)<button class="link" id="selTbl">동별 표에서 보기</button><button class="link" id="selOff">고르기 풀기</button>`;
 }
-$("selNote").addEventListener("click", e => { if (e.target.id === "selOff") setSel(selZ); });
+$("selNote").addEventListener("click", e => { if (e.target.id === "selOff") setSel(selZ); else if (e.target.id === "selTbl") setLeft("table"); });
 $("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });
+["sumBefore", "sumAfter"].forEach(id => $(id).addEventListener("click", e => { const b = e.target.closest(".zc"); if (b) setSel(+b.dataset.z); }));
+// ---- 왼쪽 칸: 바꾸기 전 지도(map) · 배출량 바꾸기(edit) · 동별 표(table). 오른쪽 바꾼 뒤 지도는 늘 보인다(2026-12-15 이찬영 요청)
+function setLeft(p) {
+  const was = left; left = p;
+  $("paneMap").hidden = p !== "map"; $("paneEdit").hidden = p !== "edit"; $("paneTbl").hidden = p !== "table";
+  $("side").classList.toggle("open", p !== "map");
+  $("toEdit").setAttribute("aria-expanded", p === "edit"); $("toTbl").setAttribute("aria-expanded", p === "table");
+  const b = MAPS[0];  // 바꾸기 전 3D 는 가려진 동안 쉬고, 다시 보일 때 바꾼 뒤 지도와 같은 자리로 맞춘다
+  if (b.v3 && was !== p) { if (p === "map") { if (AFTER_MAP.v3) b.v3.setView(AFTER_MAP.v3.getView()); b.v3.resume(); } else b.v3.pause(); }
+  if (p === "map" && was !== "map") drawAll();
+  const head = p === "edit" ? $("editTitle") : p === "table" ? $("tblTitle") : null;
+  if (head) { head.focus({ preventScroll: true }); $("side").scrollIntoView({ block: "nearest", behavior: "smooth" }); }
+}
+$("toEdit").onclick = () => setLeft("edit");
+$("toTbl").onclick = () => setLeft("table");
+$("editClose").onclick = () => { setLeft("map"); $("toEdit").focus(); };
+$("tblClose").onclick = () => { setLeft("map"); $("toTbl").focus(); };
 $("resetBtn").onclick = () => { SC = blank(); picking = null; renderSites(); renderAdds(); later(); };
-$("windMode").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { W.mode = b.dataset.v; sel = 0; renderWind(); later(); } };
-$("dir").onclick = e => { const b = e.target.closest("button"); if (b) { W.dir = +b.dataset.v; renderWind(); later(); } };
-$("speed").onclick = e => { const b = e.target.closest("button"); if (b) { W.speed = +b.dataset.v; renderWind(); later(); } };
+// ---- 바람: 「예보 바람 | 직접 고르기」. 직접 고르기는 단추 아래 작은 창에서 풍향·풍속을 고른다(2026-12-15 이찬영 요청).
+//      고르면 바로 다시 계산하고, 「닫기」·Esc·창 바깥을 누르면 닫힌다
+function setPop(on) {
+  const p = $("windPop"); p.hidden = !on; p.classList.remove("up");
+  if (on && p.getBoundingClientRect().bottom > innerHeight - 8) p.classList.add("up");  // 아래에 자리가 없으면 단추 위로
+}
+function closePop(focus) { if ($("windPop").hidden) return; setPop(false); renderWind(); if (focus) $("windMode").querySelector('[data-v="fixed"]')?.focus(); }
+$("windMode").onclick = e => {
+  const b = e.target.closest("button"); if (!b || b.disabled) return;
+  if (b.dataset.v === "fixed") { const open = W.mode !== "fixed" || $("windPop").hidden; if (W.mode !== "fixed") { W.mode = "fixed"; sel = 0; later(); } setPop(open); }
+  else { setPop(false); if (W.mode !== "fcst") { W.mode = "fcst"; sel = 0; later(); } }
+  renderWind();
+  ($("windPop").hidden ? $("windMode").querySelector(`[data-v="${b.dataset.v}"]`) : $("dir").querySelector('[aria-pressed="true"]'))?.focus();
+};
+$("dir").onclick = e => { const b = e.target.closest("button"); if (b) { W.dir = +b.dataset.v; renderWind(); later(); $("dir").querySelector(`[data-v="${W.dir}"]`).focus(); } };
+$("speed").onclick = e => { const b = e.target.closest("button"); if (b) { W.speed = +b.dataset.v; renderWind(); later(); $("speed").querySelector(`[data-v="${W.speed}"]`).focus(); } };
+$("windClose").onclick = () => closePop(true);
+// 창 바깥을 눌렀는지는 누른 순간의 경로로 본다(단추를 다시 그리면 누른 단추가 화면에서 떨어져 closest 로는 알 수 없다)
+const WSEL = document.querySelector(".wsel");
+document.addEventListener("click", e => { if (!e.composedPath().includes(WSEL)) closePop(false); });
 $("strip").onclick = e => { const b = e.target.closest("button"); if (b) { stopPlay(); sel = +b.dataset.h; drawAll(); } };
-$("mapMode").onclick = e => { const b = e.target.closest("button"); if (b) { mapMode = b.dataset.v; drawAll(); } };
 let tm, ready = false;  // 기상청 바람을 불러온 뒤(또는 못 불러온 것이 정해진 뒤)부터 계산한다
 const later = () => { clearTimeout(tm); if (ready) tm = setTimeout(() => { compute(); drawAll(); }, 120); };
 
 // ---- 결과 ----
+// 바꾼 것: 짧은 이름으로(바꾼 뒤 현황 제목·바꾼 뒤 지도 글자와 같다)
 function changes() {
   const out = [];
   SITES.forEach((s, j) => { const o = SC.sites[j]; if (isDefault(o)) return;
-    const name = s.label.split(" · ")[0];
+    const name = tagName(s);
     out.push(SC.adds.some(n => n.from === j) && o.on === 0 ? `${name} 옮김` : always(o) ? `${name} ${o.on}%` : `${name} ${o.s}~${o.e}시 ${o.on}%(밖 ${o.off}%)`); });
   const nw = SC.adds.filter(n => n.from == null).length;
   if (nw) out.push(`새 배출원 ${nw}곳`);
@@ -713,52 +871,73 @@ function topSources(t) {  // 고른 시각, 바꾼 뒤: 동마다 냄새가 어�
   return per.map(v => { const tot = v.reduce((x, y) => x + y, 0); if (!tot) return null; const m = v.indexOf(Math.max(...v));
     return `${m < SITES.length ? SITES[m].label : addName(SC.adds[m - SITES.length], m - SITES.length)} ${Math.round(v[m] / tot * 100)}%`; });
 }
+// 고른 시각(sel)으로 화면 전체를 그린다
 function drawAll() {
   if (!HOURS.length) return;
-  const ch = changes(), t = HOURS[sel];
-  $("sub").textContent = ch.length ? `바꾼 것: ${ch.join(" · ")}` : "아직 바꾼 것이 없어요. 바꾸기 전과 바꾼 뒤가 같아요.";
-  // 요약
-  const st = R => { let max = 1, at = null, mid = 0; R.forEach((r, h) => r.zl.forEach((l, z) => { const d = disp(l); if (d > max) { max = d; at = [h, z]; } if (d >= 3) mid++; })); return { max, at, mid }; };
-  const b = st(BEFORE), a = st(AFTER), down = [], up = [];
-  ZONES.forEach((z, i) => { const d = AFTER.map((r, h) => disp(r.zl[i]) - disp(BEFORE[h].zl[i])); if (d.some(x => x < 0)) down.push(z.name); if (d.some(x => x > 0)) up.push(z.name); });
-  const names = l => l.slice(0, 4).join(" · ") + (l.length > 4 ? ` 외 ${l.length - 4}곳` : "");
-  $("kpis").innerHTML = [
-    kpi("가장 높은 단계 (바꾸기 전 → 바꾼 뒤)", `${b.max} → ${a.max}단계`, a.at && a.max >= 2 ? `바꾼 뒤: ${ZONES[a.at[1]].name} ${HOURS[a.at[0]].head} · ${WORD[a.max]}` : WORD[a.max]),
-    kpi("3단계(보통) 이상 동·시간", `${b.mid} → ${a.mid}`, `${HOURS.length}개 시각 동안 3단계 이상인 동을 센 합`),
-    kpi("단계가 낮아지는 동", `${down.length}곳`, down.length ? names(down) : "낮아지는 동이 없어요"),
-    kpi("단계가 높아지는 동", `${up.length}곳`, up.length ? names(up) : "높아지는 동이 없어요")].join("");
-  // 시간 띠
-  const nOn = h => SC.sites.filter(o => rate(o, h) !== 1).length + SC.adds.filter(n => n.from == null && runs(n, h)).length;  // 옮긴 배출원은 원래 자리 한 번만 센다
-  $("strip").innerHTML = `<div class="lab"><span></span><span>바꾸기 전</span><span>바꾼 뒤</span><span>바뀐 배출원</span></div>` +
-    HOURS.map((t, h) => `<button data-h="${h}" aria-pressed="${h === sel}" title="${t.full}${calmOf(t) ? " · 바람 거의 없음" : ""}"><span class="hd">${t.head}</span>` +
-      `${chip(Math.max(...BEFORE[h].zl.map(disp)))}${chip(Math.max(...AFTER[h].zl.map(disp)))}<span class="mk">${nOn(t.hour) ? nOn(t.hour) + "곳" : ""}</span></button>`).join("");
-  // 지도
-  $("mapMode").innerHTML = [["after", "바꾼 뒤"], ["before", "바꾸기 전"]].map(([v, w]) => `<button data-v="${v}" aria-pressed="${mapMode === v}">${w}</button>`).join("");
-  $("mapTitle").textContent = `${t.full} · ${windText(t)} · ${t.period === "day" ? "낮" : "밤"} · ${mapMode === "after" ? "바꾼 뒤" : "바꾸기 전"}`;
+  const t = HOURS[sel], ch = changes();
+  $("sub").textContent = `${t.when} · ${windText(t)}`;
+  $("chgText").textContent = `· ${ch.length ? ch.join(" · ") : "아직 바꾼 것이 없어요"}`;
+  $("chgText").classList.toggle("chg", ch.length > 0);
+  renderSums();
+  renderStrip();
+  // 지도: 바꾸기 전 지도는 왼쪽 칸에 보일 때만 그린다(배출량 바꾸기·동별 표를 여는 동안은 쉰다)
+  MAPS.forEach(m => { if (m === AFTER_MAP || left === "map") drawView(m, resOf(m), t); });
   $("calmNote").hidden = !calmOf(t);
-  $("calmNote").textContent = calmOf(t) ? `이 시각은 바람이 거의 없어요(0.5m/s 미만). 냄새가 흘러가지 않는다고 보고, 단계 2 이상인 실제 배출원(염색산단 공장·처리 시설·매립장, 새로 놓은 배출원) 자리에 고인 색으로 그려요(가정). ` +
+  $("calmNote").textContent = calmOf(t) ? `이 시각은 바람이 거의 없어요(${CALM}m/s 미만). 냄새가 흘러가지 않는다고 보고, 단계 2 이상인 실제 배출원(염색산단 공장·처리 시설·매립장, 새로 놓은 배출원) 자리에 고인 색으로 그려요(가정). ` +
     `3D에서는 그 자리에서 연기가 피어올라요. 동 단계 숫자는 예보와 같은 계산(직전 풍향, ${t.speed} m/s)이에요. 제3산단·서대구산단은 실제 자리가 없어 그리지 않아요.` : "";
-  drawView(shownR(), t);
   renderPlay();
-  // 동별 표
+  renderTable(t);
+  renderSel();
+}
+// ---- 현황(지도 아래): 고른 시각의 가장 높은 단계 · 3단계 이상 동 수(둥근 띠), 동 6곳(고른 시각 단계 / 보는 시각 가운데 가장 높은 단계).
+//      바꾼 뒤 현황에는 바꾸기 전보다 달라진 만큼 화살표를 단다
+const TOPN = 6, RING = 2 * Math.PI * 18;
+const delta = (a, b) => (a < b ? ` <span class="dn">↓${b - a}</span>` : a > b ? ` <span class="up">↑${a - b}</span>` : "");
+const gauge = (v, max, unit, label, color, extra) => `<div class="gauge"><div class="ring"><svg viewBox="0 0 44 44" aria-hidden="true"><circle class="bg" cx="22" cy="22" r="18"></circle>` +
+  `<circle class="fg" cx="22" cy="22" r="18" style="stroke:${color};stroke-dasharray:${(v / max * RING).toFixed(1)} ${RING.toFixed(1)}"></circle></svg><b>${v}</b></div>` +
+  `<div class="gl"><small>/ ${max}${unit}${extra}</small><span>${label}</span></div></div>`;
+function renderSums() {
+  const top = topZones(BEFORE, AFTER, ZONES.map(z => z.name), TOPN), b = sumAt(BEFORE, sel), a = sumAt(AFTER, sel), head = HOURS[sel].head;
+  const one = after => {
+    const s = after ? a : b, R = after ? AFTER : BEFORE;
+    return `<div class="gauges">${gauge(s.hi, 5, "단계", "가장 높은 단계", `var(--l${s.hi})`, after ? delta(a.hi, b.hi) : "")}` +
+      `${gauge(s.n3, ZONES.length, "곳", "3단계 이상 동", after ? "var(--up)" : "var(--ink)", after ? delta(a.n3, b.n3) : "")}</div>` +
+      `<div class="zcards">${top.map(i => { const pk = peakOf(R, i);
+        return `<button class="zc" data-z="${i}" aria-pressed="${i === selZ}" title="${ZONES[i].name}: ${head} ${s.z[i]}단계 · 보는 시각 가운데 가장 높은 단계 ${pk}">` +
+          `<i style="background:var(--l${s.z[i]})"></i><span class="nm">${ZONES[i].name}</span><span class="v"><b>${s.z[i]}</b> / 최고 ${pk}${after ? delta(a.z[i], b.z[i]) : ""}</span></button>`; }).join("")}</div>`;
+  };
+  $("sumBefore").innerHTML = one(false); $("sumAfter").innerHTML = one(true);
+}
+// ---- 시간 띠: 시각마다 바꾸기 전·바꾼 뒤 가장 높은 단계. 위 요약 줄은 3단계 이상 동·시간과 낮아지는·높아지는 동
+function renderStrip() {
+  const s = stripSum(BEFORE, AFTER), names = l => (l.length ? l.map(i => ZONES[i].name).join(" · ") : "없어요");
+  $("tsum").innerHTML = `3단계 이상 동·시간 <b>${s.b} → ${s.a}</b> · <span title="${names(s.down)}">낮아지는 동 <b>${s.down.length}곳</b></span>` +
+    ` · <span title="${names(s.up)}">높아지는 동 <b>${s.up.length}곳</b></span>`;
+  $("strip").innerHTML = `<div class="lab" aria-hidden="true"><span></span><span>바꾸기 전</span><span>바꾼 뒤</span></div>` +
+    HOURS.map((t, h) => { const bm = Math.max(...BEFORE[h].zl.map(disp)), am = Math.max(...AFTER[h].zl.map(disp));
+      return `<button data-h="${h}" aria-pressed="${h === sel}" aria-label="${t.head} 바꾸기 전 ${bm}단계, 바꾼 뒤 ${am}단계" title="${t.full}${calmOf(t) ? " · 바람 거의 없음" : ""}">` +
+        `<span class="hd">${t.head}</span>${chip(bm)}${chip(am)}</button>`; }).join("");
+}
+// ---- 동별 표(왼쪽 칸 「동별 표로 이동 →」): 바꾸기 전이나 바꾼 뒤에 2단계 이상이 되는 동
+function renderTable(t) {
   const top = topSources(t), zmax = (R, i) => Math.max(...R.map(r => disp(r.zl[i]))), zmid = (R, i) => R.filter(r => disp(r.zl[i]) >= 3).length;
   const rows = ZONES.map((z, i) => ({ z, i, bm: zmax(BEFORE, i), am: zmax(AFTER, i), bs: disp(BEFORE[sel].zl[i]), as: disp(AFTER[sel].zl[i]) }))
     .filter(r => r.bm >= 2 || r.am >= 2).sort((p, q) => q.am - p.am || q.bm - p.bm || q.as - p.as || p.z.name.localeCompare(q.z.name));
   $("tbl").innerHTML = `<thead><tr><th>동</th><th>가장 높은 단계</th><th>3단계 이상 시각</th><th>${t.head} 단계</th><th>${t.head} 가장 큰 배출원(바꾼 뒤)</th></tr></thead><tbody>` +
     rows.map(r => `<tr data-z="${r.i}"${r.i === selZ ? ' class="sel"' : ""}><td><button class="zbtn" data-z="${r.i}" aria-pressed="${r.i === selZ}" title="지도에서 이 동 보기">${r.z.name}</button><small>${r.z.gu}</small></td><td>${pair(r.bm, r.am)}</td><td>${zmid(BEFORE, r.i)} → ${zmid(AFTER, r.i)}개</td><td>${pair(r.bs, r.as)}</td>` +
       `<td>${r.as >= 2 && top[r.i] ? top[r.i] : '<span class="dash">—</span>'}</td></tr>`).join("") + `</tbody>`;
-  renderSel();
-  $("restNote").textContent = `나머지 ${ZONES.length - rows.length}곳은 바꾸기 전과 바꾼 뒤 모두 1단계(냄새 거의 없음)예요. 화살표는 바꾼 뒤 달라진 단계 수예요.`;
+  $("restNote").textContent = `나머지 ${ZONES.length - rows.length}곳은 바꾸기 전과 바꾼 뒤 모두 1단계(냄새 거의 없음)예요.`;
 }
 
-// cf: 잔잔한 시각이면 고인 색 그림(잔잔할 때 그림 calmFrame). 동 이름표 단계(R.zl)는 그대로다
-function drawMap(R, t, cf) {
+// 평면 지도(3D 를 못 열었을 때). cf: 잔잔한 시각이면 고인 색 그림(잔잔할 때 그림 calmFrame). 동 이름표 단계(R.zl)는 그대로다
+function drawMap(m, R, t, cf) {
   const cells = cf ? cf.g : R.lv;
-  const cv = $("cv"), Sz = cv.clientWidth || 560, r = devicePixelRatio || 1;
-  cv.width = Sz * r; cv.height = Sz * r;
+  const after = m.mode === "after", cv = m.cv, Wd = cv.clientWidth || 560, Hd = cv.clientHeight || 420, r = devicePixelRatio || 1;
+  cv.width = Wd * r; cv.height = Hd * r;
   const g = cv.getContext("2d"); g.setTransform(r, 0, 0, r, 0, 0);
-  const k = Sz / VB.span, X = x => (x - VB.x0) * k, Y = y => (VB.y1 - y) * k;
-  g.fillStyle = "#f7f8f6"; g.fillRect(0, 0, Sz, Sz);
+  const Sz = Math.min(Wd, Hd), ox = (Wd - Sz) / 2, oy = (Hd - Sz) / 2;  // 보여 줄 네모(VB)를 칸 가운데에 꼭 맞춘다
+  const k = Sz / VB.span, X = x => ox + (x - VB.x0) * k, Y = y => oy + (VB.y1 - y) * k;
+  g.fillStyle = "#f7f8f6"; g.fillRect(0, 0, Wd, Hd);
   g.fillStyle = "#d6e6ef"; D.water.forEach(w => { g.beginPath(); w.poly.forEach(([x, y], i) => (i ? g.lineTo(X(x), Y(y)) : g.moveTo(X(x), Y(y)))); g.closePath(); g.fill(); });
   g.strokeStyle = "#b9d3e2"; g.lineWidth = 3; D.river.forEach(([[x0, y0], [x1, y1]]) => { g.beginPath(); g.moveTo(X(x0), Y(y0)); g.lineTo(X(x1), Y(y1)); g.stroke(); });
   // 확산 단계(잔잔하면 고인 색): 1단계(거의 없음)는 옅게, 2~5단계는 진하게. 0번 줄이 남쪽
@@ -767,7 +946,7 @@ function drawMap(R, t, cf) {
   for (let rr = 0; rr < NY; rr++) for (let c = 0; c < NX; c++) { const l = cells[rr * NX + c]; if (l) img.data.set([...col[l], l === 1 ? 70 : 190], ((NY - 1 - rr) * NX + c) * 4); }
   og.putImageData(img, 0, 0);
   // 격자 그림에서 보여 줄 네모만 잘라 그린다(그림 맨 윗줄이 북쪽 끝)
-  g.imageSmoothingEnabled = true; g.drawImage(off, (VB.x0 - GX0) / RES, (GY1 - VB.y1) / RES, VB.span / RES, VB.span / RES, 0, 0, Sz, Sz);
+  g.imageSmoothingEnabled = true; g.drawImage(off, (VB.x0 - GX0) / RES, (GY1 - VB.y1) / RES, VB.span / RES, VB.span / RES, ox, oy, Sz, Sz);
   g.fillStyle = "rgba(27,36,48,.45)"; D.sources.forEach(([x, y]) => { g.beginPath(); g.arc(X(x), Y(y), 1.6, 0, 7); g.fill(); });
   g.lineWidth = 1; g.strokeStyle = "rgba(27,36,48,.35)";
   // 동 경계: 강·산단에 잘려 떨어진 덩어리(more)도 함께 긋는다(관문동, 비산7동)
@@ -788,70 +967,79 @@ function drawMap(R, t, cf) {
   });
   // 배출원: 처리 시설은 네모, 바꾼 배출원은 주황 테두리와 그 시각 배출량(%)
   SITES.forEach((s, j) => {
-    const f = mapMode === "after" ? rate(SC.sites[j], t.hour) : 1, x = X(s.x), y = Y(s.y);
+    const f = after ? rate(SC.sites[j], t.hour) : 1, x = X(s.x), y = Y(s.y);
     if (s.kind === "point") { g.fillStyle = f ? "#1b2430" : "rgba(27,36,48,.3)"; g.fillRect(x - 3, y - 3, 6, 6); }
     if (f !== 1) { g.strokeStyle = "#c2410c"; g.lineWidth = 2; g.beginPath(); g.arc(x, y, s.kind === "point" ? 8 : 16, 0, 7); g.stroke(); label(`${Math.round(f * 100)}%`, x, y - (s.kind === "point" ? 16 : 24), "#c2410c"); }
   });
-  if (mapMode === "after") SC.adds.forEach((n, i) => {
+  if (after) SC.adds.forEach((n, i) => {
     const x = X(n.x), y = Y(n.y), on = runs(n, t.hour);
     g.beginPath(); g.moveTo(x, y - 8); g.lineTo(x + 8, y); g.lineTo(x, y + 8); g.lineTo(x - 8, y); g.closePath();
     g.fillStyle = on ? "#c2410c" : "#fff"; g.fill(); g.strokeStyle = "#c2410c"; g.lineWidth = 2; g.stroke();
     label(`새 ${i + 1}${on ? "" : " 멈춤"}`, x, y - 16, "#c2410c");
   });
-  // 바람 화살표: 불어오는 쪽에서 불어 가는 쪽으로. 잔잔하면 화살표 대신 '잔잔'
-  const to = (t.dir + 180) * Math.PI / 180, cx = Sz - 46, cy = 46, Rr = 26, ex = cx + Rr * Math.sin(to), ey = cy - Rr * Math.cos(to), sx = cx - Rr * Math.sin(to), sy = cy + Rr * Math.cos(to);
-  g.fillStyle = "rgba(255,255,255,.92)"; g.beginPath(); g.arc(cx, cy, 36, 0, 7); g.fill();
+  // 왼쪽 위: 바꾸기 전(검정)·바꾼 뒤(주황) 표, 그 아래 바람 화살표(불어오는 쪽에서 불어 가는 쪽으로). 잔잔하면 화살표 대신 '잔잔'. 3D 와 같은 자리다
+  const bt = after ? "바꾼 뒤" : "바꾸기 전";
+  g.font = "700 12px -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; g.textAlign = "left";
+  g.fillStyle = after ? "#c2410c" : "#1b2430"; g.beginPath(); g.roundRect(8, 8, g.measureText(bt).width + 20, 22, 11); g.fill();
+  g.fillStyle = "#fff"; g.fillText(bt, 18, 19); g.textAlign = "center";
+  const to = (t.dir + 180) * Math.PI / 180, cx = 39, cy = 70, Rr = 20, ex = cx + Rr * Math.sin(to), ey = cy - Rr * Math.cos(to), sx = cx - Rr * Math.sin(to), sy = cy + Rr * Math.cos(to);
+  g.fillStyle = "rgba(255,255,255,.92)"; g.beginPath(); g.arc(cx, cy, 30, 0, 7); g.fill();
   if (cf) { g.fillStyle = "#1d5a78"; g.font = "700 13px -apple-system, 'Apple SD Gothic Neo', 'Malgun Gothic', sans-serif"; g.fillText("잔잔", cx, cy + 4); }
   else {
     g.strokeStyle = "#1d5a78"; g.fillStyle = "#1d5a78"; g.lineWidth = 3; g.beginPath(); g.moveTo(sx, sy); g.lineTo(ex, ey); g.stroke();
-    g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 10 * Math.sin(to - .5), ey + 10 * Math.cos(to - .5)); g.lineTo(ex - 10 * Math.sin(to + .5), ey + 10 * Math.cos(to + .5)); g.closePath(); g.fill();
+    g.beginPath(); g.moveTo(ex, ey); g.lineTo(ex - 9 * Math.sin(to - .5), ey + 9 * Math.cos(to - .5)); g.lineTo(ex - 9 * Math.sin(to + .5), ey + 9 * Math.cos(to + .5)); g.closePath(); g.fill();
   }
-  g.fillStyle = "#1b2430"; g.font = "600 10px -apple-system, sans-serif"; g.fillText("N", cx, cy - 30);
-  g.fillStyle = "rgba(27,36,48,.7)"; g.textAlign = "left"; g.fillText(`가로세로 ${(VB.span / 1000).toFixed(1)}km · 가정`, 8, Sz - 10);
+  g.fillStyle = "#1b2430"; g.font = "600 10px -apple-system, sans-serif"; g.fillText("N", cx, cy - 24);
+  label(`${cf ? t.ws : t.speed} m/s`, cx, cy + 42, "#1b2430");
+  g.fillStyle = "rgba(27,36,48,.7)"; g.textAlign = "left"; g.fillText(`가로세로 ${(VB.span / 1000).toFixed(1)}km · 가정`, 8, Hd - 10);
 }
 
 // ---- 3D 보기 ----
-// 「3D」를 처음 누를 때 /sim3d.js(Three.js 0.160.0, 첫 화면 3D 지도와 같은 판)를 불러온다. 확산을 새로 계산하지 않고,
+// 화면을 열 때 /sim3d.js(Three.js 0.160.0, 첫 화면 3D 지도와 같은 판)를 불러와 바꾸기 전·바꾼 뒤 지도를 하나씩 만든다. 확산을 새로 계산하지 않고,
 // 평면 지도와 같은 칸 단계(R)와 동 단계를 지형 위에 칠한다. 불러오지 못하면(인터넷·그래픽 설정) 평면 지도로 되돌린다.
-const shownR = () => (mapMode === "after" ? AFTER : BEFORE)[sel];
 // 평면·3D 모두 같은 그림을 쓴다: 보통은 칸 단계(R.lv), 잔잔한 시각은 고인 색(calmFrame, 바꾼 뒤는 바꾼 배출원 기준)
-function drawView(R, t) {
-  const cf = calmOf(t) ? calmFrame(R, t, mapMode === "after" ? SC : null) : null;
-  if (view === "3d" && v3) v3.show(frame3d(R, t, cf)); else drawMap(R, t, cf);
+function drawView(m, R, t) {
+  const cf = calmOf(t) ? calmFrame(R, t, m.mode === "after" ? SC : null) : null;
+  if (view === "3d" && m.v3) m.v3.show(frame3d(m.mode, R, t, cf)); else drawMap(m, R, t, cf);
 }
-// 3D 글자에 쓸 짧은 배출원 이름: "염색산단 등록 공장 155곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
-const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장) \d+곳$/, "").trim();
-// 3D 에 넘길 그림. 배출원 배율과 글자는 평면 지도와 같은 기준이다: 바꾼 뒤를 볼 때만 바꾼 배출원(그 시각 %)과 새 배출원을 단다
-function frame3d(R, t, cf) {
-  const after = mapMode === "after", f = SITES.map((s, j) => (after ? rate(SC.sites[j], t.hour) : 1));
+// 3D 에 넘길 그림. 배출원 배율과 글자는 평면 지도와 같은 기준이다: 바꾼 뒤 지도에만 바꾼 배출원(그 시각 %)과 새 배출원을 단다
+function frame3d(mode, R, t, cf) {
+  const after = mode === "after", f = SITES.map((s, j) => (after ? rate(SC.sites[j], t.hour) : 1));
   return {
-    lv: cf ? cf.g : R.lv, mode: mapMode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null, dir: t.dir, siteOn: f,
-    calm: !!cf, rise: cf ? cf.vents : null, ws: t.ws,
-    title: `${after ? "바꾼 뒤" : "바꾸기 전"} · ${t.full} · ${windText(t)}`,
-    marks: [...SITES.flatMap((s, j) => (f[j] !== 1 ? [{ x: s.x, y: s.y, txt: `${shortName(s)} ${Math.round(f[j] * 100)}%`, cls: "chg" }] : [])),
+    lv: cf ? cf.g : R.lv, mode, zl: R.zl.map(disp), zb: after ? BEFORE[sel].zl.map(disp) : null, dir: t.dir, siteOn: f,
+    calm: !!cf, rise: cf ? cf.vents : null, ws: t.ws, spd: `${cf ? t.ws : t.speed} m/s`,
+    title: after ? "바꾼 뒤" : "바꾸기 전",
+    marks: [...SITES.flatMap((s, j) => (f[j] !== 1 ? [{ x: s.x, y: s.y, txt: `${tagName(s)} ${Math.round(f[j] * 100)}%`, cls: "chg" }] : [])),
       ...(after ? SC.adds.map((n, i) => ({ x: n.x, y: n.y, txt: `◆ 새 ${i + 1}${runs(n, t.hour) ? "" : " 멈춤"}`, cls: runs(n, t.hour) ? "add" : "add off" })) : [])],
   };
 }
-// 지도는 3D 하나다(2026-12-15 이찬영 요청: 평면 지도를 빼고 3D 를 평면과 같은 범위·방향으로). 처음에 불러오고,
+// 지도는 3D 다(2026-12-15 이찬영 요청: 평면 지도를 빼고 3D 를 평면과 같은 범위·방향으로). 처음에 불러오고,
 // 열지 못하면(인터넷·그래픽 설정) 평면 지도로 대신 보여 준다
 async function open3d() {
   await (v3wait || (v3wait = load3d()));
-  if (v3) v3.resume();
+  MAPS.forEach(m => { if (m.v3) { if (m.mode === "before" && left !== "map") m.v3.pause(); else m.v3.resume(); } });
   if (HOURS.length) drawAll();
 }
 async function load3d() {
-  $("v3").innerHTML = '<p class="msg3">3D 지도를 불러오고 있어요.</p>';
+  MAPS.forEach(m => { m.host.innerHTML = '<p class="msg3">3D 지도를 불러오고 있어요.</p>'; });
   try {
     const { createSim3D } = await import("/sim3d.js");
-    $("v3").innerHTML = "";
-    v3 = createSim3D($("v3"), { D, zones: ZONES, sites: SITES, focus: VB, css });
+    for (const m of MAPS) {
+      m.host.innerHTML = "";
+      m.v3 = createSim3D(m.host, { D, zones: ZONES, sites: SITES, focus: VB, css, inset: DYE,
+        label: `${m.mode === "after" ? "바꾼 뒤" : "바꾸기 전"} 냄새 확산 모양(3D, 가정). 동별 단계는 「동별 표로 이동」에 있어요` });
+    }
+    // 같이 움직이기: 한쪽 지도를 끌거나 확대하면 다른 쪽도 같은 자리·같은 각도로 맞춘다
+    const [a, b] = MAPS;
+    a.v3.onView(v => b.v3.setView(v)); b.v3.onView(v => a.v3.setView(v));
     v3err = "";
   } catch {
-    v3 = null; v3wait = null; $("v3").innerHTML = "";
+    MAPS.forEach(m => { if (m.v3) m.v3.pause(); m.v3 = null; m.host.innerHTML = ""; });
+    v3wait = null;
     v3err = "3D 지도를 열지 못했어요. 인터넷 연결이나 브라우저의 그래픽 가속 설정을 확인해 주세요. 대신 평면 지도로 보여 드려요. 배출원 자리는 평면 지도를 눌러 골라요.";
-    view = "flat"; $("mapwrap").classList.remove("is3d");
+    view = "flat"; MAPS.forEach(m => m.wrap.classList.remove("is3d"));
   }
-  renderLegend();
+  renderMapLegend();
 }
 // ---- 재생: 시간별 띠의 시각을 PLAY_MS 마다 한 칸씩 넘긴다(평면·3D 모두). 띠 칸을 누르거나 자리 고르기를 시작하면 멈춘다
 const PLAY_MS = 2000;
@@ -860,17 +1048,21 @@ function stopPlay() { if (playT) { clearInterval(playT); playT = null; } renderP
 function stepPlay() { if (HOURS.length < 2) return stopPlay(); sel = (sel + 1) % HOURS.length; drawAll(); }
 $("play").onclick = () => { if (playT) return stopPlay(); playT = setInterval(stepPlay, PLAY_MS); stepPlay(); };
 
-function renderLegend() {
-  $("legend").innerHTML = [1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i>${l} ${WORD[l]}</span>`).join("") + (view === "3d"
+// 단계 색(시간 띠 위)과 지도 기호·설명(맨 아래 「지도와 계산 설명」)
+$("legend").innerHTML = [1, 2, 3, 4, 5].map(l => `<span><i style="background:var(--l${l})"></i>${l} ${WORD[l]}</span>`).join("");
+function renderMapLegend() {
+  $("legend3").innerHTML = view === "3d"
     ? `<span><i style="background:#1b2430;width:8px;height:11px;border-radius:2px"></i>처리 시설</span><span><i style="background:#f2eee6;border:2px solid var(--l4)"></i>집·아파트(3단계 이상인 곳은 그 색으로 물들어요)</span>` +
       `<span><b style="color:#c2410c">주황 글자</b> 바꾼 배출원(그 시각 %)</span><span><b style="color:#c2410c">◆</b> 새로 놓은 배출원</span>`
     : `<span><i style="background:#1b2430;width:8px;height:8px"></i>처리 시설</span><span><i style="background:rgba(27,36,48,.45);width:6px;height:6px;border-radius:50%"></i>염색산단 등록 공장</span>` +
-      `<span><i style="border:2px solid #c2410c;border-radius:50%;width:12px"></i>바꾼 배출원(그 시각 %)</span><span><i style="background:#c2410c;transform:rotate(45deg);width:9px;height:9px"></i>새로 놓은 배출원</span>`);
+      `<span><i style="border:2px solid #c2410c;border-radius:50%;width:12px"></i>바꾼 배출원(그 시각 %)</span><span><i style="background:#c2410c;transform:rotate(45deg);width:9px;height:9px"></i>새로 놓은 배출원</span>`;
   $("note3").textContent = v3err || `3D 지도는 계산한 칸 단계를 땅 위에 칠한 그림이에요(새로 계산하지 않아요). 처음에는 동네 전체를 바로 위에서 북쪽이 위로 오게 보여 줘요. ` +
+    `두 지도는 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직여요. 지도 오른쪽 위 작은 그림은 염색산단 둘레를 바로 위에서 크게 본 거예요. ` +
     `계산한 범위는 가로 ${(GX1 - GX0) / 1000}km · 세로 ${(GY1 - GY0) / 1000}km예요. 땅 높이는 1.3배로 키웠고, 건물은 층수로 어림한 높이의 상자예요(가정). ` +
-    `왼쪽 버튼으로 끌면 옮기고, 오른쪽 버튼으로 끌면 돌리고 기울이고, 휠로 확대해요. 「배출원 옮기기·새로 놓기」에서 버튼을 누른 뒤 지도를 누르면 그 자리에 놓여요.`;
+    `왼쪽 버튼으로 끌면 옮기고, 오른쪽 버튼으로 끌면 돌리고 기울이고, 휠로 확대해요. ` +
+    `현황의 동 카드 '3 / 최고 5'는 고른 시각에 3단계, 띠의 시각 가운데 가장 높을 때 5단계라는 뜻이에요.`;
 }
-renderLegend(); renderPlay();
+renderMapLegend(); renderPlay();
 const KCHK = S.meta.kernelCheck;
 $("addNote").textContent = `새로 놓은 배출원은 처리 시설 하나 크기(반경 약 ${Math.round(S.meta.kernelRadius)}m)에서 내뿜고 건물·지형 효과는 없다고 보고 계산한 모양을 옮겨 붙인 근사예요(가정). ` +
   `지금 처리 시설 ${KCHK.sites}곳을 같은 자리에 이 방법으로 다시 놓아 보면 동 단계가 ${Math.floor(KCHK.same / KCHK.total * 100)}% 같았어요(바람 조건 ${KCHK.conds}개). 지도에서는 실제보다 넓고 옅게 보일 수 있어요. ${MAX_ADD}곳까지 놓을 수 있어요.`;
@@ -878,7 +1070,7 @@ $("foot").textContent = `단계는 계산한 악취 농도(OU)를 1·10·15·20 
   `계산: ${D.meta.model}. 확산을 새로 계산하지 않고, 예보와 같은 계산을 배출원마다 나눠 둔 결과에 바꾼 배율을 곱해 더해요(냄새 농도는 배출량에 정비례). ` +
   `'바꾸기 전'은 구청 화면 악취 예보 전망과 같은 계산이에요. 시각마다 그 시각 바람의 결과를 쓰고, 앞 시각에 내뿜은 냄새가 남는 것은 따로 따지지 않아요. ` +
   `염색산단 배출량은 대구시 2024 실태조사 실측이고, 다른 배출원 배출량·건물 높이·새 배출원 모양은 가정이에요.`;
-addEventListener("resize", () => HOURS.length && view === "flat" && drawView(shownR(), HOURS[sel]));  // 3D 는 칸 크기가 바뀌면 스스로 맞춘다
+addEventListener("resize", () => HOURS.length && view === "flat" && drawAll());  // 3D 는 칸 크기가 바뀌면 스스로 맞춘다
 
 async function loadLive() {
   try {

@@ -1,12 +1,14 @@
-// 구청 「배출 변경 시뮬레이션」(screens/public-sim.html)의 3D 보기. 그 화면에서 「3D」를 처음 누를 때 import("/sim3d.js")로 불러온다.
+// 구청 「배출 변경 시뮬레이션」(screens/public-sim.html)의 3D 보기. 그 화면을 열 때 import("/sim3d.js")로 불러와 바꾸기 전·바꾼 뒤 지도를 하나씩 만든다.
 // - 첫 화면 3D 지도(index.html)와 따로 만든 가벼운 3D다(2026-12-13 이찬영 결정: index.html 은 고치지 않는다).
 //   땅 높이(data.js terrain), 건물 상자(data.js buildings), 물·강·동 경계를 그린 바닥, 냄새 단계 색만 그린다.
 //   길·다리·건물 바닥 모양·안개 입자·그림자는 없다.
 // - 확산을 새로 계산하지 않는다. 시뮬레이션 화면이 계산한 칸 단계(평면 지도와 같은 값)를 받아 칠하기만 한다.
 // - 서버로 보내거나 기기에 저장하는 것이 없다. 배출원은 화면이 준 글자(종류·동 이름)만 쓴다.
 // - Three.js 는 첫 화면과 같은 0.160.0 이다(public-sim.html 의 importmap).
-// - 바람이 거의 없는 시각(0.5m/s 미만)은 화면이 고인 색 그림과 피어오를 자리를 준다. 그 자리에서 첫 화면과 같은 모양의 연기 입자가
+// - 바람이 거의 없는 시각(0.3m/s 미만)은 화면이 고인 색 그림과 피어오를 자리를 준다. 그 자리에서 첫 화면과 같은 모양의 연기 입자가
 //   피어오르고, 그 시각을 보는 동안만 움직인다(움직임 줄이기 설정이면 멈춘 모양).
+// - 두 지도를 나란히 둘 때 한쪽을 끌거나 확대하면 다른 쪽도 같이 움직이도록 보는 자리를 주고받는다(onView · setView, 2026-12-15 이찬영 확인).
+// - inset 을 주면 지도 오른쪽 위에 그 네모(염색산단 둘레)를 바로 위에서 크게 본 작은 그림을 둔다. 같은 장면을 한 번 더 그려 옮겨 둔다.
 import * as THREE from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 
@@ -74,9 +76,11 @@ const RISE_K = [0, 0, 0.6, 0.85, 1.1, 1.4];
 const W8 = [0, 0, 1, 3, 7, 12];
 // ---- 3D 도우미 끝 ----
 
-// host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), focus: 처음 보여 줄 네모, css: CSS 변수 읽기 }
-// 돌려주는 것: show(그림) · home() · pause() · resume(). show 에 넘기는 그림은 public-sim.html frame3d() 가 만든다.
-export function createSim3D(host, { D, zones, sites, focus, css }) {
+// host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), focus: 처음 보여 줄 네모, css: CSS 변수 읽기,
+//       inset: 오른쪽 위 작은 그림으로 크게 볼 네모 { x0, y0, x1, y1, title }(없으면 두지 않는다), label: 지도 그림을 읽어 줄 글 }
+// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · pause() · resume().
+// show 에 넘기는 그림은 public-sim.html frame3d() 가 만든다.
+export function createSim3D(host, { D, zones, sites, focus, css, inset, label }) {
   const M = D.meta, RES = M.res;
   const [X0, Y0, NX, NY] = M.nx ? [M.x0, M.y0, M.nx, M.ny] : [-M.L / 2, -M.L / 2, M.n, M.n];
   const W = NX * RES, H = NY * RES, X1 = X0 + W, Y1 = Y0 + H, CX = X0 + W / 2, CY = Y0 + H / 2, G = { x0: X0, y0: Y0, nx: NX, ny: NY, res: RES };
@@ -90,13 +94,18 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   const cols = [0, 1, 2, 3, 4, 5].map(l => (l ? hexRGB(css(`--l${l}`)) : [0, 0, 0]));
   const LC = cols.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
 
-  host.innerHTML = `<canvas role="img" aria-label="고른 시각의 냄새 확산 모양(3D, 가정). 동별 단계는 아래 표에 있어요"></canvas><div class="lab3"></div>` +
-    `<p class="ov3"><span class="tag virt">가정</span> <span class="t"></span></p>` +
-    `<svg class="cmp3" viewBox="-40 -40 80 80" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
-    `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text></svg>` +
+  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표와 가정 표시, 그 아래 나침반(바람 화살표와 풍속). 오른쪽 위: inset 작은 그림
+  host.innerHTML = `<canvas role="img" aria-label="${label || "고른 시각의 냄새 확산 모양(3D, 가정)"}"></canvas><div class="lab3"></div>` +
+    `<p class="ov3"><span class="t"></span> <span class="tag virt">가정</span></p>` +
+    `<svg class="cmp3" viewBox="-40 -40 80 100" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
+    `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text>` +
+    `<rect x="-27" y="42" width="54" height="17" rx="8.5"></rect><text class="ws" y="51"></text></svg>` +
+    (inset ? `<div class="in3" aria-hidden="true"><canvas></canvas><span>${inset.title || ""}</span></div>` : "") +
     `<button type="button" class="home3">처음 보기</button><p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;
-  const canvas = host.querySelector("canvas"), labLayer = host.querySelector(".lab3"), ovText = host.querySelector(".ov3 .t");
-  const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n"), calmMark = host.querySelector(".cmp3 .calm");
+  const canvas = host.querySelector("canvas"), labLayer = host.querySelector(".lab3"), ov3 = host.querySelector(".ov3"), ovText = host.querySelector(".ov3 .t");
+  const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n"), calmMark = host.querySelector(".cmp3 .calm"), wsMark = host.querySelector(".cmp3 .ws");
+  const cmpEl = host.querySelector(".cmp3"), inBox = host.querySelector(".in3"), inCv = inBox ? inBox.querySelector("canvas") : null;
+  const scEl = host.querySelector(".sc3"), homeEl = host.querySelector(".home3");
 
   // ---- 장면
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });  // WebGL 이 없으면 여기서 오류가 나고, 화면이 평면으로 되돌린다
@@ -234,10 +243,16 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   });
   Z.forEach((L, i) => { L.nm.textContent = zones[i].name; });
   const areas = zones.map(z => z.area || 0);
-  let marks = [], order = Z.map((_, i) => i), selZ = null;
+  let marks = [], order = Z.map((_, i) => i), selZ = null, RESV = [];
   const pv = new THREE.Vector3();
+  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 오른쪽 위 작은 그림, 아래쪽 설명 글과 「처음 보기」(가운데 좌표와 크기, 둘레 3px 여유)
+  function reserve() {
+    const hb = host.getBoundingClientRect();
+    RESV = [ov3, cmpEl, inBox, scEl, homeEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
+      return { x: b.left - hb.left + b.width / 2, y: b.top - hb.top + b.height / 2, w: b.width + 6, h: b.height + 6 }; }).filter(b => b.w > 6);
+  }
   function placeLabels() {
-    const w = host.clientWidth, h = host.clientHeight, boxes = [];
+    const w = host.clientWidth, h = host.clientHeight, boxes = RESV.slice();
     const free = (x, y, bw, bh) => !boxes.some(b => Math.abs(b.x - x) * 2 < b.w + bw && Math.abs(b.y - y) * 2 < b.h + bh);
     const put = (L, force) => {
       pv.set(L.x, L.z, -L.y).project(camera);
@@ -278,6 +293,35 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     }
     if (bMesh.instanceColor) bMesh.instanceColor.needsUpdate = true;
   }
+  // ---- 같이 움직이기: 보는 자리(카메라 자리 p · 바라보는 땅 t)가 바뀌면 onView 로 알린다. 다른 지도가 준 자리는 setView 로 받는다
+  let viewCb = null;
+  const vP = new THREE.Vector3(), vT = new THREE.Vector3();
+  const getView = () => ({ p: camera.position.clone(), t: controls.target.clone() });
+  function setView(v) {
+    if (!v) return;
+    fly = null; camera.position.copy(v.p); controls.target.copy(v.t); controls.update();
+    vP.copy(camera.position); vT.copy(controls.target);  // 받은 자리는 되돌려 알리지 않는다
+    kick();
+  }
+  // ---- 오른쪽 위 작은 그림(inset): 그 네모를 바로 위에서 북쪽이 위로 오게 본다(움직이지 않는다). 색·고른 동·크기가 바뀔 때만
+  //      같은 장면을 그 크기로 한 번 더 그려 작은 칸에 옮긴다. 연기 입자는 넣지 않는다
+  let inCam = null, inCtx = null, inDirty = true, VW = 1, VH = 1;
+  if (inset && inCv) {
+    const hw = (inset.x1 - inset.x0) / 2, hh = (inset.y1 - inset.y0) / 2, icx = (inset.x0 + inset.x1) / 2, icy = (inset.y0 + inset.y1) / 2;
+    inCam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 10, 30000);
+    inCam.up.set(0, 0, -1); inCam.position.set(icx, 12000, -icy); inCam.lookAt(icx, 0, -icy);
+    inCtx = inCv.getContext("2d");
+  }
+  function drawInset() {
+    const cw = inCv.clientWidth, ch = inCv.clientHeight, pr = renderer.getPixelRatio(), main = renderer.domElement;
+    if (!cw || !ch || cw > VW || ch > VH) return;
+    const dw = Math.floor(cw * pr), dh = Math.floor(ch * pr);
+    if (inCv.width !== dw || inCv.height !== dh) { inCv.width = dw; inCv.height = dh; }
+    const rv = risePts.visible; risePts.visible = false;
+    renderer.setViewport(0, 0, cw, ch); renderer.render(scene, inCam);  // 큰 그림 칸의 왼쪽 아래에 그렸다가 옮긴다(바로 뒤에 큰 그림을 다시 그린다)
+    inCtx.clearRect(0, 0, dw, dh); inCtx.drawImage(main, 0, main.height - dh, dw, dh, 0, 0, dw, dh);
+    risePts.visible = rv; renderer.setViewport(0, 0, VW, VH);
+  }
   function loop(now) {
     raf = 0;
     if (fly) {  // 고른 동으로 다가가기: 보는 방향은 그대로 두고 자리와 거리만 바꾼다
@@ -286,9 +330,12 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       if (u >= 1) fly = null;
     }
     let busy = controls.update() || !!fly;  // 손을 뗀 뒤 천천히 멈추는 동안 true
+    if (viewCb && (camera.position.distanceToSquared(vP) > 0.01 || controls.target.distanceToSquared(vT) > 0.01)) {
+      vP.copy(camera.position); vT.copy(controls.target); viewCb(getView());
+    }
     if (fade) {  // 두 그림 사이를 FADE_MS 동안 부드럽게 바꾼다. 건물 색은 절반쯤에서 바꾼다
       const u = Math.min(1, (now - fade.t0) / FADE_MS), e = u * u * (3 - 2 * u);
-      fade.e = e; mixTo(bytes, fade.from, fade.to, e); otex.needsUpdate = true;
+      fade.e = e; mixTo(bytes, fade.from, fade.to, e); otex.needsUpdate = true; inDirty = true;
       if (e >= 0.5) tint(fade.lv);
       if (u >= 1) { shown = fade.to; fade = null; } else busy = true;
     }
@@ -296,6 +343,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       const dt = lastT ? Math.min(0.1, (now - lastT) / 1000) : 0; lastT = now;
       stepRise(dt); busy = true;
     }
+    if (inCam && inDirty) { inDirty = false; drawInset(); }
     renderer.render(scene, camera); placeLabels(); turnCompass();
     if (busy) kick();
   }
@@ -318,6 +366,7 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     if (!w || !h) return;
     renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
     rMat.uniforms.uScale.value = renderer.domElement.height / 2;  // 연기 입자 크기의 원근(첫 화면과 같은 식)
+    VW = w; VH = h; inDirty = true; reserve();
   }
   new ResizeObserver(() => { fit(); kick(); }).observe(host);
   // 처음 보기: 예전 평면 지도와 같은 범위(focus 네모)를 바로 위에서 북쪽이 위로 오게 내려다본다(2026-12-15 이찬영 요청).
@@ -331,8 +380,8 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
     controls.update(); kick();
   }
   // ---- 동 고르기(동별 표와 잇기): 바닥에 그 동 테두리를 굵게 긋고, 이름표를 늘 보이게 하고, 그 동이 칸에 들어오게 다가간다.
-  //      i 가 null 이면 풀기만 하고 자리는 그대로 둔다
-  function selectZone(i) {
+  //      i 가 null 이면 풀기만 하고 자리는 그대로 둔다. go 가 false 면 다가가지 않는다(같이 움직이는 다른 지도가 다가가면 따라온다)
+  function selectZone(i, go = true) {
     selZ = i == null ? null : i;
     gx.drawImage(gBase, 0, 0);
     if (selZ != null) {
@@ -344,10 +393,10 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       const half = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2)), span = Math.max(y1 - y0, (x1 - x0) / Math.max(camera.aspect, 1e-3));
       const r = THREE.MathUtils.clamp(span * 1.6 / 2 / half, controls.minDistance * 3, controls.maxDistance);  // 동 둘레가 조금 보이게 1.6배
       const t2 = new THREE.Vector3(cx, zAt(cx, cy), -cy), off = camera.position.clone().sub(controls.target).normalize().multiplyScalar(r);
-      fly = { t0: performance.now(), t1: controls.target.clone(), t2, p1: camera.position.clone(), p2: t2.clone().add(off) };
-      if (reduce) { controls.target.copy(fly.t2); camera.position.copy(fly.p2); fly = null; }
+      if (go) fly = { t0: performance.now(), t1: controls.target.clone(), t2, p1: camera.position.clone(), p2: t2.clone().add(off) };
+      if (go && reduce) { controls.target.copy(fly.t2); camera.position.copy(fly.p2); fly = null; }
     }
-    gtex.needsUpdate = true;
+    gtex.needsUpdate = true; inDirty = true;
     Z.forEach((L, k) => L.el.classList.toggle("sel", k === selZ));
     kick();
   }
@@ -362,10 +411,11 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
   }
   host.querySelector(".home3").onclick = home;
   fit(); home();
+  vP.copy(camera.position); vT.copy(controls.target);  // 처음 자리는 알리지 않는다(두 지도가 같은 처음 보기로 시작한다)
 
   // f = { lv: 칠할 칸 단계(평면 지도와 같은 그림), mode: "after"|"before", zl: 보여 줄 동 단계(1~5), zb: 바꾸기 전 동 단계(바꾼 뒤를 볼 때), dir: 풍향,
-  //       calm: 바람이 거의 없는 시각인가, rise: 피어오를 자리 [[x, y, 단계]…](잔잔할 때), ws: 실제 풍속,
-  //       title: 위쪽 글자, siteOn: 배출원별 그 시각 배율(평면 지도와 같다), marks: [{ x, y, txt, cls }] }
+  //       calm: 바람이 거의 없는 시각인가, rise: 피어오를 자리 [[x, y, 단계]…](잔잔할 때), ws: 실제 풍속, spd: 나침반 아래 풍속 글자,
+  //       title: 왼쪽 위 표(바꾸기 전·바꾼 뒤), siteOn: 배출원별 그 시각 배율(평면 지도와 같다), marks: [{ x, y, txt, cls }] }
   function show(f) {
     windDir = f.dir;
     arr.setAttribute("display", f.calm ? "none" : "inline"); calmMark.setAttribute("display", f.calm ? "inline" : "none");  // 잔잔하면 화살표 대신 '잔잔'
@@ -389,11 +439,15 @@ export function createSim3D(host, { D, zones, sites, focus, css }) {
       const el = document.createElement("div"); el.className = `mk3 ${m.cls || ""}`; el.textContent = m.txt; labLayer.appendChild(el);
       return { el, x: m.x, y: m.y, z: zAt(m.x, m.y) + 60, w: 0, h: 0 };
     });
-    ovText.textContent = f.title || "";
-    kick();
+    wsMark.textContent = f.spd || "";
+    if (ovText.textContent !== (f.title || "") || ov3.classList.contains("after") !== (f.mode === "after")) {
+      ovText.textContent = f.title || ""; ov3.className = `ov3 ${f.mode || ""}`; reserve();
+    }
+    inDirty = true; kick();
   }
   return {
-    show, home, pickAt, selectZone,
+    show, home, pickAt, selectZone, setView, getView,
+    onView(cb) { viewCb = cb; },
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },
     resume() { alive = true; lastT = 0; fit(); kick(); },
   };
