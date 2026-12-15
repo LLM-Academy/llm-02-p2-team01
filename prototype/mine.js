@@ -112,7 +112,6 @@ function renderMine() {
   const count = f => inZone.filter(r => myIn(r, f)).length;
   if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
   const list = inZone.filter(r => myIn(r, MY.filter));
-  const pickZ = {}; picked.forEach(r => pickZ[r.zone] = (pickZ[r.zone] || 0) + 1);
   // 동 고르기 칸: 이 기간에 제보한 예보 동만 구별로 묶어 보인다(옛 동 번호 제보는 '모든 동'에서만 보인다)
   const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""}>${esc(zoneName(z))} (${zcnt[z]})</option>`;
   const zoneOpts = GRPS.map(([p, g]) => [g, D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id])]).filter(([, zs]) => zs.length)
@@ -149,7 +148,7 @@ function renderMine() {
       ${empty}
       ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
       ${live.length ? `<div class="mypick" role="region" aria-label="신고 자료 만들기"><div class="mypickbox">
-        ${picked.length ? `<span><b>${picked.length}건 선택</b><small>${Object.entries(pickZ).map(([z, n]) => `${esc(zoneName(z))} ${n}`).join(" · ")}</small></span>
+        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>
         <button class="mypickx" id="myClear">선택 풀기</button>`
         : `<span><b>신고 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
         <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>신고 자료 만들기</button></div></div>` : ""}
@@ -266,7 +265,7 @@ function renderDoc() {
         <div class="docpdf"><span class="docpdf-i" aria-hidden="true">PDF</span><div><b>${esc(file)}.pdf</b><small>기록 ${rows.length}건</small></div></div>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
           <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : ""}</li>`; }).join("")}</ul>
-        <p class="docfoot">직접 느낀 기록이에요. 위치는 동까지만 적고, 사업장 이름은 넣지 않아요. 바람은 기상청 예보예요.</p>
+        <p class="docfoot">위치는 동까지만 적어요. 바람은 기상청 예보예요.</p>
         <button class="cta docsave" id="docPdf">PDF로 저장</button></section>
       <section class="card doctext"><h2>민원 글</h2><p class="docsub">칸마다 복사해서 민원 사이트에 붙여 넣어 주세요</p>
         <p class="doclbl">제목</p><div class="docbox doct"><b id="docTitle">${esc(title)}</b><button class="doccopy" data-copy="docTitle">복사</button></div>
