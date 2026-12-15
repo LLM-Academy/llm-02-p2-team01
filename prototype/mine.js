@@ -106,9 +106,10 @@ function renderMine() {
   if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
   const list = inZone.filter(r => myIn(r, MY.filter));
   const pickZ = {}; picked.forEach(r => pickZ[r.zone] = (pickZ[r.zone] || 0) + 1);
-  // 동 고르기 칸: 예보 동 22곳을 구별로 모두 보이고, 이 기간에 제보가 없는 동은 (0)으로 흐리게 둔다(옛 동 번호 제보는 '모든 동'에서만 보인다)
-  const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""} ${zcnt[z] ? "" : "disabled"}>${esc(zoneName(z))} (${zcnt[z] || 0})</option>`;
-  const zoneOpts = GRPS.map(([p, g]) => `<optgroup label="${g}">${D.zones.filter(d => d.id.startsWith(p)).map(d => opt(d.id)).join("")}</optgroup>`).join("");
+  // 동 고르기 칸: 이 기간에 제보한 예보 동만 구별로 묶어 보인다(옛 동 번호 제보는 '모든 동'에서만 보인다)
+  const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""}>${esc(zoneName(z))} (${zcnt[z]})</option>`;
+  const zoneOpts = GRPS.map(([p, g]) => [g, D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id])]).filter(([, zs]) => zs.length)
+    .map(([g, zs]) => `<optgroup label="${g}">${zs.map(d => opt(d.id)).join("")}</optgroup>`).join("");
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
