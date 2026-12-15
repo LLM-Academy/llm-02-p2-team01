@@ -1,4 +1,4 @@
-// 내 숨길(screens/mypage.html, 예전 이름 마이페이지). resident.js 보다 먼저 불러온다. S, HOME, sb, esc, zoneName, $ 는 resident.js 에 있다.
+// 나의 포인트(screens/mypage.html, 예전 이름 내 숨길·마이페이지). resident.js 보다 먼저 불러온다. S, HOME, sb, esc, zoneName, $ 는 resident.js 에 있다.
 //
 // 오른쪽 위 포인트 칩과 내 메뉴(usermenu.js)로만 들어온다(탭줄에는 두지 않는다).
 // 출석은 "출석 도장 찍기" 단추로 한다(작업자 결정, 2026-12-13. BM 최종본의 "예보를 보면 출석"과 다르다).
@@ -188,8 +188,8 @@ function renderMypage() {
   const el = $("mp");
   if (!el) return;
   if (!S.logged) {
-    el.innerHTML = `<div class="card alcard alneed"><h1>내 숨길</h1>
-      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "내 숨길은 로그인해야 볼 수 있어요."}</p>
+    el.innerHTML = `<div class="card alcard alneed"><h1>나의 포인트</h1>
+      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "나의 포인트는 로그인해야 볼 수 있어요."}</p>
       ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
     return;
   }
