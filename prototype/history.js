@@ -96,11 +96,10 @@ function renderHistory() {
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
         <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong></div>
       <div class="hsstat"><span class="muted">하루 제보 주민</span><strong><b class="num">${x.total}</b>명</strong></div>
-      <div class="hsstat"><span class="muted">제보된 냄새</span>${x.kinds.length ? `<div class="hschips">${hsList(x.kinds).map(k => `<span>${esc(k)}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
+      <div class="hsstat"><span class="muted">제보된 악취</span>${x.kinds.length ? `<div class="hschips">${hsList(x.kinds).map(k => `<span>${esc(k)}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
     </section>
     <div class="hshalves">${half("오전", 0, 12)}${half("오후", 12, 24)}</div>
-    <p class="muted hsnote">3시간마다 가장 짙은 예측 단계와, 이 동에서 제보한 주민 수예요.</p>
-    ${x.recalc ? `<p class="muted hsnote">예보 저장 전이라 실제 바람으로 채운 날이에요.</p>` : ""}`;
+    <p class="muted hsnote">3시간마다 가장 짙은 예측 단계와, 이 동에서 제보한 주민 수예요.${x.recalc ? " · 예보 저장 전이라 실제 바람으로 채운 날이에요." : ""}</p>`;
   el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { HS.day = +b.dataset.day; renderHistory(); });
   el.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { HS.week = Math.max(0, Math.min(HS_WEEKS - 1, HS.week + +b.dataset.wk)); HS.day = 0; renderHistory(); });
 }
