@@ -212,6 +212,12 @@
   .zl3, .mk3 { position: absolute; left: 0; top: 0; visibility: hidden; white-space: nowrap; font-size: 11px; font-weight: 600; line-height: 1.3;
     padding: 2px 7px; border-radius: 999px; background: rgba(255,255,255,.9); color: var(--ink); box-shadow: 0 1px 2px rgba(0,0,0,.18); }
   .zl3 i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; border: 1px solid rgba(0,0,0,.15); }
+  .zl3.sel { outline: 2px solid var(--accent); z-index: 2; }
+  #tbl tr.sel td { background: var(--accent-soft); }
+  .zbtn { border: 0; background: none; padding: 0; font-weight: 700; color: var(--ink); text-decoration: underline dotted var(--faint); text-underline-offset: 3px; }
+  .zbtn:hover, .zbtn[aria-pressed="true"] { color: var(--accent); }
+  .selnote { padding: 6px 10px; border-radius: 8px; background: var(--accent-soft); color: var(--ink); }
+  .selnote .link { padding: 0 0 0 4px; color: var(--accent); }
   .zl3.dn b { color: var(--accent); } .zl3.up b { color: var(--up); }
   .mk3 { color: var(--up); border: 1px solid #f3c7a6; }
   .mk3.add { background: var(--up); border-color: var(--up); color: #fff; }
@@ -284,6 +290,7 @@
       <p class="note" id="windNote">기상청 바람을 불러오고 있어요.</p>
       <p class="note pick" id="pickNote" hidden></p>
       <p class="note" id="mapTitle"></p>
+      <p class="note selnote" id="selNote" hidden></p>
       <p class="note" id="calmNote" hidden></p>
       <div class="mapwrap is3d" id="mapwrap"><canvas id="cv" role="img" aria-label="고른 시각의 냄새 확산 모양"></canvas><div class="v3" id="v3"></div></div>
       <div class="legend" id="legend"></div>
@@ -299,7 +306,7 @@
   </section>
 
   <section class="card">
-    <h2>동별 단계 <span class="tag virt">가정</span></h2>
+    <h2>동별 단계 <span class="tag virt">가정</span> <span class="note">· 동 이름을 누르면 지도에서 그 동으로 가요. 지도에서 동을 눌러도 여기 칠해져요</span></h2>
     <div class="scroll"><table class="list" id="tbl"></table></div>
     <p class="note" id="restNote"></p>
   </section>
@@ -453,7 +460,8 @@ const emitOf = s => Math.round(s.weight * OER);
 const basisOf = s => s.group === "dye" ? "대구시 2024 실태조사 실측" : "가정";
 const disp = l => Math.max(1, l);
 const fmt = v => Math.round(v).toLocaleString("ko-KR");
-const dongAt = (x, y) => { const r = Math.floor((y - GY0) / RES), c = Math.floor((x - GX0) / RES), z = r >= 0 && r < NY && c >= 0 && c < NX ? ZG[r * NX + c] : 255; return z === 255 ? "동 밖" : ZONES[z].name; };
+const zoneAt = (x, y) => { const r = Math.floor((y - GY0) / RES), c = Math.floor((x - GX0) / RES), z = r >= 0 && r < NY && c >= 0 && c < NX ? ZG[r * NX + c] : 255; return z === 255 ? null : z; };  // 그 자리 동 번호(ZONES), 동 밖이면 null
+const dongAt = (x, y) => { const z = zoneAt(x, y); return z == null ? "동 밖" : ZONES[z].name; };
 // 지도에 보여 줄 네모(지도 좌표 m): 동 구역과 배출원을 모두 담는 정사각형(둘레 500m 여유). 계산 범위(서쪽 다사읍까지)는 더 넓지만
 // 구청이 바꿔 보는 곳은 서구 둘레라 이 네모만 그린다. 네모 밖의 냄새도 계산에는 들어 있다
 const VB = (() => {
@@ -654,9 +662,31 @@ $("cv").addEventListener("click", e => {
 let pdown = null;
 $("v3").addEventListener("pointerdown", e => { pdown = e.button === 0 ? [e.clientX, e.clientY] : null; });
 $("v3").addEventListener("pointerup", e => {
-  if (!picking || !v3 || !pdown || Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5) return;
-  const g = v3.pickAt(e.clientX, e.clientY); if (g) placeAt(g.x, g.y);
+  if (!v3 || !pdown || Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5) return;
+  const g = v3.pickAt(e.clientX, e.clientY);
+  if (picking) { if (g) placeAt(g.x, g.y); return; }
+  // 자리 고르기 중이 아니면: 누른 동을 고른다(동별 표에 표시). 같은 동이나 동 밖을 누르면 풀린다
+  const z = g ? zoneAt(g.x, g.y) : null;
+  setSel(z == null ? selZ : z, z != null);
 });
+// ---- 동 고르기: 동별 표의 동 이름이나 3D 지도의 동을 누르면 지도는 그 동으로 다가가 테두리를 긋고, 표는 그 줄을 칠한다(2026-12-15 이찬영 요청)
+let selZ = null;
+function setSel(i, fromMap) {
+  selZ = i === selZ ? null : i;
+  if (v3) v3.selectZone(selZ);
+  $("tbl").querySelectorAll("tr[data-z]").forEach(tr => { const on = +tr.dataset.z === selZ; tr.classList.toggle("sel", on); tr.querySelector(".zbtn").setAttribute("aria-pressed", on); });
+  renderSel();
+  if (!fromMap && selZ != null) $("mapwrap").scrollIntoView({ block: "nearest", behavior: "smooth" });  // 좁은 화면에서 표를 누르면 지도가 보이게
+}
+function renderSel() {
+  $("selNote").hidden = selZ == null;
+  if (selZ == null || !HOURS.length) return;
+  const z = ZONES[selZ], mx = R => Math.max(...R.map(r => disp(r.zl[selZ]))), inTbl = !!$("tbl").querySelector(`tr[data-z="${selZ}"]`);
+  $("selNote").innerHTML = `고른 동: <b>${z.name}</b> · 가장 높은 단계 ${pair(mx(BEFORE), mx(AFTER))} · ${HOURS[sel].head} ${pair(disp(BEFORE[sel].zl[selZ]), disp(AFTER[sel].zl[selZ]))}` +
+    ` · ${inTbl ? "아래 동별 표에 칠해 두었어요" : "바꾸기 전·뒤 모두 1단계라 동별 표에는 없어요"}. <button class="link" id="selOff">고르기 풀기</button>`;
+}
+$("selNote").addEventListener("click", e => { if (e.target.id === "selOff") setSel(selZ); });
+$("tbl").addEventListener("click", e => { const b = e.target.closest(".zbtn"); if (b) setSel(+b.dataset.z); });
 $("resetBtn").onclick = () => { SC = blank(); picking = null; renderSites(); renderAdds(); later(); };
 $("windMode").onclick = e => { const b = e.target.closest("button"); if (b && !b.disabled) { W.mode = b.dataset.v; sel = 0; renderWind(); later(); } };
 $("dir").onclick = e => { const b = e.target.closest("button"); if (b) { W.dir = +b.dataset.v; renderWind(); later(); } };
@@ -715,8 +745,9 @@ function drawAll() {
   const rows = ZONES.map((z, i) => ({ z, i, bm: zmax(BEFORE, i), am: zmax(AFTER, i), bs: disp(BEFORE[sel].zl[i]), as: disp(AFTER[sel].zl[i]) }))
     .filter(r => r.bm >= 2 || r.am >= 2).sort((p, q) => q.am - p.am || q.bm - p.bm || q.as - p.as || p.z.name.localeCompare(q.z.name));
   $("tbl").innerHTML = `<thead><tr><th>동</th><th>가장 높은 단계</th><th>3단계 이상 시각</th><th>${t.head} 단계</th><th>${t.head} 가장 큰 배출원(바꾼 뒤)</th></tr></thead><tbody>` +
-    rows.map(r => `<tr><td>${r.z.name}<small>${r.z.gu}</small></td><td>${pair(r.bm, r.am)}</td><td>${zmid(BEFORE, r.i)} → ${zmid(AFTER, r.i)}개</td><td>${pair(r.bs, r.as)}</td>` +
+    rows.map(r => `<tr data-z="${r.i}"${r.i === selZ ? ' class="sel"' : ""}><td><button class="zbtn" data-z="${r.i}" aria-pressed="${r.i === selZ}" title="지도에서 이 동 보기">${r.z.name}</button><small>${r.z.gu}</small></td><td>${pair(r.bm, r.am)}</td><td>${zmid(BEFORE, r.i)} → ${zmid(AFTER, r.i)}개</td><td>${pair(r.bs, r.as)}</td>` +
       `<td>${r.as >= 2 && top[r.i] ? top[r.i] : '<span class="dash">—</span>'}</td></tr>`).join("") + `</tbody>`;
+  renderSel();
   $("restNote").textContent = `나머지 ${ZONES.length - rows.length}곳은 바꾸기 전과 바꾼 뒤 모두 1단계(냄새 거의 없음)예요. 화살표는 바꾼 뒤 달라진 단계 수예요.`;
 }
 

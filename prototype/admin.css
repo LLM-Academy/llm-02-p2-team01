@@ -263,3 +263,82 @@ select.days { border: 1px solid var(--line); border-radius: 8px; padding: 5px 8p
 .pwform input { width: 220px; padding: 8px 10px; border: 1px solid #c9d0d6; border-radius: 4px; font: inherit; }
 .pwform .obtn { padding: 8px 14px; }
 .pwhint { font-size: 13px; color: var(--sub); } .pwhint.bad { color: var(--bad); }
+
+/* 관리자 화면 모양 정리: 칸 테두리 없이 줄로 나누는 평평한 모양(기능은 그대로, 색은 그대로) */
+.top { gap: 24px; padding: 0 40px; min-height: 72px; }
+.brand img { height: 30px; } .brand span { font-size: 15px; padding-left: 14px; }
+.top .tabs { margin-left: 28px; align-self: stretch; display: flex; gap: 6px; padding: 0; background: none; border-radius: 0; }
+.top .tabs a { border-radius: 0; padding: 0 18px; font-size: 16px; font-weight: 700; border-bottom: 3px solid transparent; margin-bottom: -1px; }
+.top .tabs a[aria-current="page"] { background: none; box-shadow: none; color: var(--accent); border-bottom-color: var(--accent); }
+.top .right { gap: 22px; } .top a { font-size: 15px; }
+main.wide { max-width: 1320px; padding: 48px 40px 60px; gap: 44px; }
+.flat { background: none; border: 0; border-radius: 0; padding: 0; }
+.sumc.flat .sumhead { display: block; padding: 0 0 28px; border-bottom: 0; }
+.sumc.flat .sumhead h1 { font-size: 40px; letter-spacing: -1px; margin-bottom: 12px; }
+.sumc.flat .sumhead .sub { margin: 0; text-align: left; font-size: 16px; }
+.sumc.flat .sumrow { padding: 28px 0; border-top: 1px solid var(--ink); border-bottom: 1px solid var(--ink); }
+.sumc.flat .sumrow .kpi { padding: 0 32px; } .sumc.flat .sumrow .kpi:first-child { padding-left: 0; }
+.sumc.flat .sumrow .kpi .h { font-size: 15px; font-weight: 700; }
+.sumc.flat .sumrow .kpi b { font-size: 52px; letter-spacing: -2px; margin: 10px 0 8px; }
+.sumc.flat .sumrow .kpi b small { font-size: 20px; font-weight: 700; letter-spacing: 0; margin-left: 6px; }
+.sumc.flat .sumrow .kpi .s { font-size: 14px; }
+.listhead { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 8px 16px; margin-bottom: 28px; }
+.listhead h2 { font-size: 28px; letter-spacing: -.5px; grid-column: 1; } .listhead .sub { grid-column: 1; font-size: 15px; }
+.listhead .r { grid-column: 2; grid-row: 1 / 3; gap: 12px; }
+.listhead select.days { padding: 12px 16px; font-size: 15px; border-radius: 10px; }
+.rtabs { display: flex; flex-wrap: wrap; gap: 4px 28px; margin-bottom: 0; }
+.rtabs button { border: 0; background: none; padding: 12px 0 14px; font-size: 16px; font-weight: 500; color: var(--sub); border-bottom: 3px solid transparent; }
+.rtabs button i { font-style: normal; font-weight: 400; margin-left: 4px; }
+.rtabs button[aria-pressed="true"] { color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
+.flat .bulk { margin-top: 12px; }
+#rlist table { font-size: 15px; }
+#rlist th { background: var(--chip); color: var(--ink); font-size: 15px; font-weight: 600; padding: 18px 12px; border-bottom: 0; }
+#rlist td { padding: 20px 12px; }
+#rlist td small { font-size: 14px; margin-top: 2px; }
+#rlist td:last-child { position: relative; padding-right: 44px; }
+#rlist tr.pick td:last-child::after { content: "›"; position: absolute; right: 16px; top: 50%; transform: translateY(-52%); font-size: 26px; color: var(--sub); }
+.top a, .brand span { white-space: nowrap; }
+@media (max-width: 1000px) { .top { overflow-x: auto; } .sumc.flat .sumrow .kpi:nth-child(odd) { padding-left: 0; } .sumc.flat .sumrow .kpi:nth-child(even) { padding-right: 0; } }
+@media (max-width: 1000px) { main.wide { padding: 28px 18px 40px; } .top { padding: 0 14px; } .listhead { grid-template-columns: 1fr; } .listhead .r { grid-column: 1; grid-row: auto; } }
+
+/* 제보 상세(admin-report.html) 모양 정리: 칸 테두리 없이 줄로 나누고, 처리 칸만 옅은 바탕 */
+.dwrap { gap: 28px; }
+.dwrap .dhead2 { display: grid; grid-template-columns: 1fr auto; align-items: end; gap: 14px 24px; }
+.dwrap .dhead2 .back { grid-column: 1 / -1; width: auto; font-size: 14px; margin: 0; }
+.dtitle .dz { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--accent); }
+.dtitle h1 { font-size: 52px; letter-spacing: -1.5px; line-height: 1.15; margin: 0 0 10px; }
+.dtitle .sub { font-size: 14px; }
+.dstat { display: grid; justify-items: end; gap: 8px; } .dstat .tag { font-size: 14px; padding: 5px 14px; }
+.dwrap .hsteps { background: none; border: 0; border-radius: 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); padding: 16px 0; gap: 0; }
+.dwrap .hsteps li { grid-template-columns: 14px 1fr; column-gap: 10px; padding: 0 20px; } .dwrap .hsteps li:first-child { padding-left: 0; }
+.dwrap .hsteps li + li { border-left: 1px solid var(--line); }
+.dwrap .hsteps li > i { width: 10px; height: 10px; border-width: 2px; font-size: 0; grid-row: auto; align-self: center; }
+.dwrap .hsteps li.done > i { background: var(--faint); border-color: var(--faint); }
+.dwrap .hsteps li.cur > i { background: var(--accent); border-color: var(--accent); }
+.dwrap .hsteps li > b { font-size: 14px; } .dwrap .hsteps li small { grid-column: 2; }
+.dwrap .two2 { grid-template-columns: minmax(0, 1fr) 400px; gap: 48px; margin-top: 8px; }
+.dwrap .dcol { gap: 36px; }
+.flat.rc h2, .flat.aic h2 { font-size: 24px; letter-spacing: -.5px; }
+.flat.rc h2 { padding-bottom: 0; border-bottom: 0; margin-bottom: 16px; }
+.flat .rc4 { background: var(--chip); border: 0; border-radius: 12px; padding: 18px 22px; gap: 0; }
+.flat .rc4 div { padding: 0 20px; } .flat .rc4 div:first-child { padding-left: 0; } .flat .rc4 div + div { border-left: 1px solid #d5dbe0; }
+.flat .rcmeta { padding: 16px 0; border-bottom: 1px solid var(--line); }
+.flat.aic .aihead { display: block; padding-bottom: 12px; border-bottom: 0; }
+.flat.aic .aihead h2 { display: inline-block; margin-right: 8px; }
+.flat.aic .aihead .reason { margin: 10px 0 0; font-size: 15px; font-weight: 500; text-align: left; }
+.flat.aic .fgrid { border-top: 1px solid var(--line); }
+.act.panel { background: var(--chip); border: 0; border-radius: 16px; padding: 28px; top: 20px; }
+.act.panel h2 { font-size: 24px; letter-spacing: -.5px; margin-bottom: 4px; }
+.act.panel .atabs { display: flex; gap: 22px; padding: 0; background: none; border-radius: 0; border-bottom: 1px solid #d5dbe0; }
+.act.panel .atabs button { width: auto; padding: 10px 0; border-radius: 0; font-size: 15px; border-bottom: 2px solid transparent; margin-bottom: -1px; }
+.act.panel .atabs button[aria-selected="true"] { background: none; box-shadow: none; color: var(--ink); font-weight: 800; border-bottom-color: var(--accent); }
+.act.panel label { font-size: 14px; font-weight: 700; color: var(--ink); }
+.act.panel select, .act.panel input { padding: 12px 14px; font-size: 14px; font-weight: 400; }
+.act.panel .note { font-size: 14px; }
+.act.panel .arest { white-space: normal; margin-top: 6px; padding-top: 16px; border-top: 1px solid #d5dbe0; font-size: 14px; }
+.act.panel .arest .linkbtn { display: block; margin: 0 0 4px; font-size: 15px; color: var(--ink); }
+@media (max-width: 1000px) { .dwrap .two2 { grid-template-columns: 1fr; gap: 28px; } .dtitle h1 { font-size: 36px; } .dwrap .dhead2 { grid-template-columns: 1fr; } .dstat { justify-items: start; } .dwrap .hsteps li { padding: 8px 12px; } }
+@media (max-width: 1000px) {
+  .dwrap .hsteps { grid-template-columns: 1fr; gap: 10px; } .dwrap .hsteps li { padding: 0; border-left: 0 !important; }
+  .flat .rc4 { gap: 14px 0; } .flat .rc4 div { padding: 0 !important; border-left: 0 !important; }
+}
