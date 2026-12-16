@@ -279,6 +279,13 @@ document.querySelectorAll("[data-go]").forEach((b) => (b.onclick = () => {
   if (b.dataset.go === "fpw" && $("lEmail").value) $("fEmail").value = $("lEmail").value.trim();
 }));
 
+/* ── 메일 인증: 가입한 뒤(서버가 confirm 을 주면)와, 확인하지 않고 로그인하려 할 때 확인 메일을 보낸다. 안내 문구를 돌려준다 ── */
+async function sendConfirm(sb, email) {
+  const { error } = await sb.auth.resend({ type: "signup", email, options: { emailRedirectTo: location.origin + "/screens/login.html" } });
+  return !error ? "확인 메일을 보냈어요. 메일의 링크를 누르면 로그인돼요."
+    : error.status === 429 ? "확인 메일을 조금 전에 보냈어요. 메일함과 스팸함을 확인해 주세요."
+    : "확인 메일을 보내지 못했어요. 잠시 뒤 로그인을 누르면 다시 보내 드려요.";
+}
 /* ── 일반 로그인 ── */
 // 로그인한 뒤: 집 주소가 없으면(카카오로 처음 온 경우 등) 내 계정에서 넣게 한다
 async function afterLogin(sb) {
@@ -300,6 +307,7 @@ $("login").onsubmit = async (e) => {
     localStorage.setItem("sumgil-keep", $("keep").checked ? "1" : "0");
     const sb = await sumgilAuth();
     const { error } = await sb.auth.signInWithPassword({ email, password: pw });
+    if (error && error.code === "email_not_confirmed") throw new Error(await sendConfirm(sb, email));
     if (error) throw new Error(error.status === 429 ? "시도가 너무 많아요. 잠시 뒤 다시 해 주세요." : "이메일이나 비밀번호가 맞지 않아요.");
     await afterLogin(sb);
   } catch (err) {
@@ -327,6 +335,15 @@ let recoverySb = null;
 if (location.hash.includes("type=recovery")) {
   setMode("reset");
   sumgilAuth().then((sb) => { recoverySb = sb; }).catch(() => say("서버에 연결하지 못했어요. 메일의 링크를 다시 눌러 주세요."));
+}
+// 확인 메일의 링크로 돌아오면 주소 끝(#)에 type=signup 이 붙는다. 주소를 바꾸기 전에 supabase-js 가 읽어 로그인시킨다
+const back = new URLSearchParams(location.hash.slice(1)), confirmed = back.get("type") === "signup";
+if (confirmed) {
+  say("이메일을 확인했어요. 로그인하고 있어요…", true);
+  sumgilAuth().then(async (sb) => {
+    SUMGIL_CONSENT.give((await sb.auth.getSession()).data.session.user.id);  // 동의는 가입할 때 서버에 저장했다
+    await afterLogin(sb);
+  }).catch(() => { setMode("login"); say("이메일을 확인했어요. 로그인해 주세요.", true); });
 }
 $("reset").onsubmit = async (e) => {
   e.preventDefault();
@@ -551,10 +568,11 @@ $("signup").onsubmit = async (e) => {
   const email = $("sEmail").value.trim().toLowerCase(), password = $("sPw").value;
   $("signupBtn").disabled = true; say("가입하고 있어요…", true);
   try {
-    await post("/api/signup", { email, password, address: S.addr,
+    const made = await post("/api/signup", { email, password, address: S.addr,
       agree_terms: $("agTerms").checked, agree_address: $("agAddr").checked, agree_alerts: $("agAlerts").checked });
     localStorage.setItem("sumgil-keep", "1");
     const sb = await sumgilAuth();
+    if (made.confirm) { const msg = await sendConfirm(sb, email); setMode("login"); $("lEmail").value = email; return say(msg, true); }
     const { data, error } = await sb.auth.signInWithPassword({ email, password });
     if (error) { setMode("login"); $("lEmail").value = email; return say("가입했어요. 로그인해 주세요.", true); }
     SUMGIL_CONSENT.give(data.user.id);  // 가입할 때 서버에도 동의가 저장되니 이 브라우저에도 남긴다
@@ -581,12 +599,13 @@ $("kakao").onclick = async () => {
 
 /* ── 처음 열 때 ── */
 const q = new URLSearchParams(location.search);
-if (S.mode !== "reset") {
+if (S.mode !== "reset" && !confirmed) {
   if (q.has("officer") || q.has("admin")) {
     const need = q.has("need");
     setMode("officer"); initOfficer();
     if (need) say(NEED_OFFICER);  // 구청 화면에서 막혀서 온 경우
   } else if (location.hash === "#signup") { setMode("signup"); loadAddr(); }
+  else if (back.get("error")) { setMode("login"); say("메일의 링크가 만료됐어요. 로그인하거나 비밀번호 찾기를 하면 다시 보내 드려요."); }
   else { setMode("login"); if (STAFF[q.get("staff")]) say(STAFF[q.get("staff")]); }  // 주민 화면에서 관리자·구청 계정이 로그아웃돼 온 경우
 }
 </script>
