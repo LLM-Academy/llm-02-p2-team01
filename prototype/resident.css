@@ -1289,6 +1289,16 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpcal .cal button.today:hover { background: #e8f3ff; }
 .mpcal .cal span.next { background: #fff6dd; color: #b7791f; box-shadow: inset 0 0 0 1.5px #f6c445; font-weight: 800; }
 .mpcal .cal span.next i { color: #b7791f; }
+/* 출석 체크 카드: 옅은 민트·하늘 바탕(내 포인트 머리 칸의 청록과 같은 계열), 날짜 칸·연속 출석·보너스 칸은 흰 바탕으로 띄운다 */
+.mpcard.mpcal { background: linear-gradient(155deg, #cfeee2 0%, #d8ebf7 55%, #e4eefb 100%); border-color: #bfdde6; box-shadow: 0 4px 16px rgba(30,90,122,.10); }
+.mpcal .mpstreak { background: #fff; border: 1px solid #e1ecf0; }
+.mpcal .mpok { background: #e6f5ee; }
+.mpcal .mpmon button { border-radius: 50%; border-color: #dce7ec; }
+.mpcal .cal span, .mpcal .cal button.today { background: #fff; box-shadow: 0 0 0 1px #d6e5ec inset; }
+.mpcal .cal span.x { box-shadow: none; }
+.mpcal .cal span.stamped { box-shadow: 0 0 0 1px #f8d3cc inset; }
+.mpcal .cal span.next { box-shadow: inset 0 0 0 1.5px #f6c445; }
+.mpcal .mpmiles div { background: #fff; border-color: #e1ecf0; }
 .mpmiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 10px; }
 .mpmiles div { border: 1px solid var(--rule); border-radius: 12px; padding: 9px 12px; display: grid; grid-template-columns: 1fr auto; row-gap: 2px; column-gap: 8px; }
 .mpmiles b { font-size: 13.5px; white-space: nowrap; }
