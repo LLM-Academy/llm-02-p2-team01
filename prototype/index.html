@@ -2119,7 +2119,7 @@ function mapFrame(key, i, RZ) {
 // 단계 숫자(g)는 그대로 두고 그림에만 쓴다(ventPaint). 센서 동에서 정한 자리(fitModel)와 겹치면 더 짙은 쪽.
 function calmVents(g) {
   const lv = new Map((g.rise || []).map(([p, m]) => [p, m]));
-  const best = new Map();  // 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID 칸마다 가장 짙은 한 곳만
+  const best = new Map();  // 붙어 있는 공장(염색산단 70곳)이 한 덩어리로 덮이지 않게 VENT_GRID 칸마다 가장 짙은 한 곳만
   VENTS.forEach(v => {
     const m = g[cellOf(v[0], v[1])], k = `${Math.floor(v[0] / VENT_GRID)},${Math.floor(v[1] / VENT_GRID)}`;
     if (m >= 2 && m > (best.get(k)?.[1] || 0)) best.set(k, [v, m]);
