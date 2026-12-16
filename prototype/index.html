@@ -3045,7 +3045,7 @@ if (EMBED) addEventListener("message", e => {
     state.focus = focus; update();
   }, 2500);
 });
-// 주민 동네 상세: {type:"sumgil-fac", group, zone} 이면 그 종류 시설을 깜빡이고, 동과 시설이 함께 보이게 카메라를 옮긴다
+// 주민 동네 상세: {type:"sumgil-fac", group, zone} 이면 그 종류 시설을 깜빡이고, 그 시설을 가운데에 두고 동도 함께 보이게 카메라를 옮긴다
 if (EMBED) {
   let facMesh = [], facTimer = null, facFocus = null;
   const BLUE = 0x3b5bdb;
@@ -3054,7 +3054,7 @@ if (EMBED) {
   function fitPts(pts, animate) {
     const w = stage.clientWidth, h = stage.clientHeight;
     if (!w || !h || !pts.length) return;
-    const c = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
+    const c = pts.center || new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());  // center 가 있으면 그 자리를 가운데에 둔다
     const save = { p: camera.position.clone(), t: controls.target.clone() };
     const dir = camera.position.clone().sub(controls.target).normalize(), v = new THREE.Vector3();
     const sr = stage.getBoundingClientRect(), ban = document.querySelector(".banner"), low = [...document.querySelectorAll(".ctrl, .wx")].filter(o => o.offsetHeight);
@@ -3091,6 +3091,13 @@ if (EMBED) {
       if (pk.poly.some(near)) { pts.push(...pk.poly.map(q => P(q, 0))); if (pk.labelAt) pts.push(P(pk.labelAt, 60)); }
     });
     (D.facilities || []).filter(f => f.group === group && near([f.x, f.y])).forEach(f => pts.push(P([f.x, f.y], 40)));
+    // 4km 안에 없으면(목록의 '4km 밖') 가장 가까운 그 종류 시설 하나를 비춘다. 안 그러면 깜빡이는 핀이 화면 밖에 있다
+    if (!pts.length) {
+      const far = (D.facilities || []).filter(f => f.group === group).sort((a, b) => Math.hypot(a.x - cx, a.y - cy) - Math.hypot(b.x - cx, b.y - cy))[0];
+      if (far) pts.push(P([far.x, far.y], 40));
+    }
+    // 누른 시설(들)의 가운데를 화면 가운데에 둔다
+    if (pts.length) pts.center = new THREE.Box3().setFromPoints(pts).getCenter(new THREE.Vector3());
     // 깜빡임: 4번 깜빡이고 은은하게 남는다
     let n = 0; facTimer = setInterval(() => { n++; facMesh.forEach(m => m.material.opacity = n % 2 ? .12 : .45); if (n >= 8) { clearInterval(facTimer); facMesh.forEach(m => m.material.opacity = .32); } }, 375);
     // 카메라: 동 가운데와 4km 안의 그 종류 시설이 지도 칸 크기와 상관없이 모두 보이게
