@@ -215,9 +215,28 @@ def load_real_geo():
     PARK_SRC = "공장 좌표 둘레 근사"
     dom = sg.box(*G.box())
 
-    def rings(g, name, **extra):
+    def no_holes(poly):
+        """구멍(2,000㎡ 넘는 섬)이 있는 면을, 구멍에서 가장 가까운 물가까지 0.6m 틈을 내어 구멍 없는 한 면으로 만든다.
+        지도는 바깥 고리만 칠해서(index.html paintGround), 구멍을 그대로 두면 섬까지 물로 칠해진다.
+        면을 둘로 자르지 않는 것은 물결 방향(waterflow.js)이 가장 큰 면을 본류로 보기 때문이다."""
+        from shapely.ops import nearest_points
+        big = [h for h in poly.interiors if sg.Polygon(h).area > 2000]
+        if not big:
+            return [poly]
+        a, b = nearest_points(sg.LinearRing(big[0]), poly.exterior)
+        dx, dy = b.x - a.x, b.y - a.y
+        n = max((dx * dx + dy * dy) ** 0.5, 1e-6)
+        slit = sg.LineString([(a.x - dx / n, a.y - dy / n), (b.x + dx / n, b.y + dy / n)]).buffer(0.3, cap_style=2)
         out = []
-        for poly in getattr(g, "geoms", [g]):
+        for part in getattr(poly.difference(slit), "geoms", [poly.difference(slit)]):
+            if part.geom_type == "Polygon":
+                out += no_holes(part)
+        return out
+
+    def rings(g, name, cut_holes=False, **extra):
+        out = []
+        polys = [p for poly in getattr(g, "geoms", [g]) for p in (no_holes(poly) if cut_holes and poly.geom_type == "Polygon" else [poly])]
+        for poly in polys:
             if poly.geom_type == "Polygon" and poly.area > 2000:
                 lp = poly.representative_point()
                 out.append({"name": name, "poly": [[round(x), round(y)] for x, y in poly.simplify(8).exterior.coords],
@@ -262,7 +281,7 @@ def load_real_geo():
             g = to_local(sg.shape(ft["geometry"])).buffer(0).intersection(dom)
             if not g.is_empty:
                 ws.append(g)
-                WATER_OUT += rings(g, ft["properties"]["riv_nm"])
+                WATER_OUT += rings(g, ft["properties"]["riv_nm"], cut_holes=True)
         WATER = unary_union(ws) if ws else None
     not_home = unary_union([g for g in (PARK, OTHER_PARKS, WATER) if g is not None])
     seo, buk, zones = [], [], []
@@ -860,7 +879,7 @@ def main():
                  f", 동 넓이의 {ZONE_MIN_COVER:.0%} 이상이 계산 범위에 든 동만 · 바깥 경계는 브이월드 법정동 경계, "
                  "동끼리 나누는 선은 통계청 SGIS 행정동 경계를 가공한 admdongkor ver20261001(CC BY 4.0) · "
                  "경계는 근사라 실제 행정동 경계와 일부 구간에서 약 50m 다를 수 있음)") if PARK is not None else "",
-                ("하천: 공개 데이터(브이월드 하천 면, 낙동강은 OpenStreetMap © OpenStreetMap contributors)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
+                ("하천: 공개 데이터(브이월드 하천 면, 낙동강 물 면·금호강 하중도는 OpenStreetMap © OpenStreetMap contributors)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
                 f"지형: {TERRAIN_LABEL}" if PARK is not None else "", f"건물: {BLDG_LABEL}" if PARK is not None else "건물·지형·배출원·동 경계: 가상 샘플"])),
             "realGeo": PARK is not None,
             "realTerrain": TERRAIN_LABEL.startswith("공개"),
