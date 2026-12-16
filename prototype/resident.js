@@ -892,7 +892,7 @@ async function refreshMine() {
 async function logout() {
   if (sb) await sb.auth.signOut().catch(() => {});
   HOME = NO_HOME; S.token = null; S.mine = null; S.noConsent = null; SUMGIL_CONSENT.forget(); SUMGIL_MENU.clear();
-  if (typeof AL !== "undefined") AL = null;  // 알림 설정(alerts.js)은 다음 계정이 새로 받는다
+  if (typeof AL !== "undefined") { AL = null; AL_ERR = false; }  // 알림 설정(alerts.js)은 다음 계정이 새로 받는다
   setLogged(false);
 }
 // 처음 열 때: ?dong= 으로 받은 동을 보여 준다

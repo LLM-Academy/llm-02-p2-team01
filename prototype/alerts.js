@@ -14,18 +14,18 @@ const AL_LV = [[1, "거의 없음부터", "1단계 이상 · 아주 자주 와�
 const AL_LEAD = [[30, "30분 전"], [60, "1시간 전"], [120, "2시간 전"]];
 const AL_MAX = 4;   // 우리 집 + 3곳
 const alDefault = () => ({ on: true, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", quiet: true, max: 3 });
-let AL = null, AL_SAVED = "", AL_LOADING = false, AL_NEW = false;  // AL_NEW: 서버에 저장한 설정이 아직 없다(보이는 값은 기본값일 뿐 알림이 오지 않는다)
+let AL = null, AL_SAVED = "", AL_LOADING = false, AL_NEW = false, AL_ERR = false;  // AL_NEW: 서버에 저장한 설정이 아직 없다(보이는 값은 기본값일 뿐 알림이 오지 않는다)
 const AL_LINK = { push: 0, kakao: false, kakaoUser: false };  // 서버에 등록된 기기 수, 카카오톡 연결 여부, 카카오로 로그인한 계정인지
 const alApi = (method, body) => fetch("/api/me/alerts", { method, headers: { Authorization: `Bearer ${S.token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
   body: body ? JSON.stringify(body) : undefined }).then(r => r.ok ? r.json() : Promise.reject(r));
 function alLoad() {
-  if (AL_LOADING) return; AL_LOADING = true;
+  if (AL_LOADING) return; AL_LOADING = true; AL_ERR = false;
   // 이 기기가 이미 웹 푸시에 등록돼 있는지(다른 기기 등록과는 따로 본다)
   if (AL_APP) alAppLoad().catch(() => { }).then(() => AL && renderAlerts());
   else navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager.getSubscription()).then(x => { AL_LINK.here = !!x; }).catch(() => { });
   alKakaoBack().then(() => alApi("GET"))
     .then(j => { AL = { ...alDefault(), ...(j.settings || {}) }; AL_NEW = !j.settings; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
-    .catch(() => { AL = alDefault(); toast("저장한 알림 설정을 불러오지 못했어요"); })
+    .catch(() => { AL_ERR = true; })  // 기본값을 보여 주면 저장할 때 원래 설정이 지워진다
     .finally(() => { AL_SAVED = JSON.stringify(AL); AL_LOADING = false; renderAlerts(); });
 }
 // 카카오 동의 화면에서 돌아오면(?kakao=1) 받은 카카오 토큰을 서버에 넘긴다. 토큰은 화면에 남기지 않는다
@@ -175,6 +175,11 @@ function renderAlerts() {
     return;
   }
   el.classList.remove("need");
+  if (!AL && AL_ERR) {
+    el.innerHTML = `<div class="card alcard"><h1>알림 설정</h1><p class="muted">저장한 설정을 불러오지 못했어요.</p><div class="btnrow"><button class="cta" id="alRetry">다시 불러오기</button></div></div>`;
+    $("alRetry").onclick = () => { AL_ERR = false; renderAlerts(); };
+    return;
+  }
   if (!AL) {
     el.innerHTML = `<div class="card alcard"><h1>알림 설정</h1><p class="muted">저장한 설정을 불러오고 있어요…</p></div>`;
     return alLoad();

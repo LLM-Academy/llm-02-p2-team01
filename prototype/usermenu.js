@@ -80,6 +80,12 @@ window.SUMGIL_MENU = (() => {
     fetch("/api/me/points", { headers: { Authorization: `Bearer ${token}` } }).then(r => r.ok ? r.json() : Promise.reject())
       .then(j => { pts = j; then && then(); }).catch(() => { tried = null; });  // 못 받으면 다음에 그릴 때 다시 받는다
   }
-  const clear = () => { pts = null; tried = null; };
+  // 로그아웃할 때 이 기기의 알림 등록도 푼다. 서버에 남은 줄은 다음에 보낼 때 지워진다(backend/alerts.py push_send 404·410)
+  function forgetDevice() {
+    if (window.Capacitor?.isNativePlatform?.() && localStorage.getItem("sumgil-app-push")) Capacitor.nativePromise("PushNotifications", "unregister", {}).catch(() => {});
+    localStorage.removeItem("sumgil-app-push");
+    navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager && r.pushManager.getSubscription()).then(s => s && s.unsubscribe()).catch(() => {});
+  }
+  const clear = () => { pts = null; tried = null; forgetDevice(); };
   return { html, bind, load, clear, get pts() { return pts; } };
 })();

@@ -387,7 +387,7 @@ def refresh(now: datetime) -> None:
                                                               "items": sensors[zid][2]}} if zid in own and sensors and zid in sensors else {})
         for zid in names if any(p["zone_id"] == zid for p in preds)]
     texts = explain(zones, model.get("groups", []))
-    db.table("explanations").upsert([{"zone_id": zid, **t, "why_changed": None, "created_at": now.isoformat()}
+    db.table("explanations").upsert([{"zone_id": zid, **t, "created_at": now.isoformat()}
                                      for zid, t in texts.items()]).execute()
 
 
@@ -453,7 +453,7 @@ def forecast():
     except Exception:  # ou 칸 마이그레이션(20261214110000) 전 DB
         rows = q(cols)
     cut = (now - timedelta(hours=1)).isoformat()
-    texts = {e["zone_id"]: e for e in db.table("explanations").select("zone_id,reason,action,why_changed").execute().data}
+    texts = {e["zone_id"]: e for e in db.table("explanations").select("zone_id,reason,action").execute().data}
     model = load_model() or {}
     zones, past = {}, {}
     for r in rows:  # 지난 시간(그래프 왼쪽)은 hours 와 따로 담는다. hours 를 쓰는 다른 화면이 그대로 돌게

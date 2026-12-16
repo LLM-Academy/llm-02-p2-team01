@@ -10,11 +10,13 @@ import hashlib
 import hmac
 import os
 import re
+import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 import requests
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.db import get_db
@@ -153,6 +155,23 @@ def set_home(body: Home, authorization: str | None = Header(None)):
 SEARCH_URL = "https://api.vworld.kr/req/search"
 
 
+PER_MINUTE = 60  # 한 곳(IP)에서 1분에 부를 수 있는 횟수. 글자를 칠 때마다 찾아도 닿지 않고, 여럿이 같은 와이파이로 가입해도 되게 넉넉히 둔다
+_calls: tuple[int, Counter] = (0, Counter())
+
+
+def limit_calls(request: Request) -> None:
+    """로그인 없이 브이월드를 부르는 주소를 누가 끝없이 부르지 못하게 막는다. IP 는 그 1분 동안만 메모리에 둔다.
+    shortcut: 서버 하나 안에서만 센다. Vercel 이 서버를 여러 개 띄우면 그만큼 더 부를 수 있다. 모자라면 DB 나 Vercel 방화벽으로 센다."""
+    global _calls
+    minute = int(time.time() // 60)
+    if _calls[0] != minute:
+        _calls = (minute, Counter())
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    _calls[1][ip] += 1
+    if _calls[1][ip] > PER_MINUTE:
+        raise HTTPException(429, "너무 자주 찾고 있어요. 1분 뒤에 다시 해 주세요.")
+
+
 class AddressQuery(BaseModel):
     q: str = Field(min_length=2, max_length=60)
 
@@ -201,7 +220,8 @@ def search_order(q: str) -> list[tuple[str, str]]:
 
 
 @router.post("/address/search")
-def address_search(body: AddressQuery):
+def address_search(body: AddressQuery, request: Request):
+    limit_calls(request)
     q = re.sub(r"\s+", " ", body.q).strip()
     out, seen = [], set()
     for kind, category in search_order(q):
@@ -235,7 +255,8 @@ class Signup(Home):
 
 
 @router.post("/signup")
-def signup(body: Signup):
+def signup(body: Signup, request: Request):
+    limit_calls(request)
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "이메일 주소를 다시 확인해 주세요.")
@@ -246,9 +267,11 @@ def signup(body: Signup):
     row = home_row(body, all_zones(), outside_ok=True)  # 서비스 지역 밖 집도 받는다(그때는 동을 비우고 서구·북구 하단 예보를 본다)
     row |= {"location_consent_version": CONSENT_VERSION, "location_consent_at": datetime.now(timezone.utc).isoformat()}  # 가입 때 받은 동의
     db = get_db()
-    # shortcut: 메일 확인 단계 없이 바로 쓸 수 있게 만든다. 메일 인증을 넣으려면 email_confirm을 빼고 확인 메일을 보낸다.
+    # 메일 인증: 확인 메일의 링크를 눌러야 로그인된다(메일은 화면이 Supabase 로 보낸다). Supabase 에 메일 서버(SMTP)를 넣기 전에
+    # 켜면 메일이 가지 않아 아무도 가입하지 못하므로, 넣은 뒤 환경 변수 SIGNUP_MAIL_CONFIRM=1 로 켠다
+    confirm = os.getenv("SIGNUP_MAIL_CONFIRM") == "1"
     try:
-        user = db.auth.admin.create_user({"email": email, "password": body.password, "email_confirm": True,
+        user = db.auth.admin.create_user({"email": email, "password": body.password, "email_confirm": not confirm,
                                           "user_metadata": {"agree_alerts": body.agree_alerts}}).user
     except Exception as e:
         if "already" in str(e).lower() or getattr(e, "code", "") == "email_exists":
@@ -259,4 +282,4 @@ def signup(body: Signup):
     except Exception:
         db.auth.admin.delete_user(user.id)  # 집을 못 저장하면 반쪽 계정을 남기지 않는다
         raise HTTPException(502, "가입하지 못했어요. 잠시 뒤 다시 해 주세요.") from None
-    return {"ok": True}
+    return {"ok": True, "confirm": confirm}
