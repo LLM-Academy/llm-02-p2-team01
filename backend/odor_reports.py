@@ -140,9 +140,9 @@ def auto_handle(db, zone_id: str, now: datetime, rows: list[dict]) -> dict:
 
 
 def again(mine: list[dict], report_id: int, now: datetime) -> bool:
-    """같은 계정이 30분 안에 다른 제보(취소한 것 빼고)를 이미 냈는가."""
-    return any(r["id"] != report_id and r.get("status") != "canceled"
-               and datetime.fromisoformat(r["created_at"]) > now - WINDOW for r in mine)
+    """같은 계정이 30분 안에 다른 제보를 이미 냈는가. 잘못 골라 한 번 취소하고 다시 낸 것은 괜찮지만, 취소를 되풀이하면 다시 낸 것으로 본다."""
+    others = [r for r in mine if r["id"] != report_id and datetime.fromisoformat(r["created_at"]) > now - WINDOW]
+    return len(others) > 1 or any(r.get("status") != "canceled" for r in others)
 
 
 @router.post("/reports")
@@ -172,12 +172,12 @@ def submit(body: Report, authorization: str | None = Header(None)):
         sensor = report_check.sensor_at(body.zone_id, at, report_check.load_ref())
         sources = report_check.wind_sources(body.zone_id, row and row.get("wind_dir"), row and row.get("wind_speed"), at)
         f = report_check.facts(body, row, mine, now, sensor, sources)
-        c = report_check.check(f)
-        if c["status"] == "pending" and again(mine, saved["id"], now):
-            c = {**c, "status": "held"}
+        # 30분 안에 다시 낸 제보는 어차피 보류라 AI를 부르지 않는다(한 계정이 하루 100번 한도를 다 쓰지 못하게)
+        c = ({"status": "held", "verdict": None, "reason": AGAIN, "reason_code": None} if again(mine, saved["id"], now)
+             else report_check.check(f))
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
         (db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
-                                     "ai_facts": evidence, **({"handle_note": AGAIN} if c["status"] == "held" and c["verdict"] == "ok" else {})})
+                                     "ai_facts": evidence, **({"handle_note": AGAIN} if c["reason"] == AGAIN else {})})
          .eq("id", saved["id"]).neq("status", "canceled").execute())  # 확인하는 사이 취소했으면 그대로 둔다
     z = auto_handle(db, body.zone_id, now, rows)
     reflected = z["status"] == "applied"
