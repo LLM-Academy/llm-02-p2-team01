@@ -11,7 +11,7 @@
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황 / 주간). 버튼: 현황 리포트 작성(리포트 탭의 현황 목록 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
+  - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황만, 주간 화면은 2026-12-16 뺐다). 버튼: 보고서 발행(리포트 탭 왼쪽 칸 맨 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 의심 구역 탭은 처음에 대상 동 전체(서구·북구 하단)를 보이고, 동을 고르면 오른쪽 역추적 지도가 그 동으로 확대된다(2026-12-15).
     「의심되는 산업단지」·「대기배출시설 종별」·「등록 공장 생산품」은 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
@@ -379,8 +379,22 @@
   .rlist h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   /* 리포트 왼쪽 칸(기간·범위·목록)은 스크롤하면 부드럽게 따라온다(아래 스크립트가 천천히 따라가게 움직인다). 한 화면보다 길면 칸 안에서 스크롤한다. 1100px 이하는 한 줄로 쌓여서 따라오지 않는다.
      움직임을 줄이도록 설정한 사람에게는 스크립트 대신 그냥 붙어 있게(sticky) 한다 */
-  @media (min-width: 1101px) { .wgrid > .rlist { max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; will-change: transform; } }
-  @media (min-width: 1101px) and (prefers-reduced-motion: reduce) { .wgrid > .rlist { position: sticky; top: 20px; align-self: start; will-change: auto; } }
+  /* 왼쪽 칸(보고서 발행·목록): 넓은 화면에서는 평소에 접어 두고 손잡이만 보인다. 손잡이에 마우스를 올리거나 칸 안으로 키보드가 들어오면 옆으로 미끄러져 나온다(2026-12-16) */
+  .rhandle { display: none; }
+  @media (min-width: 1101px) {
+    .wgrid { grid-template-columns: 40px minmax(0, 1fr) !important; }
+    .rdrawer { position: relative; z-index: 25; align-self: start; will-change: transform; }
+    .rhandle { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 40px; padding: 14px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--navy); border-radius: 3px; background: var(--panel); color: var(--navy); box-shadow: 0 2px 8px rgba(27, 36, 48, .08); cursor: pointer; transition: background-color .15s, color .15s; }
+    .rhandle span { writing-mode: vertical-rl; font-size: 14px; font-weight: 700; letter-spacing: 3px; }
+    .rhandle i { font-style: normal; font-size: 20px; line-height: 1; color: var(--sub); transition: transform .2s; }
+    .rdrawer.open .rhandle, .rdrawer:hover .rhandle { background: var(--navy); color: #fff; }
+    .rdrawer.open .rhandle i, .rdrawer:hover .rhandle i { color: #fff; transform: translateX(2px); }
+    .rdrawer > .rlist { position: absolute; top: 0; left: 0; width: 300px; max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain;
+      box-shadow: 0 10px 32px rgba(27, 36, 48, .22); transform: translateX(-24px); opacity: 0; visibility: hidden; pointer-events: none;
+      transition: transform .28s ease, opacity .2s ease, visibility 0s linear .28s; }
+    .rdrawer.open > .rlist, .rdrawer:hover > .rlist { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform .28s ease, opacity .2s ease; }
+  }
+  @media (min-width: 1101px) and (prefers-reduced-motion: reduce) { .rdrawer { position: sticky; top: 20px; will-change: auto; } .rdrawer > .rlist { transition: none; } }
   .rlist h3 { margin: 14px 0 0; }
   .rlist button[data-rep] { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-weight: 600; }
   .rlist button[data-rep]:hover { background: #f7f9fa; }
@@ -525,7 +539,7 @@
     body.s3d .grid.full { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }  /* 좁은 화면의 3D 지도: 맨 위 역추적 지도 자리에 겹친다 */
     body.s3d .grid.full > .mapcard { grid-area: 1 / 1 / 2 / 2; position: relative; top: auto; height: 70vh; min-height: 460px; } }
   @media print {
-    .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
+    .top, .tabnav, .banner, .titlerow, .rlist, .rdrawer, .noprint, #tip { display: none !important; }
     body, html { background: #fff; } .side, .mapcard { display: none !important; } main { padding: 0; } .wgrid { display: block; }
     .card, .kpi { border-color: #ccc; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .cols, .barrow, figure, .kpi { break-inside: avoid; } .kpis { grid-template-columns: repeat(4, 1fr); } .doc { border: 0; padding: 0; max-width: none; }
   }
@@ -540,6 +554,20 @@
   .seg button[aria-pressed="true"]:hover, .seg button[aria-selected="true"]:hover { background: #223c66; }
   .rlist details.rg > summary:hover { background: #f7f9fa; }
   .rscope label:hover { color: var(--accent); }
+  /* 바로 고치기: 고칠 수 있는 글자에 마우스를 올리면 옅은 노란 바탕, 고치는 중인 보고서는 테두리로 알려 준다 */
+  #doc[contenteditable="true"] { outline: none; caret-color: var(--accent); }
+  .addsec { margin: 36px 0 0; }  /* 위는 넓게, 아래(첫 절 제목까지)는 좁게 */
+  .addsec + .sec > h3:first-child { margin-top: 14px; }
+  .addsec .btn { border-radius: 3px; border: 1px solid #c3ccd6; background: var(--panel); color: var(--ink); font-size: 13px; font-weight: 600; padding: 6px 12px; }
+  .addsec .btn:hover { background: var(--chip); }
+  #doc[contenteditable="true"]:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
+  #doc[contenteditable="true"] :is(h2, h3, h4, li, td, th, p, figcaption, .docfoot):hover { background-color: #fffbe6; cursor: text; }
+  @media print { #doc[contenteditable="true"]:focus-within { box-shadow: none; } }
+  .rlist details.rg details.rg { margin-left: 14px; }  /* 년 > 월 > 일 묶음은 한 단계씩 들여 쓴다 */
+  .rlist details.ry > summary { font-size: 16px; }
+  .rlist > .rtitle-in + .range { margin-top: 12px; }
+  .rlist > .btn[data-act="make"] { border-radius: 3px; }  /* 단추 라운드는 3px로 맞춘다 */
+  .rlist > .btn[data-act="make"] + .range { margin-top: 14px; }
   /* 왼쪽 작성·목록 칸 숨기기/보이기: 숨기면 리포트가 넓게 보인다 */
   .rtogbar { margin: 0 0 8px; }
   .rtog { border: 1px solid #c3ccd6; border-radius: 3px; background: var(--panel); padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--ink); }
@@ -558,7 +586,7 @@
   .dmeta th { color: #3f4a58; font-weight: 600; width: 104px; }
   .doc ul.pts { font-size: 17px; line-height: 1.85; padding-left: 20px; }
   .doc ul.pts li { margin-bottom: 12px; }
-  .doc h3 { font-size: 24px; margin: 52px 0 16px; padding: 8px 0 10px 14px; border-left: 6px solid var(--navy); background: #f3f6fa; }  /* 절마다 남색 띠와 옅은 바탕으로 구분 */
+  .doc h3 { font-size: 21px; margin: 52px 0 16px; padding: 8px 0 10px 14px; border-left: 6px solid var(--navy); background: #f3f6fa; }  /* 절마다 남색 띠와 옅은 바탕으로 구분 */
   .dochead h2 { font-size: 34px; }
   .doc h4 { font-size: 16px; margin: 30px 0 12px; }
   .nums { font-size: 15px; }
@@ -1192,7 +1220,7 @@ const areaText = rep => {
 };
 // 현황 리포트 제목: 담당자가 적은 제목(stats.title)이 있으면 그것, 없으면 담당자가 고른 대상 기간과 대상 지역으로 만든다(2026-12-14 이찬영 요청)
 const ALL_AREA = "서구·북구 하단";  // 범위를 고르지 않은 리포트(backend/report.py ALL_AREA 와 같다)
-const autoTitle = (span, area) => `${span} ${area || ALL_AREA} 보고서`;
+const autoTitle = (span, area) => `${area || ALL_AREA} 보고서 ${span}`;  // 날짜는 뒤에(2026-12-16)
 const TITLE_MAX = 80;  // backend/report.py TITLE_MAX
 const cleanTitle = t => String(t || "").split(/\s+/).filter(Boolean).join(" ").slice(0, TITLE_MAX);
 const repTitle = rep => rep.kind === "weekly" ? (rep.content && rep.content.title) || `${weekLabel(rep)} 악취 주간 보고서`
@@ -1210,8 +1238,8 @@ function repStats(rep) {
   return { wk, rows, tot: sumH(p.zones), prev: bz ? sumH(bz) : null, next, days, got, none: got && !got.length, clock: p.clock || null, reps, image, span: wk ? "이번 주" : st.range ? "대상 기간" : "최근 7일" };
 }
 const md = iso => `${+iso.slice(5, 7)}월 ${+iso.slice(8)}일`;
-const mdS = iso => `${+iso.slice(5, 7)}/${+iso.slice(8)}`;  // 제목용 짧은 날짜(12/9)
-const spanOf = (a, b) => a === b ? mdS(a) : `${mdS(a)} ~ ${mdS(b)}`;
+const mdS = iso => `${iso.slice(0, 4)}.${+iso.slice(5, 7)}.${+iso.slice(8)}`;  // 제목용 날짜(2026.12.9)
+const spanOf = (a, b) => a === b ? mdS(a) : `${mdS(a)}~${mdS(b)}`;
 const repSpan = rep => { const r = (rep.stats || {}).range; return r ? spanOf(r.start, r.end) : `${mdh(rep.period_start)} ~ ${mdh(rep.period_end)}`; };
 const repNotes = (rep, view) => [
   "단계는 예측 단계(1~5)이며, 실제와 다를 수 있습니다. 단계는 악취 농도(1·10·15·20 OU)로 나누며, 센서가 있는 동은 센서로 학습한 모델이, 나머지 동은 확산 계산이 낸 농도를 씁니다.",
@@ -1396,8 +1424,8 @@ function emptyDoc(wk) {
   ];
   const head = wk ? `첫 주간 리포트는 ${weeklyLabel(nextWeekly())}에 만들어질 예정이에요` : "아직 작성한 현황 리포트가 없어요";
   const lead = wk ? "매주 월요일 9시에 지난 7일의 예측을 정리해 주간 목록에 자동으로 올려요. 따로 누를 것은 없어요."
-    : "기간(31일까지)을 고르고 「현황 리포트 작성」을 누르면 그 기간의 리포트를 바로 만들어요.";
-  const tail = wk ? "지금 바로 정리가 필요하면 「현황」을 누르고 기간을 골라 「현황 리포트 작성」을 눌러 주세요."
+    : "기간(31일까지)을 고르고 「보고서 발행」을 누르면 그 기간의 리포트를 바로 만들어요.";
+  const tail = wk ? "지금 바로 정리가 필요하면 「현황」을 누르고 기간을 골라 「보고서 발행」을 눌러 주세요."
     : "만든 리포트는 글 복사와 인쇄를 할 수 있어요.";
   return `<section class="card doc"><div class="dochead"><h2>${head}</h2></div>` +
     `<p style="margin:0;line-height:1.7">${lead}</p>` +
@@ -1431,7 +1459,7 @@ function scopePicker() {
       `<label><input type="checkbox" data-rz="${z.id}"${S.rz.includes(z.id) ? " checked" : ""}>${escH(z.name)}</label>`).join("")}</div></fieldset>`).join("") + `</div>`) + `</div>`;
 }
 function renderWeekly() {
-  const b = base(), wk = S.rkind === "weekly";
+  const b = base(), wk = false;  // 주간 리포트 화면은 쓰지 않는다(현황만, 2026-12-16)
   $("title").textContent = "리포트";
   $("sub").textContent = (wk ? "주간 리포트는 매주 월요일 9시에 지난 7일을 자동으로 정리해요" : "현황 리포트는 고른 기간의 예측과 제보 건수를 정리해요") + " · 구청 화면에만 보여요";
   $("kpis").innerHTML = "";
@@ -1447,22 +1475,68 @@ function renderWeekly() {
       `<span>${t}${when ? `<small>${when}</small>` : ""}</span><small>${last ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`; };
   const groups = repGroups(list, wk);
   const groupHtml = (g, gi) => { const open = R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel));
-    return `<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}><summary><span>${escH(g.label)}</span><small>${g.items.length}건</small></summary>${g.items.map(([r, i]) => item(r, i)).join("")}</details>`; };
-  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「현황 리포트 작성」을 누르면 고른 기간으로 바로 만들어요.";
-  $("mainCard").innerHTML = `<div class="rtogbar noprint"><button type="button" class="rtog" data-rtoggle aria-expanded="${!S.rHide}"><span aria-hidden="true">${S.rHide ? "▶" : "◀"}</span> ${S.rHide ? "작성·목록 칸 보이기" : "작성·목록 칸 숨기기"}</button></div><div class="wgrid${S.rHide ? " nolist" : ""}">` +
-    `<aside class="card rlist"><div class="seg" style="display:flex">${[["current", "현황"], ["weekly", "주간"]].map(([k, w]) =>
-      `<button style="flex:1" data-rkind="${k}" aria-pressed="${S.rkind === k}">${w}</button>`).join("")}</div>` +
-      (wk ? "" : `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}${scopePicker()}<label class="rtitle" for="rTitle">리포트 제목</label><input id="rTitle" class="rtitle-in" maxlength="${TITLE_MAX}" autocomplete="off" value="${escH(S.rTitle)}" placeholder="비워 두면 기간·지역으로 정해요"><button class="btn" data-act="make" style="width:100%;margin-top:10px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>+ 현황 리포트 작성</button>`) +  // 주간은 자동이라 버튼이 없다
+    const [, , d] = g.key.split("-"), label = `${+d}일${g.key === isoDay() ? " · 오늘" : ""}`;
+    return `<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}><summary><span>${escH(label)}</span><small>${g.items.length}건</small></summary>${g.items.map(([r, i]) => item(r, i)).join("")}</details>`; };
+  // 목록은 년 → 월 → 일 순서로 접는다(2026-12-16). 맨 위 묶음과 지금 보는 리포트가 든 년·월은 처음에 펼친다
+  const tree = () => { const ys = [];
+    groups.forEach((g, gi) => { const [y, m] = g.key.split("-");
+      let Y = ys.find(x => x.y === y); if (!Y) ys.push(Y = { y, ms: [] });
+      let M = Y.ms.find(x => x.m === m); if (!M) Y.ms.push(M = { m, ds: [] });
+      M.ds.push([g, gi]); });
+    const has = ds => ds.some(([g, gi]) => gi === 0 || g.items.some(([r]) => r === sel)), cnt = ds => ds.reduce((a, [g]) => a + g.items.length, 0);
+    return ys.map(Y => { const kY = `y:${Y.y}`, all = Y.ms.flatMap(M => M.ds), oY = R_OPEN[kY] ?? has(all);
+      return `<details class="rg ry" data-rg="${kY}"${oY ? " open" : ""}><summary><span>${+Y.y}년</span><small>${cnt(all)}건</small></summary>` +
+        Y.ms.map(M => { const kM = `m:${Y.y}-${M.m}`, oM = R_OPEN[kM] ?? has(M.ds);
+          return `<details class="rg rm" data-rg="${kM}"${oM ? " open" : ""}><summary><span>${+M.m}월</span><small>${cnt(M.ds)}건</small></summary>${M.ds.map(([g, gi]) => groupHtml(g, gi)).join("")}</details>`; }).join("") + `</details>`; }).join(""); };
+  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「보고서 발행」을 누르면 고른 기간으로 바로 만들어요.";
+  $("mainCard").innerHTML = `<div class="wgrid">` +
+    `<div class="rdrawer${S.drawer ? " open" : ""}"><div class="rhandle noprint" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>보고서</span><i>›</i></div><aside class="card rlist">` +
+      `<button class="btn" data-act="make" style="width:100%" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>보고서 발행</button>` +
+      `<label class="rtitle" for="rTitle">리포트 제목</label><input id="rTitle" class="rtitle-in" maxlength="${TITLE_MAX}" autocomplete="off" value="${escH(S.rTitle)}" placeholder="비워 두면 기간·지역으로 정해요">` +
+      `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}${scopePicker()}` +
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${escH(CUR.title)}<small>${mdhm(CUR.at)} 작성</small></span><small>작성 중</small></button>` : "") +
-      (list.length ? groups.map(groupHtml).join("") : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>` +
-    (making ? makingHtml() : sel ? (sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
-  DOC = making || !sel ? null : () => (sel.local ? sel.text : repText(sel, mine ? CUR.d : null));
+      (list.length ? tree() : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside></div>` +
+    (making ? makingHtml() : sel ? (EDITS[sel.id] != null ? `<section class="card doc" id="doc">${EDITS[sel.id]}</section>` : sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
+  DOC = making || !sel ? null : () => (EDITS[sel.id] != null ? docText() : sel.local ? sel.text : repText(sel, mine ? CUR.d : null));  // 고친 보고서는 고친 글을 복사한다
+  editable(sel);
   XDOC = making || !sel ? null : () => ({ title: repTitle(sel), sheets: repSheets(sel, mine ? CUR.d : null) });  // .xlsx 파일
   if (S.retitle && sel && String(S.retitle.id) === String(sel.id)) openRetitle(sel, false); else S.retitle = null;  // 제목을 바꾸던 중이면 다시 그려도 그대로
   if (PLAY) PLAY.stop = true;
   if (sel && CUR && CUR.fresh && String(CUR.fresh) === String(sel.id)) { CUR.fresh = null; PLAY = { stop: false }; playDoc($("doc"), PLAY); }
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
+
+// 왼쪽 칸이 열려 있는지 기억한다. 칸 안 단추(서구·북구 하단 등)를 눌러 화면을 다시 그려도 새 칸이 열린 채로 그려진다
+const setDrawer = v => { S.drawer = v; const d = document.querySelector(".rdrawer"); if (d) d.classList.toggle("open", v); };
+const inDrawer = el => !!(el && el.closest && el.closest(".rdrawer"));
+const typing = el => inDrawer(el) && el.tagName === "INPUT" && (el.type === "text" || el.type === "date");  // 제목·날짜를 쓰는 중
+document.addEventListener("mouseover", e => { if (inDrawer(e.target) && !S.drawer) setDrawer(true); });
+document.addEventListener("mouseout", e => { if (S.drawer && inDrawer(e.target) && !inDrawer(e.relatedTarget) && !typing(document.activeElement)) setDrawer(false); });  // 날짜 고르는 창처럼 칸 안 입력칸을 쓰는 중이면 열어 둔다
+document.addEventListener("focusin", e => { if (inDrawer(e.target) && !S.drawer) setDrawer(true); });
+document.addEventListener("focusout", e => { if (S.drawer && inDrawer(e.target) && e.relatedTarget && !inDrawer(e.relatedTarget) && !document.querySelector(".rdrawer:hover")) setDrawer(false); });
+
+// 발행된 보고서는 글자를 눌러 바로 고칠 수 있다(제목·절 제목·문장·표 모두). 고친 내용은 이 탭에서만 기억하고(다른 리포트를 보다 와도 그대로), 새로고침하면 원래대로 돌아간다(2026-12-16)
+const EDITS = {};  // { 리포트 id: 고친 본문 HTML }
+function editable(sel) {
+  const d = $("doc"); if (!d || !sel) return;
+  d.contentEditable = "true"; d.spellcheck = false; d.dataset.rid = sel.id;
+  d.querySelectorAll(".dochead .r, figure img").forEach(x => (x.contentEditable = "false"));  // 단추와 지도 그림은 고치지 않는다
+  const meta = d.querySelector(".dmeta");  // 정보 표(대상 기간·작성 방식) 밑에 「+ 항목 추가」 단추
+  if (meta && !d.querySelector(".addsec")) meta.insertAdjacentHTML("afterend", `<div class="addsec noprint" contenteditable="false"><button type="button" class="btn ghost" data-addsec>+ 항목 추가</button></div>`);
+}
+// 「+ 항목 추가」: 보고서 맨 끝(※ 주석 위)에 번호가 이어지는 새 절(제목 + 문장 한 줄)을 붙이고, 제목을 바로 고칠 수 있게 고른다
+document.addEventListener("click", e => {
+  if (!e.target.closest("[data-addsec]")) return;
+  const d = $("doc"); if (!d || !d.dataset.rid) return;
+  const n = d.querySelectorAll(".sec > h3").length + 1, sec = document.createElement("div");
+  sec.className = "sec"; sec.innerHTML = `<h3>${n}. 새 항목</h3><ul class="pts"><li>내용을 적어 주세요.</li></ul>`;
+  const foot = d.querySelector(".docfoot"); foot ? foot.before(sec) : d.append(sec);
+  EDITS[d.dataset.rid] = d.innerHTML;
+  const h = sec.querySelector("h3"); h.scrollIntoView({ behavior: "smooth", block: "center" });
+  const r = document.createRange(); r.selectNodeContents(h); const sl = getSelection(); sl.removeAllRanges(); sl.addRange(r); d.focus({ preventScroll: true });
+});
+const docText = () => { const c = $("doc").cloneNode(true); c.querySelectorAll(".noprint").forEach(x => x.remove()); return c.innerText.replace(/\n{3,}/g, "\n\n").trim(); };
+document.addEventListener("input", e => { const d = e.target.closest && e.target.closest("#doc[data-rid]"); if (d) EDITS[d.dataset.rid] = d.innerHTML; });
 
 // 구청이 리포트를 쓴 횟수만 서버에 남긴다(관리자 화면 admin-usage.html 이 센다). 실패해도 화면은 그대로. 주민 제보는 이 화면에서 읽지 않는다
 const logUse = kind => officerApi("/api/officer/usage", "POST", { kind });
@@ -1727,7 +1801,6 @@ document.addEventListener("change", e => {
   const ids = guIds(gu), on = new Set(S.rz); ids.forEach(id => e.target.checked ? on.add(id) : on.delete(id));
   S.rz = D.zones.filter(z => on.has(z.id)).map(z => z.id); S.rzOpen = true; render(); refocus(`[data-rzall="${gu}"]`);
 });
-document.addEventListener("click", e => { if (!e.target.closest("[data-rtoggle]")) return; S.rHide = !S.rHide; render(); refocus("[data-rtoggle]"); });  // 왼쪽 칸 숨기기/보이기
 document.addEventListener("toggle", e => { if (e.target.id === "rzBox") S.rzOpen = e.target.open; }, true);  // 동 목록을 펼친 채로 다시 그린다
 document.addEventListener("click", e => { const sm = e.target.closest("details.rg > summary"); if (sm) R_OPEN[sm.parentElement.dataset.rg] = !sm.parentElement.open; });  // 리포트 묶음: 담당자가 직접 펴고 접은 것만 기억한다
 
@@ -1920,7 +1993,7 @@ loadVer(); setInterval(loadVer, 1800000);
   const GAP = 20, EASE = 0.1;
   let cur = 0, last = null;
   function tick() {
-    const el = document.querySelector(".wgrid > .rlist");
+    const el = document.querySelector(".wgrid > .rdrawer");
     if (el && wide.matches && !rm.matches) {
       if (el !== last) { last = el; cur = 0; }
       const box = el.parentElement.getBoundingClientRect(), max = Math.max(0, box.height - el.offsetHeight);
