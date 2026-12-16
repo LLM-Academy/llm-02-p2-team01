@@ -617,8 +617,15 @@
   #tab-weekly { display: flex; align-items: center; }
   #tab-weekly .tchev { margin-left: auto; padding-left: 8px; font-size: 15px; line-height: 1; opacity: .8; transition: transform .2s; }  /* 하위 메뉴가 있다는 꺾쇠: 접힘 ▸ → 펼침 ▾ */
   #tab-weekly[aria-selected="true"] .tchev { transform: rotate(90deg); opacity: 1; }
-  .tabnav a[href="/screens/public-sim.html"] .tchev { float: right; padding-left: 8px; font-size: 15px; line-height: 1.2; opacity: .8; }  /* 「시뮬레이션」 밑에도 메뉴가 있다(그 화면에서 펼친다) */
+  .tabnav.simopen #tab-weekly .tchev { transform: none; opacity: .8; }  /* 「시뮬레이션」 목록을 펼친 동안 리포트 목록은 접혀 있다 */
+  .tabnav a[href="/screens/public-sim.html"] .tchev { float: right; padding-left: 8px; font-size: 15px; line-height: 1.2; opacity: .8; transition: transform .2s; }
+  .tabnav a[href="/screens/public-sim.html"][aria-expanded="true"] .tchev { transform: rotate(90deg); opacity: 1; }
   @media (max-width: 1024px) { .tabnav a[href="/screens/public-sim.html"] .tchev { display: none; } }
+  /* 「시뮬레이션」을 누르면 먼저 밑의 「- 시뮬레이션 실행」·「- 시뮬레이션 기록」을 펼치고, 그중 하나를 누르면 시뮬레이션 화면으로 간다(2026-12-16 이건협 요청) */
+  .top .tabnav .seg .rsubnav a { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; text-decoration: none; }
+  .top .tabnav .seg .rsubnav a::before { content: "- "; }
+  .top .tabnav .seg .rsubnav a:hover { background: rgba(255, 255, 255, .08); color: #fff; text-decoration: none; }
+  @media (max-width: 1024px) { .top .tabnav .seg .rsubnav a { color: var(--sub); } }
   @media (prefers-reduced-motion: reduce) { #tab-weekly .tchev { transition: none; } }
   .rsubnav { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .2); }
   .top .tabnav .seg .rsubnav button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; }
@@ -740,6 +747,7 @@
       <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><button type="button" data-rsub="make">리포트 작성</button><button type="button" data-rsub="list">리포트 목록</button></span>
     </div>
     <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
+    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴" hidden><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sim.html?sub=list">시뮬레이션 기록</a></span>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>
@@ -828,7 +836,7 @@ const TAG = { pred: '<span class="tag pred">예측</span>', virt: '<span class="
 const maxBy = (xs, f) => xs.reduce((a, x) => (f(x) > f(a) ? x : a), xs[0]);
 
 const S = { acc: 0, kpi: null,rTitle: "", retitle: null, view: "live", rkind: "current", rep: null, pastCol: 6, zone: D.meta.defaultZone || D.zones[0].id, gu: "all", all: false, cand: 0, park: null, sAll: true, rz: [], rzOpen: false };  // rz: 현황 리포트 범위로 고른 동(비면 전체)
-{ const v = new URLSearchParams(location.search).get("view"); if (["live", "suspect", "weekly"].includes(v)) S.view = v; }  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
+{ const v = new URLSearchParams(location.search).get("view"), rs = new URLSearchParams(location.search).get("rsub"); if (["live", "suspect", "weekly"].includes(v)) S.view = v; if (v === "weekly" && ["make", "list"].includes(rs)) S.rsub = rs; }  // rsub: 시뮬레이션 화면 왼쪽 메뉴의 「- 리포트 작성」·「- 리포트 목록」  // 시뮬레이션 화면의 탭 줄에서 들어올 때 그 탭을 연다
 { const z = new URLSearchParams(location.search).get("zone"); if (D.zones.some(q => q.id === z)) { S.zone = z; S.sAll = false; } }  // 동 상세 화면의 「의심 구역에서 역추적 보기」로 들어올 때 그 동을 고른다
 S.from = new Date(Date.now() + 9 * 36e5 - 6 * 864e5).toISOString().slice(0, 10); S.to = new Date(Date.now() + 9 * 36e5).toISOString().slice(0, 10);  // 현황 리포트 기간: 처음에는 오늘까지 7일(한국 날짜)
 S.s3d = false;  // 의심 구역 역추적 지도 보기: 2D(처음) ↔ 3D
@@ -1732,6 +1740,18 @@ function renderWeekly() {
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
+// 왼쪽 메뉴 「시뮬레이션」: 바로 옮겨 가지 않고 밑의 「- 시뮬레이션 실행」·「- 시뮬레이션 기록」을 펼치거나 접는다. 그중 하나를 누르면 시뮬레이션 화면으로 간다(2026-12-16 이건협 요청).
+// 좁은 화면의 세 줄 메뉴도 닫지 않고 그 안에서 펼친다(stopPropagation)
+// 리포트를 보는 중이면 「리포트」 밑 목록은 접고 「시뮬레이션」 목록을 펼친다. 시뮬레이션 목록을 다시 접거나 다른 탭을 누르면 리포트 목록이 돌아온다
+var SIM_OPEN = false;
+(() => {
+  const a = document.querySelector('.tabnav a[href="/screens/public-sim.html"][aria-label="시뮬레이션"]'), sub = $("ssubnav");
+  if (!a || !sub) return;
+  const set = on => { SIM_OPEN = on; sub.hidden = !on; a.closest(".tabnav").classList.toggle("simopen", on); a.setAttribute("aria-expanded", on); const rs = $("rsubnav"); if (rs) rs.hidden = S.view !== "weekly" || on; };
+  a.setAttribute("aria-expanded", "false"); a.setAttribute("aria-controls", "ssubnav");
+  a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); set(!SIM_OPEN); });
+  document.addEventListener("click", e => { if (SIM_OPEN && e.target.closest("[data-view],[data-rsub]")) set(false); }, true);  // 다른 탭을 누르면 먼저 접는다(그 뒤 화면이 다시 그려진다)
+})();
 // 왼쪽 메뉴의 「리포트 작성」·「리포트 목록」
 document.addEventListener("click", e => { const b = e.target.closest("[data-rsub]"); if (!b) return; if (S.view !== "weekly") logUse("weekly"); S.view = "weekly"; S.rsub = b.dataset.rsub; S.picked = null; render(); window.scrollTo({ top: 0 }); refocus(`[data-rsub="${b.dataset.rsub}"]`); });
 
@@ -1847,7 +1867,7 @@ function render() {
   document.body.classList.toggle("s3d", S.view === "suspect" && S.s3d);  // 의심 구역에서 3D 지도를 볼 때: 3D 지도 칸을 역추적 지도 자리에 겹친다
   // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
   document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
-  const sub = $("rsubnav"); if (sub) { sub.hidden = S.view !== "weekly"; sub.querySelectorAll("[data-rsub]").forEach(b => b.setAttribute("aria-current", S.view === "weekly" && (S.rsub || "make") === b.dataset.rsub ? "page" : "false")); }
+  const sub = $("rsubnav"); if (sub) { sub.hidden = S.view !== "weekly" || SIM_OPEN; /* 「시뮬레이션」 목록을 펼친 동안은 접는다 */ sub.querySelectorAll("[data-rsub]").forEach(b => b.setAttribute("aria-current", S.view === "weekly" && (S.rsub || "make") === b.dataset.rsub ? "page" : "false")); }
   $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
   const usesLive = ["live", "suspect"].includes(S.view);
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다

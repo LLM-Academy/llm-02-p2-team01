@@ -218,12 +218,11 @@ class RulesTest(unittest.TestCase):
         # 순서: 실시간 악취 현황 → 의심 구역 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청). 악취 예보 전망 탭은 없앴다(2026-12-15 윤가언 요청)
         # 「리포트」 밑에 「리포트 작성」·「리포트 목록」, 「시뮬레이션」 밑에 「시뮬레이션 실행」·「시뮬레이션 기록」(2026-12-16 이건협 요청)
         names = ["실시간 악취 현황", "의심 구역", "리포트", "시뮬레이션"]
-        subs = {"PUBLIC": ["리포트 작성", "리포트 목록"], "SIM": ["시뮬레이션 실행", "시뮬레이션 기록"]}
         for key, page in (("PUBLIC", PUBLIC), ("SIM", SIM)):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
             menu = re.sub(r'<span class="tchev" aria-hidden="true">▸</span>', "", menu)  # 밑에 메뉴가 있다는 꺾쇠
-            sub = re.search(r'<span class="rsubnav"[^>]*>(.*?)</span>', menu).group(1)
-            self.assertEqual(re.findall(r'>([^<>]+)</button>', sub), subs[key])
+            groups = [re.findall(r'>([^<>]+)</(?:button|a)>', g) for g in re.findall(r'<span class="rsubnav"[^>]*>(.*?)</span>', menu)]
+            self.assertEqual(groups, [["리포트 작성", "리포트 목록"], ["시뮬레이션 실행", "시뮬레이션 기록"]])  # 두 화면 모두 두 목록(누르면 펼친다)
             top = re.sub(r'<span class="rsubnav"[^>]*>.*?</span>', "", menu)
             self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', top), names)
             for n in names:
