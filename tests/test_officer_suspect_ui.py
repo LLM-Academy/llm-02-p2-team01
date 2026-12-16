@@ -27,7 +27,7 @@ def body(name):
 class CandidateTableTest(unittest.TestCase):
     def test_table_is_first(self):
         b = body("renderSuspect")
-        self.assertIn(": candTable(cands, parks, ctx, top5) + parkCard(parks, cands, ctx) +", b)
+        self.assertIn(": candTable(cands, parks, ctx, top5) + histCard(c, ctx) + parkCard(parks, cands, ctx) + inspectCard() + moreNotes(cands, top5, ctx, c, k, info);", b)
 
     def test_share_bar_in_table(self):
         b = body("candTable")
@@ -53,7 +53,8 @@ class FoldedNotesTest(unittest.TestCase):
                      'sec("서구청 정보공개 회신", g ? SEOGU_REPLY : "")',
                      'sec("출처", PK ?']:
             self.assertIn(part, b)
-        self.assertIn('`<div class="srow">${histCard(c, ctx)}${productCard(k, info)}</div>` + inspectCard() + moreNotes(cands, top5, ctx, c, k, info);', body("renderSuspect"))
+        self.assertIn('sec("3D 지도", S.s3d ?', b)  # 3D 지도 안내도 「자세히」로 내렸다(2026-12-16 이찬영 요청)
+        self.assertNotIn("sm3d", PAGE)
 
     def test_cards_keep_no_note_lines(self):
         self.assertNotIn('<p class="note"', body("histCard"))
