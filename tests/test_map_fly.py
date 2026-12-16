@@ -9,10 +9,19 @@ from pathlib import Path
 HTML = (Path(__file__).resolve().parents[1] / "prototype" / "index.html").read_text(encoding="utf-8")
 
 
+FIND = (Path(__file__).resolve().parents[1] / "prototype" / "find.js").read_text(encoding="utf-8")
+
+
 def body(name: str) -> str:
     """function name(...) { ... } 의 몸통(다음 function 선언 전까지)."""
     i = HTML.index(f"function {name}(")
     return HTML[i:HTML.index("\nfunction ", i + 1)]
+
+
+def find_body(name: str) -> str:
+    """find.js(createFind 안)의 함수 몸통."""
+    i = FIND.index(f"  function {name}(")
+    return FIND[i:FIND.index("\n  }\n", i)]
 
 
 class HomeScheduleTest(unittest.TestCase):
@@ -34,13 +43,14 @@ class FlyToZone(unittest.TestCase):
 
     def test_closing_search_drops_late_results(self):
         # 고른 뒤나 칸을 벗어난 뒤에 늦게 온 주소 찾기 결과가 목록을 다시 열면 안 된다
-        self.assertIn("clearTimeout(findTimer); findSeq++;", body("closeFind"))
-        self.assertIn("closeFind();", body("goFind"))
-        self.assertIn('findIn.addEventListener("blur", closeFind);', HTML)
+        self.assertIn("clearTimeout(findTimer); findSeq++;", find_body("closeFind"))
+        self.assertIn("closeFind();", find_body("goFind"))
+        self.assertIn('findIn.addEventListener("blur", closeFind);', FIND)
 
     def test_search_goes_through_select_zone(self):
-        self.assertIn("selectZone(o.id)", body("goFind"))
-        self.assertNotIn("flyTo(", body("goFind"))
+        self.assertIn("onZone(o.id)", find_body("goFind"))
+        self.assertIn("onZone: id => { state.focus = false; selectZone(id); }", HTML)
+        self.assertNotIn("flyTo(", find_body("goFind"))
 
     def test_time_bar_flies_to_the_shown_place(self):
         self.assertIn("update(); flyHere(); };", HTML)
@@ -62,22 +72,22 @@ class PublicPlaceSearchTest(unittest.TestCase):
     """공공시설은 장소 찾기에만 넣는다(지도 이름표에는 달지 않는다)."""
 
     def test_public_places_are_in_the_search_index(self):
-        self.assertIn("(PL.public || []).forEach(([n, k, x, y]) => out.push({ n, k, x, y,", body("buildFindIdx"))
+        self.assertIn("(PL.public || []).forEach(([n, k, x, y]) => out.push({ n, k, x, y,", FIND)
 
     def test_every_public_kind_has_a_word_and_an_order(self):
-        word = HTML[HTML.index("const KIND_WORD = {"):HTML.index("const KIND_RANK = {")]
-        rank = HTML[HTML.index("const KIND_RANK = {"):HTML.index("const KIND_ALIAS = {")]
+        word = FIND[FIND.index("const KIND_WORD = {"):FIND.index("const KIND_RANK = {")]
+        rank = FIND[FIND.index("const KIND_RANK = {"):FIND.index("const KIND_ALIAS = {")]
         for k in ("gov", "agency", "library", "culture", "sports", "welfare"):
             self.assertIn(f"{k}: ", word, k)
             self.assertIn(f"{k}: ", rank, k)
 
     def test_dong_office_is_found_by_its_old_names(self):
-        self.assertIn('const OLD_OFFICE = ["주민센터", "동사무소"];', HTML)
-        self.assertIn('o.key = norm(o.n) + (o.alt ? "|" + o.alt.join("|") : "");', body("buildFindIdx"))
+        self.assertIn('const OLD_OFFICE = ["주민센터", "동사무소"];', FIND)
+        self.assertIn('o.key = norm(o.n) + (o.alt ? "|" + o.alt.join("|") : "");', FIND)
 
     def test_public_places_get_no_map_label(self):
         load = body("loadPlaces")
-        self.assertNotIn("PL.public", load[load.index("plcPts ="):load.index("findIdx = null")])
+        self.assertNotIn("PL.public", load[load.index("plcPts ="):load.index("finder.reset()")])
 
     def test_source_is_shown(self):
         self.assertIn('<span id="publicSrc" hidden></span>', HTML)

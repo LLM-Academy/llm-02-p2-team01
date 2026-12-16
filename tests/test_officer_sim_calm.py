@@ -17,7 +17,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 SIM = (ROOT / "prototype" / "screens" / "public-sim.html").read_text(encoding="utf-8")
 JS3D = (ROOT / "prototype" / "sim3d.js").read_text(encoding="utf-8")
-INDEX = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+INDEX = "\n".join((ROOT / "prototype" / f).read_text(encoding="utf-8") for f in ("index.html", "stem.js"))
 FORECAST = (ROOT / "backend" / "forecast.py").read_text(encoding="utf-8")
 DATA = ROOT / "prototype" / "data" / "data.js"
 SIMJS = ROOT / "prototype" / "data" / "sim.js"
