@@ -1289,12 +1289,6 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpmiles b { font-size: 13.5px; white-space: nowrap; }
 .mpmiles span { grid-column: 1; font-size: 12.5px; white-space: nowrap; }
 .mpmiles em { grid-row: 1 / 3; grid-column: 2; align-self: center; font-style: normal; font-weight: 800; color: #b7791f; }
-.mplegend { display: flex; gap: 14px; align-items: center; margin-top: 10px; font-size: 12.5px; line-height: 1; color: var(--sub); }
-.mplegend span { display: inline-flex; align-items: center; gap: 6px; }
-.mplegend i { display: block; width: 10px; height: 10px; border-radius: 3px; flex: none; }
-.mplegend i.ok { background: #fff7f5; border: 2px solid #d63b2f; border-radius: 50%; width: 12px; height: 12px; box-sizing: border-box; }
-.mplegend i.next { background: #fff6dd; box-shadow: inset 0 0 0 1.5px #f6c445; margin: 0; }  /* 전역 .next(예보 문장)의 아래 여백을 지운다 */
-.mplegend .muted { margin-left: auto; }
 .mpearn { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .mpearn li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f7f9f9; border: 1px solid #eef1f1; border-radius: 12px; }
 .mpearn li .mpico { background: var(--white); }
@@ -1470,7 +1464,7 @@ table.tt td.on { color: #b42318; }
   .mpcal .cal button.today svg { margin-top: 4px; width: 16px; height: 16px; }
   .mpstreak { padding: 9px 14px; margin-bottom: 8px; } .mpstreak span { font-size: 20px; }
   .mpcard.mpcal { padding-top: 14px; padding-bottom: 14px; } .mpcard.mpcal h2 { margin-bottom: 8px; }
-  .mplegend { margin-top: 6px; } .mpmiles { margin-top: 6px; } .mpmiles div { padding: 6px 10px; }
+  .mpmiles { margin-top: 8px; } .mpmiles div { padding: 6px 10px; }
   .mptiles { margin-top: 10px; } .mptiles > div { padding: 8px 12px; }
   .mpcard.mpme { padding: 12px 18px; }
   .mphead { padding: 16px 22px 14px; } .mpwal .mpbig { margin-bottom: 10px; }
