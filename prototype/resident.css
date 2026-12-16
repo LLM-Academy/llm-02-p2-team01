@@ -1202,6 +1202,7 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpline b { color: #fff; white-space: nowrap; }
 .mpbtn { width: 100%; height: 42px; margin-top: 14px; border: 0; border-radius: 10px; background: #fff; color: var(--accent); font-size: 15px; font-weight: 800; }
 .mpbtn:disabled { background: rgba(255,255,255,.22); color: #e6f0f5; cursor: default; }
+a.mpbtn { display: grid; place-items: center; text-decoration: none; }
 /* 내 포인트 카드 배치: 위 숫자·막대 / 가운데 흰 칸(줄마다 가는 선) / 아래 단추. 색은 청록 그대로 */
 .mphero .mprow { justify-content: space-between; }
 .mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); }  /* 쿠폰 막대 아래: 남은 포인트 · 목표 */

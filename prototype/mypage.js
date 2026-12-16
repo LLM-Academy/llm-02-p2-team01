@@ -112,7 +112,8 @@ function mpHero(real, mon) {
         <div class="mpsub"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "…"}</span><em class="num">월 최대 ${MP_MONTH_MAX}P</em></div></li>
       ${row("30일 내 소멸", mpP(pt.expiring || 0))}
     </ul>
-    <button class="mpbtn" ${left ? "disabled" : ""}>${left ? "1,000P부터 쿠폰 교환" : "쿠폰으로 바꾸기"}</button></section>`;
+    ${left ? `<button class="mpbtn" disabled>1,000P부터 쿠폰 교환</button>`
+      : `<a class="mpbtn" href="https://www.cjone.com/" target="_blank" rel="noopener noreferrer">쿠폰으로 바꾸기</a>`}</section>`;  // 1,000P가 모이면 CJ ONE 사이트를 새 창으로 연다(2026-12-16 확인)
 }
 
 function mpHistList(pt) {
