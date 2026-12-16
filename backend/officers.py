@@ -122,3 +122,11 @@ def save_sim(body: SimRun, authorization: str | None = Header(None)):
         "result": {"hours": d["hours"], "zones": d["zones"]},
     }).execute().data[0]
     return {"ok": True, "id": row["id"]}
+
+
+@router.get("/sims")
+def list_sims(authorization: str | None = Header(None)):
+    """시뮬레이션 기록 화면(screens/public-sims.html)이 읽는다. 최근 50개, 새것부터. 누가 저장했는지는 보내지 않는다."""
+    current_officer_id(authorization)
+    rows = get_db().table("sim_runs").select("id,wind,scenario,result,created_at").order("created_at", desc=True).limit(50).execute().data
+    return {"runs": rows}
