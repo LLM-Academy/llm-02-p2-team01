@@ -96,24 +96,19 @@ function mpNext(streak, every, todayDone) {
     date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
 }
 
-function mpHero(real, mon) {
-  const pt = real || { total: 0, att: 0, bonus: 0, report: 0, month: { report: 0 }, expiring: 0, history: [] };
-  const left = Math.max(0, MP_COUPON - pt.total), mr = (pt.month && pt.month.report) || 0;
-  // 위 진한 머리(mphead): 내 포인트 · 큰 숫자 · 쿠폰 막대와 그 아래 남은 포인트·목표(1,000P). 아래 흰 바탕: 적립·소멸·이번 달 제보와 쿠폰 단추
-  const row = (k, v) => `<li><span>${k}</span><b class="num">${v}</b></li>`;
-  return `<section class="mpcard mphero" aria-label="내 포인트"><div class="mphead">
-    <div class="mprow"><b>내 포인트</b></div>
-    <div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div>
+// 내 포인트 한 카드: 위 진한 머리(점수·쿠폰 단추·막대·적립 나눔), 아래 흰 바탕(포인트 내역 | 받는 법 탭, 맨 아래 이번 달 제보와 유효기간)
+function mpWallet(real, mon) {
+  const pt = real || { total: 0, att: 0, bonus: 0, report: 0, expiring: 0, history: [] };
+  const left = Math.max(0, MP_COUPON - pt.total);
+  const coupon = left ? `<button class="mpcoupon" disabled>1,000P부터 쿠폰 교환</button>`
+    : `<a class="mpcoupon" href="https://www.cjone.com/" target="_blank" rel="noopener noreferrer">쿠폰으로 바꾸기</a>`;  // 1,000P가 모이면 CJ ONE 사이트를 새 창으로 연다(2026-12-16 확인)
+  return `<section class="mpcard mpwal" aria-label="내 포인트"><div class="mphead">
+    <div class="mphtop"><div><b>내 포인트</b><div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div></div>${coupon}</div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
-    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div></div>
-    <ul class="mpbox">
-      ${row("출석 적립", mpP((pt.att || 0) + (pt.bonus || 0)))}
-      <li class="mpmonth"><span>제보 적립</span><b class="num">${mpP(pt.report || 0)}</b>
-        <div class="mpsub"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "…"}</span><em class="num">월 최대 ${MP_MONTH_MAX}P</em></div></li>
-      ${row("30일 내 소멸", mpP(pt.expiring || 0))}
-    </ul>
-    ${left ? `<button class="mpbtn" disabled>1,000P부터 쿠폰 교환</button>`
-      : `<a class="mpbtn" href="https://www.cjone.com/" target="_blank" rel="noopener noreferrer">쿠폰으로 바꾸기</a>`}</section>`;  // 1,000P가 모이면 CJ ONE 사이트를 새 창으로 연다(2026-12-16 확인)
+    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span>
+      ${real ? `<span class="num">출석 ${mpP((pt.att || 0) + (pt.bonus || 0))} · 제보 ${mpP(pt.report || 0)} · 30일 내 소멸 ${mpP(pt.expiring || 0)}</span>` : ""}</div></div>
+    ${mpSide(real)}
+    <p class="mpfoot"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "이번 달 제보 …"} (월 최대 ${MP_MONTH_MAX}P)</span><span>유효기간 1년</span></p></section>`;
 }
 
 function mpHistList(pt) {
@@ -121,8 +116,7 @@ function mpHistList(pt) {
   const tabs = [["all", "전체"], ["att", "출석"], ["report", "제보"], ["use", "사용"]];
   const rows = pt.history.filter(h => MP.tab === "all" || MP_KIND[h.kind][1] === tabs.find(t => t[0] === MP.tab)[1]);
   return `<div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}</button>`).join("")}</div>
-    <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>
-    <p class="mpnote">적립한 날부터 1년 뒤 사라지고, 30일 전부터 '30일 내 소멸'에 보여요.</p>`;
+    <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>`;
 }
 function mpEarn() {
   return `<ul class="mpearn">${MP_EARN.map(([i, t, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><b>${t}</b><em>${p}</em></li>`).join("")}</ul>
@@ -131,24 +125,24 @@ function mpEarn() {
       <ul class="mprl" tabindex="0">${MP_RULES.map(t => `<li>${t}</li>`).join("")}</ul>
     </div>`;
 }
-// 오른쪽 칸: 포인트 내역과 받는 법을 한 칸에 두고 위 탭으로 바꾼다. 내역이 없으면 받는 법부터 보여 준다
+// 내 포인트 카드 아래 흰 바탕: 포인트 내역과 받는 법을 위 탭으로 바꾼다. 내역이 없으면 받는 법부터 보여 준다
 function mpSide(pt) {
   const side = MP.side || (pt && (pt.history || []).length ? "hist" : "earn");
-  return `<section class="mpcard mpside" aria-label="포인트 내역과 받는 법">
+  return `<div class="mpside" aria-label="포인트 내역과 받는 법">
     <div class="mpseg" role="tablist">${[["hist", "포인트 내역"], ["earn", "포인트 받는 법"]].map(([k, w]) => `<button role="tab" data-mpside="${k}" aria-selected="${side === k}">${w}</button>`).join("")}${side === "earn" ? '<small>숫자는 가정</small>' : ""}</div>
-    ${side === "hist" ? mpHistList(pt) : mpEarn()}</section>`;
+    ${side === "hist" ? mpHistList(pt) : mpEarn()}</div>`;
 }
 
-// 내 정보: 계정, 우리 집, 알림. 맨 아래 오른쪽에 작게 회원 탈퇴
+// 내 정보: 계정 줄(오른쪽 끝에 작게 회원 탈퇴)과 그 아래 우리 집·냄새 알림 두 칸
 function mpMe(u, kakao) {
-  const row = (icon, label, value, href, act) => `<li><span class="mpico" aria-hidden="true">${icon}</span><div><small>${label}</small><b>${value}</b></div><a class="mpact" href="${href}">${act}</a></li>`;
+  const tile = (label, value, href, act) => `<div><div><small>${label}</small><b>${value}</b></div><a class="mpact" href="${href}">${act}</a></div>`;
   return `<section class="mpcard mpme" aria-label="내 정보">
-    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : MP.err.user ? mpFail : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div></div>
-    <ul class="mprows">
-      ${row("🏠", "우리 집", esc(HOME.addr || "") || "자료 없음", "/screens/account.html?edit", "바꾸기")}
-      ${row("🔔", "냄새 알림", MP.alert || (MP.err.alert ? mpFail : "불러오는 중…"), "/screens/alerts.html", MP.alert === "설정 전" ? "켜기" : "설정")}
-    </ul>
-    <button class="mpout" data-mpleave>회원 탈퇴</button></section>`;
+    <div class="mpwho"><span class="mpav" aria-hidden="true">👤</span><div><b>${u ? esc(u.email || "이메일 없음") : MP.err.user ? mpFail : "불러오는 중…"}</b><small>${u ? (kakao ? "카카오로 가입했어요" : "이메일로 가입했어요") : ""}</small></div>
+      <button class="mpout" data-mpleave>회원 탈퇴</button></div>
+    <div class="mptiles">
+      ${tile("우리 집", esc(HOME.addr || "") || "자료 없음", "/screens/account.html?edit", "바꾸기")}
+      ${tile("냄새 알림", MP.alert || (MP.err.alert ? mpFail : "불러오는 중…"), "/screens/alerts.html", MP.alert === "설정 전" ? "켜기" : "설정")}
+    </div></section>`;
 }
 
 function mpAttend(pt) {
@@ -215,10 +209,9 @@ function renderMypage() {
   const u = MP.user, pt = MP.pts, mon = mpMonth();
   const kakao = u && (u.app_metadata?.provider === "kakao" || (u.identities || []).some(i => i.provider === "kakao"));
   el.innerHTML = `<div class="mpgrid">
-    <div class="mpcol">${mpMe(u, kakao)}${mpHero(pt, mon)}</div>
-    ${mpSide(pt)}
-    ${mpAttend(pt)}
-  </div>`;
+    <div class="mpcol">${mpMe(u, kakao)}${mpAttend(pt)}</div>
+    ${mpWallet(pt, mon)}
+  </div>`;  // 왼쪽: 내 정보·출석 체크, 오른쪽: 내 포인트(2026-12-16 확인)
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
   el.querySelectorAll("[data-mpmon]").forEach(b => b.onclick = () => { MP.mon = Math.max(0, Math.min(12, MP.mon + Number(b.dataset.mpmon))); renderMypage(); });
   el.querySelectorAll("[data-mpside]").forEach(b => b.onclick = () => { MP.side = b.dataset.mpside; renderMypage(); });

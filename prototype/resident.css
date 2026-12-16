@@ -1170,24 +1170,40 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 /* 마이페이지: 맨 위 내 정보 한 줄 + 아래 세 칸(포인트 · 출석 · 규칙) */
 body[data-view="mypage"] .body { grid-template-columns: 1fr 0; }
 body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padding: 16px clamp(20px, 2.4vw, 40px); overflow-y: auto; }
-.mpgrid { display: grid; grid-template-columns: 1fr 1fr 1.1fr; gap: 16px; height: calc(100vh - 64px - 32px); }  /* 내 정보·내 포인트 | 포인트 내역 | 출석 체크: 내 포인트 옆에 포인트 내역을 붙인다 */
 .mpgrid > * { min-height: 0; }
+.mpgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1240px; margin: 0 auto; height: calc(100vh - 64px - 32px); }  /* 왼쪽: 내 정보·출석 체크, 오른쪽: 내 포인트 한 카드 */
+.mpcol > .mpcal { flex: 1; min-height: 0; }
+/* 내 정보: 계정 줄(오른쪽 끝 회원 탈퇴) + 우리 집·냄새 알림 두 칸 */
+.mpcard.mpme { flex: none; display: flex; flex-direction: column; padding: 16px 20px; }
+.mpwho { display: flex; align-items: center; gap: 12px; }
+.mpwho > div { min-width: 0; }
+.mpout { margin-left: auto; align-self: flex-start; flex: none; border: 0; background: none; padding: 2px; color: var(--faint); font-size: 13px; text-decoration: underline; text-underline-offset: 3px; }
+.mpout:hover { color: #b0423a; }
+.mptiles { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; }
+.mptiles > div { display: flex; align-items: center; gap: 10px; min-width: 0; background: #f3f6f8; border-radius: 12px; padding: 11px 14px; }
+.mptiles > div > div { min-width: 0; }
+.mptiles small { display: block; color: var(--faint); font-size: 12px; }
+.mptiles b { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mptiles .mpact { background: var(--white); border-color: #e3e8eb; }
+/* 내 포인트: 위 진한 머리, 아래 흰 바탕(탭 · 내역/받는 법 · 맨 아래 한 줄) */
+.mpcard.mpwal { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
+.mphead { flex: none; padding: 20px 24px 18px; background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
+.mphtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mphtop b { font-size: 14px; color: rgba(255,255,255,.9); }
+.mpwal .mpbig { margin: 4px 0 14px; font-size: clamp(28px, 4.2vh, 36px); }
+.mpcoupon { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; color: var(--accent); font-size: 14px; font-weight: 800; display: inline-grid; place-items: center; white-space: nowrap; text-decoration: none; }
+.mpcoupon:disabled { color: #1e4a62; font-weight: 700; cursor: default; }
+a.mpcoupon:hover { background: #eaf4f8; }
+.mpwal .mpside { flex: 1; padding: 18px 22px 0; }
+.mpfoot { flex: none; display: flex; justify-content: space-between; gap: 10px; margin: 12px 22px 18px; background: #f4f6f6; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--sub); white-space: nowrap; }
 .mpcol { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .mpcard { background: var(--white); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px; }
 .mpcard h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .mpcard h2 small { margin-left: auto; font-size: 13px; color: var(--faint); font-weight: 500; }
-.mpgrow { flex: 1; display: flex; flex-direction: column; min-height: 0; }
 .mprow { display: flex; align-items: center; gap: 8px; }
-.mptag { margin-left: auto; font-size: 11.5px; font-weight: 700; padding: 2px 8px; border-radius: 999px; background: rgba(255,255,255,.2); white-space: nowrap; }
-.mphero { flex: 1; display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }  /* 위는 진한 머리, 아래는 흰 바탕 */
 .mphead { flex: none; padding: clamp(14px, 2.2vh, 20px) 22px clamp(14px, 2.2vh, 20px); background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
-.mphero .mpbtn { margin-top: auto; }
-.mphero .mpline:last-of-type { margin-bottom: 16px; }
 .mpbig { font-size: 40px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 4px; }
 .mpbig small { font-size: 18px; color: #d4e5ee; margin-left: 2px; }
-.mpleft { margin: 0 0 10px auto; text-align: right; font-size: 13px; color: #d4e5ee; }
-.mpleft b { color: #fff; font-size: 16px; }
-.mpsub { margin: 0 0 12px; font-size: 13.5px; color: #d4e5ee; line-height: 1.5; }
 .mpmon { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
 .mpmon small { margin: 0 !important; }
 .mpmon button { width: 26px; height: 26px; border: 1px solid var(--rule); border-radius: 7px; background: var(--white); color: var(--sub); font-size: 16px; line-height: 1; }
@@ -1195,16 +1211,7 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpbar { height: 10px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; }
 .mpbar.sm { flex: 1; height: 6px; }
 .mpbar i { display: block; height: 100%; background: #fff; border-radius: 99px; }
-.mpsplit { display: flex; gap: 14px; margin-top: 10px; font-size: 13px; color: #d4e5ee; }
-.mpsplit b { color: #fff; }
-.mpline { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255,255,255,.2); font-size: 13.5px; color: #d4e5ee; }
-.mpline + .mpline { margin-top: 8px; padding-top: 0; border-top: 0; }
-.mpline b { color: #fff; white-space: nowrap; }
-.mpbtn { width: 100%; height: 42px; margin-top: 14px; border: 0; border-radius: 10px; background: #fff; color: var(--accent); font-size: 15px; font-weight: 800; }
-.mpbtn:disabled { background: rgba(255,255,255,.22); color: #e6f0f5; cursor: default; }
-a.mpbtn { display: grid; place-items: center; text-decoration: none; }
 /* 내 포인트 카드 배치: 위 숫자·막대 / 가운데 흰 칸(줄마다 가는 선) / 아래 단추. 색은 청록 그대로 */
-.mphero .mprow { justify-content: space-between; }
 .mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); }  /* 쿠폰 막대 아래: 남은 포인트 · 목표 */
 .mpbarl b { color: #fff; font-weight: 800; }
 .mpbarl .mpfail { color: rgba(255,255,255,.8); } .mpbarl .mpretry { color: #fff; }
@@ -1212,26 +1219,7 @@ a.mpbtn { display: grid; place-items: center; text-decoration: none; }
 .mpfail { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .mpretry { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .mpretry:hover { color: #154a5f; }
-.mphero .mpbig { margin: clamp(2px, .6vh, 6px) 0 clamp(6px, 1.2vh, 12px); font-size: clamp(30px, 4.4vh, 40px); }
-.mpbox { list-style: none; margin: 0; padding: clamp(2px, .6vh, 6px) 22px; color: var(--ink); }
-.mphero .mpbox { flex: 1; min-height: 0; display: flex; flex-direction: column; }  /* 줄이 남은 높이를 나눠 채워 단추 위에 빈 곳이 생기지 않게 */
-.mphero .mpbox li { flex: 1; font-size: clamp(14px, 1.9vh, 16px); }
-.mphero .mpbox li > b { font-size: clamp(16px, 2.3vh, 20px); }
-.mphero .mpbox .mpsub { font-size: clamp(12.5px, 1.65vh, 14px); }
-.mphero .mpbox .mpsub em { font-size: clamp(13px, 1.75vh, 15px); }
-.mpbox li { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: clamp(7px, 1.3vh, 13px) 0; font-size: 14.5px; color: var(--sub); }
-.mpbox li + li { border-top: 1px solid #eef1f1; }
-.mpbox li > b { font-size: 17px; color: var(--ink); }
-.mpbox .mpmonth { flex-wrap: wrap; row-gap: 8px; }
-.mpbox .mpsub { flex: 0 0 100%; display: flex; justify-content: space-between; font-size: 13px; color: var(--faint); }
-.mpbox .mpsub em { font-style: normal; font-size: 13.5px; font-weight: 600; color: var(--accent); }
-.mpbox .mpbar.sm { flex: 0 0 100%; height: 8px; background: #eef1f1; }
-.mpbox .mpbar.sm i { background: var(--accent); }
-.mphero .mpbtn { width: auto; margin: 4px 22px clamp(14px, 2.2vh, 20px); height: clamp(40px, 5.6vh, 50px); border-radius: 14px; flex: none; background: var(--accent); color: #fff; }
 /* 화면이 낮으면(노트북 768px 등) 카드 여백을 줄여 스크롤이 생기지 않게 한다 */
-@media (max-height: 820px) { .mpme .mprows li { padding: 8px 0; } .mpme .mpwho { padding-bottom: 8px; } }
-@media (max-height: 740px) { .mpcard.mpme { padding-top: 12px; padding-bottom: 6px; } .mpme .mprows li { padding: 6px 0; } .mphero .mprow { min-height: 0; } .mpbox li { font-size: 13.5px; padding: 5px 0; } .mpbox li > b { font-size: 15px; } .mphero .mpbig { font-size: 28px; margin: 0 0 6px; } }
-.mphero .mpbtn:disabled { background: #1e4a62; color: #fff; opacity: 1; }
 .mpempty { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 6px; padding: 12px; }
 .mpempty span { font-size: 34px; }
 .mpempty p { margin: 0; font-size: 13.5px; }
@@ -1307,7 +1295,6 @@ a.mpbtn { display: grid; place-items: center; text-decoration: none; }
 .mplegend i.ok { background: #fff7f5; border: 2px solid #d63b2f; border-radius: 50%; width: 12px; height: 12px; box-sizing: border-box; }
 .mplegend i.next { background: #fff6dd; box-shadow: inset 0 0 0 1.5px #f6c445; margin: 0; }  /* 전역 .next(예보 문장)의 아래 여백을 지운다 */
 .mplegend .muted { margin-left: auto; }
-.mpnote { margin: 12px 0 0; background: #f4f6f6; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: var(--sub); line-height: 1.55; }
 .mpearn { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .mpearn li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f7f9f9; border: 1px solid #eef1f1; border-radius: 12px; }
 .mpearn li .mpico { background: var(--white); }
@@ -1318,18 +1305,11 @@ a.mpbtn { display: grid; place-items: center; text-decoration: none; }
 .mprl { list-style: none; margin: 0; padding: 0; }
 .mprl li { position: relative; padding: 4px 0 4px 16px; font-size: 14px; line-height: 1.55; }
 .mprl li::before { content: ""; position: absolute; left: 3px; top: 13px; width: 5px; height: 5px; border-radius: 50%; background: var(--accent); }
-.mpout { align-self: flex-end; margin-top: 8px; flex: none; border: 0; background: none; padding: 4px 2px; color: var(--faint); font-size: 13.5px; text-decoration: underline; text-underline-offset: 3px; }
 .mpout:hover { color: #b0423a; }
 /* 내 정보 칸 */
-.mpme { display: flex; flex-direction: column; }
-.mpwho { display: flex; align-items: center; gap: 12px; padding-bottom: 14px; border-bottom: 1px solid #eef1f1; }
 .mpav { width: 44px; height: 44px; border-radius: 50%; background: var(--accent-soft); display: grid; place-items: center; font-size: 22px; flex: none; }
 .mpwho b { display: block; font-size: 16px; word-break: break-all; }
 .mpwho small { display: block; color: var(--faint); font-size: 12.5px; margin-top: 2px; }
-.mprows { list-style: none; margin: 0; padding: 0; }
-.mprows li { display: flex; align-items: center; gap: 12px; padding: 12px 0; border-bottom: 1px solid #eef1f1; }
-.mprows li small { display: block; color: var(--faint); font-size: 12px; }
-.mprows li b { display: block; font-size: 15px; }
 .mpact { margin-left: auto; flex: none; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 8px; color: var(--accent); font-size: 13.5px; font-weight: 700; text-decoration: none; }
 .mpact:hover { border-color: var(--accent); background: var(--accent-soft); }
 /* 오른쪽 칸: 포인트 내역 | 포인트 받는 법 */
@@ -1351,7 +1331,6 @@ dialog.mpleave ul { list-style: none; margin: 0 0 14px; padding: 12px 14px; back
 dialog.mpleave li { padding: 4px 0; font-size: 14.5px; }
 .mpagree { display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; }
 .mpagree input { width: 18px; height: 18px; accent-color: #b0423a; }
-.mpbtns { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; }
 .mpdanger { height: 42px; padding: 0 18px; border: 0; border-radius: 10px; background: #b0423a; color: #fff; font-size: 15px; font-weight: 800; }
 .mpdanger:disabled { background: #e8c9c6; cursor: default; }
 @media (max-width: 1100px) { .mpgrid { grid-template-columns: 1fr; height: auto; }  /* 한 줄로 쌓일 때는 높이를 내용에 맞춘다(고정하면 카드가 겹친다) */ .mpme { flex-wrap: wrap; gap: 14px; } }
@@ -1482,4 +1461,18 @@ table.tt td.on { color: #b42318; }
 /* 더 낮은 화면(720px 등): 그래프를 조금 더 줄인다 */
 @media (max-height: 740px) {
   #dt .dgraph .dchart { height: 110px; }
+}
+/* 내 포인트 낮은 화면(노트북 720px 등): 왼쪽 칸이 넘치지 않게 출석 달력 칸·도장과 위 칸들을 줄인다 */
+@media (max-height: 820px) {
+  .mpcal .cal { min-height: 0; gap: 5px; }
+  .mpcal .cal span, .mpcal .cal button.today { min-height: 0; border-radius: 10px; font-size: 13px; }
+  .mpcal .cal .mpstamp, .mpcal .cal .mpstamp.big { width: 20px; height: 20px; margin-top: 8px; font-size: 7px; border-width: 2px; }
+  .mpcal .cal .stamped b, .mpcal .cal button.today b { top: 3px; left: 6px; font-size: 10.5px; }
+  .mpcal .cal button.today svg { margin-top: 4px; width: 16px; height: 16px; }
+  .mpstreak { padding: 9px 14px; margin-bottom: 8px; } .mpstreak span { font-size: 20px; }
+  .mpcard.mpcal { padding-top: 14px; padding-bottom: 14px; } .mpcard.mpcal h2 { margin-bottom: 8px; }
+  .mplegend { margin-top: 6px; } .mpmiles { margin-top: 6px; } .mpmiles div { padding: 6px 10px; }
+  .mptiles { margin-top: 10px; } .mptiles > div { padding: 8px 12px; }
+  .mpcard.mpme { padding: 12px 18px; }
+  .mphead { padding: 16px 22px 14px; } .mpwal .mpbig { margin-bottom: 10px; }
 }
