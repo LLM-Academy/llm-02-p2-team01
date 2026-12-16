@@ -113,9 +113,10 @@ function mpHistList(pt) {
 }
 function mpEarn() {
   return `<div class="mpscroll" tabindex="0"><ul class="mpearn">${MP_EARN.map(([i, t, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><b>${t}</b><em>${p}</em></li>`).join("")}</ul>
-    <details class="mprules-box"><summary>꼭 알아 두세요</summary>
+    <div class="mprules-box">
+      <h3>꼭 알아 두세요</h3>
       <ul class="mprl">${MP_RULES.map(t => `<li>${t}</li>`).join("")}</ul>
-    </details></div>`;  // 규칙은 접어 둔다. 누르면 펼쳐진다
+    </div></div>`;
 }
 // 내 포인트 카드 아래 흰 바탕: 포인트 내역과 받는 법을 위 탭으로 바꾼다. 내역이 없으면 받는 법부터 보여 준다
 function mpSide(pt) {
