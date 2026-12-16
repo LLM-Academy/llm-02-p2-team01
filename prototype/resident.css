@@ -408,6 +408,8 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dppl i.on { background: var(--accent); }
 .dbox .dppl i:not(.on) { background: #fff; color: #b0b8c1; box-shadow: inset 0 0 0 1px #dde3e7; }  /* 회색 칸 위에서 아직 안 모인 자리는 흰 동그라미 */
 .dfc { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dbox .dside > div { align-items: center; text-align: center; } .dnow-fc .dfc { justify-content: center; } .dnow-fc .dfc > .lvbadge { padding: 8px 26px; font-size: 21px; } .dnow-fc .lvchg .lvbadge { padding: 6px 14px; font-size: 16px; }  /* 지금 예보 단계는 가운데 크게 */
+.nonow { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 240px; color: var(--sub); text-align: center; } .nonow p { margin: 0; } .nonow b { color: var(--ink); font-size: 18px; }
 .dcard { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: clamp(14px, 2vh, 20px) clamp(18px, 2vw, 24px); }
 .dn-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 14px; border-bottom: 1px solid var(--rule); text-align: center; }
 .dn-head h2 { margin: 4px 0 0; font-size: 23px; letter-spacing: -.02em; }
@@ -429,7 +431,6 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dn-note { font-size: 13px; margin-top: 8px; }
 .lvbadge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .lvchg { display: inline-flex; align-items: center; gap: 6px; }
-.ptag { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
 .dn-act { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
 .dn-act .cta { min-height: 50px; padding: 10px 16px; font-size: 17px; }
 .dn-act .sub-btn { min-height: 50px; font-size: 15px; }
@@ -526,11 +527,11 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rffoot { border-top: 1px solid var(--rule); padding-top: clamp(8px, 1.4vh, 13px); }
 /* 제보 확인 창: 문장이 한 줄에 들어가게 창 너비를 글 길이에 맞춘다(화면보다 길면 줄을 바꾼다) */
 /* 제보 확인 창: 제보 취소 확인 창(.askc)과 같은 카드. 캐릭터는 위 가운데, 받아 적은 문장은 회색 칸, 제보하기는 파란 단추 */
-.myask.askc.rpask { width: max-content; min-width: 400px; max-width: calc(100vw - 32px); }  /* 받아 적은 문장이 한 줄에 들어가게 창 폭을 문장에 맞춘다 */
+.myask.askc.rpask { width: max-content; min-width: min(400px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }  /* 받아 적은 문장이 한 줄에 들어가게 창 폭을 문장에 맞춘다. 화면보다 길면 칸 안에서 줄을 바꾼다 */
 .rpask-char { display: block; width: 84px; height: auto; margin: -4px auto 10px; }
-.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; white-space: nowrap; }
+.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
 .rpask-sum em { font-style: normal; font-weight: 700; }
-.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; white-space: nowrap; }  /* 고치는 제보 안내: 문장마다 한 줄씩 두 줄(<br>). 긴 줄이면 창이 그만큼 넓어진다 */
+.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; word-break: keep-all; }  /* 고치는 제보 안내: 문장마다 한 줄씩(<br>) */
 .askc-btns .rpask-go { background: var(--accent); }
 .rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
 .rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
@@ -1162,6 +1163,10 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   body[data-view="report"] .body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
   .rpmap { height: 400px; flex: none; order: -1; }  /* 좁은 화면: 지도를 먼저(위치를 찍고 나서 아래에서 적는다) */
   .rpform { overflow: visible; padding: 14px; }
+  /* 제보 완료: 두 칸을 위아래로 쌓고, 줄마다 한 줄에 들어가게 */
+  .dcard { padding: 16px 14px; } .dtwo { grid-template-columns: minmax(0, 1fr); } .dbox { padding: 12px 14px; }
+  .dnrows > div { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .dnrows dt { font-size: 13.5px; white-space: nowrap; } .dnrows dd b { font-size: 15px; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
+  .pgst b { font-size: 13px; letter-spacing: -.03em; white-space: nowrap; } .pgst small { font-size: 11.5px; letter-spacing: -.03em; white-space: nowrap; }
   .seg.c5 { grid-template-columns: repeat(3, 1fr); }
   .seg.c4 { grid-template-columns: repeat(2, 1fr); }
   .otherrow:has(input) { grid-template-columns: minmax(0, 1fr); }

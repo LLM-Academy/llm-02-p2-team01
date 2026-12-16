@@ -29,7 +29,7 @@ const myCls = (st, i) => {
   if (i <= st.step) return "done";
   return i === (st.next ?? st.step + 1) && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
 };
-const myWait = (st, i) => i === PG.ADMIN ? "확인하고 있어요" : "이웃 제보를 기다려요";
+const myWait = (st, i) => i === PG.ADMIN ? "확인 중" : "기다리는 중";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = myGet(r);
