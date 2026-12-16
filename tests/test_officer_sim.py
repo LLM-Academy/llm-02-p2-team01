@@ -51,6 +51,7 @@ class CalcTest(unittest.TestCase):
         self.assertIn("서구청 신고 ${g.sites}곳: 24시간 ${g.allday}곳 · 8~20시간 ${g.partday}곳", SIM)
         self.assertIn("몇 시에 시작하는지는 받지 못했어요.", SIM)
         self.assertIn('${s.group === "dye" ? DYE_HOURS : ""}', SIM)
+        self.assertIn("서구청 신고 악취배출업소 ${DYE_SG.odor}곳", SIM)  # 염색산단 이름 줄(산단 전체 수)
 
     def test_before_equals_forecast(self):
         """바꾸기 전 = 예보: 64개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
