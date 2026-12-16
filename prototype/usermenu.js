@@ -84,8 +84,8 @@ window.SUMGIL_MENU = (() => {
   function forgetDevice() {
     if (window.Capacitor?.isNativePlatform?.() && localStorage.getItem("sumgil-app-push")) Capacitor.nativePromise("PushNotifications", "unregister", {}).catch(() => {});
     localStorage.removeItem("sumgil-app-push");
-    navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager && r.pushManager.getSubscription()).then(s => s && s.unsubscribe()).catch(() => {});
+    return navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager && r.pushManager.getSubscription()).then(s => s && s.unsubscribe()).catch(() => {});
   }
   const clear = () => { pts = null; tried = null; forgetDevice(); };
-  return { html, bind, load, clear, get pts() { return pts; } };
+  return { html, bind, load, clear, forgetDevice, get pts() { return pts; } };
 })();

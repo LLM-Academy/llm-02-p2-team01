@@ -102,6 +102,23 @@ function myNeed(el, title) {
 
 // 고른 기록이 있는 동을 칠한 작은 지도(동 단위). 단계 색이 아니라 고른 동만 표시한다
 // 기록이 있는 동을 그린다. 고른 기록이 있는 동은 진하게, 기록만 있는 동은 테두리만. 동을 누르면 그 동 기록을 한꺼번에 고르거나 푼다
+// 동·기간 고르기: 휴대전화 기본 선택창 대신 알림 설정의 시각 칸과 같은 목록(.alpick·.alhgrid)이 칸 아래에 뜬다. items: [값, 글, 묶음 이름]
+const mySelect = (id, label, items, cur) => {
+  const now = items.find(([v]) => v === cur) || items[0];
+  return `<span class="alsel"><button type="button" class="alpick" id="${id}" aria-label="${label}: ${esc(now[1])}" aria-haspopup="listbox" aria-expanded="false">${esc(now[1])}</button><div class="alhgrid" role="listbox" aria-label="${label}" hidden>${items.map(([v, t, g], i) =>
+    `${g && g !== (items[i - 1] || [])[2] ? `<p>${g}</p>` : ""}<button type="button" role="option" data-v="${v}" class="${v === now[0] ? "on" : ""}" aria-selected="${v === now[0]}">${esc(t)}</button>`).join("")}</div></span>`;
+};
+function mySelectClose(but) { document.querySelectorAll(".mytools .alhgrid").forEach(b => { if (b !== but) { b.hidden = true; b.previousElementSibling.setAttribute("aria-expanded", "false"); } }); }
+function mySelectBind(id, pick) {
+  const btn = $(id); if (!btn) return;
+  const box = btn.nextElementSibling, opts = [...box.querySelectorAll("button")];
+  btn.onclick = () => { mySelectClose(box); box.hidden = !box.hidden; btn.setAttribute("aria-expanded", !box.hidden); if (!box.hidden) box.querySelector(".on").focus({ preventScroll: true }); };
+  box.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { pick(b.dataset.v); $(id)?.focus(); } };
+  box.onkeydown = e => { const k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") { mySelectClose(); btn.focus(); }
+    else if (k) { e.preventDefault(); opts[(opts.indexOf(document.activeElement) + k + opts.length) % opts.length].focus(); } };
+}
+document.addEventListener("click", e => { if (!e.target.closest(".mytools .alsel")) mySelectClose(); });
 function renderMine() {
   const el = $("my");
   if (!el) return;
@@ -125,9 +142,7 @@ function renderMine() {
   if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
   const list = inZone.filter(r => myIn(r, MY.filter));
   // 동 고르기 칸: 이 기간에 제보한 예보 동만 구별로 묶어 보인다(옛 동 번호 제보는 '모든 동'에서만 보인다)
-  const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""}>${esc(zoneName(z))} (${zcnt[z]})</option>`;
-  const zoneOpts = GRPS.map(([p, g]) => [g, D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id])]).filter(([, zs]) => zs.length)
-    .map(([g, zs]) => `<optgroup label="${g}">${zs.map(d => opt(d.id)).join("")}</optgroup>`).join("");
+  const zoneItems = [["", "모든 동"], ...GRPS.flatMap(([p, g]) => D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id]).map(d => [d.id, `${zoneName(d.id)} (${zcnt[d.id]})`, g]))];
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
@@ -150,8 +165,8 @@ function renderMine() {
       <div class="mybar">
         ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
         <div class="mytools">
-          ${all.length ? `<select id="myZone" aria-label="동"><option value="">모든 동</option>${zoneOpts}</select>` : ""}
-          <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
+          ${all.length ? mySelect("myZone", "동", zoneItems, MY.zone) : ""}
+          ${mySelect("myDays", "기간", MY_PERIODS, MY.days)}
           <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
         ${MY.pick ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><span>${picked.length ? `<b>${picked.length}건</b> 골랐어요` : "자료에 넣을 제보를 체크해 주세요"}</span>
@@ -160,7 +175,7 @@ function renderMine() {
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
     </div>`;
-  $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
+  mySelectBind("myDays", v => { MY.days = +v; renderMine(); });
   if ($("myMake")) $("myMake").onclick = () => { MY.pick = !MY.pick; if (!MY.pick) MY.sel.clear(); myPickUrl(); renderMine(); };
   $("myAll").onclick = () => { MY.pick = true; myPickUrl(); shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
@@ -170,7 +185,7 @@ function renderMine() {
     if (!MY.pick || r.status === "canceled") return myOpen(r, b);
     MY.sel.has(r.id) ? MY.sel.delete(r.id) : MY.sel.add(r.id); renderMine();  // 고르는 중에는 줄을 눌러도 체크된다
   });
-  if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
+  mySelectBind("myZone", v => { MY.zone = v; renderMine(); });
   if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
 }
 const DOC_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg>`;
