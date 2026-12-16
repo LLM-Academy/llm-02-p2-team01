@@ -84,6 +84,20 @@ const SHIFT = [[0, 0], [0, -1], [0, 1], [-0.55, 0], [0.55, 0], [-0.55, -1], [0.5
 const RISE_R = 60, RISE_PER = 250, NR = 5000;
 const RISE_K = [0, 0, 0.6, 0.85, 1.1, 1.4];
 const W8 = [0, 0, 1, 3, 7, 12];
+// 지형 그물 꼭짓점 높이(h: 칸 높이, 남쪽 행부터). 꼭짓점 nx 개가 계산 범위 W 를 덮어 꼭짓점 c 는 X0 + c·W/(nx-1) 에 서고,
+// 칸 c 의 가운데(X0 + (c+0.5)·칸 크기)와 가장자리에서 최대 반 칸 어긋난다. 그래서 꼭짓점 자리의 높이를 칸 가운데 값들에서 이어(양선형) 구한다.
+// 칸 값을 꼭짓점에 그대로 세우면 높이가 가장자리로 갈수록 반 칸(20m)까지 옆에 선다(평균 1.2m·최대 15m 어긋남, 2026-12-16 고침)
+function vertexHeights(h, nx, ny) {
+  const out = new Float32Array(nx * ny), k = nx / (nx - 1), m = ny / (ny - 1);  // 꼭짓점 c 의 자리 = 칸 번호로 c·k − 0.5
+  for (let r = 0; r < ny; r++) {
+    const fr = Math.min(ny - 1, Math.max(0, r * m - 0.5)), r0 = Math.min(ny - 2, Math.floor(fr)), v = fr - r0;
+    for (let c = 0; c < nx; c++) {
+      const fc = Math.min(nx - 1, Math.max(0, c * k - 0.5)), c0 = Math.min(nx - 2, Math.floor(fc)), u = fc - c0, i = r0 * nx + c0;
+      out[r * nx + c] = (h[i] * (1 - u) + h[i + 1] * u) * (1 - v) + (h[i + nx] * (1 - u) + h[i + nx + 1] * u) * v;
+    }
+  }
+  return out;
+}
 // ---- 3D 도우미 끝 ----
 
 // 처음 보기: 바로 위(0)에서 TILT(라디안)만큼 남쪽으로 기울여 북쪽을 본다. HOME_PAD = 동 이름표가 칸 가장자리에 잘리지 않게 비울 [왼쪽, 위, 오른쪽, 아래](px).
@@ -116,11 +130,11 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   // 땅 높이: 가장자리 띠는 낮은 땅 높이(하위 25%, BASE_H)로 서서히 내려 둘레에 깐 대구 지도와 이어지게 한다(rampH)
   const terr0 = D.terrain, BASE_H = [...terr0].sort((a, b) => a - b)[Math.floor(terr0.length * 0.25)];
   const terr = terr0.map((h, i) => { const r = Math.floor(i / NX), c = i % NX; return rampH(h, BASE_H, Math.min(r, c, NY - 1 - r, NX - 1 - c) * RES); });
-  const SX = W / (NX - 1), SY = H / (NY - 1);
-  // 땅 높이(1.3배): 지형 그물의 꼭짓점(남쪽 행부터, 꼭짓점 하나가 칸 하나) 사이를 이어 읽는다
+  const SX = W / (NX - 1), SY = H / (NY - 1), vterr = vertexHeights(terr, NX, NY);  // vterr: 꼭짓점마다 그 자리의 땅 높이
+  // 땅 높이(1.3배): 지형 그물의 꼭짓점(남쪽 행부터) 높이 사이를 이어 읽는다
   const zAt = (x, y) => {
     const fc = Math.min(NX - 1.001, Math.max(0, (x - X0) / SX)), fr = Math.min(NY - 1.001, Math.max(0, (y - Y0) / SY));
-    const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, h = (rr, cc) => terr[rr * NX + cc];
+    const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, h = (rr, cc) => vterr[rr * NX + cc];
     return ((h(r, c) * (1 - u) + h(r, c + 1) * u) * (1 - v) + (h(r + 1, c) * (1 - u) + h(r + 1, c + 1) * u) * v) * EXAG;
   };
   const cols = [0, 1, 2, 3, 4, 5].map(l => (l ? hexRGB(css(`--l${l}`)) : [0, 0, 0]));
@@ -177,9 +191,9 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   paintGround(null);
   const gtex = new THREE.CanvasTexture(gcv); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  // 땅: 꼭짓점 하나가 칸 하나(남쪽 행부터 한 행 NX 칸). 그물 행은 북쪽부터라 뒤집어 읽는다. 화면 좌표는 x 동, -z 북
+  // 땅: 꼭짓점 NX × NY 개(남쪽 행부터 한 행 NX 개), 높이는 꼭짓점 자리의 땅 높이(vterr). 그물 행은 북쪽부터라 뒤집어 읽는다. 화면 좌표는 x 동, -z 북
   const geo = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1); geo.rotateX(-Math.PI / 2);
-  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, terr[(NY - 1 - Math.floor(i / NX)) * NX + i % NX] * EXAG); }
+  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, vterr[(NY - 1 - Math.floor(i / NX)) * NX + i % NX] * EXAG); }
   geo.computeVertexNormals(); geo.translate(CX, 0, -CY);
   const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: gtex })); scene.add(ground);
 

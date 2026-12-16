@@ -333,19 +333,35 @@ const edgeCells = (r, c) => Math.min(r, c, NY - 1 - r, NX - 1 - c);
 const rampOf = (h, d) => { let t = Math.min(1, d / EDGE_RAMP); t = t * t * (3 - 2 * t); return BASE_H + (h - BASE_H) * t; };
 // 둘레 땅 높이(OUTER)가 있으면 둘레도 실제 높이로 세우므로 가장자리를 낮추지 않는다(둘레 산과 그대로 이어진다)
 const terr = OUTER ? terr0.slice() : terr0.map((h, i) => rampOf(h, edgeCells(Math.floor(i / NX), i % NX) * RES));
+// 지형 그물 꼭짓점 높이(h: 칸 높이, 남쪽 행부터). 꼭짓점 nx 개가 계산 범위 W 를 덮어 꼭짓점 c 는 X0 + c·W/(nx-1) 에 서고,
+// 칸 c 의 가운데(X0 + (c+0.5)·칸 크기)와 가장자리에서 최대 반 칸 어긋난다. 그래서 꼭짓점 자리의 높이를 칸 가운데 값들에서 이어(양선형) 구한다.
+// 칸 값을 꼭짓점에 그대로 세우면 높이가 가장자리로 갈수록 반 칸(20m)까지 옆에 선다(평균 1.2m·최대 15m 어긋남, 2026-12-16 고침)
+function vertexHeights(h, nx, ny) {
+  const out = new Float32Array(nx * ny), k = nx / (nx - 1), m = ny / (ny - 1);  // 꼭짓점 c 의 자리 = 칸 번호로 c·k − 0.5
+  for (let r = 0; r < ny; r++) {
+    const fr = Math.min(ny - 1, Math.max(0, r * m - 0.5)), r0 = Math.min(ny - 2, Math.floor(fr)), v = fr - r0;
+    for (let c = 0; c < nx; c++) {
+      const fc = Math.min(nx - 1, Math.max(0, c * k - 0.5)), c0 = Math.min(nx - 2, Math.floor(fc)), u = fc - c0, i = r0 * nx + c0;
+      out[r * nx + c] = (h[i] * (1 - u) + h[i + 1] * u) * (1 - v) + (h[i + nx] * (1 - u) + h[i + nx + 1] * u) * v;
+    }
+  }
+  return out;
+}
+// 꼭짓점 간격(m). 꼭짓점 NX 개가 W 를 덮어 칸 크기(RES)보다 아주 조금 넓다. vterr: 꼭짓점마다 그 자리의 땅 높이
+const SX = W / (NX - 1), SY = H / (NY - 1), vterr = vertexHeights(terr, NX, NY);
 // 둘레 지형 격자(OUTER.near, 100m 칸)에서 계산 범위 안에 드는 점은 안쪽 지형(40m 칸)보다 CTX_UNDER m 낮게 맞춘다.
 // 범위 안의 땅은 안쪽 지형이 맡고, 둘레 지형은 그 밑에 숨어야 한다. 성긴 격자가 자세한 지형 위로 솟으면 낮은 건물·기차를 덮는다.
 // 점마다 둘레 한 칸 안(±step)의 안쪽 지형 가운데 가장 낮은 값을 쓰면, 그 점들을 이은 면은 어디서나 안쪽 지형보다 낮다.
 const CTX_UNDER = 1;
 const inBox = (x, y) => x >= X0 && x <= X1 && y >= Y0 && y <= Y1;
 if (OUTER) {
-  const N = OUTER.near, sx = W / (NX - 1), sy = H / (NY - 1), cl = (v, n) => Math.max(0, Math.min(n - 1, v));
+  const N = OUTER.near, sx = SX, sy = SY, cl = (v, n) => Math.max(0, Math.min(n - 1, v));
   for (let r = 0; r < N.n; r++) for (let c = 0; c < N.n; c++) {
     const x = -N.half + c * N.step, y = N.half - r * N.step;
     if (!inBox(x, y)) continue;
     let lo = Infinity;
     for (let gr = cl(Math.floor((y - N.step - Y0) / sy), NY); gr <= cl(Math.ceil((y + N.step - Y0) / sy), NY); gr++)
-      for (let gc = cl(Math.floor((x - N.step - X0) / sx), NX); gc <= cl(Math.ceil((x + N.step - X0) / sx), NX); gc++) lo = Math.min(lo, terr[gr * NX + gc]);
+      for (let gc = cl(Math.floor((x - N.step - X0) / sx), NX); gc <= cl(Math.ceil((x + N.step - X0) / sx), NX); gc++) lo = Math.min(lo, vterr[gr * NX + gc]);
     N.h[r * N.n + c] = lo - CTX_UNDER;
   }
 }
@@ -492,7 +508,7 @@ function inZone(z, x, y) { let c = false; for (const r of zoneRings(z)) if (inRi
 const isWater = (x, y) => (D.water && D.water.length) ? D.water.some(w => inRing(x, y, w.poly))
   : (D.river && D.river.length) ? riverDist(x, y) < 70 : y > D.riverY + 40;
 const EDGE_FADE = 900;
-function terrainGeo(hs) {  // 지형 그물: hs 높이(남쪽 행부터, 한 행 NX 칸). 꼭짓점 하나가 칸 하나이고 네모는 계산 범위에 맞춘다
+function terrainGeo(hs) {  // 지형 그물: hs 꼭짓점 높이(vterr, 남쪽 행부터 한 행 NX 개). 꼭짓점 NX × NY 개로 계산 범위 네모를 덮는다
   const geo = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position, colors = [];
@@ -510,9 +526,7 @@ function terrainGeo(hs) {  // 지형 그물: hs 높이(남쪽 행부터, 한 행
   geo.translate(CX, 0, -CY);  // 그물 가운데를 계산 범위 가운데로(화면 좌표: x 동, -z 북)
   return geo;
 }
-const g = terrainGeo(terr);
-// 꼭짓점 간격(m). 꼭짓점 NX 개가 W 를 덮어 칸 크기(RES)보다 아주 조금 넓다
-const SX = W / (NX - 1), SY = H / (NY - 1);
+const g = terrainGeo(vterr);
 
 // 바닥 그림: 땅·물·공원·녹지·도로를 그림 한 장에 그려 지형에 입힌다(지형 굴곡을 그대로 따라가고, 겹쳐 깜빡이지 않는다).
 // 도로·공원·녹지는 layers.js(브이월드 공개 데이터, scripts/export_layers.py)에서 온다. 파일이 없으면 땅과 물만 그린다.
@@ -810,7 +824,7 @@ const BR = {
 // 지형 그물 겉면 높이(꼭짓점 사이를 고르게 이은 값). zAt 은 칸 하나의 높이라 다리 끝을 땅에 맞추기에는 거칠다.
 function zSurf(x, y) {
   const u = Math.min(NX - 1.001, Math.max(0, (x - X0) / SX)), v = Math.min(NY - 1.001, Math.max(0, (y - Y0) / SY));
-  const c = Math.floor(u), r = Math.floor(v), fu = u - c, fv = v - r, h = (rr, cc) => terr[rr * NX + cc];
+  const c = Math.floor(u), r = Math.floor(v), fu = u - c, fv = v - r, h = (rr, cc) => vterr[rr * NX + cc];
   return ((h(r, c) * (1 - fu) + h(r, c + 1) * fu) * (1 - fv) + (h(r + 1, c) * (1 - fu) + h(r + 1, c + 1) * fu) * fv) * EXAG;
 }
 const brPts = [];  // [x, y, 다리 윗면 높이, 반너비] — 길 이름표를 다리 위로 올릴 때 쓴다
@@ -1526,10 +1540,10 @@ const ctxDim = (() => {
     const DIM_LIFT = 0.5, m2 = mat.clone(), y0 = ctxPlane.position.y + DIM_LIFT;
     Object.assign(m2, { polygonOffset: true, polygonOffsetFactor: -1, polygonOffsetUnits: -2 });  // 바로 밑 둘레 지형과 깊이가 겹쳐 깜빡이지 않게
     const pos = ctxPlane.geometry.attributes.position.clone(), src = ctxPlane.geometry.index.array, out = [];
-    const sx = W / (NX - 1), sy = H / (NY - 1);
-    const terrAt = (x, y) => {  // 안쪽 지형 그물의 높이(m), 양선형 보간
+    const sx = SX, sy = SY;
+    const terrAt = (x, y) => {  // 안쪽 지형 그물의 높이(m), 꼭짓점 높이(vterr) 사이 양선형 보간
       const fc = Math.min(NX - 1.001, Math.max(0, (x - X0) / sx)), fr = Math.min(NY - 1.001, Math.max(0, (y - Y0) / sy)), c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r;
-      return (terr[r * NX + c] * (1 - u) + terr[r * NX + c + 1] * u) * (1 - v) + (terr[(r + 1) * NX + c] * (1 - u) + terr[(r + 1) * NX + c + 1] * u) * v;
+      return (vterr[r * NX + c] * (1 - u) + vterr[r * NX + c + 1] * u) * (1 - v) + (vterr[(r + 1) * NX + c] * (1 - u) + vterr[(r + 1) * NX + c + 1] * u) * v;
     };
     for (let i = 0; i < pos.count; i++) {
       const x = pos.getX(i), y = -pos.getZ(i);
