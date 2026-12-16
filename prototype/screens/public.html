@@ -7,11 +7,11 @@
 <link rel="stylesheet" href="/levels.css">
 <!--
   숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성"과, 직접 작성한 현황 리포트의 "삭제"다(팀 결정 2026-12-13).
-  - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/public-sim.html)으로 간다. 결과는 저장하지 않는다(팀 승인 필요).
+  - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/public-sim.html)으로 간다. 「시뮬레이션 저장」을 누를 때만 기록으로 남기고, 리포트 작성의 「시뮬레이션 기록」에서 고르면 리포트 끝에 「시뮬레이션 (가정)」 항목으로 들어간다(2026-12-16 이건협 요청, /simstore.js).
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
-  - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황만, 주간 화면은 2026-12-16 뺐다). 버튼: 보고서 발행(리포트 탭 왼쪽 칸 맨 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
+  - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황만, 주간 화면은 2026-12-16 뺐다). 버튼: 리포트 발행(리포트 탭 왼쪽 칸 맨 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 의심 구역 탭은 처음에 대상 동 전체(서구·북구 하단)를 보이고, 동을 고르면 오른쪽 역추적 지도가 그 동으로 확대된다(2026-12-15).
     「의심되는 산업단지」·「대기배출시설 종별」·「등록 공장 생산품」은 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
   - 숫자는 모두 미리 계산된 값(data.js)과 기상청 바람(wind.json)에서 온다. 이 화면은 값을 새로 만들지 않는다.
@@ -380,22 +380,6 @@
   .rlist h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
   /* 리포트 왼쪽 칸(기간·범위·목록)은 스크롤하면 부드럽게 따라온다(아래 스크립트가 천천히 따라가게 움직인다). 한 화면보다 길면 칸 안에서 스크롤한다. 1100px 이하는 한 줄로 쌓여서 따라오지 않는다.
      움직임을 줄이도록 설정한 사람에게는 스크립트 대신 그냥 붙어 있게(sticky) 한다 */
-  /* 왼쪽 칸(보고서 발행·목록): 넓은 화면에서는 평소에 접어 두고 손잡이만 보인다. 손잡이에 마우스를 올리거나 칸 안으로 키보드가 들어오면 옆으로 미끄러져 나온다(2026-12-16) */
-  .rhandle { display: none; }
-  @media (min-width: 1101px) {
-    .wgrid { grid-template-columns: 40px minmax(0, 1fr) !important; }
-    .rdrawer { position: relative; z-index: 25; align-self: start; will-change: transform; }
-    .rhandle { display: flex; flex-direction: column; align-items: center; gap: 10px; width: 40px; padding: 14px 0 12px; border: 1px solid var(--line); border-left: 3px solid var(--navy); border-radius: 3px; background: var(--panel); color: var(--navy); box-shadow: 0 2px 8px rgba(27, 36, 48, .08); cursor: pointer; transition: background-color .15s, color .15s; }
-    .rhandle span { writing-mode: vertical-rl; font-size: 14px; font-weight: 700; letter-spacing: 3px; }
-    .rhandle i { font-style: normal; font-size: 20px; line-height: 1; color: var(--sub); transition: transform .2s; }
-    .rdrawer.open .rhandle, .rdrawer:hover .rhandle { background: var(--navy); color: #fff; }
-    .rdrawer.open .rhandle i, .rdrawer:hover .rhandle i { color: #fff; transform: translateX(2px); }
-    .rdrawer > .rlist { position: absolute; top: 0; left: 0; width: 300px; max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain;
-      box-shadow: 0 10px 32px rgba(27, 36, 48, .22); transform: translateX(-24px); opacity: 0; visibility: hidden; pointer-events: none;
-      transition: transform .28s ease, opacity .2s ease, visibility 0s linear .28s; }
-    .rdrawer.open > .rlist, .rdrawer:hover > .rlist { transform: none; opacity: 1; visibility: visible; pointer-events: auto; transition: transform .28s ease, opacity .2s ease; }
-  }
-  @media (min-width: 1101px) and (prefers-reduced-motion: reduce) { .rdrawer { position: sticky; top: 20px; will-change: auto; } .rdrawer > .rlist { transition: none; } }
   .rlist h3 { margin: 14px 0 0; }
   .rlist button[data-rep] { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-weight: 600; }
   .rlist button[data-rep]:hover { background: #f7f9fa; }
@@ -540,7 +524,7 @@
     body.s3d .grid.full { grid-template-columns: minmax(0, 1fr); grid-template-areas: none; }  /* 좁은 화면의 3D 지도: 맨 위 역추적 지도 자리에 겹친다 */
     body.s3d .grid.full > .mapcard { grid-area: 1 / 1 / 2 / 2; position: relative; top: auto; height: 70vh; min-height: 460px; } }
   @media print {
-    .top, .tabnav, .banner, .titlerow, .rlist, .rdrawer, .noprint, #tip { display: none !important; }
+    .top, .tabnav, .banner, .titlerow, .rlist, .noprint, #tip { display: none !important; }
     body, html { background: #fff; } .side, .mapcard { display: none !important; } main { padding: 0; } .wgrid { display: block; }
     .card, .kpi { border-color: #ccc; } * { -webkit-print-color-adjust: exact; print-color-adjust: exact; } .cols, .barrow, figure, .kpi { break-inside: avoid; } .kpis { grid-template-columns: repeat(4, 1fr); } .doc { border: 0; padding: 0; max-width: none; }
   }
@@ -555,6 +539,146 @@
   .seg button[aria-pressed="true"]:hover, .seg button[aria-selected="true"]:hover { background: #223c66; }
   .rlist details.rg > summary:hover { background: #f7f9fa; }
   .rscope label:hover { color: var(--accent); }
+  /* 기간 달력 */
+  .rcal { margin-top: 14px; max-width: 440px; }
+  .rcal .rshead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+  .rcal .rclbl { font-size: 15px; font-weight: 700; color: var(--sub); }
+  .rchead { display: flex; align-items: center; justify-content: space-between; margin: 10px 0 6px; }
+  .rchead b { font-size: 15px; }
+  .rchead button { border: 1px solid #c3ccd6; background: var(--panel); border-radius: 3px; width: 32px; height: 30px; font-size: 18px; line-height: 1; }
+  .rchead button:not(:disabled):hover { background: var(--chip); }
+  .rchead button:disabled { opacity: .35; cursor: default; }
+  .rcgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 2px 0; text-align: center; }
+  .rcgrid i { font-style: normal; font-size: 12px; color: var(--sub); padding: 4px 0; }
+  .rcgrid i:first-child { color: var(--up); }
+  .rcgrid button { border: 0; background: none; height: 36px; font-size: 14px; font-variant-numeric: tabular-nums; color: var(--ink); border-radius: 0; }
+  .rcgrid button:not(:disabled):hover { background: var(--chip); }
+  .rcgrid button:disabled { color: #c3c9d1; cursor: default; }
+  .rcgrid button.t { font-weight: 800; text-decoration: underline; text-underline-offset: 3px; }
+  .rcgrid button.in { background: #e3e9f3; }
+  .rcgrid button.s, .rcgrid button.e { background: var(--navy); color: #fff; font-weight: 700; }
+  .rcgrid button.s { border-radius: 3px 0 0 3px; } .rcgrid button.e { border-radius: 0 3px 3px 0; } .rcgrid button.s.e { border-radius: 3px; }
+  .rchint { margin: 6px 0 0; font-size: 13px; color: var(--sub); }
+  /* 범위 지도 */
+  .rzmapbtn { display: block; width: 100%; margin-top: 8px; border: 1px dashed #9aa7b5; border-radius: 3px; background: var(--panel); padding: 7px 10px; font-size: 14px; font-weight: 600; color: var(--navy); }
+  .rzmapbtn:hover { background: var(--chip); }
+  .rzmap { max-width: 640px; margin-top: 8px; border: 1px solid var(--line); border-radius: 3px; padding: 6px; background: #f7f9fb; }
+  .rzmap svg { display: block; width: 100%; height: auto; max-height: 420px; }
+  .rzmap path { fill: #e6ebf1; stroke: #8f9cab; cursor: pointer; transition: fill .15s; outline: none; }
+  .rzmap path:hover, .rzmap path:focus-visible { fill: #c9d6e8; }
+  .rzmap path.on { fill: var(--navy); }
+  .rzmap path.on:hover { fill: #223c66; }
+  .rzmap text { fill: var(--ink); font-weight: 600; text-anchor: middle; dominant-baseline: middle; pointer-events: none; paint-order: stroke; stroke: #f7f9fb; stroke-width: 3px; }
+  .rzmap text.on { fill: #fff; stroke: none; }
+  /* 발행 칸 다듬기(2026-12-16): ① 리포트 제목 ② 기간 ③ 범위를 번호 붙은 상자로 나눈다. 넓은 화면은 제목 아래에 기간 | 범위를 나란히 */
+  .rmake { counter-reset: st; }
+  .rsteps { display: grid; gap: 14px; }
+  .rstep { counter-increment: st; border: 1px solid var(--line); border-radius: 3px; background: #fafbfc; padding: 14px 16px 16px; min-width: 0; }
+  .rstep > .rtitle, .rstep .rclbl, .rstep #rsLbl { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+  .rstep > .rtitle::before, .rstep .rclbl::before, .rstep #rsLbl::before { content: counter(st); display: inline-grid; place-items: center; width: 22px; height: 22px; border-radius: 50%; background: var(--navy); color: #fff; font-size: 12px; font-weight: 700; }
+  .rstep .rcal, .rstep .rscope { margin-top: 0; }
+  .rstep .rscope .seg { margin-top: 12px; }
+  .rstep .rtitle-in { background: var(--panel); }
+  /* 달력 */
+  .rcal { max-width: none; }
+  .rcal .rshead b { font-size: 13px; font-weight: 700; color: var(--navy); }
+  .rchead { margin: 14px 0 8px; }
+  .rchead b { font-size: 16px; font-weight: 700; letter-spacing: .2px; }
+  .rchead button { border: 0; background: none; border-radius: 50%; width: 32px; height: 32px; font-size: 20px; color: var(--sub); }
+  .rchead button:not(:disabled):hover { background: var(--chip); color: var(--ink); }
+  .rcgrid { gap: 4px 0; background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 6px 8px 10px; }
+  .rcgrid i { font-size: 12px; font-weight: 600; padding: 6px 0 8px; border-bottom: 1px solid var(--line); margin-bottom: 4px; }
+  .rcgrid > :nth-child(7n+1) { color: var(--up); }
+  .rcgrid > :nth-child(7n) { color: #2f6db5; }
+  .rcgrid button { position: relative; height: 38px; font-size: 14px; border-radius: 0; }
+  .rcgrid button:not(:disabled):hover { background: var(--chip); border-radius: 19px; }
+  .rcgrid button:disabled { color: #c9ced5 !important; }
+  .rcgrid button.in, .rcgrid button.in:hover { background: #e7edf6; border-radius: 0; }
+  .rcgrid button.s, .rcgrid button.e, .rcgrid button.s:hover, .rcgrid button.e:hover { background: var(--navy); color: #fff !important; font-weight: 700; }
+  .rcgrid button.s { border-radius: 19px 0 0 19px; } .rcgrid button.e { border-radius: 0 19px 19px 0; } .rcgrid button.s.e { border-radius: 19px; }
+  .rcgrid button.t { text-decoration: none; font-weight: 800; }
+  .rcgrid button.t::after { content: ""; position: absolute; left: 50%; bottom: 5px; width: 4px; height: 4px; margin-left: -2px; border-radius: 50%; background: var(--up); }
+  .rcgrid button.s.t::after, .rcgrid button.e.t::after { background: #fff; }
+  .rstep .rcal .rchead, .rstep .rcal .rcgrid { max-width: 420px; margin-left: auto; margin-right: auto; }  /* 달력은 상자 가운데 */
+  .rchead button { border: 1px solid #c3ccd6; border-radius: 3px; background: var(--panel); width: 34px; height: 34px; font-size: 18px; color: var(--ink); }
+  .rchead button:not(:disabled):hover { background: var(--chip); }
+  /* 날짜 모양: 시작일·종료일은 가운데 동그라미, 그 사이는 옅은 띠. 동그라미는 칸 너비와 상관없이 늘 둥글다 */
+  .rcgrid button { isolation: isolate; background: none !important; border-radius: 0 !important; }
+  .rcgrid button::before { content: ""; position: absolute; z-index: -1; top: 50%; left: 50%; width: 34px; height: 34px; margin: -17px 0 0 -17px; border-radius: 50%; }
+  .rcgrid button:not(:disabled):not(.s):not(.e):hover::before { background: var(--chip); }
+  .rcgrid button.in { background: linear-gradient(#e7edf6, #e7edf6) center / 100% 34px no-repeat !important; }  /* 띠 높이 = 동그라미 높이 */
+  .rcgrid button.s:not(.e) { background: linear-gradient(to right, transparent 50%, #e7edf6 50%) center / 100% 34px no-repeat !important; }
+  .rcgrid button.e:not(.s) { background: linear-gradient(to right, #e7edf6 50%, transparent 50%) center / 100% 34px no-repeat !important; }
+  .rcgrid button.s::before, .rcgrid button.e::before { background: var(--navy); }
+  .rcgrid button.s, .rcgrid button.e { color: #fff !important; font-weight: 700; }
+  .rcgrid button:focus-visible { outline: none; }
+  .rcgrid button:focus-visible::before { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--accent); }  /* 키보드 초점은 동그라미 둘레에 얇게 */
+  .rcsel { display: inline-flex; gap: 6px; }
+  .rcsel select { font: inherit; font-size: 15px; font-weight: 700; color: var(--ink); border: 1px solid transparent; border-radius: 3px; background: none; padding: 4px 6px; cursor: pointer; }
+  .rcsel select:hover, .rcsel select:focus-visible { border-color: #c3ccd6; background: var(--panel); }
+  /* 왼쪽 메뉴 「리포트」 밑의 「리포트 작성」·「리포트 목록」 */
+  .rsubnav[hidden] { display: none !important; }
+  #tab-weekly { display: flex; align-items: center; }
+  #tab-weekly .tchev { margin-left: auto; padding-left: 8px; font-size: 15px; line-height: 1; opacity: .8; transition: transform .2s; }  /* 하위 메뉴가 있다는 꺾쇠: 접힘 ▸ → 펼침 ▾ */
+  #tab-weekly[aria-selected="true"] .tchev { transform: rotate(90deg); opacity: 1; }
+  .tabnav a[href="/screens/public-sim.html"] .tchev { float: right; padding-left: 8px; font-size: 15px; line-height: 1.2; opacity: .8; }  /* 「시뮬레이션」 밑에도 메뉴가 있다(그 화면에서 펼친다) */
+  @media (max-width: 1024px) { .tabnav a[href="/screens/public-sim.html"] .tchev { display: none; } }
+  @media (prefers-reduced-motion: reduce) { #tab-weekly .tchev { transition: none; } }
+  .rsubnav { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .2); }
+  .top .tabnav .seg .rsubnav button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; }
+  .top .tabnav .seg .rsubnav button::before { content: "- "; }  /* 리포트에 속한 메뉴 */
+  .top .tabnav .seg .rsubnav button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .top .tabnav .seg .rsubnav button[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  @media (max-width: 1024px) { .rsubnav { flex-direction: row; margin: 0; padding: 0; border: 0; } .rsubnav button { color: var(--sub); } .top .tabnav .seg .rsubnav button[aria-current="page"] { background: var(--chip); color: var(--ink); } }
+  /* 기간: 왼쪽 달력 | 오른쪽 시작일·종료일·기간 요약(2026-12-16) */
+  .rcrow { display: flex; gap: 16px; align-items: stretch; }
+  .rcleft { flex: 0 1 620px; min-width: 0; }  /* 달력은 620px까지 */
+  .rstep .rcal .rcleft .rchead, .rstep .rcal .rcleft .rcgrid { max-width: none; margin-left: 0; margin-right: 0; }
+  .rcsum { flex: 1 1 300px; max-width: 420px; display: grid; gap: 8px; align-content: start; margin-top: 56px; }  /* 달력 칸 윗선과 맞춘다 */
+  .rcbox { background: var(--panel); border: 1px solid var(--line); border-radius: 3px; padding: 8px 12px; }
+  .rcbox small { display: block; font-size: 12px; color: var(--sub); margin-bottom: 2px; }
+  .rcbox strong { font-size: 17px; font-weight: 700; color: var(--ink); font-variant-numeric: tabular-nums; }
+  @media (max-width: 760px) { .rcrow { flex-direction: column; } .rcsum { margin-top: 0; } }
+  /* 칸 제목(2026-12-16): 동그라미 번호 대신 굵은 제목 + 아래 얇은 선. 칸은 상자 없이 한 카드 안에 이어 둔다 */
+  .rstep { counter-increment: none; border: 0; background: none; padding: 0; }
+  .rsteps { gap: 22px; }
+  .rstep > .rtitle::before, .rstep .rclbl::before, .rstep #rsLbl::before { content: none; display: none; }
+  .rstep > .rtitle { display: block; padding-bottom: 8px; margin-bottom: 12px !important; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 700; color: var(--ink); }
+  .rstep .rcal > .rshead, .rstep .rscope > .rshead { padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
+  .rstep .rclbl, .rstep #rsLbl { font-size: 15px; font-weight: 700; color: var(--ink); }
+  .rstep .rtitle-in { margin-top: 0 !important; }
+  .rsteps .rstep > .rtitle, .rsteps .rstep .rclbl, .rsteps .rstep #rsLbl { font-size: 19px !important; }  /* 단계 제목(리포트 제목·기간·범위) */
+  .rsteps .rstep > .rtitle::before, .rsteps .rstep .rclbl::before, .rsteps .rstep #rsLbl::before { content: "" !important; display: inline-block !important; width: 4px; height: 20px; margin-right: 10px; border-radius: 0; background: var(--navy); vertical-align: -3px; }  /* B안: 왼쪽 남색 띠 */
+  .rsteps .rstep .rclbl, .rsteps .rstep #rsLbl { gap: 0; }
+  /* 시뮬레이션 기록(리포트 작성 맨 아래, 2026-12-16 이건협 요청): 고르면 리포트 끝에 「시뮬레이션」 항목이 생긴다 */
+  .rstep .rsim > .rshead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; padding-bottom: 8px; margin-bottom: 8px; border-bottom: 1px solid var(--line); }
+  .rsteps .rstep #simLbl { font-size: 19px; font-weight: 700; color: var(--ink); }
+  .rsteps .rstep #simLbl::before { content: ""; display: inline-block; width: 4px; height: 20px; margin-right: 10px; background: var(--navy); vertical-align: -3px; }
+  .rsim .rshead b { font-size: 13px; color: var(--navy); text-align: right; overflow-wrap: anywhere; }
+  .rsim > .note { margin: 0 0 8px; }
+  .simlist { display: grid; gap: 4px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
+  .simlist button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font-size: 14px; color: var(--ink); cursor: pointer; }
+  .simlist button small { flex: none; color: var(--sub); font-size: 12px; }
+  .simlist button:hover { background: #eef3f9; border-color: #c3ccd6; }
+  .simlist button[aria-selected="true"] { border-color: var(--navy); background: var(--navy); color: #fff; font-weight: 700; }
+  .simlist button[aria-selected="true"] small { color: rgba(255,255,255,.8); }
+  /* 리포트의 「시뮬레이션」 항목: 동마다 단계 칩(변경 전 → 변경 후) */
+  .simchips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0 4px; }
+  .simchips span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font-size: 13px; }
+  .simchips span.chg { border-color: #9fb0c4; background: #f5f7fa; }
+  .simchips b { font-weight: 700; margin-right: 2px; }
+  .rpick { display: grid; place-items: center; min-height: 220px; color: var(--sub); font-size: 15px; }
+  .rpick p { margin: 0; }
+  .rlistbox .rlhead { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink); }
+  /* 리포트 작성: 작성 칸 아래에 리포트. 리포트 목록: 왼쪽 목록 | 오른쪽 리포트(2026-12-16) */
+  .wgrid.wmake { grid-template-columns: minmax(0, 1fr) !important; }
+  .wgrid.wmake > * { grid-column: 1 !important; grid-row: auto !important; }
+  @media (min-width: 1101px) {
+    .wgrid.wlist { grid-template-columns: 300px minmax(0, 1fr) !important; }
+    .wgrid.wlist > .rlistbox { grid-column: 1 !important; grid-row: 1 !important; max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; will-change: transform; }
+    .wgrid.wlist > .doc, .wgrid.wlist > .making { grid-column: 2 !important; grid-row: 1 !important; }
+  }
+  @media (min-width: 1101px) and (prefers-reduced-motion: reduce) { .wgrid.wlist > .rlistbox { position: sticky; top: 20px; align-self: start; will-change: auto; } }
   /* 바로 고치기: 고칠 수 있는 글자에 마우스를 올리면 옅은 노란 바탕, 고치는 중인 보고서는 테두리로 알려 준다 */
   #doc[contenteditable="true"] { outline: none; caret-color: var(--accent); }
   .addsec { margin: 36px 0 0; }  /* 위는 넓게, 아래(첫 절 제목까지)는 좁게 */
@@ -569,7 +693,7 @@
   .rlist > .rtitle-in + .range { margin-top: 12px; }
   .rlist > .btn[data-act="make"] { border-radius: 3px; background: var(--navy); }  /* 단추 라운드는 3px, 색은 범위에서 고른 칸(전체)과 같은 남색 */
   .rlist > .btn[data-act="make"]:not(:disabled):hover { background: #223c66; }  /* 고른 칸에 마우스를 올렸을 때와 같은 색 */
-  .rlist > .btn[data-act="make"] + .range { margin-top: 14px; }
+  .rlist > .rtitle:first-child { margin-top: 0; }  /* 리포트 발행 단추는 범위 밑(입력 → 발행 순서) */
   .rlist .rtitle-in, .rlist .range input { margin-top: 10px; }  /* 이름표와 입력칸 사이(포커스 테두리가 이름표에 붙지 않게) */
   /* 왼쪽 작성·목록 칸 숨기기/보이기: 숨기면 리포트가 넓게 보인다 */
   .rtogbar { margin: 0 0 8px; }
@@ -616,9 +740,10 @@
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs" id="tabs" role="tablist" aria-label="구청 화면 탭">
       <span class="tgroup" role="none"><button role="tab" id="tab-live" data-view="live" aria-controls="panel" aria-label="실시간 악취 현황">실시간 악취 현황</button><span class="tsep" aria-hidden="true"></span><button role="tab" id="tab-suspect" data-view="suspect" aria-controls="panel" aria-label="의심 구역">의심 구역</button></span>
-      <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트</button>
+      <button role="tab" id="tab-weekly" data-view="weekly" aria-controls="panel" aria-label="리포트">리포트<span class="tchev" aria-hidden="true">▸</span></button>
+      <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><button type="button" data-rsub="make">리포트 작성</button><button type="button" data-rsub="list">리포트 목록</button></span>
     </div>
-    <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션</a>
+    <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>
@@ -658,6 +783,7 @@
 <p class="toast" id="toast" role="status" aria-live="polite"></p>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/simstore.js"></script>
 <script>
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다
 var OFFICER = null;  // 로그인한 담당자의 Supabase 연결. 리포트 에이전트 API를 부를 때 토큰을 꺼낸다
@@ -671,6 +797,7 @@ window.OFFICER_READY = (async () => {
     const ok = data.session && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } })).ok;
     if (!ok) return location.replace("/screens/login.html?officer&need=officer");  // 로그인 화면이 "권한이 필요해요" 안내를 띄운다
     OFFICER = sb;
+    SimStore.setToken(async () => { const r = await sb.auth.getSession(); return r.data.session ? r.data.session.access_token : null; });  // 시뮬레이션 기록(리포트 작성의 「시뮬레이션 기록」)
     document.documentElement.classList.remove("locked");
     document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/login.html?officer"); };
   } catch { location.replace("/screens/login.html?officer"); }
@@ -1302,7 +1429,27 @@ function repParts(rep, view) {
   if (outlook.length || sus.length) out.push({ h: "현재 상황·전망 및 의심 구역 참고", pts: [...outlook, ...sus] });
   if (x.reps) out.push(repsPart(x.reps));
   const ai = aiPart(rep); if (ai) out.push(ai);  // 종합 의견(AI 글)은 앞 절들을 이어 읽는 글이라 맨 끝에 둔다. 숫자는 모두 코드가 계산한다
+  const sp = simPart(rep); if (sp) out.push(sp);  // 시뮬레이션은 종합 의견이 읽지 않은 가정 계산이라 그 뒤에 따로 둔다
   return out;
+}
+// 리포트 작성에서 고른 시뮬레이션 기록(2026-12-16 이건협 요청). 서버가 리포트와 함께 돌려주면(stats.sim) 그것을, 아니면 이 브라우저에 둔 것을 쓴다(/simstore.js).
+// 바람, 배출원을 어떻게 바꿨는지(옮긴 자리·새 자리는 동 이름), 동마다 하루 중 가장 높은 단계(변경 전 → 변경 후)를 싣는다. 모두 가정이다
+const repSim = rep => (rep && rep.stats && rep.stats.sim) || (rep && window.SimStore ? SimStore.reportSim(rep.id) : null);
+function simPart(rep) {
+  const sim = repSim(rep), d = sim && sim.data;
+  if (!d || !Array.isArray(d.dongs)) return null;
+  const down = d.dongs.filter(z => z.a < z.b), up = d.dongs.filter(z => z.a > z.b);
+  const pts = [
+    down.length || up.length ? `시뮬레이션 결과(가정), 하루 중 가장 높은 단계가 낮아진 동 ${down.length}곳, 높아진 동 ${up.length}곳입니다.` : "시뮬레이션 결과(가정), 단계가 바뀐 동은 없습니다.",
+    `시뮬레이션 이름: ${sim.name}${sim.created_at ? ` (${mdhm(sim.created_at)} 저장)` : ""}`,
+    `바람: ${(d.wind && d.wind.text) || "기록 없음"}`,
+    ...(Array.isArray(d.sources) && d.sources.length ? d.sources.map(t => `배출원 조절: ${t}`) : ["배출원 조절: 바꾼 배출원이 없습니다."]),
+    ...(down.length ? [`낮아진 동: ${down.map(z => `${z.name} ${z.b}→${z.a}단계`).join(", ")}`] : []),
+    ...(up.length ? [`높아진 동: ${up.map(z => `${z.name} ${z.b}→${z.a}단계`).join(", ")}`] : []),
+    "배출량·바람을 바꿔 본 가정 계산이며 예보가 아닙니다. 확산은 예보와 같은 계산에 바꾼 배율을 곱해 더했습니다."];
+  return { h: "시뮬레이션 (가정)", pts,
+    html: `<h4>동별 하루 중 가장 높은 단계 (변경 전 → 변경 후, 가정)</h4><div class="simchips">` +
+      d.dongs.map(z => `<span${z.a !== z.b ? ' class="chg"' : ""}><b>${escH(z.name)}</b>${z.a !== z.b ? `${chip(z.b)}→` : ""}${chip(z.a)}</span>`).join("") + `</div>` };
 }
 // 숨길에 접수된 제보의 처리 결과. status·reasons 는 서버가 주면 쓴다(backend/report.py, 이하영 님께 요청).
 // 없으면(지금 서버) 접수 건수와 반영 건수만 쓰고, 나머지는 "반영하지 않음"으로 묶는다
@@ -1364,6 +1511,9 @@ function repSheets(rep, view) {
       ...(c.split ? [["반영 안 함", c.dismissed], ["AI가 걸러 냄", c.filtered], ["처리 중·보류", c.open]] : [["반영하지 않음", c.rest]]),
       [], ["냄새 종류", "건수"], ...Object.entries(x.reps.smells || {}).sort((u, v) => v[1] - u[1])] });
   }
+  const sim = repSim(rep);
+  if (sim && sim.data && Array.isArray(sim.data.dongs)) out.push({ name: "시뮬레이션(가정)", rows: [...head, ["시뮬레이션", sim.name], [],
+    ["동", "구", "변경 전 가장 높은 단계", "변경 후 가장 높은 단계"], ...sim.data.dongs.map(z => [z.name, z.gu || "", z.b, z.a])] });
   return out;
 }
 // 엑셀 파일은 누를 때만 SheetJS(무료, Apache-2.0)를 불러와 만든다
@@ -1437,8 +1587,8 @@ function emptyDoc(wk) {
   ];
   const head = wk ? `첫 주간 리포트는 ${weeklyLabel(nextWeekly())}에 만들어질 예정이에요` : "아직 작성한 현황 리포트가 없어요";
   const lead = wk ? "매주 월요일 9시에 지난 7일의 예측을 정리해 주간 목록에 자동으로 올려요. 따로 누를 것은 없어요."
-    : "기간(31일까지)을 고르고 「보고서 발행」을 누르면 그 기간의 리포트를 바로 만들어요.";
-  const tail = wk ? "지금 바로 정리가 필요하면 「현황」을 누르고 기간을 골라 「보고서 발행」을 눌러 주세요."
+    : "기간(31일까지)을 고르고 「리포트 발행」을 누르면 그 기간의 리포트를 바로 만들어요.";
+  const tail = wk ? "지금 바로 정리가 필요하면 「현황」을 누르고 기간을 골라 「리포트 발행」을 눌러 주세요."
     : "만든 리포트는 글 복사와 인쇄를 할 수 있어요.";
   return `<section class="card doc"><div class="dochead"><h2>${head}</h2></div>` +
     `<p style="margin:0;line-height:1.7">${lead}</p>` +
@@ -1461,16 +1611,89 @@ const rzLabel = () => {
 const rzBody = () => rzAll() ? {} : rzGu() ? { gu: rzGu() } : { zones: S.rz.slice() };  // 서버에 보낼 범위(backend/report.py Range)
 const rzArea = () => rzAll() ? ALL_AREA : rzGu() ? GU_W[rzGu()] : rzLabel();  // 제목에 넣는 범위 이름(서버 scope.label 과 같다)
 const nextTitle = () => rangeErr() ? "" : autoTitle(spanOf(S.from, S.to), rzArea());  // 제목을 비워 두면 붙는 제목
+// 기간 달력(2026-12-16): 달력을 늘 펼쳐 두고, 시작일을 누른 뒤 종료일을 누르면 그 사이가 기간이 된다. 오늘 뒤의 날은 고를 수 없다
+const ymd = (y, m, d) => `${y}-${String(m).padStart(2, "0")}-${String(d).padStart(2, "0")}`;
+const fullDay = iso => `${iso.slice(0, 4)}년 ${+iso.slice(5, 7)}월 ${+iso.slice(8)}일 (${"일월화수목금토"[new Date(iso + "T00:00:00Z").getUTCDay()]})`;  // 2026년 12월 10일 (목)
+function calHtml() {
+  const [y, m] = (S.calM || S.to.slice(0, 7)).split("-").map(Number), first = new Date(Date.UTC(y, m - 1, 1)).getUTCDay(), last = new Date(Date.UTC(y, m, 0)).getUTCDate(), today = isoDay();
+  const days = [...Array(first).fill(""), ...Array.from({ length: last }, (_, i) => ymd(y, m, i + 1))];
+  const cell = d => { if (!d) return `<span></span>`;
+    const c = [d === S.from && "s", d === S.to && "e", d > S.from && d < S.to && "in", d === today && "t"].filter(Boolean).join(" ");
+    return `<button type="button" data-day="${d}" class="${c}"${d > today ? " disabled" : ""} aria-pressed="${d >= S.from && d <= S.to}" aria-label="${+d.slice(5, 7)}월 ${+d.slice(8)}일">${+d.slice(8)}</button>`; };
+  const n = S.from && S.to && S.from <= S.to ? Math.round((Date.parse(S.to) - Date.parse(S.from)) / 864e5) + 1 : 0;
+  return `<div class="rcal" role="group" aria-labelledby="rcLbl"><div class="rshead"><span id="rcLbl" class="rclbl">기간</span></div>` +
+    `<div class="rcrow"><div class="rcleft"><div class="rchead"><button type="button" data-calm="-1" aria-label="이전 달">‹</button><span class="rcsel"><select data-caly aria-label="연도">${Array.from({ length: +today.slice(0, 4) - 2023 + 1 }, (_, i) => 2023 + i).map(v => `<option value="${v}"${v === y ? " selected" : ""}>${v}년</option>`).join("")}</select><select data-calmo aria-label="월">${Array.from({ length: 12 }, (_, i) => i + 1).map(v => `<option value="${v}"${v === m ? " selected" : ""}${ymd(y, v, 1) > today ? " disabled" : ""}>${v}월</option>`).join("")}</select></span><button type="button" data-calm="1" aria-label="다음 달"${ymd(y, m, 1) > today ? " disabled" : ""}>›</button></div>` +
+    `<div class="rcgrid">${["일", "월", "화", "수", "목", "금", "토"].map(w => `<i>${w}</i>`).join("")}${days.map(cell).join("")}</div></div>` +
+    `<div class="rcsum" aria-live="polite"><div class="rcbox"><small>시작일</small><strong>${S.from ? fullDay(S.from) : "—"}</strong></div>` +
+    `<div class="rcbox"><small>종료일</small><strong>${S.calPend ? "종료일을 눌러 주세요" : S.to ? fullDay(S.to) : "—"}</strong></div>` +
+    `<div class="rcbox"><small>기간</small><strong>${!S.calPend && n ? `${n}일` : "—"}</strong></div></div></div></div>`;
+}
+document.addEventListener("click", e => {
+  const mv = e.target.closest("[data-calm]");
+  if (mv) { const [y, m] = (S.calM || S.to.slice(0, 7)).split("-").map(Number), d = new Date(Date.UTC(y, m - 1 + +mv.dataset.calm, 1)); S.calM = d.toISOString().slice(0, 7); render(); refocus(`[data-calm="${mv.dataset.calm}"]`); return; }
+  const b = e.target.closest("[data-day]"); if (!b || b.disabled) return;
+  const d = b.dataset.day;
+  if (!S.calPend) { S.from = S.to = d; S.calPend = true; }  // 첫 번째: 시작일
+  else { const a = S.from; [S.from, S.to] = d < a ? [d, a] : [a, d]; S.calPend = false; }  // 두 번째: 종료일(앞 날을 누르면 바꿔 넣는다)
+  render(); if (!e.detail) refocus(`[data-day="${d}"]`);  // 마우스로 누르면 초점 테두리를 그리지 않는다(키보드로 고를 때만 초점을 돌려놓는다)
+});
+// 달력 위 연도·월을 눌러 바로 고른다(오늘 뒤의 달은 고를 수 없다)
+document.addEventListener("change", e => {
+  const t = e.target; if (!t.matches || !t.matches("[data-caly],[data-calmo]")) return;
+  const box = t.closest(".rchead"), y = +box.querySelector("[data-caly]").value, m = +box.querySelector("[data-calmo]").value, today = isoDay();
+  S.calM = ymd(y, m, 1) > today ? today.slice(0, 7) : ymd(y, m, 1).slice(0, 7); render(); refocus(t.matches("[data-caly]") ? "[data-caly]" : "[data-calmo]");
+});
+// 범위 지도(2026-12-16): 「지도로 선택하기」를 누르면 서비스 동 지도가 펼쳐진다. 동을 누르면 그 동이 담기거나 빠지고, 아래 체크 칸에도 바로 보인다
+function zoneMapHtml() {
+  const pts = D.zones.flatMap(z => [z.poly, ...(z.more || [])]).flat(), xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), pad = 120;
+  const x0 = Math.min(...xs) - pad, x1 = Math.max(...xs) + pad, y0 = Math.min(...ys) - pad, y1 = Math.max(...ys) + pad, k = (x1 - x0) / 900;
+  const path = z => [z.poly, ...(z.more || [])].map(r => "M" + r.map(([x, y]) => `${x.toFixed(0)},${(-y).toFixed(0)}`).join("L") + "Z").join("");
+  const on = id => S.rz.includes(id);
+  return `<div class="rzmap"><svg viewBox="${x0} ${-y1} ${x1 - x0} ${y1 - y0}" role="group" aria-label="동을 눌러 고르는 지도">` +
+    D.zones.map(z => `<path d="${path(z)}" data-mapz="${z.id}" class="${on(z.id) ? "on" : ""}" style="stroke-width:${(1.4 * k).toFixed(1)}" tabindex="0" role="checkbox" aria-checked="${on(z.id)}" aria-label="${escH(z.name)}"><title>${escH(z.name)}</title></path>`).join("") +
+    D.zones.map(z => `<text x="${z.labelAt[0].toFixed(0)}" y="${(-z.labelAt[1]).toFixed(0)}" class="${on(z.id) ? "on" : ""}" style="font-size:${(20 * k).toFixed(0)}px">${escH(z.name)}</text>`).join("") +
+    `</svg><p class="rchint">동을 누르면 담기고, 다시 누르면 빠져요.</p></div>`;
+}
+const pickZone = id => {
+  const on = new Set(S.rz), z = D.zones.find(q => q.id === id); if (!z) return;
+  if (rzView() !== "all" && z.gu !== rzView()) S.rzView = "all";  // 다른 구의 동을 고르면 두 구 체크 칸을 함께 보인다
+  if (on.has(id)) on.delete(id); else on.add(id);
+  S.rz = D.zones.filter(q => on.has(q.id)).map(q => q.id); render(); refocus(`[data-mapz="${id}"]`);
+};
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-rzmap]")) { S.rzMap = !S.rzMap; render(); refocus("[data-rzmap]"); return; }
+  const z = e.target.closest("[data-mapz]"); if (z) pickZone(z.dataset.mapz);
+});
+document.addEventListener("keydown", e => { const z = e.target.closest && e.target.closest("[data-mapz]"); if (z && (e.key === "Enter" || e.key === " ")) { e.preventDefault(); pickZone(z.dataset.mapz); } });
 function scopePicker() {
   const v = rzView();
   const groups = Object.entries(GU_W).filter(([gu]) => v === "all" || v === gu);
   const pick = v === "all" ? "" : (ids => `<label class="rzall"><input type="checkbox" data-rzall="${v}"${ids.every(id => S.rz.includes(id)) ? " checked" : ""}>전체 선택</label>`)(guIds(v));
   return `<div class="rscope" role="group" aria-labelledby="rsLbl"><div class="rshead"><span id="rsLbl">범위</span>${rzAll() ? "" : `<b>${escH(rzLabel())}</b>`}</div>` +
     `<div class="seg small">${[["all", "전체"], ...Object.entries(GU_W)].map(([k, w]) => `<button type="button" data-rgu="${k}" aria-pressed="${k === v}">${w}</button>`).join("")}</div>` +
-    (v === "all" ? "" : `<div class="rzbox">` + pick +
+    `<button type="button" class="rzmapbtn" data-rzmap aria-expanded="${!!S.rzMap}">${S.rzMap ? "지도 닫기" : "지도로 선택하기"}</button>` + (S.rzMap ? zoneMapHtml() : "") +
+    (v === "all" && !S.rzMap && !S.rz.length ? "" : `<div class="rzbox">` + pick +
     groups.map(([gu, w]) => `<fieldset><legend>${w}</legend><div class="zgrid">${D.zones.filter(z => z.gu === gu).map(z =>
       `<label><input type="checkbox" data-rz="${z.id}"${S.rz.includes(z.id) ? " checked" : ""}>${escH(z.name)}</label>`).join("")}</div></fieldset>`).join("") + `</div>`) + `</div>`;
 }
+// 시뮬레이션 기록 고르기(리포트 작성 맨 아래, 2026-12-16 이건협 요청). 「시뮬레이션 목록 선택」을 누르면 저장한 시뮬레이션이 쭉 나온다.
+// 고르면 발행할 때 리포트 끝에 「시뮬레이션」 항목이 생기고, 고르지 않으면(선택 안 함) 넣지 않는다
+var SIMS = null;  // 저장한 시뮬레이션(SimStore.list). 리포트 탭을 열 때 불러온다
+S.simPick = null; S.simOpen = false;
+function simPicker() {
+  const cur = (SIMS || []).find(r => String(r.id) === String(S.simPick));
+  const opt = (id, name, at) => `<button type="button" role="option" data-simpick="${escH(id)}" aria-selected="${String(S.simPick ?? "") === String(id)}"><span>${escH(name)}</span>${at ? `<small>${mdhm(at)} 저장</small>` : ""}</button>`;
+  const list = SIMS === null ? `<p class="note">불러오고 있어요.</p>` : !SIMS.length ? `<p class="note">저장한 시뮬레이션이 없어요. 시뮬레이션 화면에서 「시뮬레이션 저장」을 눌러 주세요.</p>` :
+    `<div class="simlist" role="listbox" aria-label="시뮬레이션 기록">${opt("", "선택 안 함")}${SIMS.map(r => opt(r.id, r.name, r.created_at)).join("")}</div>`;
+  return `<div class="rsim" role="group" aria-labelledby="simLbl"><div class="rshead"><span id="simLbl">시뮬레이션 기록</span><b>${cur ? escH(cur.name) : "선택 안 함"}</b></div>` +
+    `<p class="note">고르면 리포트 끝에 「시뮬레이션」 항목이 들어가요. 고르지 않으면 넣지 않아요.</p>` +
+    `<button type="button" class="rzmapbtn" data-simopen aria-expanded="${!!S.simOpen}">${S.simOpen ? "목록 닫기" : "시뮬레이션 목록 선택"}</button>` + (S.simOpen ? list : "") + `</div>`;
+}
+document.addEventListener("click", e => {
+  if (e.target.closest("[data-simopen]")) { S.simOpen = !S.simOpen; if (S.simOpen) { SIMS = null; SimStore.list().then(r => { SIMS = r; if (S.view === "weekly") render(); }); } render(); refocus("[data-simopen]"); return; }
+  const b = e.target.closest("[data-simpick]"); if (!b) return;
+  S.simPick = b.dataset.simpick || null; S.simOpen = false; render(); refocus("[data-simopen]");
+});
 function renderWeekly() {
   const b = base(), wk = false;  // 주간 리포트 화면은 쓰지 않는다(현황만, 2026-12-16)
   $("title").textContent = "리포트";
@@ -1484,7 +1707,7 @@ function renderWeekly() {
   const mine = sel && CUR && !CUR.busy && CUR.d && CUR.rep && String(CUR.rep.id) === String(sel.id);  // 방금 만든 리포트는 지금 화면의 집계까지 보여 준다
   // 현황은 리포트 제목(대상 기간·지역 또는 담당자가 적은 제목) 아래 작은 글씨로 작성 일시, 주간은 「12월 2주」처럼 보인다
   const item = (r, i) => { const t = wk ? weekLabel(r) : escH(repTitle(r)), when = wk ? "" : `${mdhm(r.created_at)} 작성`, last = i === 0 && !busy;
-    return `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r}" aria-label="${t}${when ? ` · ${when}` : ""}${last ? " · 최근" : ""}">` +
+    return `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r && String(S.rsub === "list" ? S.picked : sel.id) === String(r.id)}" aria-label="${t}${when ? ` · ${when}` : ""}${last ? " · 최근" : ""}">` +
       `<span>${t}${when ? `<small>${when}</small>` : ""}</span><small>${last ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`; };
   const groups = repGroups(list, wk);
   const groupHtml = (g, gi) => { const open = R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel));
@@ -1501,15 +1724,16 @@ function renderWeekly() {
       return `<details class="rg ry" data-rg="${kY}"${oY ? " open" : ""}><summary><span>${+Y.y}년</span><small>${cnt(all)}건</small></summary>` +
         Y.ms.map(M => { const kM = `m:${Y.y}-${M.m}`, oM = R_OPEN[kM] ?? has(M.ds);
           return `<details class="rg rm" data-rg="${kM}"${oM ? " open" : ""}><summary><span>${+M.m}월</span><small>${cnt(M.ds)}건</small></summary>${M.ds.map(([g, gi]) => groupHtml(g, gi)).join("")}</details>`; }).join("") + `</details>`; }).join(""); };
-  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「보고서 발행」을 누르면 고른 기간으로 바로 만들어요.";
-  $("mainCard").innerHTML = `<div class="wgrid">` +
-    `<div class="rdrawer${S.drawer ? " open" : ""}"><div class="rhandle noprint" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z"/><path d="M14 3v5h5M9 13h6M9 17h4"/></svg><span>보고서</span><i>›</i></div><aside class="card rlist">` +
-      `<button class="btn" data-act="make" style="width:100%" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>보고서 발행</button>` +
-      `<label class="rtitle" for="rTitle">리포트 제목</label><input id="rTitle" class="rtitle-in" maxlength="${TITLE_MAX}" autocomplete="off" value="${escH(S.rTitle)}" placeholder="비워 두면 기간·지역으로 정해요">` +
-      `<div class="range"><label>시작일<input type="date" id="rFrom" value="${S.from}" max="${isoDay()}"></label><label>종료일<input type="date" id="rTo" value="${S.to}" max="${isoDay()}"></label></div>${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}${scopePicker()}` +
+  const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「리포트 발행」을 누르면 고른 기간으로 바로 만들어요.";
+  const formH = `<aside class="card rlist rmake">` +
+      `<div class="rsteps"><section class="rstep st1"><label class="rtitle" for="rTitle">리포트 제목</label><input id="rTitle" class="rtitle-in" maxlength="${TITLE_MAX}" autocomplete="off" value="${escH(S.rTitle)}" placeholder="비워 두면 기간·지역으로 정해요"></section>` +
+      `<section class="rstep st2">${calHtml()}${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}</section><section class="rstep st3">${scopePicker()}</section><section class="rstep st4">${simPicker()}</section></div>` +
+      `<button class="btn" data-act="make" style="width:100%;margin-top:16px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>리포트 발행</button>` + `</aside>`;
+  const listH = `<aside class="card rlist rlistbox"><h3 class="rlhead">리포트 목록</h3>` +
       (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${escH(CUR.title)}<small>${mdhm(CUR.at)} 작성</small></span><small>작성 중</small></button>` : "") +
-      (list.length ? tree() : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside></div>` +
-    (making ? makingHtml() : sel ? (EDITS[sel.id] != null ? `<section class="card doc" id="doc">${EDITS[sel.id]}</section>` : sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk)) + `</div>`;
+      (list.length ? tree() : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>`;
+  $("mainCard").innerHTML = `<div class="wgrid ${S.rsub === "list" ? "wlist" : "wmake"}">` + (S.rsub === "list" ? listH : formH) +  // 왼쪽 메뉴 「리포트 작성」·「리포트 목록」(2026-12-16)
+    (!making && !(sel && String(sel.id) === String(S.rsub === "list" ? S.picked : S.madeId)) ? (S.rsub === "list" ? `<section class="card doc rpick"><p>왼쪽 목록에서 리포트를 고르면 여기에 보여요.</p></section>` : "") : (making ? makingHtml() : sel ? (EDITS[sel.id] != null ? `<section class="card doc" id="doc">${EDITS[sel.id]}</section>` : sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk))) + `</div>`;
   DOC = making || !sel ? null : () => (EDITS[sel.id] != null ? docText() : sel.local ? sel.text : repText(sel, mine ? CUR.d : null));  // 고친 보고서는 고친 글을 복사한다
   editable(sel);
   XDOC = making || !sel ? null : () => ({ title: repTitle(sel), sheets: repSheets(sel, mine ? CUR.d : null) });  // .xlsx 파일
@@ -1519,14 +1743,8 @@ function renderWeekly() {
   M = { cols: b.cols, idx: b.i, live: b.live };
 }
 
-// 왼쪽 칸이 열려 있는지 기억한다. 칸 안 단추(서구·북구 하단 등)를 눌러 화면을 다시 그려도 새 칸이 열린 채로 그려진다
-const setDrawer = v => { S.drawer = v; const d = document.querySelector(".rdrawer"); if (d) d.classList.toggle("open", v); };
-const inDrawer = el => !!(el && el.closest && el.closest(".rdrawer"));
-const typing = el => inDrawer(el) && el.tagName === "INPUT" && (el.type === "text" || el.type === "date");  // 제목·날짜를 쓰는 중
-document.addEventListener("mouseover", e => { if (inDrawer(e.target) && !S.drawer) setDrawer(true); });
-document.addEventListener("mouseout", e => { if (S.drawer && inDrawer(e.target) && !inDrawer(e.relatedTarget) && !typing(document.activeElement)) setDrawer(false); });  // 날짜 고르는 창처럼 칸 안 입력칸을 쓰는 중이면 열어 둔다
-document.addEventListener("focusin", e => { if (inDrawer(e.target) && !S.drawer) setDrawer(true); });
-document.addEventListener("focusout", e => { if (S.drawer && inDrawer(e.target) && e.relatedTarget && !inDrawer(e.relatedTarget) && !document.querySelector(".rdrawer:hover")) setDrawer(false); });
+// 왼쪽 메뉴의 「리포트 작성」·「리포트 목록」
+document.addEventListener("click", e => { const b = e.target.closest("[data-rsub]"); if (!b) return; if (S.view !== "weekly") logUse("weekly"); S.view = "weekly"; S.rsub = b.dataset.rsub; S.picked = null; render(); window.scrollTo({ top: 0 }); refocus(`[data-rsub="${b.dataset.rsub}"]`); });
 
 // 발행된 보고서는 글자를 눌러 바로 고칠 수 있다(제목·절 제목·문장·표 모두). 고친 내용은 이 탭에서만 기억하고(다른 리포트를 보다 와도 그대로), 새로고침하면 원래대로 돌아간다(2026-12-16)
 const EDITS = {};  // { 리포트 id: 고친 본문 HTML }
@@ -1640,6 +1858,7 @@ function render() {
   document.body.classList.toggle("s3d", S.view === "suspect" && S.s3d);  // 의심 구역에서 3D 지도를 볼 때: 3D 지도 칸을 역추적 지도 자리에 겹친다
   // 탭: 고른 탭만 aria-selected. 키보드 Tab 으로는 고른 탭에만 들어오고, 탭끼리는 화살표로 옮긴다
   document.querySelectorAll("#tabs [role=tab]").forEach(b => { const on = b.dataset.view === S.view; b.setAttribute("aria-selected", on); b.tabIndex = on ? 0 : -1; });
+  const sub = $("rsubnav"); if (sub) { sub.hidden = S.view !== "weekly"; sub.querySelectorAll("[data-rsub]").forEach(b => b.setAttribute("aria-current", S.view === "weekly" && (S.rsub || "make") === b.dataset.rsub ? "page" : "false")); }
   $("panel").setAttribute("aria-labelledby", `tab-${S.view}`);
   const usesLive = ["live", "suspect"].includes(S.view);
   // 의심 구역·리포트는 그림을 넓게 쓰려고 오른쪽 지도 칸을 접는다
@@ -1692,28 +1911,35 @@ const makingHtml = () => `<section class="card making" role="status" aria-live="
   `<h2>현황 리포트를 작성하고 있어요</h2><p>고른 기간의 예측과 동별 제보 건수를 보고서로 정리해요. 1분쯤 걸릴 수 있어요.</p>` +
   `<div class="prog"><i style="width:${CUR.step / MAKE_STEPS.length * 100}%"></i></div>` +
   `<ol class="steps">${MAKE_STEPS.map((t, i) => `<li class="${i < CUR.step ? "done" : i === CUR.step ? "on" : ""}">${t}<span>${i < CUR.step ? "완료" : i === CUR.step ? "진행 중" : "대기"}</span></li>`).join("")}</ol></section>`;
+// 리포트 발행을 누르면 왼쪽 칸을 닫고 오른쪽 리포트(작성 과정 → 다 된 리포트) 맨 위로 옮겨 간다(2026-12-16)
+const toDoc = () => { const d = document.querySelector(".wgrid > .doc, .wgrid > .making, #doc"); if (d) d.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth", block: "start" }); };
 async function makeReport() {
   if (CUR && CUR.busy || rangeErr()) return;
   logUse("make");   // 관리자 화면이 구청의 리포트 이용 횟수를 센다
   const from = S.from, to = S.to, today = to === isoDay();
   const body = rzBody(), ids = rzAll() ? [] : S.rz.slice(), lsc = rzAll() ? null : { ...(rzGu() ? { gu: rzGu() } : {}), zones: ids, label: rzGu() ? GU_W[rzGu()] : rzLabel() };  // 누른 때의 범위(작성 중에 바꿔도 그대로)
   const title = cleanTitle(S.rTitle), tb = title ? { title } : {};  // 담당자가 적은 제목. 비우면 기간·지역으로 정한다
-  CUR = { busy: true, step: 0, at: Date.now(), d: null, rep: null, title: title || nextTitle() }; S.rkind = "current"; S.rep = "making"; S.rTitle = ""; render();  // 목록은 그대로 두고 오른쪽에 작성 과정을 보여 준다
+  const simRec = S.simPick != null ? (SIMS || []).find(r => String(r.id) === String(S.simPick)) : null;  // 고른 시뮬레이션 기록(누른 때의 값으로 고정)
+  const sim = simRec ? { sim: { id: simRec.id, name: simRec.name, created_at: simRec.created_at, data: simRec.data } } : {};
+  S.simPick = null; S.simOpen = false;
+  CUR = { busy: true, step: 0, at: Date.now(), d: null, rep: null, title: title || nextTitle() }; if (document.activeElement) document.activeElement.blur(); S.rkind = "current"; S.rep = "making"; S.rTitle = ""; render(); toDoc();  // 목록은 그대로 두고 오른쪽에 작성 과정을 보여 준다
   const image = today ? await snapMap() : null;
   CUR.d = today ? curData(ids) : null; CUR.step = 1; render();
-  const api = officerApi("/api/officer/reports", "POST", { start: from, end: to, ...body, ...tb, ...(image ? { image } : {}) });
+  const api = officerApi("/api/officer/reports", "POST", { start: from, end: to, ...body, ...tb, ...sim, ...(image ? { image } : {}) });  // sim: 서버가 받으면 리포트와 함께 저장한다(이하영 님께 요청)
   const two = setTimeout(() => { if (CUR.busy) { CUR.step = 2; render(); } }, 4000);
   CUR.rep = await api; clearTimeout(two); CUR.busy = false;
   if (CUR.rep) REPORTS = [CUR.rep, ...(REPORTS || []).filter(r => String(r.id) !== String(CUR.rep.id))];  // 다시 불러오지 않고 목록에 바로 넣는다
+  if (CUR.rep && sim.sim && !repSim(CUR.rep)) SimStore.setReportSim(CUR.rep.id, sim.sim);  // 서버가 아직 시뮬레이션을 돌려주지 않으면 이 브라우저에 둔다
   if (!CUR.rep) {  // 서버에 저장되지 않았으면 이 탭에 보관해 리포트 탭의 "현황"에서 다시 볼 수 있게 한다
     const id = "local" + CUR.at, at = new Date(CUR.at).toISOString();
-    const sc = lsc ? { scope: lsc } : {}, rep = { id, kind: "current", local: true, created_at: at, stats: { range: { start: from, end: to }, ...sc, ...tb, image }, content: null };
+    const sc = lsc ? { scope: lsc } : {}, rep = { id, kind: "current", local: true, created_at: at, stats: { range: { start: from, end: to }, ...sc, ...tb, image, ...sim }, content: null };
     try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ ...rep, stats: { range: rep.stats.range, ...sc, ...tb }, html: repHtml(rep, CUR.d), text: repText(rep, CUR.d) }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
     S.rep = id;
   } else S.rep = CUR.rep.id;
   S.rkind = "current";  // 방금 만든 것이 골라진 채로 보이게
   CUR.fresh = S.rep;     // 이 리포트를 처음 보여 줄 때만 쓰기 효과를 낸다
-  render();
+  S.madeId = S.rep;      // 「리포트 작성」 아래에는 발행한 리포트만 보인다(발행 전에는 비워 둔다, 2026-12-16)
+  render(); toDoc();
 };
 // 화면을 다시 그리면 누른 단추가 새로 만들어져 키보드 자리를 잃는다. 다시 그린 뒤 같은 단추로 초점을 돌려놓는다
 const focusSel = el => {
@@ -1734,7 +1960,7 @@ document.addEventListener("click", async e => {
   const a = el.dataset.act;
   if (a === "make") makeReport();
   else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); refocus(focusSel(el)); }
-  else if (el.dataset.rep) { S.rep = el.dataset.rep; render(); refocus(focusSel(el)); }
+  else if (el.dataset.rep) { S.rep = el.dataset.rep; S.picked = el.dataset.rep; render(); refocus(focusSel(el)); }
   else if (a === "print") print();
   else if (a === "copy" && DOC) {
     logUse("copy");
@@ -2006,7 +2232,7 @@ loadVer(); setInterval(loadVer, 1800000);
   const GAP = 20, EASE = 0.1;
   let cur = 0, last = null;
   function tick() {
-    const el = document.querySelector(".wgrid > .rdrawer");
+    const el = document.querySelector(".wgrid.wlist > .rlistbox");
     if (el && wide.matches && !rm.matches) {
       if (el !== last) { last = el; cur = 0; }
       const box = el.parentElement.getBoundingClientRect(), max = Math.max(0, box.height - el.offsetHeight);
