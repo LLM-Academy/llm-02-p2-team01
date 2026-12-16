@@ -772,7 +772,7 @@ const GROUP = Object.fromEntries(D.meta.groups.map(g => [g.id, g]));
 // 모델이 '다른 산업단지' 냄새를 내보내는 점(서대구산단 섬유 염색·가공 사업장 19곳, scripts/export_emitters.py). 제3산단은 산단 안에 고르게 나눠 계산해 점이 없다
 const EM = window.SUMGIL_EMITTERS || null;
 const IND_PTS = (EM && EM.industry) || [];
-const CELL = 500;  // 사업장 이름 자료가 없어 공장 점(염색산단 등록 공장, 서대구산단 염색·가공 사업장)은 500m 칸으로 묶어 후보 하나로 본다
+const CELL = 500;  // 사업장 이름 자료가 없어 공장 점(염색산단 신고 악취배출업소, 서대구산단 염색·가공 사업장)은 500m 칸으로 묶어 후보 하나로 본다
 const CANDS = (() => {
   const cells = {};
   const add = (group, x, y) => {
@@ -801,8 +801,8 @@ const placeText = (z, x) => (x.inside ? `${z.name} 안` : `${x.side}쪽 ${(x.dis
 const candName = c => (c.group === "dye" ? "염색산단 사업장 묶음" : c.group === "industry" ? `${c.park || "다른 산업단지"} 사업장 묶음` : GROUP[c.group].label);
 // 산업단지: 지도 경계(D.parks, 이름이 같은 조각은 한 산단)와 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)
 const PK = window.SUMGIL_PARKS || null;
-// "염색산단 묶음" 후보 옆 근거: 염색산단 전체의 서구청 신고 악취배출업소 수(정보공개 회신, parks.js). 묶음(500m 칸)마다 세지 않는다(위치에 묶인 수는 담당자 API 로만 줘야 해서, 2026-12-16 이찬영 결정)
-const DYE_ODOR = (g => g ? `염색산단 묶음 후보는 염색산단 등록 공장을 500m 칸으로 묶은 것이에요. 염색산단 전체에는 서구청에 신고한 악취배출업소가 ${g.odor}곳 있어요(서구청 정보공개 회신, ${g.asof}). 묶음마다 몇 곳인지는 세지 않았어요.` : "")(
+// "염색산단 묶음" 후보 옆 근거: 염색산단 전체의 서구청 신고 악취배출업소 수(정보공개 회신, parks.js). 2026-12-16 부터 예측 배출원이 신고 업소 자리라 묶음의 수가 곧 신고 업소 수다
+const DYE_ODOR = (g => g ? `염색산단 묶음 후보는 서구청에 신고한 악취배출업소를 500m 칸으로 묶은 것이에요. 신고 ${g.odor}곳 가운데 지도 자리와 맞은 ${D.sources.length}곳을 배출원으로 두고, 세기는 하루 조업시간에 비례해 나눴어요(가정). 연구원과 공동폐수처리장은 넣지 않았어요(서구청 정보공개 회신, ${g.asof}).` : "")(
   PK && PK.parks && PK.parks["염색산단"] && PK.parks["염색산단"].seogu);
 const dyeNote = list => DYE_ODOR && list.some(x => x.group === "dye") ? ` ${DYE_ODOR}` : "";
 const PARKS = Object.values(D.parks.reduce((m, pc) => { const k = m[pc.name] ||= { name: pc.name, pieces: [], area: 0 }; k.pieces.push(pc); k.area += pc.area || 0; return m; }, {}));
@@ -1084,7 +1084,7 @@ function histCard(c, ctx) {
 function candTable(cands, parks, ctx) {
   const { z, all, where } = ctx;
   const place = x => (all ? (x.hit.length ? `${x.hit[0].name}${x.hit.length > 1 ? ` 외 ${x.hit.length - 1}곳` : ""}` : "없음") : placeText(z, x));
-  const size = x => (x.group === "dye" ? `공장 ${x.n}곳` : x.group === "industry" ? `사업장 ${x.n}곳` : "시설 1곳");
+  const size = x => (x.group === "dye" ? `신고 업소 ${x.n}곳` : x.group === "industry" ? `사업장 ${x.n}곳` : "시설 1곳");
   const body = cands.length ? `<div class="scroll"><table class="list ctable"><thead><tr><th scope="col">후보</th><th scope="col">종류</th><th scope="col">${all ? "후보로 꼽힌 동" : `${z.name}에서`}</th><th scope="col">규모</th><th scope="col">산업단지</th><th scope="col">${all ? "평균 냄새 몫" : "냄새 몫"}</th></tr></thead><tbody>` +
     cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}"><td><i class="rank" style="background:${RANKC[i]};color:${i ? "#1f2328" : "#fff"}" aria-hidden="true">${i + 1}</i><button type="button" class="rowbtn" aria-pressed="${i === S.cand}">후보 ${LETTER[i]}</button></td>` +
       `<td>${candName(x)}</td><td${all && x.hit.length > 1 ? ` title="${x.hit.map(q => q.name).join(", ")}"` : ""}>${place(x)}</td><td>${size(x)}</td><td class="note">${x.park ? `${escH(x.park)} 안` : "산업단지 밖"}</td><td><b>${pctText(x.share)}</b></td></tr>`).join("") + `</tbody></table></div>`
@@ -1184,8 +1184,8 @@ function renderSuspect() {
       `<span class="r">${all ? "" : `<button type="button" class="go" data-sall>← 전체 보기</button>`}${mapSeg()}<span class="note">구청 화면 전용</span></span>` +
       (S.s3d ? `<span class="note sm3d">3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요. ${all ? "동은 위 「대상 동」에서 골라요. " : "고른 동은 예측 단계 색으로 칠했어요. "}2D 지도와 같은 자리를 보여 줘요.</span>` : "") + `</div>` +
     `<div class="smcard"><span class="note">지도에서 고른 후보</span><b>${c ? `후보 ${LETTER[S.cand]} · ${candName(c)}` : "의심 후보 없음"}</b>` +
-      (c ? `<span class="note">${all ? "평균 " : ""}예측 냄새 몫 ${pctText(c.share)}${c.group === "dye" ? ` · 이 묶음은 등록 공장 ${c.n}곳의 가운데 위치예요` : c.group === "industry" ? ` · 이 묶음은 대기배출시설 염색·가공 사업장 ${c.n}곳의 가운데 위치예요` : ""}</span>` : "") +
-      `<p class="leg">회색 점은 염색산단 등록 공장과 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지예요.<br>점선은 후보와 동을 이은 표시예요(냄새가 지나간 길이 아니에요).<br>동 색은 예측 단계예요. 냄새가 닿는 동을 누르면 확대해요.<br>지도는 끌어서 옮기고, 휠이나 +·− 단추로 확대해요.</p></div></section></div>`;
+      (c ? `<span class="note">${all ? "평균 " : ""}예측 냄새 몫 ${pctText(c.share)}${c.group === "dye" ? ` · 이 묶음은 신고 악취배출업소 ${c.n}곳의 가운데 위치예요` : c.group === "industry" ? ` · 이 묶음은 대기배출시설 염색·가공 사업장 ${c.n}곳의 가운데 위치예요` : ""}</span>` : "") +
+      `<p class="leg">회색 점은 염색산단 신고 악취배출업소와 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지예요.<br>점선은 후보와 동을 이은 표시예요(냄새가 지나간 길이 아니에요).<br>동 색은 예측 단계예요. 냄새가 닿는 동을 누르면 확대해요.<br>지도는 끌어서 옮기고, 휠이나 +·− 단추로 확대해요.</p></div></section></div>`;
   SM = { all, z, t, cands, zs, parks };
   drawSusMap();
   M = { cols: b.cols, idx: b.i, live: b.live };
