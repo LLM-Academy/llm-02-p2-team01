@@ -521,7 +521,7 @@ const calmOf = t => t.ws < CALM;
 // 실제 배출원 자리: 염색산단 신고 악취배출업소(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
 const VENT_SITES = SITES.map(s => (s.group === "dye" ? D.sources.map(([x, y]) => [x, y]) : s.kind === "point" ? [[s.x, s.y]] : []));
 // 피어오를 자리 [x, y, 단계]: 내뿜는 배출원(f[j] > 0)과 새 배출원 자리(adds = [[x, y]…]) 가운데 그 칸 단계(lv)가 2 이상인 곳.
-// 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
+// 붙어 있는 공장(염색산단 70곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
 function calmVents(lv, f, adds) {
   const best = new Map(), pick = ([x, y]) => {
     const c = Math.floor((x - GX0) / RES), r = Math.floor((y - GY0) / RES);

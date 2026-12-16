@@ -83,7 +83,7 @@ class SourceWeightTest(unittest.TestCase):
         if not M.SOURCES or len(M.SOURCES[0]) < 4:
             self.skipTest("배출원 자료 없음")
         dye = sum(s[2] for s in M.SOURCES if M.GROUPS[s[3]]["id"] == "dye")
-        if M.PARK is not None:  # 실제 지리일 때만: 공장 155곳을 합쳐 1
+        if M.PARK is not None:  # 실제 지리일 때만: 배출업소 70곳을 합쳐 1
             self.assertAlmostEqual(dye, 1.0, places=6)
 
     def test_simulate_returns_per_group_fields(self):
