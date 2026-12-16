@@ -158,8 +158,7 @@ function mpAttend(pt) {
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
     <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-    ${pt ? `
-    ${MP.mon ? "" : `<div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>`}` : ""}</section>`;  // 달력 아래 보너스 칸 두 개(2026-12-14에 뺐다가 되살림)
+    ${pt ? `<div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;  // 달력 아래 보너스 칸 두 개(2026-12-14에 뺐다가 되살림). 지난 달을 봐도 그대로 두어 달마다 칸 크기가 같다
 }
 
 // 출석 도장: 서버(POST /api/me/attend)가 오늘(한국 시간) 출석을 남기고 바뀐 포인트 자료를 돌려준다. 하루 한 번이고, 이미 했으면 그대로다
