@@ -298,7 +298,7 @@ function renderDoc() {
     <div class="docgrid">
       <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
-          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : "<span></span>"}
+          <span class="docwhat"><b title="${esc(zoneName(r.zone))} · ${esc(r.kind)}">${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small title="${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}">${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : "<span></span>"}
           <button class="docdrop" type="button" data-drop="${r.id}" aria-label="${docDay(r.at)} ${p2(p.h)}:${p2(p.mi)} 기록 빼기" title="빼기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></li>`; }).join("")}</ul>
         <p class="docfoot">위치는 동까지만 적어요. 바람은 기상청 예보예요.</p>
         <button class="cta docsave" id="docPdf">PDF로 저장</button></section>
