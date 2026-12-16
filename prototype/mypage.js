@@ -151,14 +151,16 @@ function mpAttend(pt) {
   const cal = mpCalendar(!pt ? [] : MP.mon ? (pt.months || {})[key] || [] : pt.days || [], pt ? pt.streak || 0 : 0, !!pt, MP.mon);
   const todayOk = pt && (pt.days || []).includes(new Date(Date.now() + 9 * 3600e3).getUTCDate());
   const btn = todayOk ? `<span class="mpok">✔ 오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
-  const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
-    <p class="muted">${!pt ? "시작하면 출석한 날에 도장이 찍혀요." : todayOk ? "오늘 도장 완료! 내일 또 만나요" : "하루 한 번 도장을 찍으면 10P를 받아요"}</p></div>${btn}</div>`;
+  // 연속 출석 줄 아래에는 가장 가까운 보너스 목표 하나만(7일 연속 +20P, 30일 개근 +120P. 같은 날이면 30일 개근)
   const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
-  const when = n => n.left ? `${n.left}일 남음 · ${n.date}` : "오늘 출석하면 받아요";
+  const goal = pt && (n30.left <= n7.left ? [n30, "30일 개근 보너스 +120P"] : [n7, "7일 연속 보너스 +20P"]);
+  const goalLine = !pt ? "시작하면 출석한 날에 도장이 찍혀요."
+    : !todayOk && goal[0].left === 0 ? `오늘 출석하면 ${goal[1]}` : `${goal[0].left + (todayOk ? 0 : 1)}번 더 출석하면 ${goal[1]}`;
+  const head = `<div class="mpstreak"><span aria-hidden="true">${pt && pt.streak ? "🔥" : "📅"}</span><div><b>${!pt ? "출석 기록을 준비하고 있어요" : pt.streak ? `${pt.streak}일 연속 출석 중` : "오늘 첫 출석을 해 보세요"}</b>
+    <p class="muted">${goalLine}</p></div>${btn}</div>`;
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
-    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div>
-    ${pt ? `<div class="mpmiles"><div><b>🔥 7일 연속 보너스</b><span class="muted">${when(n7)}</span><em>+20P</em></div><div><b>🏆 30일 개근 보너스</b><span class="muted">${when(n30)}</span><em>+120P</em></div></div>` : ""}</section>`;  // 달력 아래 보너스 칸 두 개(2026-12-14에 뺐다가 되살림). 지난 달을 봐도 그대로 두어 달마다 칸 크기가 같다
+    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div></section>`;
 }
 
 // 출석 도장: 서버(POST /api/me/attend)가 오늘(한국 시간) 출석을 남기고 바뀐 포인트 자료를 돌려준다. 하루 한 번이고, 이미 했으면 그대로다
