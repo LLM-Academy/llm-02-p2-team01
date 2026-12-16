@@ -43,7 +43,7 @@ function hsLoad(zid) {
 function hsDay(zid, d) {
   const x = (HS.data[zid] || {})[hsKey(d)];
   // kinds: 그날 들어온 냄새 이름(제보한 사람이 많은 순). 요약 카드에만 칩으로 보이고, 3시간 칸은 제보한 주민 수만 보인다. 예전 서버는 kind(가장 많은 냄새 하나)만 주므로 그때는 그것만 쓴다
-  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kinds: x.kinds || (x.kind ? [x.kind] : []), recalc: !!x.recalc };
+  if (x) return { d, hours: x.hours, blocks: x.blocks, top: x.top, total: x.total, kinds: x.kinds || (x.kind ? [x.kind] : []), recalc: !!x.recalc };
   return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kinds: [] };
 }
 
