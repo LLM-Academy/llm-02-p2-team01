@@ -49,6 +49,7 @@ import sys
 sys.path.insert(0, str(ROOT / "scripts"))
 sys.path.insert(0, str(ROOT))
 import geo_local as G  # noqa: E402  계산 범위·격자·좌표 변환은 모든 스크립트가 이 파일 하나를 쓴다
+import river_water  # noqa: E402  하천 면(낙동강만 OpenStreetMap 물 면으로 바꾼다)
 
 X0, Y0, X1, Y1 = G.box()  # 계산 범위의 서·남·동·북 끝(m). 원점은 처음 범위의 가운데. x=동쪽, y=북쪽
 RES = G.RES          # 계산 격자(m)
@@ -252,12 +253,12 @@ def load_real_geo():
                 SOURCES += [(round(float(x), 1), round(float(y), 1), INDUSTRY_WEIGHT[name] / len(ps), GI["industry"]) for x, y in ps]
             PARKS_OUT += rings(g, nice.get(name, name), dye="염색" in name, src=name in INDUSTRY_WEIGHT)
 
-    # 하천 면(브이월드 LT_C_WKMSTRM): 금호강·달서천·팔거천
+    # 하천 면(브이월드 LT_C_WKMSTRM): 금호강·달서천·팔거천. 낙동강은 OpenStreetMap 물 면(river_water.py)
     rp = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"
     WATER_OUT = []
     if rp.exists():
         ws = []
-        for ft in json.loads(rp.read_text())["features"]:
+        for ft in river_water.features(rp):
             g = to_local(sg.shape(ft["geometry"])).buffer(0).intersection(dom)
             if not g.is_empty:
                 ws.append(g)
@@ -859,7 +860,7 @@ def main():
                  f", 동 넓이의 {ZONE_MIN_COVER:.0%} 이상이 계산 범위에 든 동만 · 바깥 경계는 브이월드 법정동 경계, "
                  "동끼리 나누는 선은 통계청 SGIS 행정동 경계를 가공한 admdongkor ver20261001(CC BY 4.0) · "
                  "경계는 근사라 실제 행정동 경계와 일부 구간에서 약 50m 다를 수 있음)") if PARK is not None else "",
-                ("하천: 공개 데이터(브이월드 하천 면)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
+                ("하천: 공개 데이터(브이월드 하천 면, 낙동강은 OpenStreetMap © OpenStreetMap contributors)" if WATER is not None else "금호강: 서구·북구 경계로 근사") if PARK is not None else "",
                 f"지형: {TERRAIN_LABEL}" if PARK is not None else "", f"건물: {BLDG_LABEL}" if PARK is not None else "건물·지형·배출원·동 경계: 가상 샘플"])),
             "realGeo": PARK is not None,
             "realTerrain": TERRAIN_LABEL.startswith("공개"),
