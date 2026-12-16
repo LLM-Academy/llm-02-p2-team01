@@ -137,7 +137,7 @@ def damp_tables(data: dict, keys: list[str], nearby: list[dict]) -> tuple[dict, 
 
 def ridges(data: dict, zones: list[dict]) -> dict:
     """{센서 동: {동: 땅 높이 m}}: 센서에서 그 동까지 곧게 갈 때 넘어야 하는 가장 높은 땅(점이 여럿이면 가장 낮은 길).
-    밤에 공기가 못 넘는 높이(data.js meta.climb)보다 높으면 서버가 냄새를 잇지 않는다(backend/forecast.py predict, 지도 index.html hillOpen 과 같다)."""
+    밤에 공기가 못 넘는 높이(data.js meta.climb)보다 높으면 서버가 냄새를 잇지 않는다(backend/forecast.py predict, 지도 stem.js hillOpen 과 같다)."""
     from backend.forecast import sensor_points
     x0, y0, nx, ny, res = grid_of(data["meta"])
     Z = np.array(data["terrain"], float).reshape(ny, nx)
@@ -171,9 +171,23 @@ def load_wind() -> list[dict]:
     return snap(sorted(rows.values(), key=lambda r: r["tm"]))
 
 
+def load_bad() -> dict:
+    """{(node, 'YYYYMMDD'): 빼야 할 물질들}. 서구청 점검·교정 기록에서 옮긴 기간표(1216_bad_periods.csv)다.
+    점검한 날은 표준가스를 넣어 값이 튀고, 고장 난 센서는 바로 앞 정상 점검일부터 고친 날까지 믿을 수 없다.
+    값의 98%를 정하는 H₂S 가 고장이면 나머지 물질만으로는 냄새가 낮게 나오니 그 기간은 전체를 뺀다."""
+    bad = {}
+    with open(ROOT / "data" / "raw" / "odor_sensor" / "1216_bad_periods.csv", encoding="utf-8") as f:
+        for r in csv.DictReader(f):
+            day, end = datetime.fromisoformat(r["from"]), datetime.fromisoformat(r["to"])
+            while day <= end:
+                bad.setdefault((r["node"], f"{day:%Y%m%d}"), set()).update(ITEMS if r["item"] == "전체" else (r["item"],))
+                day += timedelta(days=1)
+    return bad
+
+
 def load_values() -> dict:
     """{(node, item): [(tm 'YYYYMMDDHHMM', 값)]}. 저장소에 올린 1년치(.csv.gz)에 매일 모은 하루 파일(hourly/, scripts/fetch_odor_sensor.py)을 더한다.
-    같은 센서·물질·시각은 하루 파일 값을 쓴다. 출처: 대구광역시 서구청 대기정보시스템"""
+    같은 센서·물질·시각은 하루 파일 값을 쓰고, 점검한 날과 센서가 고장 난 기간(load_bad)은 뺀다. 출처: 대구광역시 서구청 대기정보시스템"""
     import gzip
     base = ROOT / "data" / "raw" / "odor_sensor"
     got = {}
@@ -187,9 +201,9 @@ def load_values() -> dict:
             for r in csv.DictReader(f):
                 if r["item"] in ITEMS and r["value"]:
                     got[(r["node"], r["item"], r["tm"])] = float(r["value"])
-    vals = {}
+    vals, bad = {}, load_bad()
     for (node, item, tm), v in sorted(got.items(), key=lambda kv: kv[0][2]):
-        if v >= 0:
+        if v >= 0 and item not in bad.get((node, tm[:8]), ()):
             vals.setdefault((node, item), []).append((tm, v))
     return vals
 

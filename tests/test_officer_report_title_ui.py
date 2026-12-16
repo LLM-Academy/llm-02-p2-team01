@@ -1,6 +1,6 @@
 """구청 화면(public.html) 현황 리포트 제목(2026-12-14 이찬영 요청, 화면 코드 확인).
 
-- 제목을 적지 않으면 담당자가 고른 대상 기간과 대상 지역으로 정한다: 「12월 8일 ~ 12월 14일 서구·북구 하단 보고서」.
+- 제목을 적지 않으면 담당자가 고른 대상 기간과 대상 지역으로 정한다: 「서구·북구 하단 보고서 2026.12.8~2026.12.14」.
 - 작성 전에 제목을 적을 수 있다(80자까지). 적은 제목은 서버에 같이 보내 stats.title 에 남는다.
 - 발행된 현황 리포트는 작성한 담당자에게만 「제목 변경」이 보인다. 비우고 저장하면 자동 제목으로 돌아간다.
 - 서버 쪽 규칙은 tests/test_report_title.py 가 확인한다.
@@ -18,7 +18,7 @@ PAGE = (Path(__file__).resolve().parents[1] / "prototype" / "screens" / "public.
 
 class AutoTitleTest(unittest.TestCase):
     def test_auto_title_is_period_and_area(self):
-        self.assertIn("const autoTitle = (span, area) => `${span} ${area || ALL_AREA} 보고서`;", PAGE)
+        self.assertIn("const autoTitle = (span, area) => `${area || ALL_AREA} 보고서 ${span}`;", PAGE)
         self.assertIn('const ALL_AREA = "서구·북구 하단";', PAGE)
         self.assertEqual(report.ALL_AREA, "서구·북구 하단")  # 서버가 전체 범위에 붙이는 이름과 같다
 
@@ -27,7 +27,7 @@ class AutoTitleTest(unittest.TestCase):
         self.assertIn('rep.kind === "weekly" ? (rep.content && rep.content.title) || `${weekLabel(rep)} 악취 주간 보고서`', PAGE)
 
     def test_period_text_is_shared(self):
-        self.assertIn("const spanOf = (a, b) => a === b ? mdS(a) : `${mdS(a)} ~ ${mdS(b)}`;", PAGE)
+        self.assertIn("const spanOf = (a, b) => a === b ? mdS(a) : `${mdS(a)}~${mdS(b)}`;", PAGE)
         self.assertIn("return r ? spanOf(r.start, r.end)", PAGE)
         self.assertIn("autoTitle(spanOf(S.from, S.to), rzArea())", PAGE)  # 작성 전 미리 보는 제목도 같은 모양
 

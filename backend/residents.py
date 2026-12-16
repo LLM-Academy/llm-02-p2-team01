@@ -10,11 +10,13 @@ import hashlib
 import hmac
 import os
 import re
+import time
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 
 import requests
-from fastapi import APIRouter, Header, HTTPException
+from fastapi import APIRouter, Header, HTTPException, Request
 from pydantic import BaseModel, Field
 
 from backend.db import get_db
@@ -113,14 +115,16 @@ def consent(authorization: str | None = Header(None)):
     return {"ok": True}
 
 
-def home_row(body: Home, zones: list[dict], outside_ok: bool = False) -> dict:
-    """주소를 동, 약 100m 좌표, 같은 집 확인값으로 바꾼다. 주소 글자는 돌려주지 않는다."""
+def home_row(body: Home, zones: list[dict]) -> dict:
+    """주소를 동, 약 100m 좌표, 같은 집 확인값으로 바꾼다. 주소 글자는 돌려주지 않는다.
+    대구 주소만 받는다. 대구 안이면 예보 동 밖이어도 받고, 그때는 동을 비운다(서구·북구 하단 예보를 본다)."""
     res = geocode(body.address)
     if not res:
         raise HTTPException(422, "주소를 찾지 못했어요. 도로명이나 지번 주소로 다시 써 주세요.")
-    z = zone_of(res["refined"]["structure"], zones) or {}
-    if not z and not outside_ok:
-        raise HTTPException(422, "숨길은 지금 대구 서구와 북구 하단만 지원해요.")
+    structure = res["refined"]["structure"]
+    if not (structure.get("level4AC") or "").startswith("27"):  # 행정동 코드 앞 두 자리 27 = 대구광역시
+        raise HTTPException(422, "숨길은 대구 주소만 등록할 수 있어요.")
+    z = zone_of(structure, zones) or {}
     point = res["result"]["point"]
     return {"home_zone_id": z.get("id"), "home_lat": round(float(point["y"]), 3), "home_lon": round(float(point["x"]), 3),
             "household_key": household_key(res["refined"]["text"])}
@@ -136,7 +140,7 @@ def home_locked_until(changed_at: str | None, now: datetime) -> datetime | None:
 def set_home(body: Home, authorization: str | None = Header(None)):
     uid = current_user_id(authorization)
     zones = all_zones()
-    row = {"id": uid, **home_row(body, zones, outside_ok=True)}  # 서비스 지역 밖이어도 저장한다. 그때는 동을 비운다
+    row = {"id": uid, **home_row(body, zones)}
     old = get_db().table("profiles").select("home_lat, household_key, home_changed_at").eq("id", uid).execute().data
     if old and old[0]["home_lat"] is not None and old[0]["household_key"] != row["household_key"]:  # 처음 넣거나 같은 집이면 바꾼 것이 아니다
         now = datetime.now(timezone.utc)
@@ -149,8 +153,25 @@ def set_home(body: Home, authorization: str | None = Header(None)):
 
 # ── 주소 찾기: 회원가입·우리 집 화면의 집 주소 후보, 첫 화면 "장소 또는 동네 검색"의 지도 위치 ──
 # 집 주소가 서버 접속 기록(URL)에 남지 않게 GET이 아닌 POST 본문으로 받는다. 받은 글자는 저장하지 않는다.
-# 전국 주소를 찾는다(서비스 지역 밖 집도 저장할 수 있다). 도로명·지번 주소와 건물 이름(아파트·학교 등)을 함께 찾는다.
+# 대구 주소만 찾는다(집은 대구 주소만 저장한다). 도로명·지번 주소와 건물 이름(아파트·학교 등)을 함께 찾는다.
 SEARCH_URL = "https://api.vworld.kr/req/search"
+
+
+PER_MINUTE = 60  # 한 곳(IP)에서 1분에 부를 수 있는 횟수. 글자를 칠 때마다 찾아도 닿지 않고, 여럿이 같은 와이파이로 가입해도 되게 넉넉히 둔다
+_calls: tuple[int, Counter] = (0, Counter())
+
+
+def limit_calls(request: Request) -> None:
+    """로그인 없이 브이월드를 부르는 주소를 누가 끝없이 부르지 못하게 막는다. IP 는 그 1분 동안만 메모리에 둔다.
+    shortcut: 서버 하나 안에서만 센다. Vercel 이 서버를 여러 개 띄우면 그만큼 더 부를 수 있다. 모자라면 DB 나 Vercel 방화벽으로 센다."""
+    global _calls
+    minute = int(time.time() // 60)
+    if _calls[0] != minute:
+        _calls = (minute, Counter())
+    ip = request.headers.get("x-forwarded-for", "").split(",")[0].strip() or (request.client.host if request.client else "")
+    _calls[1][ip] += 1
+    if _calls[1][ip] > PER_MINUTE:
+        raise HTTPException(429, "너무 자주 찾고 있어요. 1분 뒤에 다시 해 주세요.")
 
 
 class AddressQuery(BaseModel):
@@ -201,12 +222,14 @@ def search_order(q: str) -> list[tuple[str, str]]:
 
 
 @router.post("/address/search")
-def address_search(body: AddressQuery):
+def address_search(body: AddressQuery, request: Request):
+    limit_calls(request)
     q = re.sub(r"\s+", " ", body.q).strip()
+    q = q if q.startswith("대구") else f"대구 {q}"  # 브이월드는 전국에서 10건만 준다. 대구를 붙이지 않으면 대구 주소가 밀려난다
     out, seen = [], set()
     for kind, category in search_order(q):
         for road, parcel, title, lat, lon in search_vworld(q, kind, category):
-            full = road or parcel
+            full = next((a for a in (road, parcel) if a.startswith("대구광역시")), None)  # 도로명에 도시 이름이 없을 때가 있다. 저장할 때 다른 도시로 찾지 않게 있는 쪽을 쓴다
             if not full or full in seen:
                 continue
             seen.add(full)
@@ -235,7 +258,8 @@ class Signup(Home):
 
 
 @router.post("/signup")
-def signup(body: Signup):
+def signup(body: Signup, request: Request):
+    limit_calls(request)
     email = body.email.strip().lower()
     if not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
         raise HTTPException(422, "이메일 주소를 다시 확인해 주세요.")
@@ -243,12 +267,14 @@ def signup(body: Signup):
         raise HTTPException(422, PW_RULE)
     if not (body.agree_terms and body.agree_address):
         raise HTTPException(422, "필수 약관에 동의해 주세요.")
-    row = home_row(body, all_zones(), outside_ok=True)  # 서비스 지역 밖 집도 받는다(그때는 동을 비우고 서구·북구 하단 예보를 본다)
+    row = home_row(body, all_zones())
     row |= {"location_consent_version": CONSENT_VERSION, "location_consent_at": datetime.now(timezone.utc).isoformat()}  # 가입 때 받은 동의
     db = get_db()
-    # shortcut: 메일 확인 단계 없이 바로 쓸 수 있게 만든다. 메일 인증을 넣으려면 email_confirm을 빼고 확인 메일을 보낸다.
+    # 메일 인증: 확인 메일의 링크를 눌러야 로그인된다(메일은 화면이 Supabase 로 보낸다). Supabase 에 메일 서버(SMTP)를 넣기 전에
+    # 켜면 메일이 가지 않아 아무도 가입하지 못하므로, 넣은 뒤 환경 변수 SIGNUP_MAIL_CONFIRM=1 로 켠다
+    confirm = os.getenv("SIGNUP_MAIL_CONFIRM") == "1"
     try:
-        user = db.auth.admin.create_user({"email": email, "password": body.password, "email_confirm": True,
+        user = db.auth.admin.create_user({"email": email, "password": body.password, "email_confirm": not confirm,
                                           "user_metadata": {"agree_alerts": body.agree_alerts}}).user
     except Exception as e:
         if "already" in str(e).lower() or getattr(e, "code", "") == "email_exists":
@@ -259,4 +285,4 @@ def signup(body: Signup):
     except Exception:
         db.auth.admin.delete_user(user.id)  # 집을 못 저장하면 반쪽 계정을 남기지 않는다
         raise HTTPException(502, "가입하지 못했어요. 잠시 뒤 다시 해 주세요.") from None
-    return {"ok": True}
+    return {"ok": True, "confirm": confirm}

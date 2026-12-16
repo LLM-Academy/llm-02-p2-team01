@@ -131,7 +131,7 @@ const S = { addr: null, addrOut: false, items: [], seq: 0 };
 const updateSave = () => { $("save").disabled = !S.addr; };
 /* ── 주소 찾기 ──
    예보하는 동은 공개 주소 자료(/data/address.json: 국토교통부 건축물대장·브이월드 연속지적도)로 이 기기 안에서 바로 찾는다.
-   그 밖의 지역과 아파트·건물 이름은 잠깐 멈춘 뒤 서버 주소 찾기(/api/address/search, 브이월드 전국)로 더 찾아 뒤에 붙인다. 서버는 친 글자를 저장하지 않는다.
+   그 밖의 지역과 아파트·건물 이름은 잠깐 멈춘 뒤 서버 주소 찾기(/api/address/search, 브이월드에서 대구만)로 더 찾아 뒤에 붙인다. 서버는 친 글자를 저장하지 않는다.
    고른 주소는 저장할 때 "대구광역시 서구 국채보상로 257"처럼 전체 주소로 보내 서버가 동과 위치를 확인한다. */
 const AD = { roads: null, dongs: null, loading: null };
 // 앞의 "대구광역시 서구" 같은 말과 띄어쓰기를 뺀다. 가운데의 "대구"(서대구로 등)는 그대로 둔다
@@ -197,7 +197,7 @@ $("address").addEventListener("input", () => {
   if (q.length < 2) { $("addrList").innerHTML = ""; $("addrHint").textContent = ""; return; }
   findAddr(q);
 });
-// 우리 집은 대구 주소만 받는다(서버 주소 찾기는 전국을 돌려준다)
+// 우리 집은 대구 주소만 받는다(서버도 대구 주소만 돌려주고, 저장할 때 다시 확인한다)
 const isDaegu = (it) => /^대구/.test(it.address || "");
 async function findAddr(q) {
   const my = ++S.seq;
@@ -207,7 +207,7 @@ async function findAddr(q) {
   S.items = AD.roads ? searchLocal(q).map((it) => ({ ...it, in_service: true })) : [];
   renderAddr(true);
   $("addrHint").textContent = S.items.length ? "우리 집 주소를 눌러 골라 주세요. 더 찾고 있어요…" : "찾고 있어요…";
-  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(전국 주소·건물 이름)에 묻고, 대구 주소만 뒤에 붙인다
+  // 2) 칠 때마다 묻지 않게 잠깐 멈춘 뒤 서버(대구 주소·건물 이름)에 묻고 뒤에 붙인다
   clearTimeout(timer);
   timer = setTimeout(async () => {
     if (my !== S.seq) return;

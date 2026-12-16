@@ -32,6 +32,27 @@ class ProductWordsTest(unittest.TestCase):
         self.assertEqual(P.product_words(["가나", "다라", "다라", "마바"], top=2), [["다라", 2], ["가나", 1]])
 
 
+class SeoguStatsTest(unittest.TestCase):
+    """서구청 정보공개 회신(염색산단 배출업소 현황): 사업장 이름으로 겹친 줄을 1곳으로 세고, 이름은 내보내지 않는다."""
+
+    def test_counts_each_site_once_and_splits_24h(self):
+        s = P.seogu_stats([("가", 24), ("가", 24), ("나", 10), ("다", 8)], [("가",), ("가",), ("나",)])
+        self.assertEqual(s, {"asof": "2026-12-01 기준", "odor": 2, "sites": 3, "allday": 1, "partday": 2})
+
+    def test_only_dye_park_has_seogu_counts_and_no_names(self):
+        g = DATA["parks"]["염색산단"]["seogu"]
+        self.assertEqual(set(g), {"asof", "odor", "sites", "allday", "partday"})
+        self.assertEqual(g["allday"] + g["partday"], g["sites"])
+        self.assertEqual([k for k, v in DATA["parks"].items() if "seogu" in v], ["염색산단"])
+        self.assertIn("서구청", " ".join(x["label"] for x in DATA["meta"]["sources"]))
+        import openpyxl
+        wb = openpyxl.load_workbook(P.SEOGU, read_only=True)
+        names = {str(r[2]).strip() for ws in wb.worksheets[:2] for r in ws.iter_rows(min_row=3, values_only=True) if r[0] and r[2]}
+        self.assertGreater(len(names), 50)
+        blob = json.dumps(DATA["parks"], ensure_ascii=False)  # 서구청 표의 회사 이름이 새지 않는다
+        self.assertEqual([n for n in names if n in blob], [])
+
+
 class EmitterStatsTest(unittest.TestCase):
     def test_missing_and_spacing_variants_of_industry(self):
         P.SPACED["도장및기타피막처리업"] = "도장 및 기타 피막처리업"
@@ -73,9 +94,10 @@ class ParksFileTest(unittest.TestCase):
         self.assertEqual(set(DATA["parks"]), names)
 
     def test_every_park_has_sources_and_numbers_only(self):
-        self.assertEqual(len(DATA["meta"]["sources"]), 4)
-        for p in DATA["parks"].values():
-            self.assertEqual(set(p), {"official", "type", "factories", "emitters", "landuse"})
+        self.assertEqual(len(DATA["meta"]["sources"]), 5)
+        for name, p in DATA["parks"].items():
+            self.assertEqual(set(p) - {"seogu"}, {"official", "type", "factories", "emitters", "landuse"})
+            self.assertTrue("seogu" not in p or name == P.SEOGU_PARK)
 
     def test_no_company_names(self):
         raw = P.FACTORIES.read_bytes()
