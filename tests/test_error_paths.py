@@ -74,6 +74,14 @@ const wait = () => new Promise(r => setTimeout(r, 50));
         out = subprocess.run([NODE, "-e", js + run], capture_output=True, text=True, encoding="utf-8", check=True).stdout
         self.assertEqual(json.loads(out), [1, 3, True])  # 한 번만 부르고, 동을 바꾸면 다시 부른다
 
+    def test_day_keeps_hourly_levels(self):
+        """서버의 1시간 단계(hours)를 그대로 쓴다. 빠지면 3시간 칸의 가장 높은 단계로 대신 그려 짧게 옅어진 때가 사라진다."""
+        js = (ROOT / "prototype" / "history.js").read_text(encoding="utf-8")
+        run = """const d = hsDate(1), hours = Array(24).fill(2); hours[19] = 1;
+HS.data.a = { [hsKey(d)]: { hours, blocks: [], top: 2, total: 0, kinds: [] } }; console.log(hsDay("a", d).hours[19]);"""
+        out = subprocess.run([NODE, "-e", js + run], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        self.assertEqual(out.strip(), "1")
+
     def test_hour_strip_reads_same_level_run(self):
         """시간 칸을 누르면 같은 단계가 이어지는 처음과 끝을 말한다. 하루의 첫 시각과 마지막 시각도 맞아야 한다."""
         js = (ROOT / "prototype" / "history.js").read_text(encoding="utf-8")
