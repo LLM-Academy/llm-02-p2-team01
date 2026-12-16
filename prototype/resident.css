@@ -694,10 +694,9 @@ body[data-view="history"] .left { background: var(--paper); border-right: 0; pad
 /* 내 제보 내역(myreports.html) · 신고 자료 미리보기(report-doc.html): 한 판, 가운데 정렬 */
 body[data-view="mine"] .body, body[data-view="doc"] .body { grid-template-columns: 1fr 0; }
 body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.4vh, 28px) clamp(24px, 5vw, 96px); overflow-y: auto; }
-body[data-view="mine"] .left { padding: 16px clamp(20px, 2.4vw, 40px); }  /* 제보 내역 가로 여백·폭은 알림 설정·내 포인트와 같게(1160px) */
 .nav[aria-current="page"] { color: var(--accent); font-weight: 800; }
 /* 제보 내역: 한 판. 고르기는 목록 체크에서만 하고, 고르면 화면 아래에 선택 줄이 떠오른다 */
-#my { display: block; width: 100%; max-width: 1160px; min-height: 100%; margin: 0 auto; flex: none; background: var(--white); border: 1px solid var(--rule); border-radius: 12px; }
+#my { display: block; width: 100%; max-width: 1000px; min-height: 100%; margin: 0 auto; flex: none; background: var(--white); border: 1px solid var(--rule); border-radius: 12px; }
 #my.need { background: none; border: 0; min-height: 0; }
 .mycol { display: flex; flex-direction: column; min-width: 0; padding: 0 28px 28px; }
 .myhead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; padding: 24px 0 6px; }
@@ -973,9 +972,9 @@ body[data-view="mine"] .left { padding: 16px clamp(20px, 2.4vw, 40px); }  /* 제
 /* 알림 설정(alerts.html): 위 카드(제목 · 관심 동네) + 아래 두 카드(언제 알릴까요 / 어떻게 받을까요).
    테두리 없는 흰 카드, 회색 바탕 고르기 칸에서 고른 것만 흰 알약으로 떠오른다 */
 body[data-view="alerts"] .body { grid-template-columns: 1fr 0; }
-body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padding: 16px clamp(20px, 2.4vw, 40px); overflow-y: auto; }
+body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.4vh, 28px) clamp(24px, 5vw, 96px); overflow-y: auto; }
 #al { --alb: #3182f6; --alb-soft: #e8f3ff; --altrack: #f2f4f6; --algray: #4e5968; --alfaint: #8b95a1;
-  display: block; width: 100%; max-width: 1160px; margin: 0 auto; }
+  display: block; width: 100%; max-width: 980px; margin: 0 auto; }
 .alcard { padding: 22px 32px 18px; border-radius: 14px; }
 .alneed { max-width: 560px; margin: 40px auto 0; display: flex; flex-direction: column; gap: 14px; }
 .alneed h1, .alhead h1 { margin: 0; font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
@@ -1170,7 +1169,7 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 body[data-view="mypage"] .body { grid-template-columns: 1fr 0; }
 body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padding: 16px clamp(20px, 2.4vw, 40px); overflow-y: auto; }
 .mpgrid > * { min-height: 0; }
-.mpgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1160px; margin: 0 auto; height: calc(100vh - 64px - 32px); }  /* 왼쪽: 내 정보·출석 체크, 오른쪽: 내 포인트 한 카드 */
+.mpgrid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 1240px; margin: 0 auto; height: calc(100vh - 64px - 32px); }  /* 왼쪽: 내 정보·출석 체크, 오른쪽: 내 포인트 한 카드 */
 .mpcol > .mpcal { flex: 1; min-height: 0; }
 /* 내 정보: 계정 줄(오른쪽 끝 회원 탈퇴) + 우리 집·냄새 알림 두 칸 */
 .mpcard.mpme { flex: none; display: flex; flex-direction: column; padding: 16px 20px; }
