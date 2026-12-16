@@ -144,7 +144,7 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   // 왼쪽 위: 바꾸기 전·바꾼 뒤 표(「가정」 표시는 2026-12-16 윤가언 요청으로 뺐고 오른쪽 아래 글에 남는다), 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
   host.innerHTML = `<canvas role="img" aria-label="${label || "고른 시각의 냄새 확산 모양(3D, 가정)"}"></canvas><div class="lab3"></div>` +
     `<p class="ov3"><span class="t"></span></p>` +
-    `<svg class="cmp3" viewBox="-40 -40 80 100" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
+    `<svg class="cmp3" viewBox="-40 -40 80 100" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-22">N</text></g>` +
     `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text>` +
     `<rect x="-27" y="42" width="54" height="17" rx="8.5"></rect><text class="ws" y="51"></text></svg>` +
     (inset ? `<div class="in3" aria-hidden="true"><canvas></canvas><span>${inset.title || ""}</span></div>` : "") +

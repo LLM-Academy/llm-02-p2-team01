@@ -15,14 +15,14 @@ let HOME = NO_HOME;
 const S = { view: document.body.dataset.view || "compare", checking: true, grp: null, sort: "now", logged: false, zone: D.meta.defaultZone || D.zones[0].id, idx: 6, family: false, timeline: D.timeline, live: false, ready: false,
   mode: "fc", reports: [], reflected: null, token: null, mine: null, news: 0 };
 // 제보 입력 상태
-const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
+const KINDS = [["탄 내", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
 // 냄새 종류 그림(불과 연기 · 독극물 · 똥 · 음식물과 파리). 아래 탭바 그림과 같은 선 굵기로 직접 그렸다. 기타는 그림이 없다
 const kIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
 const KIND_ICON = {
-  "다림질·탄 냄새": kIcon('<path d="M12 21.5a5 5 0 0 0 5-5c0-3.3-3.1-4.5-3.8-7.8-2.5 1.5-3.1 3.4-2.9 5-.8-.3-1.3-.9-1.5-1.8A6.2 6.2 0 0 0 7 16.5a5 5 0 0 0 5 5z"/><path d="M5.5 9.5c-1.6-1.5 1.3-2.8 0-4.7M18.5 9.5c-1.6-1.5 1.3-2.8 0-4.7M12 6c-1.3-1.2 1-2.2 0-3.7"/>'),
+  "탄 내": kIcon('<path d="M12 21.5a5 5 0 0 0 5-5c0-3.3-3.1-4.5-3.8-7.8-2.5 1.5-3.1 3.4-2.9 5-.8-.3-1.3-.9-1.5-1.8A6.2 6.2 0 0 0 7 16.5a5 5 0 0 0 5 5z"/><path d="M5.5 9.5c-1.6-1.5 1.3-2.8 0-4.7M18.5 9.5c-1.6-1.5 1.3-2.8 0-4.7M12 6c-1.3-1.2 1-2.2 0-3.7"/>'),
   "화학약품 냄새": kIcon('<path d="M12 3a7.5 7.5 0 0 0-7.5 7.5c0 2.4 1.2 4.2 3 5.3V19A1.5 1.5 0 0 0 9 20.5h6a1.5 1.5 0 0 0 1.5-1.5v-3.2c1.8-1.1 3-2.9 3-5.3A7.5 7.5 0 0 0 12 3z"/><circle cx="9" cy="11" r="1.7" fill="currentColor"/><circle cx="15" cy="11" r="1.7" fill="currentColor"/><path d="M12 14v1M10.5 18v2.5M13.5 18v2.5"/>'),
   "분뇨·하수 냄새": kIcon('<path d="M6.5 20.5h11a3.2 3.2 0 0 0 1-6.2 3 3 0 0 0-2.4-4.6c.4-2.9-2-3.3-3.7-6.7-.5 2.8-4.4 3-4.5 6.1 0 .3 0 .5.1.7a3 3 0 0 0-2.5 4.5 3.2 3.2 0 0 0 1 6.2z"/><path d="M9.7 13.2v.6M14.3 13.2v.6M9.5 16.5q2.5 1.9 5 0"/>'),
-  "음식물 썩는 냄새": kIcon('<path d="M9 10.5c-2.9-1.2-6 .7-6 4.3s2.6 6.7 4.6 6.7c.9 0 1.2-.5 2.1-.5s1.2.5 2.1.5c2 0 4.6-3.1 4.6-6.7s-3.1-5.5-6-4.3c-.5.2-.9.2-1.4 0zM9.7 10.5c0-1.7.5-2.9 1.6-3.7"/><circle cx="6.7" cy="15" r=".6" fill="currentColor"/><circle cx="9.5" cy="17.5" r=".6" fill="currentColor"/><path d="M18 4.5v3.5" stroke-width="2.6"/><path d="M17.5 5c-1-2.3-3.7-2.2-3.4-.5.2 1.2 2 1.3 3.4.5zM18.5 5c1-2.3 3.7-2.2 3.4-.5-.2 1.2-2 1.3-3.4.5z"/>'),
+  "음식물 냄새": kIcon('<path d="M9 10.5c-2.9-1.2-6 .7-6 4.3s2.6 6.7 4.6 6.7c.9 0 1.2-.5 2.1-.5s1.2.5 2.1.5c2 0 4.6-3.1 4.6-6.7s-3.1-5.5-6-4.3c-.5.2-.9.2-1.4 0zM9.7 10.5c0-1.7.5-2.9 1.6-3.7"/><circle cx="6.7" cy="15" r=".6" fill="currentColor"/><circle cx="9.5" cy="17.5" r=".6" fill="currentColor"/><path d="M18 4.5v3.5" stroke-width="2.6"/><path d="M17.5 5c-1-2.3-3.7-2.2-3.4-.5.2 1.2 2 1.3 3.4.5zM18.5 5c1-2.3 3.7-2.2 3.4-.5-.2 1.2-2 1.3-3.4.5z"/>'),
 };
 // 냄새 세기: 지도 예보와 같은 5단계 이름·색을 쓴다. 지도 단계는 계산한 농도이고, 여기 기준은 코로 느낀 정도다.
 // 기준 문장은 악취 조사에 쓰는 6단계 악취강도(0~5단계)를 참고해 쉬운 말로 적은 것이다(가정). 한 줄에 들어가게 짧게 둔다
@@ -38,7 +38,7 @@ const OTHER_MAX = 30;
 const PLACES = [["out", "실외"], ["in", "실내 유입"]];
 const MEMO_MAX = 200;
 // 서버로 보내는 값: 냄새 종류와 세기(backend/odor_reports.py 의 Report)
-const SMELL = { "다림질·탄 냄새": "ironing", "화학약품 냄새": "chemical", "분뇨·하수 냄새": "sewage", "음식물 썩는 냄새": "food", "기타": "other" };
+const SMELL = { "탄 내": "ironing", "화학약품 냄새": "chemical", "분뇨·하수 냄새": "sewage", "음식물 냄새": "food", "기타": "other" };
 // 세기는 지도 예보와 같은 1~5단계를 그대로 보낸다(1 거의 없음은 저장만 하고 예보 반영 인원에는 세지 않는다)
 // 동마다 30분 안 제보한 사람 수(서버 /api/reports/count). 1분 동안은 다시 묻지 않는다
 const COUNT = {};
@@ -103,11 +103,14 @@ function placeMap() {
   w.classList.add("placed"); Object.assign(w.style, { position: MOB.matches ? "absolute" : "", left: r.left + "px", top: r.top + y + "px", width: r.width + "px", height: r.height + "px" });
 }
 addEventListener("resize", () => placeMap());
+if ($("dt")) $("dt").closest(".left").addEventListener("scroll", placeMap);  // 낮은 화면에서는 이 칸이 스크롤된다: 지도도 제 칸을 따라간다
 if ($("dt")) new ResizeObserver(() => placeMap()).observe($("dt"));  // 위 칸 높이가 달라져도 지도 자리를 다시 맞춘다
 MOB.addEventListener("change", () => render());
 function goZone(id) { S.zone = id; syncMap(true); render(); }
 const send = () => syncMap();
 addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") { S.ready = true; syncMap(S.view === "detail"); sendFac(); } });
+// 끼운 지도에서 전체 보기를 누르면 지도 칸을 화면 가득 키운다(resident.css body.mapfull)
+addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-full") document.body.classList.toggle("mapfull", !!e.data.on); });
 // 지도가 늦게 준비되면 이미 고른 시설 종류를 다시 알려 준다
 function sendFac() { if (map && S.view === "detail" && S.fac) map.contentWindow.postMessage({ type: "sumgil-fac", group: S.fac, zone: S.zone }, location.origin); }
 if (map) map.addEventListener("load", () => setTimeout(syncMap, 500));
@@ -235,11 +238,18 @@ function windLine() {
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed;
   return `${DIR[t.dir]}풍 초속 ${ws}m <span class="src">${S.live ? "예보" : "실측"}</span>. 냄새가 ${DIR[(t.dir + 180) % 360]}쪽으로 퍼지는 바람이에요.`;
 }
-const tstep = () => `<div class="tstep"><span class="lbl">기준 시각</span>
-  <button class="icon-btn" data-step="-1" aria-label="이전 시각" ${S.idx === 0 ? "disabled" : ""}>${ICON_L}</button>
-  <span class="cur num">${at()}</span>
-  <button class="icon-btn" data-step="1" aria-label="다음 시각" ${S.idx === S.timeline.length - 1 ? "disabled" : ""}>${ICON_R}</button></div>`;
-function bindStep(el) { el.querySelectorAll("[data-step]").forEach(b => b.onclick = () => { S.idx = Math.max(0, Math.min(S.timeline.length - 1, S.idx + +b.dataset.step)); syncMap(); render(); }); }
+// 시각 고르기: 예보 시간을 한 줄로 늘어놓고 누르면 그 시각으로 바꾼다(넘치면 옆으로 민다). zid 를 주면 그 동의 단계 색 점을 함께 보여 준다
+const hourBar = zid => `<div class="hrs" role="group" aria-label="예보 시각 고르기">${S.timeline.map((_, k) => `<button type="button" data-h="${k}" aria-pressed="${k === S.idx}" class="${k === nowIdx() ? "now" : ""}" aria-label="${stamp(k)}${zid ? ` ${lvl(zid, k)}단계` : ""}">${k && !hourOf(k) ? `<small>${k > nowIdx() ? "내일" : "오늘"}</small>` : ""}<b>${k === nowIdx() ? "지금" : `${hourOf(k)}시`}</b>${zid ? `<i style="background:${F[lvl(zid, k)]}"></i>` : ""}</button>`).join("")}</div>`;
+let hrsX = 0;  // 다시 그려도 밀어 둔 자리를 지킨다
+function bindHours(el) {
+  const bar = el.querySelector(".hrs"), on = bar.querySelector('[aria-pressed="true"]');
+  bar.scrollLeft = hrsX;
+  const l = on.offsetLeft - bar.offsetLeft;
+  if (l < bar.scrollLeft || l + on.offsetWidth > bar.scrollLeft + bar.clientWidth) bar.scrollLeft = l - (bar.clientWidth - on.offsetWidth) / 2;
+  hrsX = bar.scrollLeft;
+  bar.onscroll = () => { hrsX = bar.scrollLeft; };
+  bar.querySelectorAll("[data-h]").forEach(b => b.onclick = () => { S.idx = +b.dataset.h; syncMap(); render(); });
+}
 // 화면 이동: 예보(3D 지도 첫 화면 /) · 동네별 비교(compare.html) · 동네 상세(detail.html) · 지난 예보(history.html) · 악취 제보(report.html) · 제보 내역(myreports.html) · 민원 첨부 자료(report-doc.html) · 알림 설정(alerts.html).
 // 보던 동은 ?dong= 으로 넘긴다(동 단위라 집 위치는 담기지 않는다)
 const pageHref = (v, zid = S.zone) => v === "compare" ? `/screens/compare.html?dong=${zid}`
@@ -371,8 +381,8 @@ function renderCompare() {
       <div class="cmpbar">
         <div class="segc" role="group" aria-label="지역">${GRPS.map(([p, g]) => `<button data-grp="${p}" aria-pressed="${p === grp}">${g} ${nGrp(p)}곳</button>`).join("")}</div>
         <div class="segc" role="group" aria-label="정렬">${SORTS.map(([k, tx]) => `<button data-sort="${k}" aria-pressed="${k === S.sort}">${tx}</button>`).join("")}</div>
-        <span class="sp"></span>${tstep()}
       </div>
+      ${hourBar()}
       <div class="tscroll"><table class="cmp ${rows.length > 9 ? "many" : ""}">
       <thead><tr><th>동네</th><th>${at()} 냄새 <small>예측</small></th><th>3시간 뒤 <small>${hk(hourOf(j3))}</small></th><th>오늘 흐름 <small>${hourOf(0)}시–${hourOf(n - 1)}시</small></th><th>4단계 이상</th><th>추정 방향</th><th></th></tr></thead>
       <tbody>${rows.map(({ z, x }) => { const me = S.logged && z.id === HOME.zone, st = strongText(x);
@@ -390,7 +400,7 @@ function renderCompare() {
       ${pages > 1 ? `<nav class="cmppg" aria-label="동네 목록 넘기기"><button data-pg="-1" ${pg ? "" : "disabled"}>${ICON_L}이전</button><span class="num">${pg * CMP_PAGE + 1}–${pg * CMP_PAGE + rows.length} / ${count}곳</span><button data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>다음${ICON_R}</button></nav>` : ""}
       <p class="tfoot">줄을 누르면 동네 상세로 이동해요.<span class="srcnote">출처: 대구광역시 서구청 대기정보시스템</span></p></section>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
-  bindStep(el); bindLvHelp(el);
+  bindHours(el); bindLvHelp(el);
   el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; S.page = 0; render(); });
   el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; S.page = 0; render(); });
   el.querySelectorAll("[data-pg]").forEach(b => b.onclick = () => { S.page += +b.dataset.pg; render(); document.querySelector(".cmpmain").scrollIntoView({ block: "start" }); });
@@ -432,7 +442,7 @@ function flowSvg(id, x, n) {
 }
 /* ---------- 동네 상세 페이지 ---------- */
 function renderDetail() {
-  const zid = S.zone, x = info(zid), n = S.timeline.length, me = S.logged && zid === HOME.zone, grp = grpOf(zid);
+  const zid = S.zone, x = info(zid), n = S.timeline.length, me = S.logged && zid === HOME.zone;
   const fut = x.lv.map((v, i) => i >= S.idx ? v : -1);
   const bad = ranges(fut.map((v, i) => v >= 4 ? i : -1).filter(i => i >= 0));
   const upAt = bad.length ? bad[0][0] : -1;  // 고른 시각 뒤 처음 4단계 이상이 되는 때
@@ -469,15 +479,13 @@ function renderDetail() {
     : `${x.l === 3 ? "환기는 짧게 해 주세요." : x.l === 2 ? "환기는 괜찮아요." : "창문 열고 환기하기 좋아요."}${upAt > S.idx ? ` ${hourOf(upAt)}시 전에 창문 닫을 준비를 해 주세요.` : ""}`;
   $("dt").innerHTML = `
     <div class="dhead"><div><button class="back" data-back>${ICON_L}동네별 비교</button>
-      <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보</h1>
-      <p class="dsub">${grpName(grp)} · 냄새는 <span class="src">예측</span>이에요 · 출처: 대구광역시 서구청 대기정보시스템</p></div>
-      <span class="sp"></span>
-      ${tstep()}
+      <h1>${zoneName(zid)}${me ? " (우리 집)" : ""} 냄새 예보</h1></div>
       <button class="cta" data-act="reportHere">악취 제보하기</button></div>
+    ${hourBar(zid)}
     <div class="dgrid"><div class="dleft">
       <section class="card dsum">
         <span class="dlv" style="background:${F[x.l]};color:${x.l >= 4 ? "#fff" : "var(--ink)"}">${x.l}</span>
-        <div class="dsumt"><small>${at() === "지금" ? `지금 ${hourOf(S.idx)}시` : `${at()} 예측`} · <b style="color:${T[x.l]}">${WORD[x.l]}</b></small><p>${head}</p></div>
+        <div class="dsumt"><small>${at() === "지금" ? `지금 ${hourOf(S.idx)}시 예측` : `${at()} 예측`} · <b style="color:${T[x.l]}">${WORD[x.l]}</b></small><p>${head}</p></div>
         <div class="drank"><small>30분 안 제보</small><b><i class="${cnt ? "on" : ""}" aria-hidden="true"></i>${cnt}명</b>${reflected ? `<small class="on">예보에 반영됐어요</small>` : ""}</div>
       </section>
       <section class="card dgraph">
@@ -506,9 +514,10 @@ function renderDetail() {
         ${fl.length ? `<div class="dflist">${fl.map(o => `<button class="dfrow" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)} 지도에서 보기"><span class="dfpin" aria-hidden="true">${PIN}</span><b>${FAC_SHORT[o.g] || gLabel(o.g)}</b><small>${o.where}</small><i><u style="width:${o.v}%"></u></i><em class="num">${o.v ? `${o.v}%` : "—"}</em></button>`).join("")}</div>
           <p class="fac-h">${showV ? "%는 지금 냄새 비중이에요 · " : ""}시설을 누르면 지도에 보여요</p>`
           : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}</section>
-    </div></div>`;
+    </div></div>
+    <p class="dsrc">출처: 대구광역시 서구청 대기정보시스템</p>`;
   const el = $("dt");
-  bindStep(el);
+  bindHours(el);
   el.querySelector("[data-back]").onclick = () => gotoView("compare");
   el.querySelectorAll("#dbars button").forEach(b => b.onclick = () => { S.idx = +b.dataset.i; syncMap(); render(); });
   el.querySelector("[data-3d]").onclick = to3d;

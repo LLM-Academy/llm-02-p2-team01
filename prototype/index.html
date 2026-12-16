@@ -130,9 +130,13 @@
         </button>
       </div>
     </div>
+    <p class="mapmsg" id="mapMsg" role="status" hidden></p>
     <div class="ctrl">
-      <button id="homeView" title="처음 화면으로 돌아가요" aria-label="처음 화면으로 돌아가기">
+      <button id="locView" title="현재 위치로 가요" aria-label="현재 위치로 가기">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2" fill="currentColor"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/></svg>
+      </button>
+      <button id="homeView" title="지도 전체 보기" aria-label="지도 전체 보기">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path class="big" d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/><path class="small" d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></svg>
       </button>
       <div class="zoom"><button id="zoomIn" aria-label="확대" title="확대">+</button><button id="zoomOut" aria-label="축소" title="축소">−</button></div>
     </div>
@@ -199,7 +203,7 @@
 <script>document.write('<script src="data/stems.js' + SUMGIL_V + '"><\/script>');</script>
 <!-- 배출원별 농도(data/sim.js)는 지도가 뜬 뒤에 받는다(아래 지도 코드 끝 loadSim) -->
 <script src="/auth.js"></script>
-<script src="/progress.js?v=1220a"></script>
+<script src="/progress.js?v=1222a"></script>
 <script src="/usermenu.js?v=1220a"></script>
 <script type="importmap">
 { "imports": {
@@ -1863,7 +1867,8 @@ function placeLabels() {
     lastAz = az; lastToB = toB;
     for (const id of ["arrow", "arrowBig"]) document.getElementById(id).style.transform = `rotate(${toB + az}deg)`;
     const a = THREE.MathUtils.degToRad(az);
-    document.getElementById("north").style.transform = `translate(${Math.sin(a) * 17}px, ${-Math.cos(a) * 17}px)`;
+    const nr = (compassBtn.offsetWidth || 46) * .3;  // N 은 동그라미 테두리에 붙지 않게 조금 안쪽에 둔다(휴대전화는 동그라미가 작다)
+    document.getElementById("north").style.transform = `translate(${Math.sin(a) * nr}px, ${-Math.cos(a) * nr}px)`;
     wxHours.querySelectorAll(".ar").forEach(el => { el.style.transform = `rotate(${+el.dataset.to + az}deg)`; });
   }
 }
@@ -1900,7 +1905,14 @@ const homeBtn = document.getElementById("homeBtn");
 try { localStorage.removeItem("sumgil.home"); } catch { }  // 예전에 로그인 없이 이 기기에 저장한 우리 집은 지운다
 const LOC_IDLE = "위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.";
 // 위치 안내 글은 왼쪽 예보 칸에 뜬다. 아무 위치도 안 골랐을 때의 기본 글은 동네 고르기 상자에 늘 적혀 있어 감춘다
-new MutationObserver(() => { locMsg.hidden = !locMsg.textContent || locMsg.textContent === LOC_IDLE; }).observe(locMsg, { childList: true, characterData: true, subtree: true });
+// 지도 단추(현재 위치)로 찾을 때도 보이게 지도 위에도 잠깐 띄운다. 제보 화면 지도는 바깥 화면이 알려 줘서 띄우지 않는다
+const mapMsg = document.getElementById("mapMsg"), pickMap = new URLSearchParams(location.search).has("pick");
+let mapMsgOff = 0;
+new MutationObserver(() => {
+  locMsg.hidden = !locMsg.textContent || locMsg.textContent === LOC_IDLE;
+  mapMsg.hidden = locMsg.hidden || pickMap; mapMsg.textContent = mapMsg.hidden ? "" : locMsg.innerText;
+  clearTimeout(mapMsgOff); mapMsgOff = setTimeout(() => { mapMsg.hidden = true; }, 5000);
+}).observe(locMsg, { childList: true, characterData: true, subtree: true });
 const WHO = { gps: ["내 위치", "는"], pick: ["찍은 곳", "은"], home: ["우리 집", "은"], find: ["찾은 곳", "은"] };
 const isPickName = how => how === "pick" && WHO.pick[0] === "찍은 곳";  // 제보 화면 지도(제보 위치)는 그대로 둔다
 const pickedDong = () => state.me && isPickName(state.meHow) && state.meZone;  // 지도에서 찍은 곳이 동 안이면 '찍은 곳' 대신 동 이름만 쓴다
@@ -1945,6 +1957,7 @@ document.getElementById("locBtn").onclick = () => {
       locMsg.innerHTML = `지금 위치는 계산 범위 밖이에요(서구 중심에서 약 ${km}km).<br>'지도에서 위치 찍기'로 서구 안 한 곳을 골라 보세요.`;  // 두 문장을 두 줄로(km 는 계산한 숫자라 그대로 넣는다)
       return;
     }
+    stopBuddy();  // 앞서 고른 동을 설명하던 캐릭터는 치운다
     setMe(x, y, "gps");
   }, err => {
     locMsg.textContent = err.code === 1 ? "위치 권한이 없어 내 위치를 볼 수 없어요. '지도에서 위치 찍기'를 써 보세요."
@@ -2709,9 +2722,27 @@ compassBtn.onclick = () => {
   else { savedView = camState(); flyTo({ ...camState(), theta: 0 }); }     // 지금 화면을 기억하고 북쪽을 위로(기울기·거리·보던 곳은 그대로)
   renderCompass();
 };
-// 초점 단추: 처음 접속했을 때 화면(서구와 북구 아래쪽이 다 보이는 방향·거리)으로 날아간다
+// 전체 보기 단추: 지도를 화면 가득 키우고(다시 누르면 원래 크기), 처음 접속했을 때 화면(서구와 북구 아래쪽이 다 보이는 방향·거리)으로 날아간다
 const INIT_DIR = camera.position.clone().sub(controls.target).normalize();
+// 지도 크게 보기: 지도가 화면을 꽉 채운다. 다른 화면에 끼운 지도(동네 상세·제보)는 바깥 화면이 지도 칸을 키운다(resident.js sumgil-full)
+let beforeFull = null;  // 크게 보기 전에 보던 자리. 원래 크기로 돌아오면 그 자리로 돌아간다
+function setFull(on) {
+  if (!on && beforeFull) { autoFit = beforeFull.fit; state.focus = beforeFull.focus; flyTo(beforeFull.view, FLY_MS); beforeFull = null; }
+  document.body.classList.toggle("mapfull", on);
+  const b = document.getElementById("homeView"); b.title = on ? "원래 크기로" : "지도 전체 보기"; b.setAttribute("aria-label", b.title);
+  if (IS_EMBED) parent.postMessage({ type: "sumgil-full", on }, location.origin);
+}
+addEventListener("keydown", e => { if (e.key === "Escape" && document.body.classList.contains("mapfull")) { setFull(false); update(); } });
+// 현재 위치 단추: 위치를 허용하면 그 자리로 날아간다. 제보 화면 지도는 아래 PICK 에서 바꾼다
+document.getElementById("locView").onclick = () => document.getElementById("locBtn").onclick();
+document.getElementById("locView").hidden = IS_OFFICER;  // 구청 화면은 현재 위치를 쓰지 않는다
 document.getElementById("homeView").onclick = () => {
+  if (!IS_OFFICER) {  // 구청 화면 지도는 크게 하지 않고 처음 화면으로만 돌아간다
+    const on = !document.body.classList.contains("mapfull");
+    if (on) { beforeFull = { view: camState(), fit: autoFit, focus: state.focus }; state.focus = false; }  // 전체를 볼 때는 '고른 동만 밝게'를 걷는다
+    setFull(on); resize(); update();
+    if (!on) return;
+  }
   const from = camState(), fog = [scene.fog.near, scene.fog.far];
   camera.position.copy(controls.target).addScaledVector(INIT_DIR, from.r);
   fitZones(); const to = camState();
@@ -3200,10 +3231,8 @@ function reportPicked(x, y) { stopBuddy(); armPick(); parent.postMessage({ type:
 if (PICK) {
   WHO.pick = WHO.find = ["제보 위치", "는"];
   armPick();
-  // 제보 지도에서는 과녁 단추가 '현재 위치'다. 위치를 찾고 동을 정하는 일은 바깥 제보 화면(resident.js setWhere)이 한다
-  const loc = document.getElementById("homeView");
-  loc.title = "현재 위치로 가요"; loc.setAttribute("aria-label", "현재 위치로 가기");
-  loc.onclick = () => parent.postMessage({ type: "sumgil-locate" }, location.origin);
+  // 제보 지도에서는 위치를 찾고 동을 정하는 일을 바깥 제보 화면(resident.js setWhere)이 한다
+  document.getElementById("locView").onclick = () => parent.postMessage({ type: "sumgil-locate" }, location.origin);
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-pin") return;
     const { x, y, how } = e.data;

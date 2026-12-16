@@ -62,7 +62,7 @@ async function adminApi(path, body) {
 }
 
 /* ── 제보: 목록과 처리. 제보한 사람의 계정·주소·좌표는 서버가 주지 않고 화면에도 넣지 않는다 ── */
-const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "하수·분뇨 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
+const SMELL = { ironing: "탄 내", burnt: "타는 냄새", sewage: "하수·분뇨 냄새", food: "음식물 냄새", chemical: "화학약품 냄새", other: "기타" };
 const OPEN = ["pending", "held", "filtered"];  // 관리자가 처리할 수 있는 상태(backend/odor_reports.py 와 같다)
 // 서버가 주는 가장 긴 기간(90일)을 늘 받는다. 처리할 제보(대기·보류·걸러 냄)는 기간과 상관없이 보여 주고,
 // 목록과 위 카드는 days(목록에서 고른 기간) 안에 들어온 제보만 본다(inView). 90일보다 오래된 처리할 제보는 서버가 주지 않는다

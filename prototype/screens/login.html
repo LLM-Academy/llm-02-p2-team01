@@ -228,9 +228,10 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/auth.js"></script>
+<script src="/auth.js?v=1222a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
+SUMGIL_NEXT.save();
 const S = { mode: "login", addr: null, items: [], seq: 0 };
 const say = (text, ok) => { $("msg").textContent = text || ""; $("msg").className = ok ? "ok" : ""; };
 const STAFF = { admin: "관리자 계정은 이 화면이 아니라 관리자 로그인 화면에서 들어가요.", officer: "구청 담당자 계정은 '공무원 로그인' 탭에서 아이디로 들어가요." };
@@ -293,8 +294,8 @@ async function afterLogin(sb) {
   const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
   const me = r.ok ? await r.json() : {};
   if (me.role && me.role !== "resident") { await sb.auth.signOut(); return say(STAFF[me.role]); }  // 주민 로그인 창에서는 주민만 들어간다
-  // 우리 집이 예보 지역 안이면 그 동을 골라 둔 채로 연다(첫 화면이 기본 동을 잠깐 보여 주지 않게)
-  location.replace(!me.home ? "/screens/account.html" : me.home.zone_id ? `/?dong=${encodeURIComponent(me.home.zone_id)}` : "/");
+  // 악취 제보 같은 화면에서 왔으면 그 화면으로 돌아간다. 아니면 첫 화면을 여는데, 우리 집이 예보 지역 안이면 그 동을 골라 둔다(기본 동을 잠깐 보여 주지 않게)
+  location.replace(!me.home ? "/screens/account.html" : SUMGIL_NEXT.get() ? SUMGIL_NEXT.get() : me.home.zone_id ? `/?dong=${encodeURIComponent(me.home.zone_id)}` : "/");
 }
 $("login").onsubmit = async (e) => {
   e.preventDefault();

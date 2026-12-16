@@ -6,7 +6,7 @@
 // 민원 첨부 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
 const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
-const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
+const MY = { days: 30, sel: null, news: null, filter: "all", zone: "", pick: new URLSearchParams(location.search).has("pick") };  // pick: 민원 첨부 자료에 넣을 기록을 고르는 중(체크 칸이 보인다)
 // 상태로 거르기. '전체'에는 취소한 제보도 넣고, 취소한 제보는 체크할 수 없어 민원 첨부 자료에는 들어가지 않는다
 const MY_FILTERS = [["all", "전체"], ["wait", "대기 중"], ["on", "반영됨"], ["off", "반영 안 됨"], ["canceled", "취소"]];  // 결과가 아직 바뀔 수 있는 대기 중을 앞에, 직접 취소한 제보는 맨 뒤에
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
@@ -36,7 +36,7 @@ function mySteps(r) {
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
-const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "인원 미달", on: "반영됨", off: "반영 제외", canceled: "취소한 제보" };
+const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "인원 미달", on: "반영됨", off: "반영 제외", canceled: "취소함" };
 function myChip(r) {
   const st = myGet(r);
   return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
@@ -108,7 +108,7 @@ function renderMine() {
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
-  // 민원 첨부 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '다시 고르기'로 돌아오면
+  // 체크 칸은 「민원 첨부 자료 만들기」를 눌러야 나온다. 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '다시 고르기'로 돌아오면
   // 그때 고른 기록(DOC_KEY)과 기간을 되살려 한두 건만 빼거나 더할 수 있게 한다
   if (!MY.sel) { const p = myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
@@ -131,11 +131,11 @@ function renderMine() {
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
   // 한 줄 = 표 한 행: 체크 · 시각 · 동·장소 · 냄새·세기 · 상태
   const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
-        <label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 첨부 자료에 넣기"></label>
+        ${MY.pick ? `<label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 첨부 자료에 넣기"></label>` : ""}
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
           <b class="mytime num">${myTime(r.at)}</b>
           <span class="myplace"><b>${esc(zoneName(r.zone))}</b><small>${PLACE_TXT[r.place] || "실외"}</small></span>
-          <span class="mykind">${r.level ? `<i class="mylv" style="background:${F[r.level]};color:${r.level >= 4 ? "#fff" : "#1f2328"}" title="${r.level}단계 ${WORD[r.level]}">${r.level}</i>` : ""}<b>${esc(r.kind)}</b>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}</span>
+          <span class="mykind">${r.level ? `<i class="mylv" style="background:${F[r.level]};color:${r.level >= 4 ? "#fff" : "#1f2328"}" title="${r.level}단계 ${WORD[r.level]}">${r.level}</i>` : ""}<b>${esc(r.kind).replace(/ 냄새$/, "<span> 냄새</span>")}</b>${Date.now() - r.created < 3600e3 ? `<em class="mynew">방금 제보</em>` : ""}</span>
           <span class="myside">${myChip(r)}${CHEV}</span></button></li>`;
   const empty = !all.length && S.mineErr ? `<div class="card mycard myempty"><p>제보 내역을 불러오지 못했어요. 잠시 뒤 다시 보여 드려요.</p></div>`
     : !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
@@ -144,7 +144,7 @@ function renderMine() {
 
   el.innerHTML = `
     <div class="mycol">
-      <div class="myhead"><h1>제보 내역</h1></div>
+      <div class="myhead"><h1>제보 내역</h1>${live.length ? `<button type="button" class="mymake" id="myMake" aria-pressed="${MY.pick}">${MY.pick ? "고르기 취소" : `${DOC_ICON}민원 첨부 자료 만들기`}</button>` : ""}</div>
       <div class="mybar">
         ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
         <div class="mytools">
@@ -152,22 +152,26 @@ function renderMine() {
           <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
           <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
+        ${MY.pick ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><span>${picked.length ? `<b>${picked.length}건</b> 골랐어요` : "자료에 넣을 제보를 체크해 주세요"}</span>
+          <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>자료 만들기</button></div>` : ""}
       </div>
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
-      ${live.length ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><div class="mypickbox">
-        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>`
-        : `<span><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>민원 첨부 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
-  $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
+  if ($("myMake")) $("myMake").onclick = () => { MY.pick = !MY.pick; if (!MY.pick) MY.sel.clear(); renderMine(); };
+  $("myAll").onclick = () => { MY.pick = true; shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
-  el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
+  el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
+    const r = all.find(x => x.id === b.dataset.open);
+    if (!MY.pick || r.status === "canceled") return myOpen(r, b);
+    MY.sel.has(r.id) ? MY.sel.delete(r.id) : MY.sel.add(r.id); renderMine();  // 고르는 중에는 줄을 눌러도 체크된다
+  });
   if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
   if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
 }
+const DOC_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg>`;
 function myPick() { try { const p = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); return p && Array.isArray(p.ids) ? p : null; } catch { return null; } }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
@@ -244,7 +248,7 @@ const docTag = l => `<em class="doctag" style="color:${T[l] || "var(--sub)"};bac
 // 민원 글·PDF용 말. 구청은 숨길 단계 기준을 모르니 세기는 말로 쓰고, PDF에만 "(5단계 중 N)"을 붙인다
 const DOC_ADV = ["", "아주 약하게", "약하게", "어느 정도", "짙게", "매우 짙게"];   // 세기 1~5 → "냄새가 짙게 났습니다"
 const DOC_PLACE = { out: "밖에서", in: "집 안에서(밖에서 들어온 냄새)" };
-const docSmell = k => /냄새$/.test(k) ? k : `${k} 냄새`;
+const docSmell = k => /(냄새|내)$/.test(k) ? k : `${k} 냄새`;
 const docLv = r => r.level ? `${r.power} (5단계 중 ${r.level})` : r.power || "";
 function renderDoc() {
   const el = $("doc");
@@ -283,7 +287,7 @@ function renderDoc() {
       ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]).join("\n");
   el.innerHTML = `
     <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
-      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html">다시 고르기</a></p></header>
+      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html?pick">다시 고르기</a></p></header>
     <div class="docgrid">
       <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
