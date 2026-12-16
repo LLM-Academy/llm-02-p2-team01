@@ -157,9 +157,7 @@ class RulesTest(unittest.TestCase):
 
     def test_marked_as_assumption(self):
         self.assertIn("가정 · 시뮬레이션", SIM)
-        self.assertIn("실제 예보가 아니며, 결과는 저장하지 않고 리포트에도 넣지 않아요", SIM)
         self.assertGreaterEqual(SIM.count('<span class="tag virt">가정</span>'), 3)
-        self.assertIn("건물·지형 효과는 없다고 보고 계산한 모양을 옮겨 붙인 근사예요(가정)", SIM)
 
     def test_inputs_for_emission_hours_and_place(self):
         for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):

@@ -123,3 +123,21 @@ class ScoreLiveTest(unittest.TestCase):
         new = verify.score_live(Db(), now, ref)
         self.assertEqual(len(new), len(fc))
         self.assertTrue(all(r["observed"] for r in new))
+
+    def test_skips_recalculated_rows(self):
+        """예보 시각이 지난 뒤 다시 계산한 줄(scripts/backfill_forecasts.py, 발표 시각 > 예보 시각)은 채점하지 않는다."""
+        from datetime import timedelta
+        now = datetime(2026, 12, 12, 12, tzinfo=KST)
+        ref = {"nodes": {"9": {"zone_id": "z", "cuts": {"NH₃": 1.0}}}}
+        t = now - timedelta(hours=3)
+        fc = [{"zone_id": "z", "target_at": t.isoformat(), "issued_at": (t - timedelta(hours=1)).isoformat(), "risk": 1, "wind_dir": None},
+              {"zone_id": "z", "target_at": t.isoformat(), "issued_at": now.isoformat(), "risk": 1, "wind_dir": None}]
+        tables = {"forecasts": fc, "forecast_checks": [], "sensor_obs": [{"node": "9", "observed_at": t.isoformat(), "item": "NH₃", "value": 2.0}]}
+
+        class Db:
+            def table(self, name):
+                r = Rows(tables[name])
+                r.upsert = lambda rows: r
+                return r
+        new = verify.score_live(Db(), now, ref)
+        self.assertEqual([r["issued_at"] for r in new], [fc[0]["issued_at"]])
