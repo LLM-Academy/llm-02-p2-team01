@@ -62,6 +62,22 @@ class ReportTest(unittest.TestCase):
 
 
 @unittest.skipUnless(NODE, "node 가 없어 건너뛴다")
+class NowForecastTest(unittest.TestCase):
+    def test_old_record_is_not_shown_as_now(self):
+        """지금 바람을 받기 전이나 못 받았을 때 비교·상세가 data.js 의 지난 기록을 "지금"으로 그리지 않는다."""
+        js = (ROOT / "prototype" / "resident.js").read_text(encoding="utf-8")
+        pick = "\n".join(l for l in js.splitlines() if l.startswith(("let srvDone", "const noNow = ")))
+        run = """
+const S = { live: false }; let SRV = null; const out = [];
+out.push(noNow()); SRV = {}; out.push(noNow()); S.live = true; out.push(noNow());
+SRV = null; out.push(noNow()); srvDone = true; out.push(noNow()); S.live = false; noWind = true; out.push(noNow());
+console.log(JSON.stringify(out));"""
+        out = subprocess.run([NODE, "-e", pick + run], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        self.assertEqual(json.loads(out), ["wait", "wait", "", "wait", "", "none"])
+        self.assertIn("noNow() ? $(", js)  # 비교·상세를 그리기 전에 묻는다
+
+
+@unittest.skipUnless(NODE, "node 가 없어 건너뛴다")
 class HistoryTest(unittest.TestCase):
     def test_failed_load_is_not_repeated(self):
         js = (ROOT / "prototype" / "history.js").read_text(encoding="utf-8")
