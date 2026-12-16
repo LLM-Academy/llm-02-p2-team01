@@ -1413,7 +1413,6 @@ table.tt td.on { color: #b42318; }
 .dacts li { display: grid; grid-template-columns: 112px 14px minmax(0, 1fr); align-items: center; gap: 10px; padding: clamp(5px, 1vh, 9px) 0; }
 .dacts li + li { border-top: 1px solid #eef0f2; }
 .dt-time b { display: block; font-size: 14.5px; font-weight: 800; }
-.dt-time small { display: block; font-size: 12px; color: var(--faint); }
 /* 할 일 옆에 같은 크기로 이어 붙이는 설명(빨래·마스크). 길면 줄임표 */
 .dt-do { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dt-do small { margin-left: 10px; font-size: 14.5px; color: var(--sub); }
