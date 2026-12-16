@@ -1225,7 +1225,7 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpchips { display: flex; gap: 6px; margin: -2px 0 0; padding-bottom: 10px; border-bottom: 1px solid #eef1f1; }  /* 아래 가는 줄: 내역을 내려도 맨 윗줄이 칩 밑에서 잘려 보이지 않게 */
 .mpchips button { border: 0; padding: 5px 12px; border-radius: 99px; background: #f0f2f2; color: var(--sub); font-size: 13px; font-weight: 700; }
 .mpchips button[aria-pressed="true"] { background: var(--ink); color: #fff; }
-.mphist { list-style: none; margin: 0; padding: 0; flex: 1; overflow-y: auto; min-height: 0; }
+.mphist { list-style: none; margin: 0; padding: 0 2px 0 0; flex: 1; overflow-y: auto; min-height: 0; scrollbar-width: thin; scrollbar-color: #d1d6db transparent; }  /* 스크롤바는 받는 법(.mpscroll)과 같게 얇게 */
 .mphist li { display: flex; align-items: center; gap: 10px; padding: 10px 0; border-top: 1px solid #eef1f1; font-size: 14.5px; }
 .mphist li:first-child { border-top: 0; }
 .mphist li small { display: block; color: var(--faint); font-size: 12.5px; }
