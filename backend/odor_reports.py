@@ -288,6 +288,7 @@ def smell_names(reports: list[dict]) -> list[str]:
 
 def history_days(forecasts: list[dict], reports: list[dict], start: datetime, days: int) -> list[dict]:
     """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수, 냄새 종류 이름(kinds). 예보가 없는 칸은 lv=None.
+    hours: 0시부터 23시까지 1시간마다의 예측 단계(없으면 None). 화면이 하루를 한 줄로 그린다.
     recalc: 그날 단계에 예보 시각이 지난 뒤 다시 계산한 줄(발표 시각 > 예보 시각, scripts/backfill_forecasts.py)이 섞였는지. 화면이 "다시 계산"으로 적는다.
     kind(가장 많은 냄새 하나)는 화면(prototype/history.js)이 kinds 로 바뀌면 뺀다."""
     kst = lambda t: datetime.fromisoformat(t).astimezone(wind.KST)
@@ -295,12 +296,14 @@ def history_days(forecasts: list[dict], reports: list[dict], start: datetime, da
     for i in range(days):
         day = (start + timedelta(days=i)).date()
         blocks = [{"h": h, "lv": None, "reports": []} for h in range(0, 24, BLOCK)]
+        hours = [None] * 24
         recalc = False
         for f in forecasts:
             t = kst(f["target_at"])
             if t.date() == day:
                 b = blocks[t.hour // BLOCK]
                 b["lv"] = max(b["lv"] or 0, f["risk"])
+                hours[t.hour] = max(hours[t.hour] or 0, f["risk"])
                 recalc = recalc or bool(f.get("issued_at")) and kst(f["issued_at"]) > t
         smells = {}
         for r in reports:
@@ -312,7 +315,7 @@ def history_days(forecasts: list[dict], reports: list[dict], start: datetime, da
         all_day = [r for b in blocks for r in b["reports"]]
         out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len({r["user_id"] for r in all_day}), "recalc": recalc,
                     "kind": report_check.SMELL_KO.get(max(smells, key=smells.get)) if smells else None,
-                    "kinds": smell_names(all_day),
+                    "kinds": smell_names(all_day), "hours": hours,
                     "blocks": [{"h": b["h"], "lv": b["lv"], "people": len({r["user_id"] for r in b["reports"]}), "kinds": smell_names(b["reports"])} for b in blocks]})
     return out
 
