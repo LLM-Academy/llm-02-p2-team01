@@ -339,6 +339,16 @@ class OdorReportsTest(unittest.TestCase):
         db.table.return_value.select.assert_called_once_with("id,wind,scenario,result,created_at")
         db.table.return_value.select.return_value.order.assert_called_once_with("created_at", desc=True)
         q.assert_called_once_with(50)
+        # 고른 기록 지우기: 담당자만, 번호를 하나 이상 50개까지
+        self.assertEqual(client.post("/api/officer/sims/delete", json={"ids": [7]}).status_code, 401)
+        db = MagicMock()
+        with patch.object(officers, "current_officer_id", return_value="o"), patch.object(officers, "get_db", return_value=db):
+            for bad in ({"ids": []}, {"ids": list(range(51))}, {"ids": ["x"]}, {}):
+                self.assertEqual(client.post("/api/officer/sims/delete", json=bad).status_code, 422)
+            db.table.assert_not_called()
+            self.assertEqual(client.post("/api/officer/sims/delete", json={"ids": [7, 8]}).json(), {"ok": True})
+        db.table.assert_called_once_with("sim_runs")
+        db.table.return_value.delete.return_value.in_.assert_called_once_with("id", [7, 8])
         self.assertEqual(client.post("/api/admin/officers", json={"login_id": "A!", "password": "a" * 12}).status_code, 422)
         self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "short"}).status_code, 422)
 
