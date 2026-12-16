@@ -2228,15 +2228,15 @@ function update() {
   const parts = zs && zl >= 2 && (!state.me || state.meZone) ? zs.map((v, i) => [v, (D.meta.groups[i] || {}).label]).filter(([v]) => v >= 10).sort((a, b) => b[0] - a[0]) : [];
   const ex = zAi != null && AI[state.zone].ex;  // 악취 예측 에이전트가 쓴 이유와 행동(앞으로 12시간 기준)
   const said = ex && (AI[state.zone].agent || !parts.length);  // 에이전트가 쓴 설명이 먼저, 없으면 확산 계산의 냄새 원인, 그것도 없으면 서버의 정해진 문장
-  const why = said ? `${ex.reason} ${ex.action}` : parts.length ? `${zrow.name} 냄새는 주로 ${parts[0][1]} 쪽에서 와요: ${parts.map(([v, n]) => `${n} ${v}%`).join(" · ")}.` : "";
+  const why = said ? [noSpeed(ex.reason), noSpeed(ex.action)].filter(Boolean).join("\n") : parts.length ? `${zrow.name} 냄새의 주요 원인은 ${parts[0][1]}${batchim(parts[0][1]) ? "이에요" : "예요"}!` : "";
   // 지도 범위에 일부만 든 동(북구 가장자리)은 계산한 넓이를 알려 준다
-  const cover = zrow.nb && !state.me ? `${zrow.gu} ${zrow.name}은 서비스 지역 밖이라 확산 계산 예측만 보여 드려요.`
+  const cover = zrow.nb && !state.me ? `${zrow.name}${batchim(zrow.name) ? "은" : "는"} 아직 서비스 밖이라 확산 예측만 가능해요.`
     : (!state.me || state.meZone) && zrow.cover && zrow.cover < 95
     ? `${zrow.name}${/가$/.test(zrow.name) ? "는" : "은"} 지도 범위에 든 ${zrow.cover}%만 계산했어요.` : "";
   const toName = DIRNAME[(dir + 180) % 360];
   zoneLv = zl;
   const cur = D.timeline[state.idx], ws = cur.ws ?? cur.obs?.ws, wsv = ws ?? sp;
-  zoneTalk = [[why, said ? "" : `${DIRNAME[dir]}풍 ${speedName(wsv)}(${wsv}m/s), ${wsv < CARRY_CALM ? "냄새가 멀리 옮겨 가지 않고 그 자리에 머물러요." : `냄새가 ${toName}쪽으로 흘러요.`}`].filter(Boolean).join(" "), cover].filter(Boolean).join("\n");  // 지역 안내는 말풍선에서 다음 줄로
+  zoneTalk = [[why, said ? "" : wsv < CARRY_CALM ? "냄새가 멀리 옮겨 가지 않고 그 자리에 머물러요." : `냄새가 ${toName}쪽으로 흘러가요.`].filter(Boolean).join("\n"), cover].filter(Boolean).join("\n");  // 문장마다 말풍선에서 다음 줄로
   {  // 배경 색: '지금'은 실제 시각, 그 밖에는 보고 있는 칸의 시각
     const kst = new Date(Date.now() + 9 * 3600e3), md = /(\d+)\/(\d+)/.exec(hourLabel(state.idx));
     const nowView = cur.kind === "obs";
@@ -2251,6 +2251,10 @@ function update() {
 }
 
 var zoneLv = 1;  // 고른 동의 단계. 마스코트 동작을 고른다(mascot.js zoneAct)
+// 말풍선에는 바람 세기(숫자·m/s)를 넣지 않고, 서버의 정해진 문장 끝은 "바람을 바탕으로 계산했어요."로 짧게 바꾼다. 서버 문장 "동풍 1.3m/s 바람 예보를…"과 에이전트 글에서 뺀다(바람 세기는 바람 칸에 있다)
+function noSpeed(t) { return t.replace(/\s*\(?\s*(?:초속\s*\d+(?:\.\d+)?\s*(?:미터|m)|\d+(?:\.\d+)?\s*(?:m\/s|㎧))\)?/g, "").replace(/\s{2,}/g, " ").replace("바람 예보를 바탕으로 계산한 예측이에요.", "바람을 바탕으로 계산했어요.").trim(); }
+// 마지막 글자에 받침이 있는가(은/는, 이에요/예요 고르기). 한글이 아니면 받침 없음으로 본다
+function batchim(w) { const c = w.charCodeAt(w.length - 1); return c >= 0xac00 && c <= 0xd7a3 && (c - 0xac00) % 28 > 0; }  // function: 초기화 중 먼저 불려도 쓸 수 있게
 var zoneTalk = "";  // 고른 동의 설명(냄새가 오는 쪽·바람). 동을 고르면 마스코트가 말한다(sayZone)
 // 이어진 칸 번호를 [처음, 끝] 묶음으로
 function spans(idxs) {
