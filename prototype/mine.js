@@ -6,7 +6,9 @@
 // 민원 첨부 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
 const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
-const MY = { days: 30, sel: null, news: null, filter: "all", zone: "", pick: new URLSearchParams(location.search).has("pick") };  // pick: 민원 첨부 자료에 넣을 기록을 고르는 중(체크 칸이 보인다)
+// 새로고침이면 처음부터(고르기 끔, 체크 없음). 첨부 자료 화면에서 뒤로 가기나 '← 제보 내역으로'로 왔을 때만 고른 기록을 되살린다
+const MY_RELOAD = (performance.getEntriesByType?.("navigation")[0] || {}).type === "reload";
+const MY = { days: 30, sel: null, news: null, filter: "all", zone: "", pick: !MY_RELOAD && new URLSearchParams(location.search).has("pick") };  // pick: 민원 첨부 자료에 넣을 기록을 고르는 중(체크 칸이 보인다)
 // 상태로 거르기. '전체'에는 취소한 제보도 넣고, 취소한 제보는 체크할 수 없어 민원 첨부 자료에는 들어가지 않는다
 const MY_FILTERS = [["all", "전체"], ["wait", "대기 중"], ["on", "반영됨"], ["off", "반영 안 됨"], ["canceled", "취소"]];  // 결과가 아직 바뀔 수 있는 대기 중을 앞에, 직접 취소한 제보는 맨 뒤에
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
@@ -110,7 +112,7 @@ function renderMine() {
   const all = myList().filter(r => r.at >= since), live = myLive(all);
   // 체크 칸은 「민원 첨부 자료 만들기」를 눌러야 나온다. 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '← 제보 내역으로'로 돌아오면
   // 그때 고른 기록(DOC_KEY)과 기간을 되살려 한두 건만 빼거나 더할 수 있게 한다
-  if (!MY.sel) { const p = myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
+  if (!MY.sel) { if (MY_RELOAD) myPickUrl(); const p = MY_RELOAD ? null : myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
@@ -130,7 +132,7 @@ function renderMine() {
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
   // 한 줄 = 표 한 행: 체크 · 시각 · 동·장소 · 냄새·세기 · 상태
-  const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
+  const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : (MY.pick && MY.sel.has(r.id)) ? "on" : ""}">
         ${MY.pick ? `<label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 첨부 자료에 넣기"></label>` : ""}
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
           <b class="mytime num">${myTime(r.at)}</b>
@@ -159,8 +161,8 @@ function renderMine() {
       ${empty}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
-  if ($("myMake")) $("myMake").onclick = () => { MY.pick = !MY.pick; if (!MY.pick) MY.sel.clear(); renderMine(); };
-  $("myAll").onclick = () => { MY.pick = true; shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
+  if ($("myMake")) $("myMake").onclick = () => { MY.pick = !MY.pick; if (!MY.pick) MY.sel.clear(); myPickUrl(); renderMine(); };
+  $("myAll").onclick = () => { MY.pick = true; myPickUrl(); shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
@@ -173,8 +175,12 @@ function renderMine() {
 }
 const DOC_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg>`;
 function myPick() { try { const p = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); return p && Array.isArray(p.ids) ? p : null; } catch { return null; } }
+// 고르는 중인지를 주소(?pick)에 남긴다. 첨부 자료 화면에서 브라우저 뒤로 가기로 돌아와도 체크 칸이 다시 보인다
+// (주소에 없으면 고른 줄은 파랗게 남는데 체크 칸만 사라졌다)
+function myPickUrl() { const u = new URL(location.href); MY.pick ? u.searchParams.set("pick", "") : u.searchParams.delete("pick"); history.replaceState(history.state, "", u.pathname + u.search.replace("pick=", "pick") + u.hash); }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
+  myPickUrl();
   location.href = "/screens/report-doc.html";
 }
 
