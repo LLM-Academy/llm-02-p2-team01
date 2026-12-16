@@ -249,11 +249,20 @@ class RulesTest(unittest.TestCase):
     def test_history_screen_lists_saved_runs(self):
         """시뮬레이션 기록(2026-12-16 윤가언 요청): 메뉴 「시뮬레이션 기록」 → public-sims.html. 저장한 것을 읽어 바람 · 바꾼 것 · 달라진 동을 보여 준다."""
         page = (ROOT / "prototype" / "screens" / "public-sims.html").read_text(encoding="utf-8")
-        self.assertIn('<a href="/screens/public-sims.html">시뮬레이션 기록</a>', page)
+        self.assertIn('<a href="/screens/public-sims.html" aria-current="page">시뮬레이션 기록</a>', page)
         self.assertIn('fetch("/api/officer/sims", { headers: { Authorization:', page)
         self.assertIn('<html lang="ko" class="locked">', page)  # 담당자 확인 전에는 보이지 않는다
+        # 제목 줄과 고르기 · 정렬 · 삭제(2026-12-16 윤가언 요청)
+        self.assertIn('<th><input type="checkbox" id="all" aria-label="전체 고르기"></th><th>저장 시간</th><th>바람</th><th>배출량 변경사항</th><th>결과</th>', page)
+        self.assertIn('<div class="sort" id="sort" role="group" aria-label="정렬"><button type="button" aria-pressed="true">최신순</button><button type="button" data-old="1" aria-pressed="false">오래된 순</button></div>\n    <button class="btn" id="delBtn">삭제</button>', page)
+        self.assertIn('fetch("/api/officer/sims/delete", { method: "POST"', page)
+        self.assertLess(page.index("confirm(`고른 기록"), page.index('fetch("/api/officer/sims/delete"'))  # 지우기 전에 묻는다
+        self.assertIn('.sort button[aria-pressed="true"] { font-weight: 700;', page)  # 고른 정렬이 굵다
+        self.assertIn("table:not(.picking) th:first-child, table:not(.picking) td:first-child { display: none; }", page)  # 체크 박스는 「삭제」를 누른 뒤에만
+        self.assertIn("if (!picking || !ids.length) { picking = !picking; return draw(); }", page)
+        self.assertIn('$("delBtn").textContent = n ? `${n}개 삭제` : "삭제";', page)
         js = page[page.index("const esc ="):page.index("// 구청 담당자로")]
-        run = {"created_at": "2026-12-16T03:00:00+00:00", "wind": {"mode": "fixed", "dir": 315, "speed": 1},
+        run = {"id": 7, "created_at": "2026-12-16T03:00:00+00:00", "wind": {"mode": "fixed", "dir": 315, "speed": 1},
                "scenario": {"sites": [{"label": "염색산단 · 신고 악취배출업소 70곳", "s": 0, "e": 24, "on": 50, "off": 0},
                                       {"label": "매립장", "s": 9, "e": 18, "on": 100, "off": 0}, {"label": "<b>", "s": 0, "e": 24, "on": 100, "off": 0}],
                             "adds": [{"x": 1, "y": 2, "emit": 1000, "s": 0, "e": 24, "dong": "비산7동"}]},
@@ -267,6 +276,7 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(chg, ["염색산단: 조업 중 배출량 50%", "매립장: 조업 9~18시, 조업 중 배출량 100%, 조업 밖 0%", "새 배출원: 비산7동, 조업 0~24시"])
         self.assertEqual(diff, ["비산7동 3→2단계"])  # 그대로인 동은 적지 않는다
         self.assertIn("2026년 12월 16일", row)  # 한국 시간
+        self.assertIn('<tr><td><input type="checkbox" class="pick" value="7"', row)
         self.assertEqual(esc, "&lt;b&gt;")
 
 if __name__ == "__main__":
