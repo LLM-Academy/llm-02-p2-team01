@@ -195,8 +195,8 @@ class RulesTest(unittest.TestCase):
         self.assertIn("const g = v3.pickAt(e.clientX, e.clientY);", SIM)
         self.assertIn("if (picking) return;", SIM)
         self.assertIn("AFTER_MAP.v3.onPick((x, y) => placeAt(x, y));", SIM)
-        self.assertIn("if (AFTER_MAP.v3) AFTER_MAP.v3.setPicking(!!picking);", SIM)
-        self.assertIn('MAPS.forEach(m => m.wrap.classList.toggle("picking", !!picking && !m.v3));', SIM)
+        self.assertIn("if (AFTER_MAP.v3) AFTER_MAP.v3.setPicking(!!picking && in3);", SIM)  # 2D 를 보고 있으면 평면 지도를 눌러 고른다(2026-12-16)
+        self.assertIn('MAPS.forEach(m => m.wrap.classList.toggle("picking", !!picking && !in3));', SIM)
         self.assertIn("if (u >= 0 && u <= 1 && v >= 0 && v <= 1) pickCb(inset.x0 + u * (inset.x1 - inset.x0), inset.y1 - v * (inset.y1 - inset.y0));", JS3D)
         self.assertIn(".v3.picking .in3 { width: clamp(170px, 46%, 330px); pointer-events: auto; cursor: crosshair;", SIM)  # 고르는 동안 크게
         self.assertIn("Math.hypot(e.clientX - pdown[0], e.clientY - pdown[1]) > 5", SIM)
@@ -205,8 +205,8 @@ class RulesTest(unittest.TestCase):
         self.assertEqual(SIM.count("startPick({"), 2)  # 「옮기기」, 「지도에서 새 배출원 놓기」
 
     def test_dong_table_and_map_linked(self):
-        """동별 표의 동 이름을 누르거나 3D 지도의 동을 누르면 같은 동을 고른다: 두 지도에 그 동 테두리를 긋고 그 동으로 다가가며, 표는 그 줄을 칠한다."""
-        self.assertIn('$("tbl").addEventListener("click", e => { const b = e.target.closest("tr[data-z]"); if (b) setSel(+b.dataset.z); });', SIM)
+        """3D 지도의 동을 누르면 그 동을 고른다: 두 지도에 그 동 테두리를 긋고 그 동으로 다가간다. 동별 표는 뺐다(2026-12-16 이건협 요청)."""
+        self.assertNotIn('id="tbl"', SIM)
         self.assertIn("setSel(z == null ? selZ : z, z != null);", SIM)  # 지도에서 동 밖을 누르면 풀린다
         self.assertIn("MAPS.forEach(m => { if (m.v3) m.v3.selectZone(selZ, fly && m.mode === show); });", SIM)  # 다가가기는 보이는 지도만, 가려진 지도는 따라온다
         self.assertIn("function selectZone(i, go = true) {", JS3D)

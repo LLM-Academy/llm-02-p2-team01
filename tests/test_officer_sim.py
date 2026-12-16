@@ -172,13 +172,15 @@ class RulesTest(unittest.TestCase):
         for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):
             self.assertIn(w, SIM)
 
-    def test_nothing_sent_or_saved(self):
+    def test_saved_only_when_asked(self):
+        """시뮬레이션은 「시뮬레이션 저장」을 누를 때만 기록으로 남긴다(2026-12-16 이건협 요청, /simstore.js). 화면 스크립트가 직접 저장소·서버에 쓰지 않는다."""
         script = SIM[SIM.index('<script src="/data/data.js"></script>'):]
         self.assertNotIn("localStorage", script)
         self.assertNotIn("sessionStorage", script)
         self.assertIsNone(re.search(r"method:\s*\"(POST|PUT|PATCH|DELETE)\"", script))
         self.assertEqual(re.findall(r'fetch\("([^"]+)"', script), ["/wind.json"])
-
+        self.assertEqual(script.count("SimStore.save("), 1)
+        self.assertIn('const rec = await SimStore.save(name, simSnap());', script)
     def test_no_absolute_words(self):
         text = re.sub(r"<style>.*?</style>", "", SIM, flags=re.S)  # CSS 의 width: 100% 는 화면 문구가 아니다
         text = text.replace("배출량 100%는 지금 예보에 쓰는 값", "").replace("(모든 배출원 100%, 24시간)", "")  # 배출량 비율 100%는 예측 단정이 아니다
@@ -214,16 +216,20 @@ class RulesTest(unittest.TestCase):
     def test_big_and_small_menu_use_the_same_tab_names(self):
         # 넓은 화면의 탭 줄과 좁은 화면의 메뉴는 같은 단추라 이름이 같다(줄임 이름을 따로 두지 않는다)
         # 순서: 실시간 악취 현황 → 의심 구역 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청). 악취 예보 전망 탭은 없앴다(2026-12-15 윤가언 요청)
+        # 「리포트」 밑에 「리포트 작성」·「리포트 목록」, 「시뮬레이션」 밑에 「시뮬레이션 실행」·「시뮬레이션 기록」(2026-12-16 이건협 요청)
         names = ["실시간 악취 현황", "의심 구역", "리포트", "시뮬레이션"]
-        for page in (PUBLIC, SIM):
+        subs = {"PUBLIC": ["리포트 작성", "리포트 목록"], "SIM": ["시뮬레이션 실행", "시뮬레이션 기록"]}
+        for key, page in (("PUBLIC", PUBLIC), ("SIM", SIM)):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
-            self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', menu), names)
+            menu = re.sub(r'<span class="tchev" aria-hidden="true">▸</span>', "", menu)  # 밑에 메뉴가 있다는 꺾쇠
+            sub = re.search(r'<span class="rsubnav"[^>]*>(.*?)</span>', menu).group(1)
+            self.assertEqual(re.findall(r'>([^<>]+)</button>', sub), subs[key])
+            top = re.sub(r'<span class="rsubnav"[^>]*>.*?</span>', "", menu)
+            self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', top), names)
             for n in names:
                 self.assertIn(f'aria-label="{n}"', menu)  # 화면 읽기 프로그램도 같은 이름을 읽는다
             self.assertNotIn('class="ls"', menu)
             self.assertNotIn('class="lf"', menu)
-
-
     def test_no_folder_named_public_in_prototype(self):
         # 배포 서버(Vercel)는 public 이라는 이름의 폴더를 올리지 않아 그 안 화면이 404 가 됐다(2026-12-14, screens/public/sim.html).
         # 딸린 화면은 폴더 대신 이름 앞에 붙인다(public-sim.html)
