@@ -2407,20 +2407,19 @@ function renderSchedule() {
   const zp = !ACC.logged && zonePlan(state.zone, `${zoneOf(state.zone).name} 생활 안내`);
   if (ACC.logged || zp.schedule.length) {
     const plan = ACC.logged ? (COACH || homePlan()) : zp;
-    // 지금 할 일 한 줄 + 할 일이 같은 시간끼리 묶은 카드(창문·마스크·외출). 행동은 서버가 단계로 정한 값 그대로다
+    // 지금 할 일 한 줄 + 할 일이 같은 시간끼리 묶은 줄(말풍선 안). 행동은 서버가 단계로 정한 값 그대로다
     const sc = plan.schedule.filter(x => Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
     const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
-    const WIN = { "창문 닫기": "닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "열기" };
-    const card = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음", best = plan.best_vent && open && g.find(x => x.at === plan.best_vent.at);
-      return `<section class="ccard${shut ? " w" : open ? " g" : ""}"><header><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b>`
-        + `<span class="cbadge ${shut ? "warn" : open ? "good" : ""}"><i></i>${shut ? "주의" : best ? `${hr(best)} 환기 최적` : open ? "환기 좋음" : "보통"}</span></header>`
-        + `<ul><li><small>창문</small><b>${WIN[h.window] || esc(h.window)}</b></li><li><small>마스크</small><b>${h.mask ? "착용" : "불필요"}</b></li><li><small>외출</small><b>${h.outing === "평소대로" ? "가능" : "미루기 권장"}</b></li></ul></section>`; };
+    // 시간대 한 줄: 시각 + 창문 할 일. 마스크·외출은 평소와 다를 때만 붙인다(평소: 마스크 불필요, 외출 가능)
+    const WIN = { "창문 닫기": "창문 닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "창문 열기" };
+    const line = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음";
+      const todo = [WIN[h.window] || esc(h.window), h.mask ? "마스크 쓰기" : "", h.outing === "평소대로" ? "" : "외출 미루기"].filter(Boolean).map(x => `<i>${x}</i>`).join(" · ");
+      return `<span class="gsl${shut ? " w" : open ? " g" : ""}"><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b><span>${todo}</span></span>`; };
     const ai = plan.message && plan.message.ai ? plan.message.tip || "" : "";  // AI가 우리 동 예보로 쓴 글 중 앞으로의 전망(tip) 한 문장만. 지금 할 일(now)은 위 굵은 한 줄과 겹쳐 뺀다. 없으면 코드가 고른 한 줄만 보여 준다
     todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ai ? ' <span class="aitag">AI 생활 코치</span>' : "");
     // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
     const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc, plan.best_vent);
-    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p>${esc(one.text)}${ai ? `<span class="ai">${esc(ai)}</span>` : ""}</p></section>`
-      + (groups.length ? `<p class="chead" aria-hidden="true"><span></span><span>창문</span><span>마스크</span><span>외출</span></p>` : "") + groups.slice(0, 4).map(card).join("");
+    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p>${esc(one.text)}${ai ? `<span class="ai">${esc(ai)}</span>` : ""}${groups.length ? `<span class="gsch">${groups.slice(0, 3).map(line).join("")}</span>` : ""}</p></section>`;
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";

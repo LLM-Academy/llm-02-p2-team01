@@ -279,10 +279,15 @@ body { display: flex; flex-direction: column; }
 /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
 .guide { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
 .guide img { flex: none; width: 108px; height: auto; margin: 0 -4px -6px -6px; position: relative; top: 20px; z-index: 1; }  /* 그림 둘레 빈 곳만큼 당기고, 아래 창문·마스크 머리글 줄의 빈 첫 칸까지 내려 둔다(칸 높이는 그대로) */
-.guide p { position: relative; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+.guide p { position: relative; flex: 1; min-width: 0; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
 .guide p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
 .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
 .guide p .ai { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.45; }  /* 생활 코치 AI 글: 좁은 화면에서도 보인다 */
+.guide p .gsch { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(22,32,42,.1); }  /* 시간대 줄: 시각 + 할 일 */
+.guide p .gsl { display: grid; grid-template-columns: 6.2em minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.35; }  /* 할 일이 길면 시각 오른쪽 칸 안에서 줄을 바꾼다 */
+.guide p .gsl i { font-style: normal; white-space: nowrap; }  /* 줄은 할 일 사이에서만 바꾼다 */
+.guide p .gsl b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.guide p .gsl.w b { color: #b5483a; } .guide p .gsl.g b { color: #2e8b62; }
 .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
 .guide img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-2deg); } }
@@ -295,25 +300,9 @@ body { display: flex; flex-direction: column; }
 .tile.g { background: #e7f4ed; } .tile.g b { color: #2e8b62; }
 .panel.booting .guide, .panel.booting .tiles { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
-/* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) + 시간대 카드. 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
-.ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border-radius: 12px; padding: clamp(4px, .8vh, 10px) 12px; margin-top: clamp(4px, .7vh, 8px); background: #f5f6f7; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
-.todo .chead { display: grid; grid-template-columns: 6.5em repeat(3, 1fr); margin: clamp(10px, 2vh, 20px) 0 0; padding: 0 12px; text-align: center; } .chead span { font-size: 12px; font-weight: 500; color: var(--sub); }  /* 항목 이름은 맨 위에 한 번만. 칸 너비는 .ccard 와 같다 */
-.ccard header { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.cbadge i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.cbadge.warn i { background: #e8762c; } .cbadge.good i { background: #2e9e6b; }
-.ccard ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
-.ccard li { white-space: nowrap; } .ccard li small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* 항목 이름은 위 .chead 에 보이고, 여기는 화면 낭독기용 */
-.ccard li b { display: block; font-size: 14px; line-height: 1.35; font-weight: 700; }
-.ccard header b { white-space: nowrap; } .ccard .cbadge { display: none; }  /* 상태는 창문·마스크·외출 글로 충분하다(한 줄로 줄인다) */
-.ccard:nth-of-type(n+5) { display: none; }  /* 지금 할 일 + 앞으로 세 묶음 */
-@media (max-height: 860px) { .ccard:nth-of-type(n+4) { display: none; } }
-.ccard.w { background: #fbeeea; } .ccard.w header b { color: #b5483a; }
-.ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
+/* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) 안에 시간대 줄(.gsch). 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
 body.logged .guide { margin-bottom: 0; }
 .aitag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e8f0f3; color: #1e5a7a; font-size: 11px; font-weight: 700; vertical-align: 2px; }
-.panel.booting .ccard, .panel.booting .chead { visibility: hidden; }
 @media (max-height: 860px) { .guide img { width: 86px; top: 14px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
 /* 제보·알림 */
 .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
@@ -340,9 +329,7 @@ body.logged .todo div { padding: clamp(3px, .6vh, 12px) 0; }
   .status .act, body.logged .status .act { font-size: 17px; margin: 4px 0 2px; } .status .next { margin: 0; }
   .ph { font-size: 16px; } .todo { margin-top: 2px; } .todo div, body.logged .todo div { padding: 3px 0; } .todo dd { font-size: 15px; }
   .band { margin-top: 2px; } .tbtns .sub-btn, .tsw { min-height: 30px; } .tsw span { line-height: 24px; }
-  .ccard li b, .ccard header b { font-size: 14px; }
 }
-@media (max-height: 690px) { .ccard:nth-of-type(n+3) { display: none; } }
 @media (max-height: 820px) { .cta { min-height: 46px; } .cta { padding: 11px; } }
 /* 로그인이 필요할 때, 자료와 가정을 볼 때 뜨는 작은 창 */
 .modal { position: fixed; inset: 0; background: rgba(22,32,42,.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
@@ -415,7 +402,6 @@ body.embed .pin.fac-on b { display: block; }
   body { height: auto; display: block; }
   /* 머리줄·아래 탭바·메뉴는 /mobile.css */
   /* 지도와 예보가 한 화면에 들어온다: 예보는 제 높이만큼, 지도는 남는 만큼(적어도 130px) */
-  body.logged .ccard:nth-of-type(n+3) { display: none; } 
   body:not(.embed) .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 1fr) auto;
     height: calc(100vh - 120px); height: calc(100dvh - 120px - env(safe-area-inset-bottom)); min-height: 500px; }
   .stage { order: -1; }
@@ -432,7 +418,6 @@ body.embed .pin.fac-on b { display: block; }
   body:not(.logged) #todoTitle { display: none; } .todo { margin-top: 0; } .todo div, body.logged .todo div { padding: 2px 0; } .todo dt { font-size: 13px; } .todo dd { font-size: 14px; }
   .guide { margin: 0 0 2px; gap: 8px; } .guide img { width: 40px; animation: none; } .guide p { padding: 5px 10px; font-size: 14px; margin-bottom: 2px; } .guide p small { display: none; }
   .tiles { gap: 6px; margin-top: 2px; } .tile { padding: 4px 4px 5px; border-radius: 10px; } .tile b { font-size: 14px; } .tile small, .tile i { font-size: 11px; }
-  .ccard { margin-top: 4px; padding: 3px 10px; } .ccard li b, .ccard header b { font-size: 13px; } .ccard li small { font-size: 11px; }
   .acts .cnt { font-size: 12px; margin: 0; } .plain { font-size: 12px; padding: 2px 0; }
   @media (max-height: 700px) { .band { height: 98px; } .psec, body.logged .psec { padding: 3px 0; } }
   .zlabel { font-size: 12px; } .zlabel.sel { font-size: 13px; }
