@@ -7,10 +7,10 @@
 const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
 const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
-// 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
-const MY_FILTERS = [["all", "전체"], ["on", "예보에 반영"], ["wait", "대기 중"], ["off", "미반영"], ["canceled", "취소"]];
+// 상태로 거르기. '전체'에는 취소한 제보도 넣고, 취소한 제보는 체크할 수 없어 민원 첨부 자료에는 들어가지 않는다
+const MY_FILTERS = [["all", "전체"], ["wait", "대기 중"], ["on", "반영됨"], ["off", "반영 안 됨"], ["canceled", "취소"]];  // 결과가 아직 바뀔 수 있는 대기 중을 앞에, 직접 취소한 제보는 맨 뒤에
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
-const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
+const myIn = (r, f) => f === "all" || myGroup(r) === f;  // 전체에는 취소한 제보도 넣어 칸 숫자의 합과 맞춘다
 
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
 const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key, rid: r.id })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를, 서버에는 번호(rid)를 쓴다
@@ -140,7 +140,6 @@ function renderMine() {
   const empty = !all.length && S.mineErr ? `<div class="card mycard myempty"><p>제보 내역을 불러오지 못했어요. 잠시 뒤 다시 보여 드려요.</p></div>`
     : !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
     : !list.length ? `<p class="muted">이 상태의 제보가 없어요.</p>` : "";
-  const hidden = MY.filter === "all" ? count("canceled") : 0;
 
 
   el.innerHTML = `
@@ -156,7 +155,6 @@ function renderMine() {
       </div>
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
-      ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
       ${live.length ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><div class="mypickbox">
         ${picked.length ? `<span><b>${picked.length}건 선택</b></span>`
         : `<span><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
