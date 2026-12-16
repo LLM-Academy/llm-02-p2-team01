@@ -17,7 +17,7 @@ const MP_RULES = [
   "제보 보상은 하루 2건, 한 달 450P까지예요.",
   "거짓 제보로 확인되면 포인트가 취소돼요.",
   "적립한 날부터 1년 뒤 사라져요.<br>사라지기 30일 전부터 '30일 내 소멸'에 보여요.",
-  "1,000P부터 쿠폰으로 바꿔요.<br>현금으로는 바꿀 수 없어요.",
+  "1,000P부터 바꿀 수 있어요.<br>현금으로는 바꿀 수 없어요.",
   "다른 사람에게 넘길 수 없고, 탈퇴하면 사라져요.",
   "만 14세 미만은 포인트를 받을 수 없어요.",
 ];
@@ -96,16 +96,16 @@ function mpNext(streak, every, todayDone) {
     date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
 }
 
-// 내 포인트 한 카드: 위 진한 머리(점수·쿠폰 단추·막대·적립 나눔), 아래 흰 바탕(포인트 내역 | 받는 법 탭, 맨 아래 이번 달 제보와 유효기간)
+// 내 포인트 한 카드: 위 진한 머리(점수·포인트 교환 단추·막대·적립 나눔), 아래 흰 바탕(포인트 내역 | 받는 법 탭, 맨 아래 이번 달 제보와 유효기간)
 function mpWallet(real, mon) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total);
-  const coupon = left ? `<button class="mpcoupon" disabled>1,000P부터 쿠폰 교환</button>`
-    : `<a class="mpcoupon" href="https://www.cjone.com/" target="_blank" rel="noopener noreferrer">쿠폰으로 바꾸기</a>`;  // 1,000P가 모이면 CJ ONE 사이트를 새 창으로 연다(2026-12-16 확인)
+  const coupon = left ? `<button class="mpcoupon" disabled>1,000P부터 포인트 교환</button>`
+    : `<a class="mpcoupon" href="https://www.cjone.com/" target="_blank" rel="noopener noreferrer">포인트로 바꾸기</a>`;  // 1,000P가 모이면 CJ ONE 사이트를 새 창으로 연다(2026-12-16 확인)
   return `<section class="mpcard mpwal" aria-label="내 포인트"><div class="mphead">
     <div class="mphtop"><div><b>내 포인트</b><div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div></div>${coupon}</div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
-    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div></div>
+    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `포인트 교환까지 <b class="num">${mpP(left)}</b> 남았어요` : "포인트로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div></div>
     ${mpSide(real)}
     <p class="mpfoot"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "이번 달 제보 …"} (월 최대 ${MP_MONTH_MAX}P)</span><span>${real ? `30일 내 소멸 ${mpP(pt.expiring || 0)} · ` : ""}유효기간 1년</span></p></section>`;
 }
@@ -178,7 +178,7 @@ function mpLeave() {
   const d = document.createElement("dialog"); d.className = "mpleave";
   d.innerHTML = `<h3>정말 탈퇴할까요?</h3>
     <p class="muted">탈퇴하면 아래 내용이 모두 사라지고, 같은 이메일로 다시 가입해도 되살릴 수 없어요.</p>
-    <ul><li>🪙 모은 포인트와 바꾸지 않은 쿠폰</li><li>📅 출석 기록과 연속 출석 일수</li><li>🏠 우리 집 주소와 알림 설정</li><li>📝 제보 내역(내가 보낸 제보 목록)</li></ul>
+    <ul><li>🪙 모은 포인트</li><li>📅 출석 기록과 연속 출석 일수</li><li>🏠 우리 집 주소와 알림 설정</li><li>📝 제보 내역(내가 보낸 제보 목록)</li></ul>
     <label class="mpagree"><input type="checkbox"> 위 내용을 확인했어요</label>
     <div class="mpbtns"><button class="sub-btn" value="no">취소</button><button class="mpdanger" value="yes" disabled>탈퇴하기</button></div>`;
   document.body.appendChild(d); d.showModal();

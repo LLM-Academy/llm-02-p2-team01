@@ -1211,7 +1211,7 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpbar.sm { flex: 1; height: 6px; }
 .mpbar i { display: block; height: 100%; background: #fff; border-radius: 99px; }
 /* 내 포인트 카드 배치: 위 숫자·막대 / 가운데 흰 칸(줄마다 가는 선) / 아래 단추. 색은 청록 그대로 */
-.mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); }  /* 쿠폰 막대 아래: 남은 포인트 · 목표 */
+.mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); }  /* 포인트 교환 막대 아래: 남은 포인트 · 목표 */
 .mpbarl b { color: #fff; font-weight: 800; }
 .mpbarl .mpfail { color: rgba(255,255,255,.8); } .mpbarl .mpretry { color: #fff; }
 /* 마이페이지에서 계정·알림·포인트를 못 받았을 때: "불러오지 못했어요 · 다시 시도" */
