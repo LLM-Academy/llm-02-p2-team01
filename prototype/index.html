@@ -2214,13 +2214,13 @@ function update() {
   const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) ?? pastAi(state.zone, state.idx)?.lv ?? null : null;  // 지난 시간은 서버가 그때 낸 예보(그래프와 같은 값)  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
   // 내 위치 칸(f)은 이미 제보 반영이 들어 있어 다시 올리지 않는다
   const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : plainLevel(key, state.zone, state.idx));
-  const zname = pickedDong() ? zrow.name : state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` · ${zrow.name}` : ""}` : zrow.name;
+  const zname = pickedDong() ? zrow.name : state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` (${zrow.name})` : ""}` : zrow.name;  // 예: 우리 집 (상중이동)
   const st = document.getElementById("status");
   const zl1 = Math.max(zl, 1);  // 0단계와 1단계는 같은 '냄새 거의 없음'
   st.style.setProperty("--lc", lvColor(zl1)); st.style.setProperty("--lt", css(`--t${zl1}`));
   document.getElementById("sNum").textContent = zl1;
-  // 위 작은 글: 어디인지만. 지금이 아닌 시각을 고르면 그 시각을 붙인다(지금은 큰 숫자 옆 '예측'으로 충분하다)
-  document.getElementById("sWhen").textContent = NOW && state.idx === NOW ? zname : `${zname} · ${hourLabel(state.idx)} ${modeWord(state.idx)}`;
+  // 위 작은 글: 어디인지만. 고른 시각은 지도 위 표시·그래프 말풍선·아래 문장에 있어 여기에 다시 적지 않는다
+  document.getElementById("sWhen").textContent = zname;
   document.getElementById("pickName").innerHTML = pickedDong() ? zrow.name : state.me ? `${WHO[state.meHow][0]}${state.meZone ? `<small>${zrow.name}</small>` : ""}` : zrow.name;
   document.getElementById("sLv").textContent = LEVELS[zl].w;
   document.getElementById("sAct").textContent = LEVELS[zl].a;
@@ -2247,7 +2247,8 @@ function update() {
   }
   const wx = [cur.pty ? PTY_WORD[cur.pty] : SKY_WORD[cur.sky], precipText(cur)].filter(Boolean).join(" · ");  // 예: 비 · 약한 비 1시간 2mm(예보)
   renderWx(cur, dir, sp, ws, pe, wx);
-  document.getElementById("modeTag").innerHTML = `<b>${hourLabel(state.idx)}</b> ${modeWord(state.idx)}`;
+  // 지금 칸의 이름(label)은 관측소가 바람을 잰 분(예: 16:01)이라 정시도 지금 시각도 아닌 숫자로 보였다. 지금 칸은 '지금'으로 쓴다
+  document.getElementById("modeTag").innerHTML = `<b>${D.timeline[state.idx].kind === "obs" ? "지금" : hourLabel(state.idx)}</b> ${modeWord(state.idx)}`;
   renderSchedule();
 }
 
