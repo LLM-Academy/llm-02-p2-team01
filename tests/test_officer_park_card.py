@@ -27,6 +27,14 @@ class ParkCardTest(unittest.TestCase):
         self.assertIn("자료 없음(국토교통부 표가 대구 단지만 담고 있어요)", PAGE)
         self.assertIn("이 시각 예측 계산에서 ${ctx.where} 냄새를 보낸 산업단지가 없어요.", PAGE)
 
+    def test_seogu_disclosure_counts_and_note(self):
+        """서구청 정보공개 회신(2026-12): 염색산단 칸에 악취배출업소·24시간 조업 수와, 비공개·부존재 안내를 적는다."""
+        self.assertIn("g = info && info.seogu", PAGE)
+        self.assertIn('statBox("악취배출업소", "악취방지법에 따라 신고한 곳", g.odor, "곳")', PAGE)
+        self.assertIn("${g ? SEOGU_NOTE : \"\"}", PAGE)
+        self.assertIn("공공기관의 정보공개에 관한 법률 제9조 제1항 제7호", PAGE)
+        self.assertIn("악취 실태조사·저감 대책 연구 보고서는 없다고 받았어요", PAGE)
+
     def test_parks_drawn_with_grey_hatch_and_selectable_by_button(self):
         self.assertIn('<pattern id="pkh"', PAGE)
         self.assertIn('fill="url(#pkh)"', PAGE)

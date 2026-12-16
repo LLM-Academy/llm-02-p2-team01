@@ -88,6 +88,28 @@ class ResidentsTest(unittest.TestCase):
         self.assertEqual(db.auth.admin.create_user.call_args.args[0]["email"], "me@example.kr")
         self.assertEqual(db.table.return_value.upsert.call_args.args[0], {"id": "u1", **row})
 
+    def test_signup_mail_confirm_switch(self):
+        """SIGNUP_MAIL_CONFIRM=1 이면 메일을 확인하기 전에는 로그인할 수 없는 계정으로 만든다."""
+        body = {"email": "me@example.kr", "password": "abcd1234", "address": "대구 서구 국채보상로 257", "agree_terms": True, "agree_address": True}
+        for value, confirm in (("", False), ("1", True)):
+            db = MagicMock()
+            with patch.dict(os.environ, {"SIGNUP_MAIL_CONFIRM": value}), patch.object(residents, "get_db", return_value=db), \
+                    patch.object(residents, "all_zones", return_value=ZONES), patch.object(residents, "home_row", return_value={}):
+                r = TestClient(server.app).post("/api/signup", json=body)
+            self.assertEqual(r.json(), {"ok": True, "confirm": confirm})
+            self.assertEqual(db.auth.admin.create_user.call_args.args[0]["email_confirm"], not confirm)
+
+    def test_address_search_is_limited_per_place(self):
+        """한 곳에서 1분에 정한 횟수까지만 브이월드를 부른다. 다른 곳은 막히지 않는다."""
+        with patch.object(residents, "search_vworld", return_value=()), patch.object(residents, "_calls", (0, residents.Counter())), \
+                patch.object(residents.time, "time", return_value=6000.0) as now:
+            c = TestClient(server.app)
+            ask = lambda ip: c.post("/api/address/search", json={"q": "국채보상로"}, headers={"x-forwarded-for": ip}).status_code  # noqa: E731
+            self.assertEqual({ask("1.1.1.1") for _ in range(residents.PER_MINUTE)}, {200})
+            self.assertEqual((ask("1.1.1.1"), ask("2.2.2.2")), (429, 200))
+            now.return_value = 6060.0
+            self.assertEqual(ask("1.1.1.1"), 200)  # 1분이 지나면 다시 된다
+
     @patch.dict(os.environ, {"HOUSEHOLD_SECRET": "test"})
     def test_signup_existing_email(self):
         db = MagicMock()

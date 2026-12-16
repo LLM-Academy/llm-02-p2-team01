@@ -140,9 +140,9 @@ def auto_handle(db, zone_id: str, now: datetime, rows: list[dict]) -> dict:
 
 
 def again(mine: list[dict], report_id: int, now: datetime) -> bool:
-    """같은 계정이 30분 안에 다른 제보(취소한 것 빼고)를 이미 냈는가."""
-    return any(r["id"] != report_id and r.get("status") != "canceled"
-               and datetime.fromisoformat(r["created_at"]) > now - WINDOW for r in mine)
+    """같은 계정이 30분 안에 다른 제보를 이미 냈는가. 잘못 골라 한 번 취소하고 다시 낸 것은 괜찮지만, 취소를 되풀이하면 다시 낸 것으로 본다."""
+    others = [r for r in mine if r["id"] != report_id and datetime.fromisoformat(r["created_at"]) > now - WINDOW]
+    return len(others) > 1 or any(r.get("status") != "canceled" for r in others)
 
 
 @router.post("/reports")
@@ -172,12 +172,12 @@ def submit(body: Report, authorization: str | None = Header(None)):
         sensor = report_check.sensor_at(body.zone_id, at, report_check.load_ref())
         sources = report_check.wind_sources(body.zone_id, row and row.get("wind_dir"), row and row.get("wind_speed"), at)
         f = report_check.facts(body, row, mine, now, sensor, sources)
-        c = report_check.check(f)
-        if c["status"] == "pending" and again(mine, saved["id"], now):
-            c = {**c, "status": "held"}
+        # 30분 안에 다시 낸 제보는 어차피 보류라 AI를 부르지 않는다(한 계정이 하루 100번 한도를 다 쓰지 못하게)
+        c = ({"status": "held", "verdict": None, "reason": AGAIN, "reason_code": None} if again(mine, saved["id"], now)
+             else report_check.check(f))
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
         (db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
-                                     "ai_facts": evidence, **({"handle_note": AGAIN} if c["status"] == "held" and c["verdict"] == "ok" else {})})
+                                     "ai_facts": evidence, **({"handle_note": AGAIN} if c["reason"] == AGAIN else {})})
          .eq("id", saved["id"]).neq("status", "canceled").execute())  # 확인하는 사이 취소했으면 그대로 둔다
     z = auto_handle(db, body.zone_id, now, rows)
     reflected = z["status"] == "applied"
@@ -195,13 +195,14 @@ def count(zone: str = Query(min_length=1, max_length=20)):
 
 @router.get("/me/reports")
 def my_reports(authorization: str | None = Header(None)):
-    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말)는 주고, 에이전트 판단 이유는 주지 않는다."""
+    """내 냄새 기록: 최근 50건. 처리 결과(상태, 숨길이 남긴 말, 반영하지 않은 이유의 종류)는 주고, 에이전트 판단 이유는 주지 않는다."""
     uid = current_user_id(authorization)
     rows = (get_db().table("reports")
-            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,"
+            .select("id,zone_id,smell,strength,forecast_risk,occurred_at,created_at,status,handled_by,handled_at,handle_note,reason_code,"
                     "wind:ai_facts->>wind,report_details(score,place,other_smell,memo)")
             .eq("user_id", uid).order("created_at", desc=True).limit(50).execute().data)
-    return {"reports": rows}
+    # 걸러 낸 제보는 주민에게 "확인 중"으로 보이므로 이유도 주지 않는다. 관리자가 반영하지 않은 제보만 준다
+    return {"reports": [{**r, "reason_code": r["reason_code"] if r["status"] == "dismissed" else None} for r in rows]}
 
 
 @router.post("/me/reports/{report_id}/cancel")
@@ -287,17 +288,20 @@ def smell_names(reports: list[dict]) -> list[str]:
 
 def history_days(forecasts: list[dict], reports: list[dict], start: datetime, days: int) -> list[dict]:
     """날짜마다(한국 시간) 3시간 칸의 가장 높은 예측 단계와 제보한 서로 다른 사람 수, 냄새 종류 이름(kinds). 예보가 없는 칸은 lv=None.
+    recalc: 그날 단계에 예보 시각이 지난 뒤 다시 계산한 줄(발표 시각 > 예보 시각, scripts/backfill_forecasts.py)이 섞였는지. 화면이 "다시 계산"으로 적는다.
     kind(가장 많은 냄새 하나)는 화면(prototype/history.js)이 kinds 로 바뀌면 뺀다."""
     kst = lambda t: datetime.fromisoformat(t).astimezone(wind.KST)
     out = []
     for i in range(days):
         day = (start + timedelta(days=i)).date()
         blocks = [{"h": h, "lv": None, "reports": []} for h in range(0, 24, BLOCK)]
+        recalc = False
         for f in forecasts:
             t = kst(f["target_at"])
             if t.date() == day:
                 b = blocks[t.hour // BLOCK]
                 b["lv"] = max(b["lv"] or 0, f["risk"])
+                recalc = recalc or bool(f.get("issued_at")) and kst(f["issued_at"]) > t
         smells = {}
         for r in reports:
             t = kst(r["occurred_at"])
@@ -306,7 +310,7 @@ def history_days(forecasts: list[dict], reports: list[dict], start: datetime, da
                 smells[r["smell"]] = smells.get(r["smell"], 0) + 1
         lvs = [b["lv"] for b in blocks if b["lv"]]
         all_day = [r for b in blocks for r in b["reports"]]
-        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len({r["user_id"] for r in all_day}),
+        out.append({"date": day.isoformat(), "top": max(lvs) if lvs else None, "total": len({r["user_id"] for r in all_day}), "recalc": recalc,
                     "kind": report_check.SMELL_KO.get(max(smells, key=smells.get)) if smells else None,
                     "kinds": smell_names(all_day),
                     "blocks": [{"h": b["h"], "lv": b["lv"], "people": len({r["user_id"] for r in b["reports"]}), "kinds": smell_names(b["reports"])} for b in blocks]})
@@ -321,7 +325,7 @@ def history(zone: str = Query(..., min_length=8, max_length=8), days: int = Quer
     db = get_db()
     today = datetime.now(wind.KST).replace(hour=0, minute=0, second=0, microsecond=0)
     start = today - timedelta(days=days)
-    fc = (db.table("latest_forecasts").select("target_at,risk").eq("zone_id", zone)
+    fc = (db.table("latest_forecasts").select("target_at,issued_at,risk").eq("zone_id", zone)
           .gte("target_at", start.isoformat()).lt("target_at", today.isoformat()).limit(2000).execute().data)
     reps = (db.table("reports").select("user_id,occurred_at,smell").in_("zone_id", [zone, *OLD_ZONES.get(zone, ())])
             .gte("occurred_at", start.isoformat()).lt("occurred_at", today.isoformat())

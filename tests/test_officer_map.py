@@ -20,7 +20,7 @@ class OfficerMapTest(unittest.TestCase):
         self.assertIn('type: "sumgil-view", view, idx, zone: S.zone, compact: true', OFFICER)
         # 나침반·바람 카드는 구청 지도에도 보인다(지도 각도가 달라도 바람 방향을 알 수 있게, 2026-12-15 윤가언 요청)
         self.assertIn("compact: true, wx: true }", OFFICER)
-        self.assertIn("body.embed.compact:not(.wxon) .wx { display: none; }", (Path(__file__).resolve().parents[1] / "prototype" / "index.html").read_text(encoding="utf-8"))
+        self.assertIn("body.embed.compact:not(.wxon) .wx { display: none; }", (Path(__file__).resolve().parents[1] / "prototype" / "index.css").read_text(encoding="utf-8"))
 
     def test_officer_flag_needs_embed(self):
         self.assertIn('const IS_OFFICER = IS_EMBED && new URLSearchParams(location.search).has("officer");', MAP)

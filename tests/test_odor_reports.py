@@ -94,6 +94,13 @@ class CancelTest(unittest.TestCase):
             self.assertEqual(self.client.post("/api/reports", json=body).status_code, 200)
         db.table.return_value.update.assert_called_once_with({"spot_lat": 35.881, "spot_lon": 128.557})
 
+    def test_my_reports_give_reason_only_when_dismissed(self):
+        """반영하지 않은 이유의 종류는 관리자가 거절한 제보에만 준다. AI가 걸러 낸 제보의 이유는 주민에게 보내지 않는다."""
+        for r in self.reports:
+            r["reason_code"] = "duplicate" if r["status"] in ("dismissed", "filtered") else None
+        got = {r["id"]: r["reason_code"] for r in self.client.get("/api/me/reports").json()["reports"]}
+        self.assertEqual(got, {1: None, 3: None, 4: "duplicate", 5: None, 6: None})
+
     def test_canceled_is_not_counted(self):
         self.reports[2]["status"] = "dismissed"  # a 의 제보는 1번만 센다
         self.assertEqual(rep.recent(self.db, self.now)["27170102"]["people"], 2)
@@ -246,7 +253,28 @@ class OdorReportsTest(unittest.TestCase):
         self.assertFalse(rep.again([{"id": 9, "created_at": at(0), "status": "pending"}], 9, now))  # 이번 제보뿐
         self.assertTrue(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(20), "status": "applied"}], 9, now))
         self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(40), "status": "applied"}], 9, now))  # 30분 지남
-        self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(5), "status": "canceled"}], 9, now))  # 취소한 제보
+        self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(5), "status": "canceled"}], 9, now))  # 한 번 취소하고 다시 낸 제보
+        self.assertTrue(rep.again([{"id": i, "created_at": at(i), "status": "canceled"} for i in (7, 8)], 9, now))  # 취소를 되풀이하면 다시 낸 것이다
+
+    def test_repeat_report_does_not_call_ai(self):
+        """30분 안에 다시 낸 제보는 AI를 부르지 않고 보류한다. 처음 낸 제보는 AI가 본다."""
+        from datetime import datetime
+        from unittest.mock import MagicMock, patch
+        at = datetime.now(rep.wind.KST).isoformat()
+        for others, calls, want in (([], 1, "pending"), ([{"id": 8, "zone_id": "z", "created_at": at, "status": "pending"}], 0, "held")):
+            db = MagicMock()
+            db.rpc.return_value.execute.return_value.data = {"id": 9, "created_at": at, "updated_at": at, "smell": "food",
+                                                             "strength": 2, "forecast_risk": 1, "occurred_at": at}
+            db.table.return_value.select.return_value.eq.return_value.gt.return_value.execute.return_value.data = [
+                {"id": 9, "zone_id": "z", "created_at": at, "status": "held"}, *others]
+            ok = {"verdict": "ok", "reason": "r", "status": "pending", "reason_code": None}
+            with patch.object(rep, "get_db", return_value=db), patch.object(rep, "current_user_id", return_value="a"), \
+                    patch.object(rep, "window_rows", return_value=[]), patch.object(rep.report_check, "sensor_at", return_value=None), \
+                    patch.object(rep.report_check, "check", return_value=ok) as ai, \
+                    patch.object(rep, "auto_handle", return_value={"people": 1, "target": 2, "status": want}):
+                self.assertEqual(TestClient(server.app).post("/api/reports", json={"zone_id": "z", "smell": "food", "strength": 2}).status_code, 200)
+            self.assertEqual(ai.call_count, calls)
+            self.assertEqual(db.table.return_value.update.call_args.args[0]["status"], want)
 
     def test_reapply_keeps_applied_reports_for_two_hours(self):
         from unittest.mock import MagicMock, patch
@@ -340,6 +368,17 @@ class OdorReportsTest(unittest.TestCase):
         self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 3, 2))
         self.assertEqual(d1["kinds"], ["음식물 썩는 냄새", "화학약품 냄새"])  # 건수는 같아도 제보한 사람이 많은 냄새가 먼저
         self.assertEqual((d1["blocks"][3]["kinds"], d1["blocks"][7]["kinds"], d0["kinds"]), (["화학약품 냄새"], [], ["하수·분뇨 냄새"]))
+        self.assertFalse(d0["recalc"])  # 발표 시각이 없는(그때 낸) 예보
+
+    def test_history_days_marks_recalculated_day(self):
+        """예보 시각이 지난 뒤 다시 계산해 채운 줄(발표 시각 > 예보 시각)이 있는 날만 recalc 로 표시한다."""
+        from datetime import datetime
+        start = datetime(2026, 11, 20, tzinfo=rep.wind.KST)
+        fc = [{"target_at": "2026-11-20T09:00:00+09:00", "issued_at": "2026-12-15T16:00:00+09:00", "risk": 2},  # 나중에 다시 계산
+              {"target_at": "2026-11-21T09:00:00+09:00", "issued_at": "2026-11-21T08:00:00+09:00", "risk": 3}]  # 미리 낸 예보
+        d0, d1 = rep.history_days(fc, [], start, 2)
+        self.assertEqual((d0["top"], d0["recalc"]), (2, True))
+        self.assertEqual((d1["top"], d1["recalc"]), (3, False))
 
 
 if __name__ == "__main__":

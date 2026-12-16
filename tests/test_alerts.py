@@ -106,6 +106,49 @@ class PlanAlertsTest(unittest.TestCase):
             self.assertNotIn(w, out[0]["text"])
 
 
+class SendDueTest(unittest.TestCase):
+    """보내기 전에 기록하고, 못 보내면 그 기록만 지운다."""
+
+    def run_due(self, deliver):
+        now = datetime(2026, 12, 14, 12, 7, tzinfo=KST)
+        hour, log = now.replace(minute=0), []
+        tables = {"alert_settings": [{"user_id": u, "settings": st()} for u in ("a", "b")],
+                  "profiles": [{"id": u, "home_zone_id": Z} for u in ("a", "b")], "zones": [{"id": Z, "name": "비산동"}],
+                  "latest_forecasts": [{"zone_id": Z, "target_at": (hour + timedelta(hours=i)).isoformat(), "risk": r, "base_risk": r,
+                                        "adjusted_at": None} for i, r in ((0, 1), (1, 5))]}
+
+        class Q:
+            def __init__(self, name): self.name, self.rows, self.cut = name, log if name == "alert_log" else tables[name], False
+            def __getattr__(self, _): return lambda *a, **k: self
+            def insert(self, row): self.rows = [{**row, "id": len(log) + 1, "sent_at": now.isoformat()}]; log.extend(self.rows); return self
+            def delete(self): self.cut = True; return self
+            def eq(self, _, v):
+                if self.cut: log[:] = [r for r in log if r["id"] != v]
+                return self
+            def execute(self): return type("R", (), {"data": list(self.rows)})
+        db = type("Db", (), {"table": lambda _, n: Q(n)})()
+        with patch.object(al, "get_db", return_value=db), patch.object(al, "deliver", side_effect=lambda d, u, *_: deliver(u, log)):
+            try:
+                return al.send_due(now), log
+            except TimeoutError:
+                return None, log
+
+    def test_logged_before_sending(self):
+        out, log = self.run_due(lambda u, log: log[-1]["user_id"] == u)
+        self.assertEqual((out["sent"], [r["user_id"] for r in log]), (2, ["a", "b"]))
+
+    def test_stop_in_the_middle_keeps_the_record(self):
+        def stop(u, log):
+            if u == "b":
+                raise TimeoutError
+            return True
+        self.assertIn("a", [r["user_id"] for r in self.run_due(stop)[1]])  # 다음 시간에 a 에게 또 보내지 않는다
+
+    def test_failed_send_is_not_recorded(self):
+        out, log = self.run_due(lambda u, log: u == "b")
+        self.assertEqual((out["sent"], [r["user_id"] for r in log]), (1, ["b"]))
+
+
 class AppPushTest(unittest.TestCase):
     """안드로이드 앱 알림(FCM)"""
     sub = {"endpoint": "fcm:abc", "p256dh": "", "auth": ""}
