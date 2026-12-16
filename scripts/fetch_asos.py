@@ -30,16 +30,19 @@ def fetch(key: str, stn: str, start: date, end: date) -> list[dict]:
         "startDt": start.strftime("%Y%m%d"), "startHh": "00",
         "endDt": end.strftime("%Y%m%d"), "endHh": "23",
     }
-    r = requests.get(URL, params=params, timeout=30)
-    r.raise_for_status()
-    try:
-        body = r.json()["response"]
-    except ValueError:
-        raise SystemExit(f"JSON이 아닌 응답입니다(키 미등록·승인 대기일 수 있음): {r.text[:200]}")
-    code = body["header"]["resultCode"]
-    if code != "00":
-        raise SystemExit(f"API 오류 {code}: {body['header']['resultMsg']}")
-    return body["body"]["items"]["item"]
+    for wait in (5, 15, 0):  # 잠깐 끊기는 일이 있어 세 번까지 받는다
+        try:
+            r = requests.get(URL, params=params, timeout=30)
+            body = r.json()["response"]
+            if body["header"]["resultCode"] == "00":
+                return body["body"]["items"]["item"]
+            why = f"API 오류 {body['header']['resultCode']}: {body['header']['resultMsg']}"
+        except requests.JSONDecodeError:
+            why = f"JSON이 아닌 응답({r.status_code}, 키 미등록·승인 대기일 수 있음): {r.text[:200]}"
+        except requests.RequestException as e:
+            why = f"연결 오류 {type(e).__name__}"  # 주소에 키가 들어 있어 오류 글은 남기지 않는다
+        time.sleep(wait)
+    raise SystemExit(why)
 
 
 def main() -> None:

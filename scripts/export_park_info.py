@@ -6,6 +6,9 @@
 - data/raw/factories/6270000_대구광역시_09_30_08_P_대기오염물질배출시설설치사업장.xlsx
   대구광역시 대기오염물질배출시설 설치 사업장(공공데이터포털 15130161, 2025년 7월 기준). 영업 중이고 좌표가 있는 사업장의 업종과 종별만 쓴다.
 - data/raw/boundary/damdan_bbox.json : 브이월드 산업단지 경계. 대기배출시설 좌표가 어느 산단 안인지 가른다.
+- data/raw/factories/1215_seogu_air_water_odor_facilities_20261201.xlsx
+  대구광역시 서구청 정보공개 회신(2026-12-15 받음, 2026-12-01 기준). 대구염색산업단지 대기·폐수배출업소와 악취배출업소 표.
+  사업장 수와 하루 조업시간(24시간인지)만 센다. 같은 사업장이 대기·폐수 두 줄로 나오면 1곳으로 센다.
 - data/raw/landuse/1213_daegu_park_landuse_202610.xls
   국토교통부 산업단지 용도지역별 토지이용현황(산업입지정보시스템, 공공데이터포털 15123097, 2026년 10월 말 기준, 대구 24개 단지). 단지별 용도지역 면적(㎡).
 
@@ -28,6 +31,8 @@ FACTORY_DIR = ROOT / "data" / "raw" / "factories" / "한국산업단지공단_�
 FACTORIES = FACTORY_DIR / "한국산업단지공단_전국등록공장현황_등록공장현황자료_20251231.csv"
 EMITTERS = ROOT / "data" / "raw" / "factories" / "6270000_대구광역시_09_30_08_P_대기오염물질배출시설설치사업장.xlsx"
 BOUNDARY = ROOT / "data" / "raw" / "boundary" / "damdan_bbox.json"
+SEOGU = ROOT / "data" / "raw" / "factories" / "1215_seogu_air_water_odor_facilities_20261201.xlsx"
+SEOGU_PARK = "염색산단"  # 서구청 표는 대구염색산업단지(1·2단지)만 담는다
 LANDUSE = ROOT / "data" / "raw" / "landuse" / "1213_daegu_park_landuse_202610.xls"
 OUT = ROOT / "prototype" / "data" / "parks.js"
 
@@ -56,6 +61,7 @@ SOURCES = [
     {"label": "한국산업단지공단 전국등록공장현황", "asof": "2025-12-31 기준", "url": "https://www.data.go.kr/data/15106170/fileData.do"},
     {"label": "대구광역시 대기오염물질배출시설 설치 사업장", "asof": "2025년 7월 기준", "url": "https://www.data.go.kr/data/15130161/fileData.do"},
     {"label": "산업단지 경계 브이월드", "asof": "2026-12-13 받음", "url": "https://www.vworld.kr"},
+    {"label": "대구광역시 서구청 정보공개 회신(배출업소 현황)", "asof": "2026-12-01 기준", "url": ""},
     {"label": "국토교통부 산업단지 용도지역별 토지이용현황(산업입지정보시스템)", "asof": "2026년 10월 말 기준", "url": "https://www.data.go.kr/data/15123097/fileData.do"},
 ]
 
@@ -111,7 +117,17 @@ def landuse_stats(rows) -> dict:
     return out
 
 
-def build(fstats: dict, estats: dict, kinds: dict, lstats: dict | None = None) -> dict:
+def seogu_stats(air: list[tuple], odor: list[tuple]) -> dict:
+    """air: 대기·폐수배출업소 줄 (사업장명, 하루 조업시간). odor: 악취배출업소 줄 (사업장명,).
+    사업장 이름으로 겹친 줄을 1곳으로 센 수만 돌려준다(이름은 내보내지 않는다)."""
+    hours = {}
+    for name, h in air:
+        hours[name] = max(hours.get(name, 0), int(h or 0))
+    return {"asof": "2026-12-01 기준", "odor": len({r[0] for r in odor}), "sites": len(hours),
+            "allday": sum(h >= 24 for h in hours.values()), "partday": sum(0 < h < 24 for h in hours.values())}
+
+
+def build(fstats: dict, estats: dict, kinds: dict, lstats: dict | None = None, seogu: dict | None = None) -> dict:
     """산단(지도 이름)마다 화면에 보일 값. 자료가 없는 칸은 None(화면이 '자료 없음'으로 보인다)."""
     parks = {}
     for dan, (name, official) in PARKS.items():
@@ -121,6 +137,7 @@ def build(fstats: dict, estats: dict, kinds: dict, lstats: dict | None = None) -
             "factories": {**f, **({"shared": SHARED[official]} if official in SHARED else {})} if f else None,
             "emitters": None if dan in OUTSIDE else estats.get(name, {"total": 0, "industry": [], "grade": [0] * len(GRADES)}),
             "landuse": (lstats or {}).get(dan),
+            **({"seogu": seogu} if seogu and name == SEOGU_PARK else {}),
         }
     return {"meta": {"sources": SOURCES, "grades": GRADES, "zones": ZONES,
                      "note": "산단별 집계만 담는다. 회사 이름·주소·좌표는 넣지 않는다. 대기배출시설은 영업 중이고 좌표가 있는 사업장만 센다."},
@@ -157,6 +174,15 @@ def read_emitters(geoms: dict) -> list[tuple]:
     return out
 
 
+def read_seogu() -> dict:
+    """서구청 정보공개 회신 표: 시트 1 대기·폐수배출업소(연번·구분·사업장명·소재지·단지·업종·종·조업시간·가동일수), 시트 2 악취배출업소."""
+    import openpyxl
+
+    wb = openpyxl.load_workbook(SEOGU, read_only=True)
+    air, odor = [[r for r in ws.iter_rows(min_row=3, values_only=True) if r[0]] for ws in wb.worksheets[:2]]
+    return seogu_stats([(r[2], r[7]) for r in air], [(r[2],) for r in odor])
+
+
 def read_landuse() -> list:
     """용도지역 표(.xls)에서 단지 줄만: [단지명, 계, 공업, 주거, 상업, 녹지, 기타]. 합계 줄('총', '일반  16개')과 '◇' 하위 줄은 뺀다."""
     import xlrd
@@ -178,7 +204,7 @@ def main():
     fc = json.loads(BOUNDARY.read_text(encoding="utf-8"))["features"]
     geoms = {name: unary_union([shape(f["geometry"]) for f in fc if f["properties"]["dan_name"] == dan]) for dan, (name, _) in PARKS.items()}
     kinds = {f["properties"]["dan_name"]: f["properties"].get("cat_nam", "") for f in fc}
-    data = build(factory_stats(read_factories()), emitter_stats(read_emitters(geoms)), kinds, landuse_stats(read_landuse()))
+    data = build(factory_stats(read_factories()), emitter_stats(read_emitters(geoms)), kinds, landuse_stats(read_landuse()), read_seogu())
     OUT.write_text("// scripts/export_park_info.py 가 만든 파일이다. 직접 고치지 않는다. 산단별 집계 숫자만 담는다.\n"
                    "window.SUMGIL_PARKS = " + json.dumps(data, ensure_ascii=False, separators=(",", ":")) + ";\n", encoding="utf-8")
     for name, p in data["parks"].items():

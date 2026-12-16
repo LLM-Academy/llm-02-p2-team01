@@ -280,6 +280,7 @@
   .pkcard .seg { display: flex; flex-wrap: wrap; background: none; }
   .pkgrid { display: flex; flex-wrap: wrap; gap: 12px; }
   .pkgrid > div { flex: 1 1 150px; min-width: 0; display: flex; flex-direction: column; gap: 8px; }
+  .pkdisc { margin: 10px 0 0; line-height: 1.6; }
   .slabel { font-size: 12px; font-weight: 600; color: var(--sub); }
   .stat { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 9px 12px; border-radius: 10px; background: var(--bg); }
   .stat b { display: block; font-size: 13px; }
@@ -998,9 +999,12 @@ const bigNum = v => (v < 1 ? "1 미만" : Math.round(v));
 const statBox = (name, sub, v, unit) => `<div class="stat"><div><b>${name}</b><small>${sub}</small></div>` +
   (v == null ? `<div class="num na">자료 없음</div>` : `<div class="num">${v}<small> ${unit}</small></div>`) + `</div>`;
 const shd = (title, right = "") => `<div class="shd"><h2>${title}</h2>${right ? `<span class="r">${right}</span>` : ""}</div>`;
+// 서구청 정보공개 회신(2026-12, 염색산단만): 받은 것은 사업장 현황뿐이고, 시설 종류·악취방지계획은 비공개, 서구청 악취 실태조사 보고서는 없다(2026-12-16 이찬영 요청)
+const SEOGU_NOTE = `<p class="note pkdisc">출처: 대구광역시 서구청 정보공개 회신(2026-12). 사업장마다 배출시설·방지시설 종류와 악취방지계획은 영업상 비밀이라 공개하지 않았어요(공공기관의 정보공개에 관한 법률 제9조 제1항 제7호). ` +
+  `서구청이 맡긴 악취 실태조사·저감 대책 연구 보고서는 없다고 받았어요.</p>`;
 function parkCard(parks, cands, ctx) {
   if (!parks.length) return `<section class="card scard pkcard" aria-label="의심되는 산업단지">${shd("의심되는 산업단지", `<span class="note">공개 자료</span>`)}<div class="sbody"><div class="empty">이 시각 예측 계산에서 ${ctx.where} 냄새를 보낸 산업단지가 없어요.${cands.length ? " 의심 후보는 모두 산업단지 경계 밖에 있어요." : ""}</div></div></section>`;
-  const k = parks.find(x => x.name === S.park) || parks[0], info = PK && PK.parks[k.name], f = info && info.factories, e = info && info.emitters;
+  const k = parks.find(x => x.name === S.park) || parks[0], info = PK && PK.parks[k.name], f = info && info.factories, e = info && info.emitters, g = info && info.seogu;
   const seg = `<div class="seg small" role="group" aria-label="산업단지 고르기">${parks.map(x =>
     `<button type="button" data-park="${escH(x.name)}" aria-pressed="${x === k}">${escH(x.name)} ${pctText(x.share)}</button>`).join("")}</div>`;
   const inK = cands.map((x, i) => [x, i]).filter(([x]) => x.park === k.name).map(([, i]) => LETTER[i]);
@@ -1013,7 +1017,10 @@ function parkCard(parks, cands, ctx) {
     `<div><div class="slabel">단지 규모</div>` +
       statBox("등록 공장", f && f.shared ? escH(f.shared) : `경계 면적 약 ${Math.round(k.area / 1e4).toLocaleString()}만 ㎡`, f ? f.factories.toLocaleString() : null, "곳") +
       statBox("대기배출시설", e ? `1~3종(큰 시설) ${big}곳` : "대구시 자료라 대구 밖 산단은 없어요", e ? e.total.toLocaleString() : null, "곳") + `</div>` +
-    `</div>${parkLink(k, cands, ctx)}</div></section>`;
+    (g ? `<div><div class="slabel">서구청 신고 현황 <span class="note">${escH(g.asof)}</span></div>` +
+      statBox("악취배출업소", "악취방지법에 따라 신고한 곳", g.odor, "곳") +
+      statBox("24시간 조업", `대기·폐수배출업소 ${g.sites}곳 가운데 · 나머지 ${g.partday}곳은 하루 8~20시간`, g.allday, "곳") + `</div>` : "") +
+    `</div>${parkLink(k, cands, ctx)}${g ? SEOGU_NOTE : ""}</div></section>`;
 }
 // 의심되는 사업장(예전 「냄새 몫 TOP 5」, 2026-12-15 이찬영 요청): 예측 냄새 몫이 큰 순서 5곳. 위 3곳이 의심 후보다. 4·5위는 몫이 작아 후보에 넣지 않은 배출원을 견주어 보라고 회색으로 둔다
 function top5Card(list, ctx) {

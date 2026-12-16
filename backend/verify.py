@@ -225,6 +225,8 @@ def score_live(db, now: datetime, ref: dict, since: datetime | None = None) -> l
         if (f["zone_id"], f["target_at"], f["issued_at"]) in done or (f["zone_id"], t) not in obs:
             continue
         issued = datetime.fromisoformat(f["issued_at"]).astimezone(wind.KST)
+        if issued > t:  # 예보 시각이 지난 뒤 다시 계산해 채운 줄(scripts/backfill_forecasts.py)은 미리 낸 예보가 아니라 채점하지 않는다
+            continue
         level, then = level_of_ou(obs[(f["zone_id"], t)]), obs.get((f["zone_id"], issued.replace(minute=0, second=0, microsecond=0)))
         new.append({"zone_id": f["zone_id"], "target_at": f["target_at"], "issued_at": f["issued_at"], "kind": "live",
                     "lead_hours": max(0, round((t - issued).total_seconds() / 3600)), "risk": f["risk"],

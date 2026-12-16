@@ -17,7 +17,7 @@ import fetch_outer_buildings as F  # noqa: E402
 import geo_local as G  # noqa: E402
 
 BIN = ROOT / "prototype" / "data" / "outer.bin"
-HTML = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+HTML = "\n".join((ROOT / "prototype" / f).read_text(encoding="utf-8") for f in ("index.html", "index.css"))
 
 
 PARK_FLAGS = []  # read_bin 이 채운다: 건물마다 산단 안인지
