@@ -109,6 +109,9 @@
 함께 다시 만든 파일은 `prototype/data/sim.js`, `prototype/data/stems.js`, `backend/suspects.json`, `backend/forecast_model.json`이다.
 학습은 저장소의 1년치 센서 자료(2025-12-09 ~ 2026-12-07)로 했다.
 시험 AUC(센서 없이)는 0.821에서 0.828로, 확산 단계만 쓴 AUC는 0.559에서 0.526으로 바뀌었다.
+그 뒤 학습 스크립트가 센서 고장 기간을 빼도록 바뀌어(`data/raw/odor_sensor/1216_bad_periods.csv`) 같은 날 한 번 더 학습했다.
+저장소에 올린 모델의 시험 AUC는 센서 없이 0.816, 확산 단계만 0.541이다.
+학습 자료가 달라 위의 이전 값과 바로 견줄 수는 없다.
 
 ## 남은 일
 
