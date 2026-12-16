@@ -479,7 +479,7 @@ function renderDetail() {
         <div class="dline" aria-hidden="true">${S.idx ? `<span style="flex:${S.idx}"></span>` : ""}${rows.map(g => `<i class="${ACT[g.c][1]}" style="flex:${g.b - g.s + 1}" title="${span(g)} ${ACT[g.c][0]}"></i>`).join("")}</div>
       </section>
       <section class="card dtodo">
-        <h2>오늘 이렇게 해요 <small>같은 할 일끼리 묶었어요</small></h2>
+        <h2>오늘 이렇게 해요</h2>
         <ul class="dacts">${rows.map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b><small>${g.s === g.b ? "" : "최고 "}${g.top}단계 ${WORD[g.top]}</small></span>
           <i class="ddot ${ACT[g.c][1]}"></i><span class="dt-do"><b>${ACT[g.c][0]}</b>${subOf(g, i) ? `<small>${subOf(g, i)}</small>` : ""}</span></li>`).join("")}</ul>
       </section>
