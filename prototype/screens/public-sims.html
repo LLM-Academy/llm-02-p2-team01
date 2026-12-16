@@ -7,7 +7,9 @@
 <!--
   숨길 구청 화면 > 시뮬레이션 기록. 구청 담당자만 연다(로그인 확인은 public-sim.html 과 같다).
   - 흐름: 왼쪽 메뉴 「시뮬레이션」 아래 「시뮬레이션 기록」 → 이 화면(2026-12-16 윤가언 요청).
-  - 시뮬레이션 화면의 「저장하기」로 남긴 기록(GET /api/officer/sims, 최근 50개)을 새것부터 보여 준다. 보기 전용이다.
+  - 시뮬레이션 화면의 「저장하기」로 남긴 기록(GET /api/officer/sims, 최근 50개)을 새것부터 보여 준다.
+  - 제목 줄 오른쪽: 작은 글씨 「최신순」「오래된 순」(고른 쪽이 굵고 밑줄)과 「삭제」. 「삭제」를 누르면 줄 맨 앞에 체크 박스가 나오고(제목 줄 체크 박스는 전체), 고르면 단추가 「2개 삭제」처럼 바뀌어 누르면 지운다
+    (POST /api/officer/sims/delete, 2026-12-16 윤가언 요청). 지우기 전에 한 번 묻는다.
   - 헤더·메뉴 모양은 public-sim.html 과 같다. 사업장 이름은 없다(배출원은 종류 이름과 동 이름).
 -->
 <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
@@ -70,9 +72,33 @@
   table { width: 100%; border-collapse: collapse; }
   th { padding: 10px 12px; background: #2b4b7c; color: #fff; font-size: 13px; text-align: left; white-space: nowrap; }
   td { padding: 10px 12px; border-top: 1px solid var(--line); vertical-align: top; line-height: 1.6; word-break: keep-all; }
-  td:first-child, td:nth-child(2) { white-space: nowrap; }
+  td:nth-child(2), td:nth-child(3) { white-space: nowrap; }
+  th:first-child, td:first-child { width: 36px; padding-right: 0; }
+  input[type="checkbox"] { width: 16px; height: 16px; margin: 3px 0 0; accent-color: #2b4b7c; cursor: pointer; }
+  .btn { height: 34px; border: 0; padding: 0 14px; font-size: 13px; font-weight: 700; background: #2b4b7c; color: #fff; white-space: nowrap; }
+  .btn:disabled { opacity: .5; cursor: default; }
+  table:not(.picking) th:first-child, table:not(.picking) td:first-child { display: none; }  /* 체크 박스는 「삭제」를 누른 뒤에만 */
+  .sort { margin-left: auto; display: flex; gap: 10px; }
+  .sort button { border: 0; background: none; padding: 4px 2px; font-size: 13px; font-weight: 400; color: #6b7684; }
+  .sort button[aria-pressed="true"] { font-weight: 700; color: var(--ink); box-shadow: inset 0 -2px 0 #2b4b7c; }
   tbody tr:nth-child(even) { background: #f8fafb; }
   #msg { margin: 0; padding: 16px 18px; font-size: 14px; }
+  /* 왼쪽 메뉴 「리포트」·「시뮬레이션」 밑 목록을 눌러 펼친다(public-sim.html 과 같다, 2026-12-16 이건협 요청) */
+  .tabnav .tchev { float: right; padding-left: 8px; font-size: 15px; line-height: 1.2; opacity: .8; transition: transform .2s; }
+  .tabnav a[aria-expanded="true"] .tchev { transform: rotate(90deg); opacity: 1; }
+  .rsubnav[hidden] { display: none !important; }
+  .top .tabnav .seg .rsubnav a { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; text-decoration: none; }
+  .top .tabnav .seg .rsubnav a::before { content: "- "; }
+  .top .tabnav .seg .rsubnav a:hover { background: rgba(255, 255, 255, .08); color: #fff; text-decoration: none; }
+  @media (max-width: 1024px) { .top .tabnav .seg .rsubnav a { color: var(--sub); } }
+  @media (prefers-reduced-motion: reduce) { .tabnav .tchev { transition: none; } }
+  .rsubnav { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .2); }
+  .top .tabnav .seg .rsubnav button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; }
+  .top .tabnav .seg .rsubnav button::before { content: "- "; }
+  .top .tabnav .seg .rsubnav button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .top .tabnav .seg .rsubnav a[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  .top .tabnav .seg .rsubnav button[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  @media (max-width: 1024px) { .tabnav .tchev { display: none; } .rsubnav { flex-direction: row; margin: 0; padding: 0; border: 0; } .top .tabnav .seg .rsubnav button { color: var(--sub); } .top .tabnav .seg .rsubnav button[aria-current="page"], .top .tabnav .seg .rsubnav a[aria-current="page"] { background: var(--chip); color: var(--ink); } }
 </style>
 <link rel="stylesheet" href="/officer.css">  <!-- 넓은 화면의 왼쪽 남색 메뉴. <style> 뒤에 둔다 -->
 </head>
@@ -83,22 +109,24 @@
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs">
       <span class="tgroup"><a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a><span class="tsep" aria-hidden="true"></span><a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a></span>
-      <span class="mgroup"><a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
-        <span class="sub"><a href="/screens/public.html?view=weekly">리포트 작성</a><a href="/screens/public.html?view=weekly">리포트 기록</a></span></span>
+      <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트<span class="tchev" aria-hidden="true">▸</span></a>
+      <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><a href="/screens/public.html?view=weekly&amp;rsub=make">리포트 작성</a><a href="/screens/public.html?view=weekly&amp;rsub=list">리포트 목록</a></span>
     </div>
-    <span class="mgroup"><a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션</a>
-      <span class="sub"><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span></span>
+    <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
+    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html" aria-current="page">시뮬레이션 기록</a></span>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
 <main>
-  <h1>시뮬레이션 기록</h1>
+  <div class="titlerow"><h1>시뮬레이션 기록</h1>
+    <div class="sort" id="sort" role="group" aria-label="정렬"><button type="button" aria-pressed="true">최신순</button><button type="button" data-old="1" aria-pressed="false">오래된 순</button></div>
+    <button class="btn" id="delBtn">삭제</button></div>
   <section class="card" aria-label="저장한 시뮬레이션">
     <p class="note" id="msg" role="status">불러오는 중이에요.</p>
     <table id="tbl" hidden>
-      <thead><tr><th>저장한 때</th><th>바람</th><th>바꾼 것</th><th>가장 높은 단계가 달라진 동 (변경 전 → 후, 예측)</th></tr></thead>
+      <thead><tr><th><input type="checkbox" id="all" aria-label="전체 고르기"></th><th>저장 시간</th><th>바람</th><th>배출량 변경사항</th><th>결과</th></tr></thead>
       <tbody id="rows"></tbody>
     </table>
   </section>
@@ -119,14 +147,14 @@ const changeText = sc => [
 const diffText = zones => zones.map(z => [z.name, Math.max(...z.before), Math.max(...z.after)]).filter(([, b, a]) => a !== b).map(([n, b, a]) => `${n} ${b}→${a}단계`);
 const when = t => new Date(t).toLocaleString("ko-KR", { timeZone: "Asia/Seoul", year: "numeric", month: "long", day: "numeric", hour: "2-digit", minute: "2-digit" });
 const cell = (list, none) => list.length ? list.map(esc).join("<br>") : none;
-const rowHtml = r => `<tr><td>${esc(when(r.created_at))}</td><td>${esc(windText(r.wind))}</td><td>${cell(changeText(r.scenario), "바꾼 것 없음")}</td><td>${cell(diffText(r.result.zones), "달라진 동 없음")}</td></tr>`;
+const rowHtml = r => `<tr><td><input type="checkbox" class="pick" value="${Number(r.id)}" aria-label="${esc(when(r.created_at))} 기록 고르기"></td><td>${esc(when(r.created_at))}</td><td>${esc(windText(r.wind))}</td><td>${cell(changeText(r.scenario), "바꾼 것 없음")}</td><td>${cell(diffText(r.result.zones), "달라진 동 없음")}</td></tr>`;
 
 // 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다(public.html 과 같다)
 (async () => {
-  let token;
+  let token, sb;
   try {
     const c = await (await fetch("/api/config")).json();
-    const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
+    sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
     const { data } = await sb.auth.getSession();
     token = data.session?.access_token;
     const ok = token && (await fetch("/api/officer/me", { headers: { Authorization: `Bearer ${token}` } })).ok;
@@ -138,10 +166,35 @@ const rowHtml = r => `<tr><td>${esc(when(r.created_at))}</td><td>${esc(windText(
   try {
     const r = await fetch("/api/officer/sims", { headers: { Authorization: `Bearer ${token}` } });
     if (!r.ok) throw 0;
-    const { runs } = await r.json();
-    if (!runs.length) return void (msg.textContent = "저장한 시뮬레이션이 없어요.");
-    document.getElementById("rows").innerHTML = runs.map(rowHtml).join("");
-    msg.hidden = true; document.getElementById("tbl").hidden = false;
+    let runs = (await r.json()).runs, old = false;  // 서버가 새것부터 준다. old: 오래된 순으로 보는 중인가
+    const $ = id => document.getElementById(id), picks = () => [...$("rows").querySelectorAll(".pick")], picked = () => picks().filter(c => c.checked).map(c => +c.value);
+    let picking = false;  // 「삭제」를 한 번 눌러 체크 박스가 나와 있는가
+    const sync = () => { const n = picked().length; $("all").checked = n > 0 && n === picks().length; $("delBtn").textContent = n ? `${n}개 삭제` : "삭제"; };
+    const draw = () => {
+      const keep = picked();  // 정렬을 바꿔도 고른 것은 그대로
+      $("rows").innerHTML = (old ? [...runs].reverse() : runs).map(rowHtml).join("");
+      picks().forEach(c => { c.checked = picking && keep.includes(+c.value); });
+      msg.textContent = "저장한 시뮬레이션이 없어요."; msg.hidden = runs.length > 0; $("tbl").hidden = !runs.length;
+      $("tbl").classList.toggle("picking", picking);
+      sync();
+    };
+    $("sort").onclick = e => { if (!e.target.matches("button")) return; old = !!e.target.dataset.old;
+      $("sort").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b === e.target)); draw(); };
+    $("all").onchange = e => { picks().forEach(c => { c.checked = e.target.checked; }); sync(); };
+    $("rows").onchange = sync;
+    // 「삭제」: 처음 누르면 체크 박스가 나온다. 고른 뒤 누르면(「2개 삭제」) 한 번 묻고 지우고, 고르지 않고 누르면 체크 박스를 다시 숨긴다
+    $("delBtn").onclick = async () => {
+      const ids = picked();
+      if (!picking || !ids.length) { picking = !picking; return draw(); }
+      if (!confirm(`고른 기록 ${ids.length}개를 삭제할까요? 삭제하면 되돌릴 수 없어요.`)) return;
+      try {
+        const t = (await sb.auth.getSession()).data.session?.access_token;
+        const d = await fetch("/api/officer/sims/delete", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${t}` }, body: JSON.stringify({ ids }) });
+        if (!d.ok) throw 0;
+        runs = runs.filter(x => !ids.includes(x.id)); picking = false; draw();
+      } catch { alert("삭제하지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
+    };
+    draw();
   } catch { msg.textContent = "기록을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요."; }
 })();
 </script>
@@ -155,6 +208,16 @@ const rowHtml = r => `<tr><td>${esc(when(r.created_at))}</td><td>${esc(windText(
   nav.addEventListener("click", e => { if (e.target.closest("#tabMenu button, #tabMenu a") && nav.classList.contains("open")) { set(false); setTimeout(() => btn.focus()); } });
   document.addEventListener("click", e => { if (!nav.contains(e.target)) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); } });
+})();
+</script>
+<script>
+// 왼쪽 메뉴 「리포트」·「시뮬레이션」: 바로 옮겨 가지 않고 밑 목록을 펼친다. 한쪽을 펼치면 다른 쪽은 접는다(public-sim.html 과 같다, 2026-12-16 이건협 요청)
+(() => {
+  const nav = [["리포트", "rsubnav"], ["시뮬레이션", "ssubnav"]].map(([n, id]) => ({ a: document.querySelector(`.tabnav a[aria-label="${n}"]`), sub: document.getElementById(id), id }));
+  const open = id => nav.forEach(x => { const on = x.id === id; x.sub.hidden = !on; x.a.setAttribute("aria-expanded", on); });
+  nav.forEach(x => { x.a.setAttribute("aria-controls", x.id);
+    x.a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(x.sub.hidden ? x.id : x.id === "rsubnav" ? "ssubnav" : null); }); });
+  open("ssubnav");
 })();
 </script>
 </body>

@@ -7,7 +7,7 @@
 - 전체일 때 후보·산단 몫은 냄새가 닿는 동마다의 예측 냄새 몫(backend/suspects.json)을 평균한 값이다. 새 점수를 만들지 않는다.
   동 하나를 고르면 의심 후보는 전처럼 그 동의 모델 몫 상위 3곳이다(test_officer_trace.py).
 - 배치(2026-12-16 이찬영 요청): 왼쪽은 카드(의심 후보 목록 / 의심되는 산업단지 / 대기배출시설 종별 · 후보가 의심되던 시간 /
-  등록 공장 생산품 · 과거 점검 이력), 오른쪽은 화면 높이를 다 쓰는 역추적 지도다.
+  등록 공장 생산품), 오른쪽은 화면 높이를 다 쓰는 역추적 지도다.
 - 의심 후보 목록은 예측 냄새 몫 5위까지 보인다(예전 「의심되는 사업장」 막대를 합쳤다). 4·5위는 의심 후보가 아니다(누를 수 없고 회색).
 - 전체 지도는 냄새가 닿는 동과 후보에 맞춘다. 닿는 동이 없으면 대상 동 전체다.
   카드 이름과 역추적 지도 2D ↔ 3D 는 test_officer_suspect_map3d.py 가 본다.
@@ -86,7 +86,7 @@ class LayoutTest(unittest.TestCase):
     def test_card_order_follows_mock(self):
         b = body("renderSuspect")
         # 2026-12-16 이찬영 요청: 의심되던 시간을 산업단지 위로, 등록 공장 생산품은 산업단지 칸 안으로
-        order = ["candTable(cands, parks, ctx, top5)", "histCard(c, ctx)", "parkCard(parks, cands, ctx)", "inspectCard()", "moreNotes("]
+        order = ["candTable(cands, parks, ctx, top5)", "histCard(c, ctx)", "parkCard(parks, cands, ctx)", "moreNotes("]
         idx = [b.index(x) for x in order]
         self.assertEqual(idx, sorted(idx))
 

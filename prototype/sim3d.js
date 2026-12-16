@@ -121,7 +121,8 @@ const farCanvas = im => ctxFar || (ctxFar = (() => {
 
 // host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), css: CSS 변수 읽기,
 //       inset: 작은 그림으로 크게 볼 네모 { x0, y0, x1, y1, title }(없으면 두지 않는다), label: 지도 그림을 읽어 줄 글 }
-// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · setPicking() · onPick() · pause() · resume().
+// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · setPicking() · onPick() · pause() · resume() · snap(가로 px).
+// snap: 리포트에 넣을 그림(2026-12-16 이건협 요청). 지금 보이는 3D 를 이름표·표·나침반까지 JPEG 한 장으로 돌려준다(Promise, 칸이 안 보이면 null).
 // show 에 넘기는 그림은 public-sim.html frame3d() 가 만든다.
 export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const M = D.meta, RES = M.res;
@@ -573,8 +574,46 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
     }
     inDirty = true; kick();
   }
+  // 리포트에 넣을 그림(2026-12-16 이건협 요청): 방금 그린 WebGL 그림 위에 HTML 로 띄운 이름표·배출원 글자·왼쪽 위 표·아래 설명 글을 화면과 같은 자리·CSS 로 그리고,
+  // 나침반(SVG)은 계산된 색을 붙여 그림으로 옮긴다. 그린 바로 뒤에 읽어야 WebGL 그림이 비지 않는다
+  async function snap(w = 640) {
+    const hw = host.clientWidth, hh = host.clientHeight;
+    if (!hw || !hh) return null;
+    renderer.render(scene, camera); placeLabels(); turnCompass();
+    const k = w / hw, o = document.createElement("canvas"); o.width = w; o.height = Math.round(hh * k);
+    const g = o.getContext("2d"), hb = host.getBoundingClientRect();
+    g.fillStyle = "#e6edf1"; g.fillRect(0, 0, o.width, o.height);
+    g.drawImage(canvas, 0, 0, o.width, o.height);
+    g.scale(k, k);
+    const box = el => { const b = el.getBoundingClientRect(); return { x: b.left - hb.left, y: b.top - hb.top, w: b.width, h: b.height }; };
+    const pill = (el, parts) => {
+      const cs = getComputedStyle(el), b = box(el);
+      if (cs.visibility === "hidden" || cs.display === "none" || !b.w) return;
+      g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.h / 2));
+      if (cs.backgroundColor !== "rgba(0, 0, 0, 0)") { g.fillStyle = cs.backgroundColor; g.fill(); }
+      const bw = parseFloat(cs.borderTopWidth) || 0; if (bw) { g.lineWidth = bw; g.strokeStyle = cs.borderTopColor; g.stroke(); }
+      g.textBaseline = "middle";
+      (parts || [el]).forEach(e => {
+        const c = getComputedStyle(e), eb = box(e);
+        if (e.tagName === "I") { g.beginPath(); g.arc(eb.x + eb.w / 2, eb.y + eb.h / 2, eb.w / 2, 0, 7); g.fillStyle = c.backgroundColor; g.fill(); return; }
+        g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; g.fillStyle = c.color;
+        g.fillText(e.textContent, eb.x + (e === el ? (parseFloat(c.paddingLeft) || 0) + bw : 0), eb.y + eb.h / 2);
+      });
+    };
+    [...labLayer.children].forEach(el => pill(el, el.classList.contains("zl3") ? [...el.children] : null));
+    pill(ovText); pill(scEl);
+    try {
+      const cb = box(cmpEl), svg = cmpEl.cloneNode(true), dst = svg.querySelectorAll("*");
+      cmpEl.querySelectorAll("*").forEach((e, i) => { const c = getComputedStyle(e);
+        ["fill", "stroke", "stroke-width", "font-size", "font-weight", "font-family", "text-anchor", "dominant-baseline"].forEach(p => dst[i].style.setProperty(p, c.getPropertyValue(p))); });
+      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", cb.w); svg.setAttribute("height", cb.h);
+      const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await img.decode(); g.drawImage(img, cb.x, cb.y, cb.w, cb.h);
+    } catch { /* 나침반을 못 옮기면 빼고 준다 */ }
+    return o.toDataURL("image/jpeg", 0.8);
+  }
   return {
-    show, home, pickAt, selectZone, setView, getView, setPicking,
+    show, home, pickAt, selectZone, setView, getView, setPicking, snap,
     onView(cb) { viewCb = cb; },
     onPick(cb) { pickCb = cb; },
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },

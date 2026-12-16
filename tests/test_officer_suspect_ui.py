@@ -27,7 +27,7 @@ def body(name):
 class CandidateTableTest(unittest.TestCase):
     def test_table_is_first(self):
         b = body("renderSuspect")
-        self.assertIn(": candTable(cands, parks, ctx, top5) + histCard(c, ctx) + parkCard(parks, cands, ctx) + inspectCard() + moreNotes(cands, top5, ctx, c, k, info);", b)
+        self.assertIn(": candTable(cands, parks, ctx, top5) + histCard(c, ctx) + parkCard(parks, cands, ctx) + moreNotes(cands, top5, ctx, c, k, info);", b)
 
     def test_share_bar_in_table(self):
         b = body("candTable")
