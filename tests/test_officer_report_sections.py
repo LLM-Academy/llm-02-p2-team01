@@ -74,7 +74,9 @@ class SectionsTest(unittest.TestCase):
         self.assertLess(body.index('h: "악취 예측 현황"'), reps)
         self.assertLess(body.index('"현재 상황·전망 및 의심 구역 참고"'), reps)
         self.assertLess(reps, ai)
-        self.assertNotIn("out.push(", body[ai + 1:])
+        # 시뮬레이션(가정)은 종합 의견이 읽지 않은 계산이라 그 뒤에 따로 둔다(2026-12-16 이건협 요청)
+        self.assertNotIn("out.push(", body[ai + 1:].replace("out.push(sp)", ""))
+        self.assertLess(ai, body.index("out.push(sp)"))
 
 
     def test_now_line_only_in_outlook(self):
