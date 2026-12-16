@@ -1,9 +1,9 @@
 // 지난 예보(screens/history.html): 지나간 날짜마다 그 동의 하루 단계와 제보한 주민 수를 날짜별로 본다.
 // resident.js 보다 먼저 불러온다. S, D, F, WORD, KINDS, zoneName, esc 는 resident.js 에 있다.
 //
-// 자료는 서버(/api/history)에서 받는다: 날짜마다 3시간 칸의 가장 높은 예측 단계(그 시각에 가장 가까운 예보)와
+// 자료는 서버(/api/history)에서 받는다: 날짜마다 1시간 예측 단계(hours, 그 시각에 가장 가까운 예보)와 3시간 칸(blocks)의
 // 제보한 서로 다른 계정 수(거짓 의심으로 걸러 낸 제보는 빼고). 예보 기록이 없는 칸은 "자료 없음"이다.
-const HS = { week: 0, day: 0, zone: null, data: {}, err: {} };
+const HS = { week: 0, day: 0, hour: null, zone: null, data: {}, err: {} };
 const HS_WEEKS = 4;          // 4주 전까지 본다
 const HS_BLOCK = 3;          // 3시간씩 묶는다(하루 8칸)
 const HS_DOW = ["일", "월", "화", "수", "목", "금", "토"];
@@ -23,7 +23,13 @@ function hsHour(h) {
   if (h === 12) return "낮 12시";
   return h < 18 ? `오후 ${h - 12}시` : h < 21 ? `저녁 ${h - 12}시` : `밤 ${h - 12}시`;
 }
-const hsRange = (a, b) => `${hsHour(a)}~${b === 24 ? "자정" : `${b > 12 ? b - 12 : b}시`}`;
+// h시와 같은 단계가 이어지는 때: [시작 시각, 끝나는 시각)
+function hsRun(hours, h) {
+  let a = h, b = h + 1;
+  while (a > 0 && hours[a - 1] === hours[h]) a--;
+  while (b < 24 && hours[b] === hours[h]) b++;
+  return [a, b];
+}
 
 // 그 동의 지난 4주 자료를 한 번 받아 둔다. 받으면 다시 그린다
 function hsLoad(zid) {
@@ -50,7 +56,7 @@ const hsList = ks => [...new Set((ks || []).map(k => HS_SHORT[k] || k))];
 function renderHistory() {
   const el = $("hs");
   if (!el) return;
-  if (HS.zone !== S.zone) { HS.zone = S.zone; HS.day = 0; delete HS.err[S.zone]; }
+  if (HS.zone !== S.zone) { HS.zone = S.zone; HS.day = 0; HS.hour = null; delete HS.err[S.zone]; }
   hsLoad(S.zone);
   if (!HS.data[S.zone]) { el.innerHTML = `<div class="card"><p class="muted">${HS.err[S.zone] ? "이력을 불러오지 못했어요. 잠시 뒤 다시 열어 주세요." : "지난 기록을 불러오고 있어요…"}</p></div>`; return; }
   const zid = S.zone, start = 1 + HS.week * 7;   // 어제부터 거꾸로 7일
@@ -66,17 +72,15 @@ function renderHistory() {
   const longDay = d => `${d.getUTCMonth() + 1}월 ${d.getUTCDate()}일 ${HS_DOW[d.getUTCDay()]}요일`;
   // 위 날짜 줄은 왼쪽이 오래된 날. days 는 어제부터 거꾸로라 뒤집어 그린다(data-day 는 days 의 자리)
   const order = days.map((y, i) => [y, i]).reverse();
-  // 오전(0~12시) · 오후(12~24시) 칸. 제보가 들어온 칸은 옅은 바탕으로 눈에 띄게
-  const half = (title, a, b) => `<section class="card hshalf"><h3>${title}<span class="num">${span(a, b)}</span></h3>
-    <ul>${x.blocks.filter(k => k.h >= a && k.h < b).map(k => `<li class="${k.people ? "rep" : k.lv == null ? "nodata" : ""}">
-      <span class="num">${span(k.h, k.h + HS_BLOCK)}</span>
-      <span class="hslv">${sq(k.lv)}${k.lv ? `${k.lv}단계 · ${WORD[k.lv]}` : "자료 없음"}</span>
-      <span class="hsppl">${k.people ? `<b class="num">제보 ${k.people}명</b>` : ""}</span></li>`).join("")}</ul></section>`;
+  // 0시부터 23시까지 한 줄. 칸 색은 예보 색이고, 누른 시각과 같은 단계가 이어지는 때를 아래 한 줄로 말한다. 처음에는 가장 짙었던 때를 고른다
+  const hours = x.hours || x.blocks.flatMap(b => Array(HS_BLOCK).fill(b.lv));
+  const h = HS.hour ?? Math.max(0, hours.indexOf(x.top)), lv = hours[h], [ha, hb] = hsRun(hours, h);
+  const say = `${hb - ha === 24 ? "하루 내내" : `${hsHour(ha)}부터 ${hsHour(hb)}까지`} ${lv === 1 ? "<b>1단계</b>로 냄새가 거의 없었어요" : lv ? `<b>${lv}단계 · ${WORD[lv]}</b>이었어요` : "예보 기록이 없어요"}`;
 
   el.innerHTML = `
     <div class="hshead">
       <div>
-        <h1>지난 예보 <span class="vtag">예측</span></h1>
+        <h1>지난 예보</h1>
         <p class="muted">우리 동네 날짜별 냄새 예측과 주민 제보를 한눈에 확인해요</p>
       </div>
       <div class="hsctl">
@@ -89,8 +93,8 @@ function renderHistory() {
       </div>
     </div>
     <section class="card hsdays" aria-label="날짜 고르기">${order.map(([y, i]) => `<button data-day="${i}" aria-current="${i === HS.day}">
-      <span class="num hsd">${md(y.d)} ${HS_DOW[y.d.getUTCDay()]}</span>
-      <b>${y.top ? `${sq(y.top)}${y.top}단계` : "자료 없음"}</b>${y.top ? `<span class="hsw">${WORD[y.top]}</span>` : ""}
+      <span class="num hsd">${md(y.d)} <em>${HS_DOW[y.d.getUTCDay()]}</em></span>
+      <b>${y.top ? `${sq(y.top)}${y.top}단계` : "없음"}</b>${y.top ? `<span class="hsw">${WORD[y.top]}</span>` : ""}
       <small>${y.total ? `제보 ${y.total}명` : "&nbsp;"}</small></button>`).join("")}</section>
     <section class="card hssum">
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
@@ -98,8 +102,12 @@ function renderHistory() {
       <div class="hsstat"><span class="muted">하루 제보 주민</span><strong><b class="num">${x.total}</b>명</strong></div>
       <div class="hsstat"><span class="muted">제보된 악취</span>${x.kinds.length ? `<div class="hschips">${hsList(x.kinds).map(k => `<span>${esc(k)}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
     </section>
-    <div class="hshalves">${half("오전", 0, 12)}${half("오후", 12, 24)}</div>
-    <p class="muted hsnote">3시간마다 가장 짙은 예측 단계와, 이 동에서 제보한 주민 수예요.${x.recalc ? " · 예보 저장 전이라 실제 바람으로 채운 날이에요." : ""}</p>`;
-  el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { HS.day = +b.dataset.day; renderHistory(); });
-  el.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { HS.week = Math.max(0, Math.min(HS_WEEKS - 1, HS.week + +b.dataset.wk)); HS.day = 0; renderHistory(); });
+    <section class="card hsday" aria-label="시간대별 예측 단계">
+      <div class="hsline">${hours.map((v, i) => `<button data-hour="${i}" class="${i >= ha && i < hb ? "on" : ""}" aria-pressed="${i === h}" aria-label="${hsHour(i)} ${v ? `${v}단계 ${WORD[v]}` : "자료 없음"}"><span class="num">${i}</span><i style="${v ? `background:${F[v]}` : ""}"></i></button>`).join("")}</div>
+      <p class="hssay" aria-live="polite">${sq(lv)}<span>${say}</span></p>
+    </section>
+    <p class="muted hsnote">시각을 누르면 그때 예측 단계를 알려 드려요. 빗금은 자료가 없는 시각이에요.${x.recalc ? " · 예보 저장 전이라 실제 바람으로 채운 날이에요." : ""}</p>`;
+  el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { HS.day = +b.dataset.day; HS.hour = null; renderHistory(); });
+  el.querySelectorAll("[data-hour]").forEach(b => b.onclick = () => { HS.hour = +b.dataset.hour; renderHistory(); el.querySelector(`[data-hour="${HS.hour}"]`).focus({ preventScroll: true }); });
+  el.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { HS.week = Math.max(0, Math.min(HS_WEEKS - 1, HS.week + +b.dataset.wk)); HS.day = 0; HS.hour = null; renderHistory(); });
 }

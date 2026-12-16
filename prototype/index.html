@@ -26,9 +26,9 @@
   </button>
   <div class="pop" id="zonePop" role="dialog" aria-label="동네 고르기" hidden>
     <div class="loc">
-      <button id="locBtn">📍 내 위치로 보기</button>
+      <button id="locBtn"><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 21.5s7-6.6 7-12a7 7 0 0 0-14 0c0 5.4 7 12 7 12z"/><circle cx="12" cy="9.5" r="2.5"/></svg> 내 위치로 보기</button>
       <button id="pickBtn" aria-pressed="false">지도에서 위치 찍기</button>
-      <button id="homeBtn" hidden>🏠 우리 집 보기</button>
+      <button id="homeBtn" hidden><svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7.5 9 7.5M5.5 9v11.5h13V9M10 20.5v-6h4v6"/></svg> 우리 집 보기</button>
     </div>
     <div class="grid" id="zoneChips"></div>
     <p class="popnote"><span>위치는 이 기기 안에서만 써요. 서버로 보내지 않아요.</span></p>
@@ -2987,7 +2987,7 @@ async function loadAccount(keepZone) {
     const { data } = await sb.auth.getSession();  // 이 기기에 있는 로그인 정보라 서버를 기다리지 않는다
     if (!data.session) return;
     ACC.session = true; ACC.email = data.session.user.email || ""; renderAcct();  // 서버에서 우리 집을 받기 전에도 '로그인' 단추 대신 내 메뉴를 먼저 보여 준다
-    const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    const r = await sumgilMe(data.session.access_token);
     if (!r.ok) { ACC.session = false; renderAcct(); return; }
     const me = await r.json(), { home } = me;
     if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
@@ -3193,6 +3193,10 @@ function reportPicked(x, y) { stopBuddy(); armPick(); parent.postMessage({ type:
 if (PICK) {
   WHO.pick = WHO.find = ["제보 위치", "는"];
   armPick();
+  // 제보 지도에서는 과녁 단추가 '현재 위치'다. 위치를 찾고 동을 정하는 일은 바깥 제보 화면(resident.js setWhere)이 한다
+  const loc = document.getElementById("homeView");
+  loc.title = "현재 위치로 가요"; loc.setAttribute("aria-label", "현재 위치로 가기");
+  loc.onclick = () => parent.postMessage({ type: "sumgil-locate" }, location.origin);
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-pin") return;
     const { x, y, how } = e.data;
