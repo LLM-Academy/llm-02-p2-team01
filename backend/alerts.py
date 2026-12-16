@@ -62,7 +62,7 @@ class AlertSettings(BaseModel):
     what: AlertWhat
     lead: Literal[30, 60, 120]
     how: Literal["browser", "kakao"]
-    quiet: bool
+    quiet: bool = False  # 없앤 '야간 방해 금지'. 예전 화면과 저장된 설정에 남아 있어 받기만 하고 쓰지 않는다
     max: Literal[0, 3, 5]
 
 
@@ -294,7 +294,7 @@ def in_window(place: dict, now: datetime) -> bool:
 
 def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: list[dict], names: dict) -> list[dict]:
     """한 사람에게 지금 보낼 알림. 짙어지기 전 미리 알림은 설정과 상관없이 늘 보낸다(미리 알아야 창문을 닫을 수 있다). fc: 동 → [{t(KST), risk, base_risk, adjusted_at}] 시각순. sent: 지난 24시간 보낸 기록(zone_id, kind, sent_at).
-    밤(23~07시) 조용히면 5단계만 보낸다. 하루 최대 횟수를 넘기지 않는다."""
+    우리 집은 하루 종일, 추가한 장소는 고른 시간대에만 보낸다. 하루 최대 횟수를 넘기지 않는다."""
     if not st.get("on"):
         return []
     places = ([{"zone": home_zone, "time": "always"}] if home_zone else []) + [p for p in st.get("places", []) if p.get("on")]
@@ -303,7 +303,6 @@ def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: 
     lv, what, hour = max(st["lv"], 2), st["what"], now.replace(minute=0, second=0, microsecond=0)
     today = sum(1 for s in sent if s["sent_at"] >= now.replace(hour=0, minute=0, second=0, microsecond=0))
     room = st["max"] - today if st["max"] else 99
-    quiet = st.get("quiet") and (now.hour >= 23 or now.hour < 7)
     recent = lambda z, k, span=AGAIN: any(s["zone_id"] == z and s["kind"] == k and now - s["sent_at"] < span for s in sent)
     out = []
     for z in zones:
@@ -332,8 +331,6 @@ def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: 
                 tail = "창문을 그 시간 전에 닫아 두세요." if top["risk"] >= lv else "고른 단계까지는 오르지 않을 것으로 예측돼요."
                 out.append({"zone_id": z, "kind": "daily", "risk": top["risk"],
                             "text": f"[{n}] 내일 낮까지 가장 짙은 때는 {top['t'].hour}시쯤 {top['risk']}단계 {WORD[top['risk']]}이에요. {tail}"})
-    if quiet:
-        out = [m for m in out if m["risk"] >= 5]
     return out[:max(room, 0)]
 
 
