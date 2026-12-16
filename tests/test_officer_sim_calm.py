@@ -71,7 +71,7 @@ class RulesTest(unittest.TestCase):
         self.assertIn("const cells = cf ? cf.g : R.lv;", SIM)
         self.assertIn("lv: cf ? cf.g : R.lv, mode, zl: R.zl.map(disp)", SIM)
         self.assertIn("${z.name} ${disp(R.zl[i])}", SIM)  # 평면 지도 동 이름표는 계산한 동 단계
-        self.assertEqual(SIM.count("calmFrame(R, t"), 2)   # 만드는 곳과 그리는 곳(drawView)뿐이다
+        self.assertEqual(SIM.count("calmFrame(R, t"), 3)   # 만드는 곳과 그리는 곳(drawView), 리포트 그림을 뜨는 곳(mapImgs, 2026-12-16 이건협 요청)뿐이다
 
     def test_3d_rises_only_while_calm(self):
         """3D 연기는 잔잔한 시각에만 보이고 그동안만 움직인다. 움직임 줄이기 설정이면 멈춘 모양이다. 나침반은 '잔잔'."""
