@@ -673,6 +673,9 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
     rng = np.random.default_rng([int(wind_from), int(speed * 10), period == "night", int(use_b), int(use_t)])
     night = period == "night"
     U, V, shut = wind_field(H, Z, wind_from, speed, period, use_b, use_t)
+    # 밤공기가 못 넘는 높이보다 위에 있는 배출원(산 위 매립장)의 냄새는 산에 막히지 않고 바람을 타고 넘어간다(나눔 유선 위쪽 공기).
+    # 막힌 칸의 바람을 쓰면 산비탈은 빨리 지나고 산 아래 멈춘 공기에 쌓여, 매립장보다 먼 곳이 더 짙어진다
+    Uo, Vo, _ = wind_field(H, Z, wind_from, speed, "day", use_b, use_t)
     if use_t and night and speed <= 2.5:        # 지형: 밤 배수류. 골짜기 크기의 경사만 본다(좁은 홈으로 모이면 실처럼 가는 줄기가 생긴다)
         gy, gx = np.gradient(gaussian_filter(Z, 5), RES)
         g = np.hypot(gx, gy) + 1e-9
@@ -689,6 +692,7 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
 
     steps = int(min(450, 5000 / (max(speed, 0.5) * dt) + 60))  # 약풍이면 4,500초(75분)까지 따라간다
     px = np.empty(0); py = np.empty(0); pm = np.empty(0); pg = np.empty(0, int); pt = np.empty(0, int)  # pt: 내보낸 단계
+    po = np.empty(0, bool)                          # po: 산 위에서 나와 산을 넘어가는 입자
     vx = np.empty(0); vy = np.empty(0)              # 입자마다 지금 쏠려 있는 흔들림 바람
     NGR = len(GROUPS)
     conc = np.zeros(NGR * NY * NX)
@@ -704,13 +708,14 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
         pm = np.concatenate([pm, np.full(per_step, tot * PER / per_step)])  # 입자 하나 = 전체 세기 / 입자 수 → 세기 합에 비례. 농도 환산은 PER 개 기준
         pg = np.concatenate([pg, src[pick, 3].astype(int)])
         pt = np.concatenate([pt, np.full(per_step, it)])
+        po = np.concatenate([po, shut[cell(src[pick, 0], src[pick, 1])]])
         vx, vy = np.concatenate([vx, rng.normal(0, sv, per_step)]), np.concatenate([vy, rng.normal(0, sv, per_step)])
 
         at = cell(px, py)
         sig = np.sqrt(2 * K[at] * dt)
-        qx = px + (U[at] + vx) * dt + rng.normal(0, 1, px.size) * sig
-        qy = py + (V[at] + vy) * dt + rng.normal(0, 1, py.size) * sig
-        hit = shut[cell(qx, qy)] & ~shut[at]       # 막힌 산비탈에 부딪히면 비탈을 따라 미끄러지고 흔들림은 되튄다
+        qx = px + (np.where(po, Uo[at], U[at]) + vx) * dt + rng.normal(0, 1, px.size) * sig
+        qy = py + (np.where(po, Vo[at], V[at]) + vy) * dt + rng.normal(0, 1, py.size) * sig
+        hit = shut[cell(qx, qy)] & ~shut[at] & ~po  # 막힌 산비탈에 부딪히면 비탈을 따라 미끄러지고 흔들림은 되튄다
         if hit.any():
             along_x, along_y = hit & ~shut[cell(qx, py)], hit & ~shut[cell(px, qy)]
             qx, qy = np.where(hit & ~along_x, px, qx), np.where(hit & (along_x | ~along_y), py, qy)
@@ -720,7 +725,7 @@ def simulate(H, Z, wind_from, speed, period, use_b, use_t, dt=10.0):
         # 건물 하나하나에 부딪힌 입자를 옆으로 돌리지는 않는다: 양옆이 다 막힌 건물 틈에 입자가 갇혀 쌓이면서 줄기가 끊기고 엉뚱한 곳에 점이 생겼다.
         # 높은 건물 무리를 돌아가는 것은 바람(wind_field)에 들어 있다
         keep = (qx > X0) & (qx < X1) & (qy > Y0) & (qy < Y1)  # 범위 밖으로 나간 입자는 버린다
-        px, py, pm, pg, pt, vx, vy = qx[keep], qy[keep], pm[keep] * decay, pg[keep], pt[keep], vx[keep], vy[keep]
+        px, py, pm, pg, pt, po, vx, vy = qx[keep], qy[keep], pm[keep] * decay, pg[keep], pt[keep], po[keep], vx[keep], vy[keep]
         iy, ix = cell(px, py)
         # 계산을 0초부터 평균하면 a 단계 묵은 입자는 (steps - a)번만 쌓여 먼 곳일수록 덜 쌓인다(줄기가 끝에서 뚝 끊김).
         # 꾸준히 내뿜는 상태와 같아지게 steps/(steps - a)를 곱한다. 끝 무렵 몇 번 안 쌓인 입자가 튀지 않게 4배까지만

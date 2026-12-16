@@ -133,6 +133,22 @@ class WindFlowTest(unittest.TestCase):
         low, mid, high = (M.climb_height(s, "night") for s in (0.5, 1.0, 2.5))
         self.assertTrue(10 < low < mid < high < 120)
 
+    def test_landfill_on_the_hill_is_strongest_at_the_landfill(self):
+        """산 위 매립장 냄새는 밤 약한 바람에도 매립장에서 가장 짙고, 멀리 내려가서 더 짙어지지 않는다."""
+        from scipy.ndimage import uniform_filter
+        g = M.GI["landfill"]
+        src = np.array([s[:2] for s in M.SOURCES if s[3] == g])
+        if not len(src):
+            self.skipTest("매립장 자료가 없다")
+        X, Y = np.meshgrid(*M.G.grid(M.OUT_RES))
+        far = np.hypot(X - src[:, 0].mean(), Y - src[:, 1].mean())
+        H, Z = np.zeros((M.NY, M.NX)), M.terrain()
+        for speed in (0.5, 1.0):
+            with self.subTest(speed=speed):
+                self.assertTrue(M.wind_field(H, Z, 45, speed, "night", 0, 1)[2].any())
+                c = uniform_filter(M.simulate(H, Z, 45, speed, "night", 0, 1)[g], 3)
+                self.assertGreater(c[far < 500].max(), 1.5 * c[far > 1000].max())
+
     def test_meander_is_measured_for_every_condition(self):
         for p in M.PERIODS:
             for s in M.SPEEDS:
