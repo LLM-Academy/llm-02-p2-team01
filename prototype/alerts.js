@@ -154,7 +154,7 @@ function alForm() {
   const sel = (id, label, body) => `<label class="alf"><span>${label}</span><span class="alsel">${body}</span></label>`;
   return `<div class="aladd">
     <div class="alfrow">
-      ${sel("", "장소 이름", `<input id="alName" maxlength="20" placeholder="예: 회사, 학교" value="${esc(AL_UI.name)}" aria-label="장소명" autocomplete="off">`)}
+      ${sel("", "장소 이름", `<input id="alName" maxlength="20" placeholder="예: 회사, 학교" value="${esc(AL_UI.name)}" aria-label="장소 이름" autocomplete="off">`)}
       ${sel("", "동", `<input id="alZone" maxlength="20" placeholder="동 이름을 쓰거나 고르기" value="${AL_UI.zone ? esc(zoneName(AL_UI.zone)) : ""}" aria-label="동" autocomplete="off">`)}
       <div class="alf"><span>알릴 시각</span><span class="alhrs">
         ${alHourBtn("alFrom", "시작 시각", AL_UI.from_h)}<span class="alto">~</span>
