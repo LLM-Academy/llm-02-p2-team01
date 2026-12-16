@@ -124,7 +124,14 @@ class LayoutTest(unittest.TestCase):
     def test_save_button_posts_the_run(self):
         """제목 줄 오른쪽 「저장하기」(2026-12-16 윤가언 요청): 방금 바꾼 값까지 계산한 뒤 바람 · 바꾼 것 · 동별 단계(변경 전·후)를 담당자 로그인 표와 함께 보낸다.
         누르기 전에는 아무것도 보내지 않고, 결과는 단추 옆에 알린다."""
-        self.assertIn('<p class="note" id="saveNote" role="status"></p><button class="btn" id="saveBtn">저장하기</button></div>', SIM)
+        # 저장하면 「저장하기」 바로 옆에 「저장했어요」가 1.5초 떴다가 사라진다. 누를 때 뜨던 다른 글은 두지 않는다(2026-12-16 윤가언 요청)
+        self.assertIn('<p class="toast" id="toast" role="status" aria-live="polite"></p><button class="btn" id="saveBtn">저장하기</button></div>', SIM)
+        self.assertIn('toast("저장했어요", true);', SIM)  # 체크가 그려지는 동그라미와 함께(체크 표시 후보 3)
+        self.assertIn('el.innerHTML = (ok ? CHECK : "") + t;', SIM)
+        self.assertIn("@keyframes ckdraw { to { stroke-dashoffset: 0; } }", SIM)
+        for w in ('id="saveNote"', "저장하고 있어요", "시뮬레이션 기록에 저장했어요"):
+            self.assertNotIn(w, SIM)
+        self.assertIn('el.classList.remove("on"); el.textContent = ""; }, 1500); };', SIM)  # 1.5초 뒤 사라진다
         # 2026-12-16 이건협 요청: 누르면 이름 창이 먼저 뜨고, 「저장」을 누르면 /simstore.js 가 snapshot() 을 담당자 로그인 표와 함께 보낸다
         save = SIM[SIM.index('$("saveBtn").onclick = () => {'):SIM.index("\n});", SIM.index('$("saveDlg").addEventListener("close"'))]
         self.assertIn("clearTimeout(tm); compute();", save)
