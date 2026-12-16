@@ -2456,18 +2456,16 @@ function renderSchedule() {
     nx = j < 0 ? (REPLAY ? "기록 끝까지 비슷했어요" : "예보 끝까지 지금과 비슷해요")
       : `${D.timeline[j].hour}시쯤 ${lv1[j]}단계 ${LEVELS[lv1[j]].w}으로 ${lv1[j] > at ? "짙어" : "옅어"}${REPLAY || (state.idx < NOW && j <= NOW) ? "졌어요" : "져요"}`;
   }
-  // 앞으로를 볼 때는 할 일과 다음 변화를 한 문장으로 줄인다: 지금 할 일 + 언제 바뀌는지(짙어지는 때는 붉게)
+  // 앞으로를 볼 때는 상태만 한 문장으로: 지금 냄새가 언제까지 이어지는지, 언제 바뀌는지(짙어지는 때는 붉게). 할 일은 아래 생활 안내가 말한다
   if (!REPLAY && D.timeline.length > 1 && state.idx >= NOW) {
     const l = lv1[state.idx], H = i => `${D.timeline[i].hour}시`, after = f => lv1.findIndex((v, i) => i > state.idx && i <= E && f(v));
-    let s;
-    if (l >= 4) { const k = after(v => v <= 3); s = `창문을 닫아 주세요. ${k < 0 ? `${hourLabel(E)}까지 짙어요.` : `${H(k)}쯤 나아져요.`}`; }
-    else {
-      const k4 = after(v => v >= 4), k3 = after(v => v === 3), k2 = after(v => v <= 2);
-      s = k4 >= 0 ? `<b class="hot">${H(k4)}</b>부터 짙어져요. 그 전까지는 ${l === 3 ? "환기를 짧게 해 주세요" : "환기해도 괜찮아요"}.`
-        : l === 3 ? `환기는 짧게 해 주세요. ${k2 < 0 ? `${hourLabel(E)}까지 이대로예요.` : `${H(k2)}쯤 나아져요.`}`
-        : k3 >= 0 ? `${H(k3)}부터 조금 짙어져요. 그 전까지는 환기해도 괜찮아요.`
-        : `${hourLabel(E)}까지 이대로예요. 창문을 열어 두셔도 괜찮아요.`;
-    }
+    const KEEP = ["", "", "약하게", "보통으로", "짙게", "매우 짙게"], stay = () => l <= 1 ? `${hourLabel(E)}까지 냄새가 거의 없어요.` : `${hourLabel(E)}까지 냄새가 ${KEEP[l]} 이어져요.`;
+    const k4 = after(v => v >= 4), up = after(v => v > l), down = after(v => v < l && (l < 4 || v <= 3));
+    const s = l < 4 && k4 >= 0 ? `<b class="hot">${H(k4)}</b>부터 냄새가 짙어져요.`
+      : l >= 4 ? (down < 0 ? stay() : `${H(down)}쯤 냄새가 옅어져요.`)
+      : up >= 0 ? `${H(up)}부터 냄새가 조금 짙어져요.`
+      : down >= 0 && l === 3 ? `${H(down)}쯤 냄새가 옅어져요.`
+      : stay();
     document.getElementById("sAct").innerHTML = s; nx = "";
   }
   document.getElementById("sNext").textContent = nx;
