@@ -1187,26 +1187,22 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mptiles .mpact { background: var(--white); border-color: #e3e8eb; }
 /* 내 포인트: 위 진한 머리, 아래 흰 바탕(탭 · 내역/받는 법 · 맨 아래 한 줄) */
 .mpcard.mpwal { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
-.mphead { flex: none; padding: 20px 24px 18px; background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
-.mphtop { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
+.mphead { flex: none; padding: 18px 24px 16px; background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
+.mphtop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
 .mphtop b { font-size: 14px; color: rgba(255,255,255,.9); }
-.mpwal .mpbig { margin: 4px 0 14px; font-size: clamp(28px, 4.2vh, 36px); }
+.mpwal .mpbig { margin: 2px 0 0; font-size: 28px; line-height: 1.15; }
+.mpwal .mpbig small { font-size: 18px; color: #fff; margin-left: 1px; }
+.mpchips button span { margin-left: 2px; font-weight: 800; }  /* 출석·제보 칩에 붙은 모은 포인트 */
 .mpcoupon { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; color: var(--accent); font-size: 14px; font-weight: 800; display: inline-grid; place-items: center; white-space: nowrap; text-decoration: none; }
 .mpcoupon:disabled { color: #1e4a62; font-weight: 700; cursor: default; }
 a.mpcoupon:hover { background: #eaf4f8; }
 .mpwal .mpside { flex: 1; padding: 18px 22px 0; }
-.mpsplit3 { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(255,255,255,.12); border-radius: 12px; }  /* 적립 나눔 세 칸 */
-.mpsplit3 li { padding: 9px 14px; display: flex; flex-direction: column; gap: 2px; }
-.mpsplit3 li + li { border-left: 1px solid rgba(255,255,255,.18); }
-.mpsplit3 small { font-size: 12px; color: rgba(255,255,255,.75); }
-.mpsplit3 b { font-size: 16px; color: #fff; }
 .mpfoot { flex: none; display: flex; justify-content: space-between; gap: 10px; margin: 12px 22px 18px; background: #f4f6f6; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--sub); white-space: nowrap; }
 .mpcol { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .mpcard { background: var(--white); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px; }
 .mpcard h2 { margin: 0 0 12px; font-size: 16px; display: flex; align-items: center; gap: 8px; }
 .mpcard h2 small { margin-left: auto; font-size: 13px; color: var(--faint); font-weight: 500; }
 .mprow { display: flex; align-items: center; gap: 8px; }
-.mphead { flex: none; padding: clamp(14px, 2.2vh, 20px) 22px clamp(14px, 2.2vh, 20px); background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
 .mpbig { font-size: 40px; font-weight: 800; letter-spacing: -.02em; margin: 6px 0 4px; }
 .mpbig small { font-size: 18px; color: #d4e5ee; margin-left: 2px; }
 .mpmon { margin-left: auto; display: inline-flex; align-items: center; gap: 6px; }
@@ -1482,6 +1478,5 @@ table.tt td.on { color: #b42318; }
   .mpmiles { margin-top: 8px; } .mpmiles div { padding: 6px 10px; }
   .mptiles { margin-top: 10px; } .mptiles > div { padding: 8px 12px; }
   .mpcard.mpme { padding: 12px 18px; }
-  .mpsplit3 { margin-top: 10px; } .mpsplit3 li { padding: 6px 12px; }
-  .mphead { padding: 16px 22px 14px; } .mpwal .mpbig { margin-bottom: 10px; }
+  .mphead { padding: 14px 22px 12px; } .mphtop { margin-bottom: 10px; }
 }

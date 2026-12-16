@@ -105,17 +105,17 @@ function mpWallet(real, mon) {
   return `<section class="mpcard mpwal" aria-label="내 포인트"><div class="mphead">
     <div class="mphtop"><div><b>내 포인트</b><div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div></div>${coupon}</div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
-    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div>
-    <ul class="mpsplit3">${[["출석 적립", (pt.att || 0) + (pt.bonus || 0)], ["제보 적립", pt.report || 0], ["30일 내 소멸", pt.expiring || 0]].map(([k, v]) => `<li><small>${k}</small><b class="num">${real ? mpP(v) : "-"}</b></li>`).join("")}</ul></div>
+    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div></div>
     ${mpSide(real)}
-    <p class="mpfoot"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "이번 달 제보 …"} (월 최대 ${MP_MONTH_MAX}P)</span><span>유효기간 1년</span></p></section>`;
+    <p class="mpfoot"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "이번 달 제보 …"} (월 최대 ${MP_MONTH_MAX}P)</span><span>${real ? `30일 내 소멸 ${mpP(pt.expiring || 0)} · ` : ""}유효기간 1년</span></p></section>`;
 }
 
 function mpHistList(pt) {
   if (!pt || !(pt.history || []).length) return `<div class="mpempty"><span aria-hidden="true">🪙</span><b>아직 포인트 내역이 없어요</b><p class="muted">${pt ? "출석하거나 제보가 예보에 반영되면 여기에 쌓여요." : "포인트가 시작되면 출석과 반영된 제보로 받은 포인트가 여기에 쌓여요."}</p></div>`;
   const tabs = [["all", "전체"], ["att", "출석"], ["report", "제보"], ["use", "사용"]];
   const rows = pt.history.filter(h => MP.tab === "all" || MP_KIND[h.kind][1] === tabs.find(t => t[0] === MP.tab)[1]);
-  return `<div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}</button>`).join("")}</div>
+  const sum = { att: (pt.att || 0) + (pt.bonus || 0), report: pt.report || 0 };  // 출석·제보 칩에 모은 포인트를 붙인다
+  return `<div class="mpchips">${tabs.map(([k, w]) => `<button data-mptab="${k}" aria-pressed="${MP.tab === k}">${w}${k in sum ? ` <span class="num">${mpP(sum[k])}</span>` : ""}</button>`).join("")}</div>
     <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>`;
 }
 function mpEarn() {
