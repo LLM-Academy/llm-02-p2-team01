@@ -5,7 +5,7 @@
 
 왜 만드나
 - 의심 후보 순서는 예측 모델과 같아야 한다(2026-12-15 이찬영 결정).
-  후보는 염색산단 등록 공장과 서대구산단 사업장을 500m 칸으로 묶은 것, 처리 시설·매립장 하나하나다(prototype/screens/public.html CANDS).
+  후보는 염색산단 신고 악취배출업소(서구청 정보공개 회신)와 서대구산단 사업장을 500m 칸으로 묶은 것, 처리 시설·매립장 하나하나다(prototype/screens/public.html CANDS).
   확산 모델(odor_model_v1.py)은 종류별 몫(data.js zoneSources)만 저장해서, 같은 종류 안의 후보끼리는 견줄 수 없다.
 
 어떻게 만드나
@@ -173,7 +173,7 @@ def main():
         "meta": {
             "generated": datetime.now(KST).strftime("%Y-%m-%d %H:%M"),
             "dataGenerated": D["meta"].get("generated"),
-            "about": "의심 후보(염색산단 등록 공장·서대구산단 사업장 500m 칸 묶음, 처리 시설·매립장)마다 동 냄새에 보탠 몫(%). "
+            "about": "의심 후보(염색산단 신고 악취배출업소·서대구산단 사업장 500m 칸 묶음, 처리 시설·매립장)마다 동 냄새에 보탠 몫(%). "
                      "확산 모델(예보와 같은 조건 b1_t1)에서 입자 꼬리표를 후보로 바꿔 계산했다. "
                      "areaParks 는 산단 전체에 고르게 둔 배출원(후보가 아니다)과 그 산단 이름이다.",
             "cell": CELL,

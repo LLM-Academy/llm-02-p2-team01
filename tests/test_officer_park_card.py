@@ -45,9 +45,9 @@ class ParkCardTest(unittest.TestCase):
         self.assertIn("악취 실태조사·저감 대책 연구 보고서는 없다고 받았어요", PAGE)
 
     def test_dye_candidates_note_park_wide_odor_count(self):
-        """염색산단 묶음 후보 옆에는 산단 전체 악취배출업소 수만 적고, 묶음(위치)마다 세지 않는다."""
-        self.assertIn("염색산단 전체에는 서구청에 신고한 악취배출업소가 ${g.odor}곳 있어요", PAGE)
-        self.assertIn("묶음마다 몇 곳인지는 세지 않았어요.", PAGE)
+        """염색산단 묶음 후보 옆에 근거를 적는다: 신고 악취배출업소를 묶은 것이고, 세기는 하루 조업시간에 비례한다."""
+        self.assertIn("염색산단 묶음 후보는 서구청에 신고한 악취배출업소를 500m 칸으로 묶은 것이에요.", PAGE)
+        self.assertIn("신고 ${g.odor}곳 가운데 지도 자리와 맞은 ${D.sources.length}곳을 배출원으로 두고, 세기는 하루 조업시간에 비례해 나눴어요(가정). 연구원과 공동폐수처리장은 넣지 않았어요", PAGE)
         self.assertIn('list.some(x => x.group === "dye")', PAGE)
         self.assertIn('${top5.length > cands.length ? " 4·5위는 몫이 작아 의심 후보에 넣지 않았어요." : ""}${dyeNote(top5)}', body_of("candNote"))  # 탭 맨 아래 「자세히」 안
 

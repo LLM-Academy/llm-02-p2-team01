@@ -76,7 +76,7 @@ def sites():
         s["x"], s["y"] = round(cx), round(cy)
         g = s["group"]
         if g == "dye":
-            s["label"], s["kind"] = f"염색산단 등록 공장 {s['n']}곳", "area"
+            s["label"], s["kind"] = f"염색산단 신고 악취배출업소 {s['n']}곳", "area"
         elif s["id"] == "ind_seodaegu":
             s["label"], s["kind"] = f"서대구산단 염색·가공 사업장 {s['n']}곳", "area"
         elif s["id"] == "ind_3":
