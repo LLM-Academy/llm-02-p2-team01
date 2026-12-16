@@ -80,5 +80,21 @@ class MapNamesTest(unittest.TestCase):
         self.assertIn("<title>${q.name} · ${lq}단계 ${WORD[lq]} (예측)", body("suspectMap"))
 
 
+
+class MapPanelTest(unittest.TestCase):
+    """역추적 지도 칸은 테두리 없이 화면 바탕색과 같은 색이다(2026-12-16 이찬영 요청: 구분선 없애고 바탕색과 2D 지도색 맞추기)."""
+
+    def test_no_border_and_page_background(self):
+        rule = re.search(r"\n  \.smapbox \{([^}]*)\}", PAGE).group(1)
+        self.assertIn("background: var(--bg)", rule)
+        self.assertNotIn("border", rule)
+        self.assertNotIn("#f1f2f4", PAGE)
+
+    def test_map_card_has_no_share_line(self):
+        b = body("renderSuspect")
+        card = b[b.index('<div class="smcard">'):]
+        self.assertNotIn("예측 냄새 몫 ${pctText(c.share)}", card)  # 몫은 후보 표와 지도 이름표에 있다
+
+
 if __name__ == "__main__":
     unittest.main()

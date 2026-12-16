@@ -305,7 +305,7 @@
   svg.hchart text { font-size: 13px; fill: var(--sub); }
   table.ctable td { white-space: nowrap; }
   .srcnote { margin: 0; line-height: 1.6; }
-  .smapbox { position: sticky; top: 76px; height: calc(100dvh - 96px); min-height: 560px; border: 1px solid var(--line); border-radius: 4px; background: #f1f2f4; overflow: hidden; }
+  .smapbox { position: sticky; top: 76px; height: calc(100dvh - 96px); min-height: 560px; background: var(--bg); overflow: hidden; }  /* 테두리 없이 화면 바탕과 이어 보인다(2026-12-16 이찬영 요청) */
   @media (min-width: 1025px) { .smapbox { top: 20px; height: calc(100dvh - 40px); } }  /* 넓은 화면은 메뉴가 왼쪽이라 위가 비어 있다(officer.css) */
   /* 역추적 지도 2D ↔ 3D(2026-12-15 이찬영 요청). 3D 는 다른 탭과 같은 3D 지도 칸(#mapCard. iframe 은 하나뿐이고 옮기면 다시 열린다)을
      제자리에 둔 채 역추적 지도 칸과 같은 자리·같은 크기로 겹쳐 보인다. 바깥 격자(.grid)를 .susgrid 와 같은 두 칸으로 나누고 오른쪽 칸에 붙인다.
@@ -317,7 +317,7 @@
   @media (min-width: 1025px) { body.s3d .grid.full > .mapcard { top: 20px; height: calc(100dvh - 40px); } }
   body.s3d .mapcard > .cardhead { display: none; }
   body.s3d .mapcard iframe { height: 100%; border-radius: 0; }
-  body.s3d .smapbox { background: none; border-color: transparent; pointer-events: none; }
+  body.s3d .smapbox { background: none; pointer-events: none; }
   body.s3d .smapbox .smbar { pointer-events: auto; }
   body.s3d .smapbox .smsvg, body.s3d .smapbox .smcard { visibility: hidden; }  /* 자리는 남겨 둔다(2D 로 돌아올 때 지도 여백 계산이 그대로 맞게) */
   .smbar .sm3d { flex-basis: 100%; line-height: 1.5; }
@@ -1173,8 +1173,7 @@ function renderSuspect() {
       `<span class="r">${all ? "" : `<button type="button" class="go" data-sall>← 전체 보기</button>`}${mapSeg()}<span class="note">구청 화면 전용</span></span>` +
       (S.s3d ? `<span class="note sm3d">3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요. ${all ? "동은 위 「대상 동」에서 골라요. " : "고른 동은 예측 단계 색으로 칠했어요. "}2D 지도와 같은 자리를 보여 줘요.</span>` : "") + `</div>` +
     `<div class="smcard"><span class="note">지도에서 고른 후보</span><b>${c ? `후보 ${LETTER[S.cand]} · ${candName(c)}` : "의심 후보 없음"}</b>` +
-      (c ? `<span class="note">${all ? "평균 " : ""}예측 냄새 몫 ${pctText(c.share)}${c.group === "dye" ? ` · 이 묶음은 신고 악취배출업소 ${c.n}곳의 가운데 위치예요` : c.group === "industry" ? ` · 이 묶음은 대기배출시설 염색·가공 사업장 ${c.n}곳의 가운데 위치예요` : ""}</span>` : "") +
-      `<details class="more leg"><summary>지도 보는 법</summary><p>회색 점은 염색산단 신고 악취배출업소와 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지예요.<br>점선은 후보와 동을 이은 표시예요(냄새가 지나간 길이 아니에요).<br>동 색은 예측 단계예요. 냄새가 닿는 동을 누르면 확대해요.<br>지도는 끌어서 옮기고, 휠이나 +·− 단추로 확대해요. 가려진 동 이름은 동에 마우스를 올리면 보여요.</p></details></div></section></div>`;
+      `<details class="more leg"><summary>지도 보는 법</summary><p>번호는 의심 후보 자리예요. 사업장 묶음은 묶인 업소들의 가운데에 찍었어요.<br>회색 점은 염색산단 신고 악취배출업소와 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지예요.<br>점선은 후보와 동을 이은 표시예요(냄새가 지나간 길이 아니에요).<br>동 색은 예측 단계예요. 냄새가 닿는 동을 누르면 확대해요.<br>지도는 끌어서 옮기고, 휠이나 +·− 단추로 확대해요. 가려진 동 이름은 동에 마우스를 올리면 보여요.</p></details></div></section></div>`;
   SM = { all, z, t, cands, zs, parks };
   drawSusMap();
   M = { cols: b.cols, idx: b.i, live: b.live };
