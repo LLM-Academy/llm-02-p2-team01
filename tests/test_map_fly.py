@@ -67,13 +67,56 @@ class FlyToZone(unittest.TestCase):
     def test_outer_screens_use_the_same_flight(self):
         self.assertIn("if (focus) flyZone(zone);", HTML)
 
-    def test_one_distance_and_speed_for_every_path(self):
+    def test_one_distance_for_every_path(self):
+        """어느 길로 고르든, 지금 얼마나 확대했든 같은 거리(ZONE_R)로 그 동 가운데에 내려앉는다."""
         self.assertEqual(HTML.count("r: ZONE_R"), 1)
-        self.assertIn("r: ZONE_R, target: new THREE.Vector3(x, zAt(x, y), -y) }, FLY_MS);", body("flyZone"))
+        self.assertIn("flyTo({ ...c, r: ZONE_R, target: new THREE.Vector3(x, zAt(x, y), -y) }, ms, hop);", body("flyZone"))
 
-    def test_first_load_and_clicking_the_map_itself_do_not_move_the_camera(self):
+    def test_first_load_does_not_move_the_camera(self):
         self.assertIn("selectZone(START_DONG, false)", HTML)
-        self.assertIn("selectZone(z.id, false)", HTML)
+
+    def test_clicking_a_zone_on_the_map_flies_to_it(self):
+        """지도에서 동(땅·건물)을 직접 눌러도 그 동 가운데로 날아간다(2026-12-16 결정)."""
+        self.assertIn("{ state.focus = false; selectZone(z.id); }", HTML)
+        self.assertNotIn("selectZone(z.id, false)", HTML)
+
+
+class ZoneHopTest(unittest.TestCase):
+    """동으로 날아갈 때 멀리 떨어진 동이면 위로 솟았다가 내려앉는다(flyZone·stepCamera 의 식을 그대로 옮겨 계산)."""
+
+    @staticmethod
+    def num(name: str) -> float:
+        return float(re.search(rf"\b{name} = ([\d.]+)", HTML).group(1))
+
+    def hop(self, r: float, d: float, zone_r: float = 3000.0, max_d: float = 50000.0) -> float:
+        top = min(max_d, d * self.num("HOP_K"))
+        return max(0.0, top - (r + zone_r) / 2)
+
+    def test_formula_in_page(self):
+        f = body("flyZone")
+        self.assertIn("const top = Math.min(controls.maxDistance, d * HOP_K), hop = FLY_MS < 10 ? 0 : Math.max(0, top - (c.r + ZONE_R) / 2);", f)
+        self.assertIn("const up = camAnim.hop * Math.sin(Math.PI * e);", body("stepCamera"))
+
+    def test_zoomed_in_and_far_rises(self):
+        """확대해 둔 채 6km 떨어진 동을 누르면 가는 길 가운데에서 더 멀리 솟는다."""
+        self.assertGreater(self.hop(r=1000, d=6000), 1000)
+
+    def test_zoomed_out_does_not_rise(self):
+        """이미 멀리서 보고 있으면(카메라 거리 9km) 솟지 않고 곧장 내려앉는다."""
+        self.assertEqual(self.hop(r=9000, d=3000), 0.0)
+
+    def test_near_zone_does_not_rise(self):
+        """옆 동(800m)으로 옮길 때는 솟지 않는다."""
+        self.assertEqual(self.hop(r=3000, d=800), 0.0)
+
+    def test_reduced_motion_jumps(self):
+        """'움직임 줄이기'를 켠 기기는 솟지도 늘어나지도 않고 바로 옮긴다."""
+        f = body("flyZone")
+        self.assertIn("hop = FLY_MS < 10 ? 0 :", f)
+        self.assertIn("const ms = FLY_MS < 10 ? FLY_MS :", f)
+
+    def test_longer_flight_has_a_cap(self):
+        self.assertLessEqual(self.num("ZONE_MS_MAX"), 1000)
 
 
 class PublicPlaceSearchTest(unittest.TestCase):

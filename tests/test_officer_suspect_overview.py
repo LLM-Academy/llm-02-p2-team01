@@ -86,7 +86,7 @@ class LayoutTest(unittest.TestCase):
     def test_card_order_follows_mock(self):
         b = body("renderSuspect")
         # 2026-12-16 이찬영 요청: 의심되던 시간을 산업단지 위로, 등록 공장 생산품은 산업단지 칸 안으로
-        order = ["candTable(cands, parks, ctx, top5)", "histCard(c, ctx)", "parkCard(parks, cands, ctx)", "moreNotes("]
+        order = ["candTable(cands, parks, ctx, top5)", "histCard(c, ctx)", "parkCard(parks, cands, ctx);"]
         idx = [b.index(x) for x in order]
         self.assertEqual(idx, sorted(idx))
 
@@ -95,10 +95,14 @@ class LayoutTest(unittest.TestCase):
         self.assertIn("body.sus .titlerow { display: none; }", PAGE)
         self.assertIn('<div class="sushead"><h1>의심 구역</h1>', body("renderSuspect"))
         # 기준 시각은 바람 칩과 같은 칩이고, 지금이면 「기준 지금」만 쓴다(2026-12-16 이찬영 요청)
-        self.assertIn('<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span class="tag ${isObs ? "obs" : ""}">기준 ${b.live && cur.now ? "지금" : bare(cur.full)}</span><span class="tag ${isObs ? "obs" : ""}">', body("renderSuspect"))
+        self.assertIn('<div class="smbar"><b>역추적 지도</b><span class="tag ${isObs ? "obs" : ""}">기준 ${b.live && cur.now ? "지금" : bare(cur.full)}</span><span class="tag ${isObs ? "obs" : ""}">', body("renderSuspect"))
 
-    def test_candidates_are_not_confirmed_causes(self):
-        self.assertIn('<span class="warn">원인을 확정한 것이 아니에요. 점검 참고 자료예요.</span>', body("candTable"))
+    def test_trimmed_warning_and_tags(self):
+        # 2026-12-16 이찬영 요청: 탭 맨 아래 「자세히」(설명글·출처), 의심 후보 목록의 경고, 「예측」 칩을 뺐다
+        self.assertNotIn("원인을 확정한 것이 아니에요. 점검 참고 자료예요.", PAGE)
+        self.assertNotIn("TAG.pred", body("candTable"))
+        self.assertNotIn("${TAG.pred}", body("renderSuspect"))
+        self.assertNotIn("<summary>자세히</summary>", PAGE)
 
     def test_top5_only_three_are_candidates(self):
         b = body("candTable")
@@ -106,7 +110,6 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}">', b)
         self.assertIn('more.map((x, j) => `<tr class="dim"><td>', b)  # 4·5위는 누를 수 없다(data-cand 가 없다)
         self.assertNotIn('<tr class="dim" data-cand', b)
-        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", body("candNote"))  # 설명은 탭 맨 아래 「자세히」 안
         self.assertNotIn("function top5Card", PAGE)  # 예전 「의심되는 사업장」 막대는 표에 합쳤다
         r = body("renderSuspect")
         self.assertIn("all ? suspectsAll(t, zs, 5) : suspects(t, z, 5)", r)
@@ -122,7 +125,7 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('<dialog class="confirm pkdlg" id="pkDlg" aria-labelledby="pkH">', PAGE)
         self.assertIn('$("pkBody").innerHTML = parkFull(k, info); dlg.showModal();', PAGE)
         self.assertIn("출처: ${PK.meta.sources.map(", body("parkFull"))
-        self.assertIn('sec("출처", PK ? `산업단지 공개 자료 ${PK.meta.sources.map(', body("moreNotes"))  # 카드 숫자의 출처는 탭 맨 아래 「자세히」에도 적는다
+        # 카드 숫자의 출처는 「공개 자료 전체 보기」 창에만 남는다(탭 맨 아래 「자세히」는 뺐다)
 
 
 class NoShareTest(unittest.TestCase):
@@ -141,7 +144,8 @@ class NoShareTest(unittest.TestCase):
         self.assertIn("센서 자료 출처: 대구광역시 서구청 대기정보시스템", b)  # 센서 자료를 쓴 결과에는 출처를 적는다
 
     def test_all_mode_note_names_zero_dongs(self):
-        self.assertIn('${ctx.miss.length ? ` ${ctx.miss.map(q => q.name).join("·")}은 예보로는 냄새가 닿지만 확산 계산으로는 배출원 냄새가 닿지 않아 0으로 평균했어요', body("candNote"))
+        # 전체 보기에서 몫이 0으로 평균된 동을 적던 설명은 「자세히」와 함께 뺐다(2026-12-16 이찬영 요청)
+        self.assertNotIn("function candNote", PAGE)
 
 
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
