@@ -29,7 +29,7 @@ const MP_RULES = [
 //     expiring,                         30일 안에 사라질 포인트
 //     history: [{ kind: "att"|"bonus"|"report"|"use", title, at, p }] }  at: ms, p: 받은(+)·쓴(-) 포인트
 const MP = { user: null, alert: null, busy: {}, err: {}, pts: null, tab: "all", mon: 0, stamp: false, side: null };  // side: 오른쪽 칸 "hist"(포인트 내역) | "earn"(받는 법)
-const MP_COUPON = 1000, MP_MONTH_MAX = 450, ATTEND_P = 10;
+const MP_COUPON = 1000, ATTEND_P = 10;
 const MP_KIND = { att: ["📅", "출석"], bonus: ["🔥", "출석"], report: ["✅", "제보"], use: ["🎟️", "사용"] };
 
 // 이메일·가입 방법은 로그인 세션에서, 알림 켜짐·꺼짐은 알림 설정 서버(/api/me/alerts)에서, 포인트는 /api/me/points 에서 받는다.
@@ -76,13 +76,6 @@ function mpCalendar(days = [], streak = 0, on = false, off = 0) {
     html: "일월화수목금토".split("").map((d, i) => `<b class="${["sun", "", "", "", "", "", "sat"][i]}">${d}</b>`).join("") + cells.join("") };
 }
 
-// 이번 달 내 제보(제보 내역과 같은 자료). 취소한 제보는 세지 않는다
-function mpMonth() {
-  const k = new Date(Date.now() + 9 * 3600e3), start = Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), 1) - 9 * 3600e3;
-  const rows = (S.mine || []).filter(r => r.status !== "canceled" && (r.created || r.at) >= start);
-  return { n: rows.length, on: rows.filter(r => r.status === "applied").length };
-}
-
 const mpP = n => `${n.toLocaleString("ko-KR")}P`;
 const mpWhen = t => { const d = new Date(t + 9 * 3600e3); return `${d.getUTCMonth() + 1}/${d.getUTCDate()} (${"일월화수목금토"[d.getUTCDay()]}) ${String(d.getUTCHours()).padStart(2, "0")}:${String(d.getUTCMinutes()).padStart(2, "0")}`; };
 // 그 사람의 연속 출석 일수로 셈한 다음 보너스 날(한국 시간). 오늘 아직 안 찍었으면 오늘 찍는다고 보고 센다.
@@ -96,8 +89,8 @@ function mpNext(streak, every, todayDone) {
     date: `${d.getUTCMonth() + 1}/${d.getUTCDate()}(${"일월화수목금토"[d.getUTCDay()]})` };
 }
 
-// 내 포인트 한 카드: 위 진한 머리(점수·포인트 교환 단추·막대·적립 나눔), 아래 흰 바탕(포인트 내역 | 받는 법 탭, 맨 아래 이번 달 제보와 유효기간)
-function mpWallet(real, mon) {
+// 내 포인트 한 카드: 위 진한 머리(점수·포인트 교환 단추·막대·적립 나눔), 아래 흰 바탕(포인트 내역 | 받는 법 탭, 맨 아래 30일 내 소멸)
+function mpWallet(real) {
   const pt = real || { total: 0, att: 0, bonus: 0, report: 0, expiring: 0, history: [] };
   const left = Math.max(0, MP_COUPON - pt.total);
   const coupon = left ? `<button class="mpcoupon" disabled>1,000P부터 포인트 교환</button>`
@@ -107,7 +100,7 @@ function mpWallet(real, mon) {
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
     <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `포인트 교환까지 <b class="num">${mpP(left)}</b> 남았어요` : "포인트로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div></div>
     ${mpSide(real)}
-    <p class="mpfoot"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "이번 달 제보 …"} (월 최대 ${MP_MONTH_MAX}P)</span><span>${real ? `30일 내 소멸 ${mpP(pt.expiring || 0)} · ` : ""}유효기간 1년</span></p></section>`;
+    ${real ? `<p class="mpfoot"><span>30일 내 소멸 ${mpP(pt.expiring || 0)}</span></p>` : ""}</section>`;
 }
 
 function mpHistList(pt) {
@@ -207,11 +200,11 @@ function renderMypage() {
     return;
   }
   mpLoad();
-  const u = MP.user, pt = MP.pts, mon = mpMonth();
+  const u = MP.user, pt = MP.pts;
   const kakao = u && (u.app_metadata?.provider === "kakao" || (u.identities || []).some(i => i.provider === "kakao"));
   el.innerHTML = `<div class="mpgrid">
     <div class="mpcol">${mpMe(u, kakao)}${mpAttend(pt)}</div>
-    ${mpWallet(pt, mon)}
+    ${mpWallet(pt)}
   </div>`;  // 왼쪽: 내 정보·출석 체크, 오른쪽: 내 포인트(2026-12-16 확인)
   el.querySelectorAll("[data-mptab]").forEach(b => b.onclick = () => { MP.tab = b.dataset.mptab; renderMypage(); });
   el.querySelectorAll("[data-mpmon]").forEach(b => b.onclick = () => { MP.mon = Math.max(0, Math.min(12, MP.mon + Number(b.dataset.mpmon))); renderMypage(); });
