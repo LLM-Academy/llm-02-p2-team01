@@ -108,7 +108,7 @@ function renderMine() {
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
-  // 체크 칸은 「민원 첨부 자료 만들기」를 눌러야 나온다. 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '다시 고르기'로 돌아오면
+  // 체크 칸은 「민원 첨부 자료 만들기」를 눌러야 나온다. 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '← 제보 내역으로'로 돌아오면
   // 그때 고른 기록(DOC_KEY)과 기간을 되살려 한두 건만 빼거나 더할 수 있게 한다
   if (!MY.sel) { const p = myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
@@ -258,7 +258,7 @@ function renderDoc() {
   const pick = myPick();
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   if (!rows.length) {
-    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
+    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
     return;
   }
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
@@ -285,9 +285,10 @@ function renderDoc() {
       "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]
     : [who, `${sameDay ? `${md(a0)}에` : `${md(a0)}부터 ${md(a1)}까지`} ${gus.length > 1 ? `${guTxt}에서 ` : ""}악취를 ${rows.length}번 기록했습니다.`, "",
       ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]).join("\n");
-  el.innerHTML = `
+  // 돌아가기는 제목 위 왼쪽(빈 화면과 같은 자리). ?pick: 고른 기록을 그대로 둔 채 제보 내역의 고르기 상태로 돌아간다
+  el.innerHTML = `<a class="myback" href="/screens/myreports.html?pick">← 제보 내역으로</a>
     <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
-      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html?pick">다시 고르기</a></p></header>
+      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요</p></header>
     <div class="docgrid">
       <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>

@@ -784,6 +784,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myrow input { accent-color: #3182f6; width: 19px; height: 19px; }
 .mynew { background: #3182f6; }
 .myback:hover { text-decoration: underline; }
+#doc > .myback { display: inline-block; margin-bottom: 10px; }
 .docpaper { padding: 28px 32px 22px; }
 .doctable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
 .doctable th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sub); padding: 10px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
