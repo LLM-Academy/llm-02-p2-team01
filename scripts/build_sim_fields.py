@@ -86,9 +86,9 @@ def sites():
             where = ("염색산단 안" if M.PARK is not None and M.PARK.contains(shapely.Point(cx, cy)) else zone_of(cx, cy) or
                      "서구 밖 " + "북동남서"[int(((math.degrees(math.atan2(cx, cy)) + 360 + 45) % 360) // 90)] + "쪽")
             s["label"], s["kind"] = f"{typ} · {where}", "point"
-    # 같은 이름이 둘 이상이면 1, 2 를 붙인다
+    # 같은 종류가 둘 이상이면 동이 달라도 1, 2 를 붙인다(3D 글자는 종류만 보여 줘서 번호가 없으면 이름이 겹친다)
     for s in out:
-        same = [o for o in out if o["label"] == s["label"]]
+        same = [o for o in out if o["label"].split(" · ")[0] == s["label"].split(" · ")[0]]
         if len(same) > 1:
             for i, o in enumerate(same, 1):
                 o["label"] = o["label"].replace(" · ", f" {i} · ", 1)

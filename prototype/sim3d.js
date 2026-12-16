@@ -84,6 +84,20 @@ const SHIFT = [[0, 0], [0, -1], [0, 1], [-0.55, 0], [0.55, 0], [-0.55, -1], [0.5
 const RISE_R = 60, RISE_PER = 250, NR = 5000;
 const RISE_K = [0, 0, 0.6, 0.85, 1.1, 1.4];
 const W8 = [0, 0, 1, 3, 7, 12];
+// 지형 그물 꼭짓점 높이(h: 칸 높이, 남쪽 행부터). 꼭짓점 nx 개가 계산 범위 W 를 덮어 꼭짓점 c 는 X0 + c·W/(nx-1) 에 서고,
+// 칸 c 의 가운데(X0 + (c+0.5)·칸 크기)와 가장자리에서 최대 반 칸 어긋난다. 그래서 꼭짓점 자리의 높이를 칸 가운데 값들에서 이어(양선형) 구한다.
+// 칸 값을 꼭짓점에 그대로 세우면 높이가 가장자리로 갈수록 반 칸(20m)까지 옆에 선다(평균 1.2m·최대 15m 어긋남, 2026-12-16 고침)
+function vertexHeights(h, nx, ny) {
+  const out = new Float32Array(nx * ny), k = nx / (nx - 1), m = ny / (ny - 1);  // 꼭짓점 c 의 자리 = 칸 번호로 c·k − 0.5
+  for (let r = 0; r < ny; r++) {
+    const fr = Math.min(ny - 1, Math.max(0, r * m - 0.5)), r0 = Math.min(ny - 2, Math.floor(fr)), v = fr - r0;
+    for (let c = 0; c < nx; c++) {
+      const fc = Math.min(nx - 1, Math.max(0, c * k - 0.5)), c0 = Math.min(nx - 2, Math.floor(fc)), u = fc - c0, i = r0 * nx + c0;
+      out[r * nx + c] = (h[i] * (1 - u) + h[i + 1] * u) * (1 - v) + (h[i + nx] * (1 - u) + h[i + nx + 1] * u) * v;
+    }
+  }
+  return out;
+}
 // ---- 3D 도우미 끝 ----
 
 // 처음 보기: 바로 위(0)에서 TILT(라디안)만큼 남쪽으로 기울여 북쪽을 본다. HOME_PAD = 동 이름표가 칸 가장자리에 잘리지 않게 비울 [왼쪽, 위, 오른쪽, 아래](px).
@@ -107,7 +121,8 @@ const farCanvas = im => ctxFar || (ctxFar = (() => {
 
 // host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), css: CSS 변수 읽기,
 //       inset: 작은 그림으로 크게 볼 네모 { x0, y0, x1, y1, title }(없으면 두지 않는다), label: 지도 그림을 읽어 줄 글 }
-// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · setPicking() · onPick() · pause() · resume().
+// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · setPicking() · onPick() · pause() · resume() · snap(가로 px).
+// snap: 리포트에 넣을 그림(2026-12-16 이건협 요청). 지금 보이는 3D 를 이름표·표·나침반까지 JPEG 한 장으로 돌려준다(Promise, 칸이 안 보이면 null).
 // show 에 넘기는 그림은 public-sim.html frame3d() 가 만든다.
 export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const M = D.meta, RES = M.res;
@@ -116,28 +131,28 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   // 땅 높이: 가장자리 띠는 낮은 땅 높이(하위 25%, BASE_H)로 서서히 내려 둘레에 깐 대구 지도와 이어지게 한다(rampH)
   const terr0 = D.terrain, BASE_H = [...terr0].sort((a, b) => a - b)[Math.floor(terr0.length * 0.25)];
   const terr = terr0.map((h, i) => { const r = Math.floor(i / NX), c = i % NX; return rampH(h, BASE_H, Math.min(r, c, NY - 1 - r, NX - 1 - c) * RES); });
-  const SX = W / (NX - 1), SY = H / (NY - 1);
-  // 땅 높이(1.3배): 지형 그물의 꼭짓점(남쪽 행부터, 꼭짓점 하나가 칸 하나) 사이를 이어 읽는다
+  const SX = W / (NX - 1), SY = H / (NY - 1), vterr = vertexHeights(terr, NX, NY);  // vterr: 꼭짓점마다 그 자리의 땅 높이
+  // 땅 높이(1.3배): 지형 그물의 꼭짓점(남쪽 행부터) 높이 사이를 이어 읽는다
   const zAt = (x, y) => {
     const fc = Math.min(NX - 1.001, Math.max(0, (x - X0) / SX)), fr = Math.min(NY - 1.001, Math.max(0, (y - Y0) / SY));
-    const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, h = (rr, cc) => terr[rr * NX + cc];
+    const c = Math.floor(fc), r = Math.floor(fr), u = fc - c, v = fr - r, h = (rr, cc) => vterr[rr * NX + cc];
     return ((h(r, c) * (1 - u) + h(r, c + 1) * u) * (1 - v) + (h(r + 1, c) * (1 - u) + h(r + 1, c + 1) * u) * v) * EXAG;
   };
   const cols = [0, 1, 2, 3, 4, 5].map(l => (l ? hexRGB(css(`--l${l}`)) : [0, 0, 0]));
   const LC = cols.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
 
-  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표와 가정 표시, 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
+  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표(「가정」 표시는 2026-12-16 윤가언 요청으로 뺐고 오른쪽 아래 글에 남는다), 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
   host.innerHTML = `<canvas role="img" aria-label="${label || "고른 시각의 냄새 확산 모양(3D, 가정)"}"></canvas><div class="lab3"></div>` +
-    `<p class="ov3"><span class="t"></span> <span class="tag virt">가정</span></p>` +
+    `<p class="ov3"><span class="t"></span></p>` +
     `<svg class="cmp3" viewBox="-40 -40 80 100" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
     `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text>` +
     `<rect x="-27" y="42" width="54" height="17" rx="8.5"></rect><text class="ws" y="51"></text></svg>` +
     (inset ? `<div class="in3" aria-hidden="true"><canvas></canvas><span>${inset.title || ""}</span></div>` : "") +
-    `<button type="button" class="home3">처음 보기</button><p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;
+    `<p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;  // 「처음 보기」 단추는 뺐다(2026-12-16 윤가언 요청)
   const canvas = host.querySelector("canvas"), labLayer = host.querySelector(".lab3"), ov3 = host.querySelector(".ov3"), ovText = host.querySelector(".ov3 .t");
   const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n"), calmMark = host.querySelector(".cmp3 .calm"), wsMark = host.querySelector(".cmp3 .ws");
   const cmpEl = host.querySelector(".cmp3"), inBox = host.querySelector(".in3"), inCv = inBox ? inBox.querySelector("canvas") : null;
-  const scEl = host.querySelector(".sc3"), homeEl = host.querySelector(".home3");
+  const scEl = host.querySelector(".sc3");
 
   // ---- 장면
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });  // WebGL 이 없으면 여기서 오류가 나고, 화면이 평면으로 되돌린다
@@ -177,9 +192,9 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   paintGround(null);
   const gtex = new THREE.CanvasTexture(gcv); gtex.colorSpace = THREE.SRGBColorSpace; gtex.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy());
 
-  // 땅: 꼭짓점 하나가 칸 하나(남쪽 행부터 한 행 NX 칸). 그물 행은 북쪽부터라 뒤집어 읽는다. 화면 좌표는 x 동, -z 북
+  // 땅: 꼭짓점 NX × NY 개(남쪽 행부터 한 행 NX 개), 높이는 꼭짓점 자리의 땅 높이(vterr). 그물 행은 북쪽부터라 뒤집어 읽는다. 화면 좌표는 x 동, -z 북
   const geo = new THREE.PlaneGeometry(W, H, NX - 1, NY - 1); geo.rotateX(-Math.PI / 2);
-  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, terr[(NY - 1 - Math.floor(i / NX)) * NX + i % NX] * EXAG); }
+  { const p = geo.attributes.position; for (let i = 0; i < p.count; i++) p.setY(i, vterr[(NY - 1 - Math.floor(i / NX)) * NX + i % NX] * EXAG); }
   geo.computeVertexNormals(); geo.translate(CX, 0, -CY);
   const ground = new THREE.Mesh(geo, new THREE.MeshLambertMaterial({ map: gtex })); scene.add(ground);
 
@@ -218,7 +233,11 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const bCell = new Int32Array(NB), bKind = new Array(NB), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
   const at3 = new THREE.Vector3(), sc3 = new THREE.Vector3(), tmp = new THREE.Color();
   bl.forEach(([x, y, w, d, h, k, a], i) => {
-    m4.compose(at3.set(x, zAt(x, y) - 2, -y), q4.setFromAxisAngle(YAX, a || 0), sc3.set(w, h * BLD_K + 1, d));  // 비탈에서 뜨지 않게 2m 묻는다
+    // 밑동은 상자 바닥(네 모서리) 밑 땅 중 가장 낮은 곳보다 2m 아래(비탈에서 뜨지 않게), 지붕은 가운데 땅 + 높이 + 1m(전과 같음)
+    const c = Math.cos(a || 0), s = Math.sin(a || 0); let lo = zAt(x, y);
+    for (const [p, q] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lo = Math.min(lo, zAt(x + p * w / 2 * c - q * d / 2 * s, y + p * w / 2 * s + q * d / 2 * c));
+    const y0 = lo - 2, top = zAt(x, y) - 1 + h * BLD_K;
+    m4.compose(at3.set(x, y0, -y), q4.setFromAxisAngle(YAX, a || 0), sc3.set(w, top - y0, d));
     bMesh.setMatrixAt(i, m4); bMesh.setColorAt(i, BASE[k] || BASE.house); bCell[i] = cellAt(G, x, y); bKind[i] = k;
   });
   scene.add(bMesh);
@@ -305,10 +324,10 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const areas = zones.map(z => z.area || 0);
   let marks = [], order = Z.map((_, i) => i), selZ = null, RESV = [];
   const pv = new THREE.Vector3();
-  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 작은 그림, 아래쪽 설명 글과 「처음 보기」(가운데 좌표와 크기, 둘레 3px 여유)
+  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 작은 그림, 아래쪽 설명 글(가운데 좌표와 크기, 둘레 3px 여유)
   function reserve() {
     const hb = host.getBoundingClientRect();
-    RESV = [ov3, cmpEl, inBox, scEl, homeEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
+    RESV = [ov3, cmpEl, inBox, scEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
       return { x: b.left - hb.left + b.width / 2, y: b.top - hb.top + b.height / 2, w: b.width + 6, h: b.height + 6 }; }).filter(b => b.w > 6);
   }
   function placeLabels() {
@@ -519,7 +538,6 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
     const hit = ray.intersectObject(ground, false)[0];
     return hit ? { x: hit.point.x, y: -hit.point.z } : null;
   }
-  host.querySelector(".home3").onclick = home;
   fit(); home();
   vP.copy(camera.position); vT.copy(controls.target);  // 처음 자리는 알리지 않는다(두 지도가 같은 처음 보기로 시작한다)
 
@@ -556,8 +574,46 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
     }
     inDirty = true; kick();
   }
+  // 리포트에 넣을 그림(2026-12-16 이건협 요청): 방금 그린 WebGL 그림 위에 HTML 로 띄운 이름표·배출원 글자·왼쪽 위 표·아래 설명 글을 화면과 같은 자리·CSS 로 그리고,
+  // 나침반(SVG)은 계산된 색을 붙여 그림으로 옮긴다. 그린 바로 뒤에 읽어야 WebGL 그림이 비지 않는다
+  async function snap(w = 640) {
+    const hw = host.clientWidth, hh = host.clientHeight;
+    if (!hw || !hh) return null;
+    renderer.render(scene, camera); placeLabels(); turnCompass();
+    const k = w / hw, o = document.createElement("canvas"); o.width = w; o.height = Math.round(hh * k);
+    const g = o.getContext("2d"), hb = host.getBoundingClientRect();
+    g.fillStyle = "#e6edf1"; g.fillRect(0, 0, o.width, o.height);
+    g.drawImage(canvas, 0, 0, o.width, o.height);
+    g.scale(k, k);
+    const box = el => { const b = el.getBoundingClientRect(); return { x: b.left - hb.left, y: b.top - hb.top, w: b.width, h: b.height }; };
+    const pill = (el, parts) => {
+      const cs = getComputedStyle(el), b = box(el);
+      if (cs.visibility === "hidden" || cs.display === "none" || !b.w) return;
+      g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.h / 2));
+      if (cs.backgroundColor !== "rgba(0, 0, 0, 0)") { g.fillStyle = cs.backgroundColor; g.fill(); }
+      const bw = parseFloat(cs.borderTopWidth) || 0; if (bw) { g.lineWidth = bw; g.strokeStyle = cs.borderTopColor; g.stroke(); }
+      g.textBaseline = "middle";
+      (parts || [el]).forEach(e => {
+        const c = getComputedStyle(e), eb = box(e);
+        if (e.tagName === "I") { g.beginPath(); g.arc(eb.x + eb.w / 2, eb.y + eb.h / 2, eb.w / 2, 0, 7); g.fillStyle = c.backgroundColor; g.fill(); return; }
+        g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; g.fillStyle = c.color;
+        g.fillText(e.textContent, eb.x + (e === el ? (parseFloat(c.paddingLeft) || 0) + bw : 0), eb.y + eb.h / 2);
+      });
+    };
+    [...labLayer.children].forEach(el => pill(el, el.classList.contains("zl3") ? [...el.children] : null));
+    pill(ovText); pill(scEl);
+    try {
+      const cb = box(cmpEl), svg = cmpEl.cloneNode(true), dst = svg.querySelectorAll("*");
+      cmpEl.querySelectorAll("*").forEach((e, i) => { const c = getComputedStyle(e);
+        ["fill", "stroke", "stroke-width", "font-size", "font-weight", "font-family", "text-anchor", "dominant-baseline"].forEach(p => dst[i].style.setProperty(p, c.getPropertyValue(p))); });
+      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", cb.w); svg.setAttribute("height", cb.h);
+      const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await img.decode(); g.drawImage(img, cb.x, cb.y, cb.w, cb.h);
+    } catch { /* 나침반을 못 옮기면 빼고 준다 */ }
+    return o.toDataURL("image/jpeg", 0.8);
+  }
   return {
-    show, home, pickAt, selectZone, setView, getView, setPicking,
+    show, home, pickAt, selectZone, setView, getView, setPicking, snap,
     onView(cb) { viewCb = cb; },
     onPick(cb) { pickCb = cb; },
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },

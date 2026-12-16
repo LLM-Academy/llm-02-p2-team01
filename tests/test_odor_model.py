@@ -83,7 +83,7 @@ class SourceWeightTest(unittest.TestCase):
         if not M.SOURCES or len(M.SOURCES[0]) < 4:
             self.skipTest("배출원 자료 없음")
         dye = sum(s[2] for s in M.SOURCES if M.GROUPS[s[3]]["id"] == "dye")
-        if M.PARK is not None:  # 실제 지리일 때만: 공장 155곳을 합쳐 1
+        if M.PARK is not None:  # 실제 지리일 때만: 배출업소 70곳을 합쳐 1
             self.assertAlmostEqual(dye, 1.0, places=6)
 
     def test_simulate_returns_per_group_fields(self):
@@ -162,6 +162,52 @@ class FacilityWeightTest(unittest.TestCase):
     def test_every_weight_has_basis(self):
         self.assertTrue(self.ex["weight_basis"].astype(str).str.len().gt(5).all())
         self.assertTrue((self.ex["weight"] > 0).all())
+
+
+class FacilityLocationTest(unittest.TestCase):
+    """하수·폐수 처리 시설과 매립장 점은 실제 부지 가운데에 둔다.
+
+    전에는 장소 검색 점(북부하수처리장축구장 등)을 그대로 써서 북부 점이 서대구로 위에, 달서천·공동폐수 점이 부지 가장자리에 놓였다
+    (부지 가운데에서 243·180·103m, 2026-12-16 고침).
+    부지: 브이월드 도시계획시설(LT_C_UPISUQ158)과 연속지적도(비산동 2053-3), data/raw/boundary/1216_sewage_plant_sites.json.
+    """
+
+    def test_water_points_inside_plant_sites(self):
+        import pandas as pd
+        import shapely.geometry as sg
+        sites = json.loads((ROOT / "data" / "raw" / "boundary" / "1216_sewage_plant_sites.json").read_text(encoding="utf-8"))
+        poly = {f["properties"]["site"]: sg.shape(f["geometry"]) for f in sites["features"]}
+        ex = pd.read_csv(ROOT / "data" / "processed" / "odor_sources_extra.csv")
+        water = ex[ex["group"] == "water"]
+        self.assertEqual(len(water), 3)
+        for site, key in (("달서천", "달서천"), ("북부", "북부"), ("공동폐수", "공동폐수")):
+            row = water[water["name"].str.contains(key)]
+            self.assertEqual(len(row), 1, key)
+            pt = sg.Point(float(row["lon"].iloc[0]), float(row["lat"].iloc[0]))
+            self.assertTrue(poly[site].contains(pt), f"{key} 점이 처리장 부지 밖에 있어요")
+            # 가장자리가 아니라 부지 가운데(무게중심에서 20m 안, 계산 칸 40m의 절반)에 둔다
+            x, y = G.to_local(pt.x, pt.y)
+            mid = G.geom_to_local(poly[site]).centroid
+            self.assertLess(mid.distance(sg.Point(float(x), float(y))), 20, f"{key} 점이 부지 가운데에서 벗어났어요")
+
+    def test_landfill_point_is_on_the_landfill_cells(self):
+        """매립장 점은 부지 북쪽 입구(관리동·연못 옆, 장소 검색 '쓰레기' 점)가 아니라 쓰레기를 묻는 남쪽 매립 쪽 가운데에 둔다(809m 옮김, 2026-12-16).
+
+        부지: 브이월드 도시계획시설 '기타 폐기물처리시설'(134ha). 매립 쪽: 그 가운데 관리동·공원을 뺀 남쪽(98ha), data/raw/boundary/1216_landfill_site.json."""
+        import pandas as pd
+        import shapely.geometry as sg
+        site = json.loads((ROOT / "data" / "raw" / "boundary" / "1216_landfill_site.json").read_text(encoding="utf-8"))
+        part = {f["properties"]["part"]: sg.shape(f["geometry"]) for f in site["features"]}
+        ex = pd.read_csv(ROOT / "data" / "processed" / "odor_sources_extra.csv")
+        row = ex[ex["group"] == "landfill"]
+        self.assertEqual(len(row), 1)
+        pt = sg.Point(float(row["lon"].iloc[0]), float(row["lat"].iloc[0]))
+        self.assertTrue(part["매립 쪽"].contains(pt), "매립장 점이 매립 쪽 밖에 있어요")
+        x, y = G.to_local(pt.x, pt.y)
+        mid = G.geom_to_local(part["매립 쪽"]).centroid
+        self.assertLess(mid.distance(sg.Point(float(x), float(y))), 20, "매립장 점이 매립 쪽 가운데에서 벗어났어요")
+        old = sg.Point(*(float(v) for v in G.to_local(128.511, 35.88243)))  # 옛 점(입구 관리동 옆)은 매립 쪽 밖이다
+        self.assertFalse(G.geom_to_local(part["매립 쪽"]).contains(old))
 
 
 class IndustryWeightTest(unittest.TestCase):

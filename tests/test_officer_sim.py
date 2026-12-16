@@ -2,7 +2,7 @@
 
 - 바꾸기 전 계산이 예보(data.js)와 같다: 배출원별로 나눠 둔 농도를 다시 더하면 같은 단계가 나온다.
 - 배출량·조업 시간·새 배출원 계산이 배출량에 정비례한다(확산을 새로 계산하지 않는다).
-- 담당자 로그인 확인, "가정" 표시, 저장·전송 없음, 사업장 이름 없음.
+- 담당자 로그인 확인, "가정" 표시, 「저장하기」를 누를 때만 전송, 사업장 이름 없음.
 실행: .venv/bin/python -m unittest discover -s tests
 """
 import csv
@@ -44,14 +44,11 @@ CONDS = "const CONDS = []; for (const dir of D.dirs) for (const speed of D.speed
 
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
 class CalcTest(unittest.TestCase):
-    def test_dye_hours_basis_from_seogu(self):
-        """염색산단 조업 시간 옆에 서구청 정보공개 회신의 24시간 조업 수를 근거로 적는다(시각은 바꾸지 않는다)."""
-        self.assertIn('<script src="/data/parks.js"></script>', SIM)
-        self.assertIn('window.SUMGIL_PARKS.parks["염색산단"].seogu', SIM)
-        self.assertIn("서구청 신고 ${g.sites}곳: 24시간 ${g.allday}곳 · 8~20시간 ${g.partday}곳", SIM)
-        self.assertIn("몇 시에 시작하는지는 받지 못했어요.", SIM)
-        self.assertIn('${s.group === "dye" ? DYE_HOURS : ""}', SIM)
-        self.assertIn('"대구시 2024 실태조사 실측 · 업소끼리는 하루 조업시간에 비례"', SIM)  # 염색산단 이름 줄: 전체 세기는 실측, 나누는 비율은 조업시간
+    def test_rows_show_short_names_only(self):
+        """표의 줄에는 짧은 이름만 적는다(2026-12-16 윤가언 요청): 배출량·근거 글과 염색산단 조업 시간 근거(서구청 신고 수)는 뺐다."""
+        self.assertIn('<div class="nm">${r.label}</div>', SIM)
+        for w in ("DYE_HOURS", "DYE_SG", "basisOf", "tlsrc", "/data/parks.js", "서구청 신고"):
+            self.assertNotIn(w, SIM)
 
     def test_before_equals_forecast(self):
         """바꾸기 전 = 예보: 64개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
@@ -165,19 +162,23 @@ class RulesTest(unittest.TestCase):
         self.assertIn('location.replace("/screens/login.html?officer&need=officer")', SIM)
 
     def test_marked_as_assumption(self):
-        self.assertIn("가정 · 시뮬레이션", SIM)
-        self.assertGreaterEqual(SIM.count('<span class="tag virt">가정</span>'), 3)
+        self.assertNotIn('class="tag virt"', SIM)  # 지도 위·칸 제목 옆·왼쪽 메뉴 아래 「가정」 표시는 뺐다(2026-12-16 윤가언 요청)
+        self.assertIn("땅 높이 1.3배 · 건물은 상자 · 가정", (ROOT / "prototype" / "sim3d.js").read_text(encoding="utf-8"))  # 지도 오른쪽 아래 글
 
     def test_inputs_for_emission_hours_and_place(self):
-        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):
+        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", 'id="addBtn" aria-pressed="false">추가</button>', "천 OU·m³/분"):
             self.assertIn(w, SIM)
 
-    def test_nothing_sent_or_saved(self):
+    def test_sent_only_when_saved(self):
+        """서버로 보내는 것은 「저장하기」 → 이름 창 「저장」을 눌렀을 때 한 번(POST /api/officer/sims, 2026-12-16 윤가언 요청)뿐이다.
+        보내기와 이 브라우저 기록(이름·리포트용 값)은 /simstore.js 가 맡고, 화면 스크립트는 직접 저장하지 않는다(2026-12-16 이건협 요청)."""
         script = SIM[SIM.index('<script src="/data/data.js"></script>'):]
         self.assertNotIn("localStorage", script)
         self.assertNotIn("sessionStorage", script)
-        self.assertIsNone(re.search(r"method:\s*\"(POST|PUT|PATCH|DELETE)\"", script))
+        self.assertEqual(re.findall(r"method:\s*\"(POST|PUT|PATCH|DELETE)\"", script), [])
         self.assertEqual(re.findall(r'fetch\("([^"]+)"', script), ["/wind.json"])
+        self.assertEqual(script.count("SimStore.save("), 1)
+        self.assertLess(script.index('$("saveDlg").addEventListener("close"'), script.index("SimStore.save("))
 
     def test_no_absolute_words(self):
         text = re.sub(r"<style>.*?</style>", "", SIM, flags=re.S)  # CSS 의 width: 100% 는 화면 문구가 아니다
@@ -214,15 +215,28 @@ class RulesTest(unittest.TestCase):
     def test_big_and_small_menu_use_the_same_tab_names(self):
         # 넓은 화면의 탭 줄과 좁은 화면의 메뉴는 같은 단추라 이름이 같다(줄임 이름을 따로 두지 않는다)
         # 순서: 실시간 악취 현황 → 의심 구역 → 리포트 → 시뮬레이션(2026-12-14 이찬영 요청). 악취 예보 전망 탭은 없앴다(2026-12-15 윤가언 요청)
+        # 「리포트」 밑에 「리포트 작성」·「리포트 목록」, 「시뮬레이션」 밑에 「시뮬레이션 실행」·「시뮬레이션 기록」(2026-12-16 이건협 요청)
         names = ["실시간 악취 현황", "의심 구역", "리포트", "시뮬레이션"]
-        for page in (PUBLIC, SIM):
+        for key, page in (("PUBLIC", PUBLIC), ("SIM", SIM)):
             menu = page[page.index('<div class="seg" id="tabMenu">'):page.index("</nav>")]
-            self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', menu), names)
+            menu = re.sub(r'<span class="tchev" aria-hidden="true">▸</span>', "", menu)  # 밑에 메뉴가 있다는 꺾쇠
+            groups = [re.findall(r'>([^<>]+)</(?:button|a)>', g) for g in re.findall(r'<span class="rsubnav"[^>]*>(.*?)</span>', menu)]
+            self.assertEqual(groups, [["리포트 작성", "리포트 목록"], ["시뮬레이션 실행", "시뮬레이션 기록"]])  # 두 화면 모두 두 목록(누르면 펼친다)
+            top = re.sub(r'<span class="rsubnav"[^>]*>.*?</span>', "", menu)
+            self.assertEqual(re.findall(r'>([^<>]+)</(?:button|a)>', top), names)
             for n in names:
                 self.assertIn(f'aria-label="{n}"', menu)  # 화면 읽기 프로그램도 같은 이름을 읽는다
             self.assertNotIn('class="ls"', menu)
             self.assertNotIn('class="lf"', menu)
-
+        # 「시뮬레이션 기록」은 윤가언 님 기록 화면(public-sims.html)으로 간다. 그 화면도 같은 왼쪽 메뉴(누르면 밑 목록을 펼친다)를 쓴다(2026-12-16 이건협 요청)
+        SIMS_PAGE = (ROOT / "prototype" / "screens" / "public-sims.html").read_text(encoding="utf-8")
+        for page in (PUBLIC, SIM, SIMS_PAGE):
+            self.assertIn('<a href="/screens/public-sims.html"', page[page.index('id="ssubnav"'):page.index("</nav>")])
+            self.assertNotIn("?sub=list", page)
+        menu = SIMS_PAGE[SIMS_PAGE.index('<div class="seg" id="tabMenu">'):SIMS_PAGE.index("</nav>")]
+        groups = [re.findall(r'>([^<>]+)</a>', g) for g in re.findall(r'<span class="rsubnav"[^>]*>(.*?)</span>', menu)]
+        self.assertEqual(groups, [["리포트 작성", "리포트 목록"], ["시뮬레이션 실행", "시뮬레이션 기록"]])
+        self.assertIn('open(x.sub.hidden ? x.id : x.id === "rsubnav" ? "ssubnav" : null)', SIMS_PAGE)
 
     def test_no_folder_named_public_in_prototype(self):
         # 배포 서버(Vercel)는 public 이라는 이름의 폴더를 올리지 않아 그 안 화면이 404 가 됐다(2026-12-14, screens/public/sim.html).
@@ -230,6 +244,40 @@ class RulesTest(unittest.TestCase):
         bad = [str(d.relative_to(ROOT)) for d in (ROOT / "prototype").rglob("public") if d.is_dir()]
         self.assertEqual(bad, [])
         self.assertTrue((ROOT / "prototype" / "screens" / "public-sim.html").exists())
+
+    @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
+    def test_history_screen_lists_saved_runs(self):
+        """시뮬레이션 기록(2026-12-16 윤가언 요청): 메뉴 「시뮬레이션 기록」 → public-sims.html. 저장한 것을 읽어 바람 · 바꾼 것 · 달라진 동을 보여 준다."""
+        page = (ROOT / "prototype" / "screens" / "public-sims.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="/screens/public-sims.html" aria-current="page">시뮬레이션 기록</a>', page)
+        self.assertIn('fetch("/api/officer/sims", { headers: { Authorization:', page)
+        self.assertIn('<html lang="ko" class="locked">', page)  # 담당자 확인 전에는 보이지 않는다
+        # 제목 줄과 고르기 · 정렬 · 삭제(2026-12-16 윤가언 요청)
+        self.assertIn('<th><input type="checkbox" id="all" aria-label="전체 고르기"></th><th>저장 시간</th><th>바람</th><th>배출량 변경사항</th><th>결과</th>', page)
+        self.assertIn('<div class="sort" id="sort" role="group" aria-label="정렬"><button type="button" aria-pressed="true">최신순</button><button type="button" data-old="1" aria-pressed="false">오래된 순</button></div>\n    <button class="btn" id="delBtn">삭제</button>', page)
+        self.assertIn('fetch("/api/officer/sims/delete", { method: "POST"', page)
+        self.assertLess(page.index("confirm(`고른 기록"), page.index('fetch("/api/officer/sims/delete"'))  # 지우기 전에 묻는다
+        self.assertIn('.sort button[aria-pressed="true"] { font-weight: 700;', page)  # 고른 정렬이 굵다
+        self.assertIn("table:not(.picking) th:first-child, table:not(.picking) td:first-child { display: none; }", page)  # 체크 박스는 「삭제」를 누른 뒤에만
+        self.assertIn("if (!picking || !ids.length) { picking = !picking; return draw(); }", page)
+        self.assertIn('$("delBtn").textContent = n ? `${n}개 삭제` : "삭제";', page)
+        js = page[page.index("const esc ="):page.index("// 구청 담당자로")]
+        run = {"id": 7, "created_at": "2026-12-16T03:00:00+00:00", "wind": {"mode": "fixed", "dir": 315, "speed": 1},
+               "scenario": {"sites": [{"label": "염색산단 · 신고 악취배출업소 70곳", "s": 0, "e": 24, "on": 50, "off": 0},
+                                      {"label": "매립장", "s": 9, "e": 18, "on": 100, "off": 0}, {"label": "<b>", "s": 0, "e": 24, "on": 100, "off": 0}],
+                            "adds": [{"x": 1, "y": 2, "emit": 1000, "s": 0, "e": 24, "dong": "비산7동"}]},
+               "result": {"zones": [{"name": "비산7동", "before": [2, 3], "after": [2, 2]}, {"name": "평리1동", "before": [1], "after": [1]}]}}
+        r = subprocess.run([NODE, "-e", js + f"const r = {json.dumps(run, ensure_ascii=False)};"
+                            "console.log(JSON.stringify([windText(r.wind), windText({mode:'fcst'}), changeText(r.scenario), diffText(r.result.zones), rowHtml(r), esc('<b>')]))"],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        wind, fcst, chg, diff, row, esc = json.loads(r.stdout)
+        self.assertEqual((wind, fcst), ("북서풍 1m/s", "예보 바람"))
+        self.assertEqual(chg, ["염색산단: 조업 중 배출량 50%", "매립장: 조업 9~18시, 조업 중 배출량 100%, 조업 밖 0%", "새 배출원: 비산7동, 조업 0~24시"])
+        self.assertEqual(diff, ["비산7동 3→2단계"])  # 그대로인 동은 적지 않는다
+        self.assertIn("2026년 12월 16일", row)  # 한국 시간
+        self.assertIn('<tr><td><input type="checkbox" class="pick" value="7"', row)
+        self.assertEqual(esc, "&lt;b&gt;")
 
 if __name__ == "__main__":
     unittest.main()
