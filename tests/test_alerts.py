@@ -175,6 +175,7 @@ class DeliverTest(unittest.TestCase):
         say = lambda *risks: al.demo_text("평리3동", [{"t": t + timedelta(hours=i), "risk": r} for i, r in enumerate(risks)])  # noqa: E731
         self.assertIn("22시쯤 4단계 짙음", say(2, 4, 3))
         self.assertIn("거의 없을 것으로 예측", say(1, 1))
+        self.assertTrue(say(2, 4, 3).startswith("[평리3동] "))  # 진짜 알림과 같은 모양
         self.assertNotIn("단계 ", say())  # 자료가 없으면 단계를 지어내지 않는다
 
 
