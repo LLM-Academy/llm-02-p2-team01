@@ -241,7 +241,7 @@ body { display: flex; flex-direction: column; }
 .bar button.old.cur { opacity: .8; }
 /* 시간별: 막대 대신 점. 높이 = 단계(왼쪽 축 1~5, 칸마다 1/5) 안에서 농도(OU)를 로그 눈금으로. 칸 전체가 누르고 끄는 자리다 */
 .bar.dots { touch-action: none; cursor: pointer; background: repeating-linear-gradient(to top, transparent 0 calc(20% - 1px), #e9edf0 calc(20% - 1px) 20%); }
-.bar.dots button { position: relative; height: 100% !important; background: transparent !important; border-radius: 0; box-shadow: none !important; opacity: 1; }
+.bar.dots button { position: relative; z-index: 1; height: 100% !important; background: transparent !important; border-radius: 0; box-shadow: none !important; opacity: 1; }
 .bar.dots button:hover { filter: none; background: rgba(22,32,42,.04) !important; }
 .bar.dots button i { position: absolute; left: 50%; width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(22,32,42,.18); transition: bottom .5s ease, transform .12s ease; }  /* 색은 단계 색(lvColor) */
 .bar.dots button.old i { opacity: .5; }  /* 지난 시간 */
@@ -264,7 +264,7 @@ body { display: flex; flex-direction: column; }
 .stepBtn:hover { border-color: var(--faint); } .stepBtn:disabled { opacity: .3; cursor: default; }
 #stepPrev { left: 0; } #stepNext { right: 0; }
 /* 지금 구분선: 왼쪽은 지난 시간, 오른쪽은 지금부터 앞으로. 지금 막대 바로 앞 틈에 세운다 */
-.nowline { position: absolute; top: -18px; bottom: 0; width: 2px; margin-left: -3px; background: var(--ink); pointer-events: none; }
+.nowline { position: absolute; top: -18px; bottom: 0; width: 2px; margin-left: -3px; background: var(--ink); pointer-events: none; }  /* 점 그래프에서는 점(.bar.dots button, z-index 1) 뒤에 선다 */
 .stripIn { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
 .hours span.nowmark { color: var(--ink); font-weight: 700; }
 .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
