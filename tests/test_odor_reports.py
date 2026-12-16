@@ -410,7 +410,7 @@ class OdorReportsTest(unittest.TestCase):
         self.assertIsNone(d0["blocks"][0]["lv"])  # 예보가 없는 칸
         self.assertEqual(d0["hours"], [None] * 19 + [3, 4] + [None] * 3)  # 1시간 단계: 같은 시각이 둘이면 높은 쪽
         self.assertEqual((d1["top"], d1["total"], d1["blocks"][0]["people"]), (None, 3, 2))
-        self.assertEqual(d1["kinds"], ["음식물 썩는 냄새", "화학약품 냄새"])  # 건수는 같아도 제보한 사람이 많은 냄새가 먼저
+        self.assertEqual(d1["kinds"], ["음식물 냄새", "화학약품 냄새"])  # 건수는 같아도 제보한 사람이 많은 냄새가 먼저
         self.assertEqual((d1["blocks"][3]["kinds"], d1["blocks"][7]["kinds"], d0["kinds"]), (["화학약품 냄새"], [], ["하수·분뇨 냄새"]))
         self.assertFalse(d0["recalc"])  # 발표 시각이 없는(그때 낸) 예보
 
