@@ -1,7 +1,7 @@
 """구청 리포트 목록(prototype/screens/public.html 리포트 탭 왼쪽)의 약속을 본다(2026-12-14 이찬영 요청).
 
-- 목록은 날짜별로 묶어 접는다: 현황은 작성한 날(한국 날짜), 주간은 그 주가 든 달. 새것이 먼저다.
-- 맨 위 묶음과 지금 보는 리포트의 묶음만 처음에 펼친다. 담당자가 펴고 접은 것은 다시 그려도 기억한다.
+- 처음에는 목록만 새것부터 쭉 나온다. 리포트를 누르면 목록 대신 그 리포트가 나온다(2026-12-16 이하영 요청).
+- 쓰레기통을 누르면 체크박스가 나오고, 직접 작성한 리포트만 골라 한꺼번에 지운다. 일부를 못 지우면 그것만 남겨 알린다.
 - 화면 폭이 좁아도 글자가 칸 밖으로 나가거나 한 글자씩 꺾이지 않는다(기간·범위 줄은 줄을 바꾸고, 좁은 화면의 정보 표는 두 칸씩 쌓는다).
 
 실행: .venv/bin/python -m unittest discover -s tests
@@ -25,57 +25,41 @@ def grab(pattern: str) -> str:
     return m.group(0)
 
 
-def groups(reports, wk, today_ms):
-    """화면의 repGroups 를 그대로 node 로 돌린다. 오늘은 today_ms 로 고정한다."""
-    src = "\n".join([
-        grab(r"^const kp = d => .*?;$"),
-        grab(r"^const isoDay = .*?;"),
-        grab(r"^function repGroups\(list, wk\) \{.*?^\}"),
-    ]).replace("const isoDay = (ms = Date.now())", f"const isoDay = (ms = {today_ms})")
-    src += f"\nconsole.log(JSON.stringify(repGroups({json.dumps(reports)}, {json.dumps(wk)}).map(g => [g.key, g.label, g.items.map(([r, i]) => [r.id, i])])));"
-    return json.loads(subprocess.run([NODE, "-e", src], capture_output=True, text=True, check=True).stdout)
-
-
-TODAY = 1797224400000  # 2026-12-14 14:00 KST
+def delete(ids, fail):
+    """화면의 doDelete 를 그대로 node 로 돌린다. fail 은 서버가 지우지 못한 번호."""
+    src = grab(r"^const isLocal = .*?;$") + grab(r"^async function doDelete\(\) \{.*?^\}")
+    js = f"""
+const FAIL = {json.dumps(fail)}, node = {{ querySelector: () => node, focus() {{}}, close() {{ node.closed = true; }}, textContent: "", hidden: true }};
+const $ = () => node, dlgBtns = () => {{}}, render = () => {{}}, toast = t => {{ node.toast = t; }}, LOCAL_KEY = "k", localReps = () => [{{ id: "local1" }}, {{ id: "local2" }}];
+const kept = {{}}, sessionStorage = {{ setItem: (k, v) => {{ kept.v = JSON.parse(v); }} }};
+const officerApi = async (u, m) => (FAIL.includes(u.split("/").pop()) ? null : {{ ok: true }});
+let DEL = {json.dumps(ids)}, CUR = null, REPORTS = [1, 2, 3].map(id => ({{ id }})); const S = {{ rdel: new Set(DEL), rep: null, picked: "1" }};
+{src}
+doDelete().then(() => console.log(JSON.stringify({{ left: REPORTS.map(r => r.id), del: DEL, rdel: S.rdel && [...S.rdel], picked: S.picked, closed: !!node.closed, kept: kept.v }})));"""
+    return json.loads(subprocess.run([NODE, "-e", js], capture_output=True, text=True, encoding="utf-8", check=True).stdout)
 
 
 @unittest.skipUnless(NODE, "node 가 없어요")
-class GroupTest(unittest.TestCase):
-    def test_current_reports_grouped_by_written_day_in_kst(self):
-        reps = [
-            {"id": "a", "created_at": "2026-12-14T05:20:00Z"},
-            {"id": "b", "created_at": "2026-12-13T14:36:00Z"},  # 한국 12월 13일 23:36
-            {"id": "c", "created_at": "2026-12-13T15:10:00Z"},  # 한국 12월 14일 00:10 → 오늘 묶음
-            {"id": "d", "created_at": "2026-12-12T07:07:00Z"},
-        ]
-        out = groups(reps, False, TODAY)
-        self.assertEqual(out, [
-            ["2026-12-14", "12월 14일 · 오늘", [["a", 0], ["c", 2]]],
-            ["2026-12-13", "12월 13일", [["b", 1]]],
-            ["2026-12-12", "12월 12일", [["d", 3]]],
-        ])
+class DeleteManyTest(unittest.TestCase):
+    def test_all_deleted(self):
+        out = delete(["1", "3", "local1"], [])
+        self.assertEqual(out, {"left": [2], "del": None, "rdel": None, "picked": None, "closed": True, "kept": [{"id": "local2"}]})
 
-    def test_weekly_reports_grouped_by_month_of_the_week(self):
-        reps = [
-            {"id": "w1", "period_start": "2026-12-07T00:00:00+09:00"},
-            {"id": "w2", "period_start": "2026-11-30T00:00:00+09:00"},  # 목요일이 12월 3일 → 12월
-            {"id": "w3", "period_start": "2026-11-23T00:00:00+09:00"},
-        ]
-        self.assertEqual(groups(reps, True, TODAY), [
-            ["2026-12", "12월", [["w1", 0], ["w2", 1]]],
-            ["2026-11", "11월", [["w3", 2]]],
-        ])
-
-    def test_other_year_shows_year(self):
-        out = groups([{"id": "x", "created_at": "2025-12-31T03:00:00Z"}], False, TODAY)
-        self.assertEqual(out[0][1], "2025년 12월 31일")
+    def test_failed_one_stays_selected(self):
+        out = delete(["1", "3"], ["3"])
+        self.assertEqual((out["left"], out["del"], out["rdel"], out["closed"]), ([2, 3], ["3"], ["3"], False))
 
 
 class ListMarkupTest(unittest.TestCase):
-    def test_groups_are_details_and_open_rule(self):
-        self.assertIn('<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}>', PAGE)
-        self.assertIn("R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel))", PAGE)
-        self.assertIn('R_OPEN[sm.parentElement.dataset.rg] = !sm.parentElement.open', PAGE)  # 담당자가 직접 펴고 접은 것만 기억
+    def test_list_first_then_report_replaces_it(self):
+        self.assertIn('cur = inList ? S.picked : S.rep;', PAGE)
+        self.assertIn("(inList ? null : list[0])", PAGE)  # 목록에서는 저절로 고르지 않는다
+        self.assertIn("data-rback", PAGE)
+        self.assertIn("new Date(b.created_at) - new Date(a.created_at)", PAGE)
+
+    def test_only_own_reports_can_be_checked(self):
+        self.assertIn("const canDel = r => r.mine || r.local;", PAGE)
+        self.assertIn('${canDel(r) ? "" : " disabled"}', PAGE)
 
     def test_item_text_wraps_and_badge_does_not_shrink(self):
         self.assertIn(".rlist button[data-rep] > span { flex: 1; min-width: 0; }", PAGE)

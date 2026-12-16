@@ -398,8 +398,6 @@
   /* 리포트: 주간 리포트 목록과 본문, 현황 리포트 작성 중·결과 */
   .wgrid { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 16px; align-items: start; }
   .rlist h2 { padding-bottom: 10px; border-bottom: 1px solid var(--line); }
-  /* 리포트 왼쪽 칸(기간·범위·목록)은 스크롤하면 부드럽게 따라온다(아래 스크립트가 천천히 따라가게 움직인다). 한 화면보다 길면 칸 안에서 스크롤한다. 1100px 이하는 한 줄로 쌓여서 따라오지 않는다.
-     움직임을 줄이도록 설정한 사람에게는 스크립트 대신 그냥 붙어 있게(sticky) 한다 */
   .rlist h3 { margin: 14px 0 0; }
   .rlist button[data-rep] { display: flex; justify-content: space-between; align-items: center; gap: 8px; width: 100%; text-align: left; border: 1px solid var(--line); background: var(--panel); border-radius: 10px; padding: 10px 12px; margin-top: 8px; font-weight: 600; }
   .rlist button[data-rep]:hover { background: #f7f9fa; }
@@ -409,14 +407,6 @@
   .rlist button[data-rep] > span { flex: 1; min-width: 0; }
   .rlist button[data-rep] > span small { display: block; margin-top: 2px; white-space: normal; overflow-wrap: anywhere; line-height: 1.45; }
   .rlist button[data-rep] > small { flex: none; align-self: flex-start; margin-top: 1px; }
-  /* 리포트 목록은 날짜(현황: 작성한 날, 주간: 달)별로 묶어 접는다. 맨 위 묶음과 지금 보는 리포트의 묶음만 펼친다 */
-  .rlist details.rg { margin-top: 12px; }
-  .rlist details.rg > summary { display: flex; align-items: center; gap: 6px; padding: 6px 2px; border-bottom: 1px solid var(--line); cursor: pointer; list-style: none; font-size: 13px; font-weight: 700; }
-  .rlist details.rg > summary::-webkit-details-marker { display: none; }
-  .rlist details.rg > summary::before { content: "▸"; color: var(--sub); font-size: 16px; transition: transform .15s; }
-  .rlist details.rg[open] > summary::before { transform: rotate(90deg); }
-  .rlist details.rg > summary small { margin-left: auto; font-weight: 400; color: var(--sub); font-size: 12px; white-space: nowrap; }
-  @media (prefers-reduced-motion: reduce) { .rlist details.rg > summary::before { transition: none; } }
   .doc { padding: 24px 28px; }
   .dochead { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 10px; padding-bottom: 14px; border-bottom: 1px solid var(--line); margin-bottom: 16px; }
   .dochead h2 { font-size: 28px; }
@@ -472,8 +462,6 @@
   .rscope summary, .rscope label { font-size: 14px; }
   .rscope .seg button { font-size: 14px; padding: 7px 6px; }
   .rlist .btn { font-size: 16px; }
-  .rlist details.rg > summary { font-size: 14px; }
-  .rlist details.rg > summary small { font-size: 13px; }
   .rlist button[data-rep] { font-size: 15px; }
   .rlist button[data-rep] small { font-size: 13px; }
   /* 리포트 지우기: 되돌릴 수 없는 일이라 다른 단추와 색을 나누고, 확인 창을 거친다 */
@@ -550,14 +538,13 @@
   }
   /* 리포트 위쪽 단추는 작게, 눌러지는 단추는 마우스를 올리면 색이 바뀐다(2026-12-15) */
   .dochead .r .btn { font-size: 13px; padding: 6px 12px; }
-  button, .seg a, .rlist details.rg > summary { transition: background-color .15s, color .15s, box-shadow .15s, border-color .15s; }
+  button, .seg a { transition: background-color .15s, color .15s, box-shadow .15s, border-color .15s; }
   .btn:not(:disabled):hover { background: #164a63; }
   .btn.ghost:not(:disabled):hover { background: #dbe3ea; }
   .btn.danger:not(:disabled):hover { background: #fbebe3; }
   .btn.danger.solid:not(:disabled):hover { background: #9a3109; }
   .seg button:not([aria-pressed="true"]):not([aria-selected="true"]):hover, .tabnav .seg a:hover { background: var(--chip); }
   .seg button[aria-pressed="true"]:hover, .seg button[aria-selected="true"]:hover { background: #223c66; }
-  .rlist details.rg > summary:hover { background: #f7f9fa; }
   .rscope label:hover { color: var(--accent); }
   /* 기간 달력 */
   .rcal { margin-top: 14px; max-width: 440px; }
@@ -704,18 +691,27 @@
   .simimgs img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 4px; }
   .simimgs figcaption { font-size: 13px; color: var(--sub); margin-top: 6px; }
   @media (max-width: 700px) { .simimgs { grid-template-columns: 1fr; } }
-  .rpick { display: grid; place-items: center; min-height: 220px; color: var(--sub); font-size: 15px; }
-  .rpick p { margin: 0; }
-  .rlistbox .rlhead { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink); }
-  /* 리포트 작성: 작성 칸 아래에 리포트. 리포트 목록: 왼쪽 목록 | 오른쪽 리포트(2026-12-16) */
-  .wgrid.wmake { grid-template-columns: minmax(0, 1fr) !important; }
-  .wgrid.wmake > * { grid-column: 1 !important; grid-row: auto !important; }
-  @media (min-width: 1101px) {
-    .wgrid.wlist { grid-template-columns: 300px minmax(0, 1fr) !important; }
-    .wgrid.wlist > .rlistbox { grid-column: 1 !important; grid-row: 1 !important; max-height: calc(100dvh - 40px); overflow-y: auto; overscroll-behavior: contain; will-change: transform; }
-    .wgrid.wlist > .doc, .wgrid.wlist > .making { grid-column: 2 !important; grid-row: 1 !important; }
-  }
-  @media (min-width: 1101px) and (prefers-reduced-motion: reduce) { .wgrid.wlist > .rlistbox { position: sticky; top: 20px; align-self: start; will-change: auto; } }
+  /* 리포트 목록: 처음에는 목록만 쭉, 리포트를 누르면 목록 대신 그 리포트가 나온다(2026-12-16 이하영 요청) */
+  .wgrid.wmake, .wgrid.wlist { grid-template-columns: minmax(0, 1fr) !important; }
+  .wgrid.wmake > *, .wgrid.wlist > * { grid-column: 1 !important; grid-row: auto !important; }
+  .rlbar { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 14px; }
+  .rlbar .rlhead { margin: 0 auto 0 0; font-size: 16px; font-weight: 700; color: var(--ink); }
+  .rlbar .sort { display: flex; gap: 10px; }
+  .rlbar .sort button { border: 0; background: none; padding: 6px 2px; font-size: 14px; color: var(--sub); }
+  .rlbar .sort button[aria-pressed="true"] { font-weight: 700; color: var(--ink); box-shadow: inset 0 -2px 0 var(--navy); }
+  .rlbar .trash { display: grid; place-items: center; width: 38px; height: 38px; border: 1px solid #c3ccd6; border-radius: 6px; background: var(--panel); color: var(--ink); }
+  .rlbar .trash:hover { background: var(--chip); }
+  .rlbar .trash[aria-pressed="true"] { border-color: var(--up); color: var(--up); background: #fbebe3; }
+  .rlbar .trash:disabled { opacity: .4; cursor: default; background: none; }
+  .rldel { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; margin-top: 10px; padding: 8px 12px; background: var(--chip); border-radius: 6px; font-size: 14px; }
+  .rldel label { display: flex; align-items: center; gap: 8px; min-height: 32px; font-weight: 600; cursor: pointer; }
+  .rldel .btn { margin-left: auto; }
+  .rlistbox input[type="checkbox"] { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--navy); cursor: pointer; }
+  .rlistbox input[type="checkbox"]:disabled { cursor: default; opacity: .4; }
+  .rrow { display: flex; align-items: center; gap: 12px; margin-top: 8px; }
+  .rrow .rck { display: grid; place-items: center; flex: none; width: 32px; height: 44px; margin-left: 4px; }
+  .rlist .rrow button[data-rep] { margin-top: 0; min-width: 0; }
+  .rback { justify-self: start; }
   /* 바로 고치기: 고칠 수 있는 글자에 마우스를 올리면 옅은 노란 바탕, 고치는 중인 보고서는 테두리로 알려 준다 */
   #doc[contenteditable="true"] { outline: none; caret-color: var(--accent); }
   .addsec { margin: 36px 0 0; }  /* 위는 넓게, 아래(첫 절 제목까지)는 좁게 */
@@ -725,8 +721,6 @@
   #doc[contenteditable="true"]:focus-within { box-shadow: 0 0 0 2px var(--accent-soft); }
   #doc[contenteditable="true"] :is(h2, h3, h4, li, td, th, p, figcaption, .docfoot):hover { background-color: #fffbe6; cursor: text; }
   @media print { #doc[contenteditable="true"]:focus-within { box-shadow: none; } }
-  .rlist details.rg details.rg { margin-left: 14px; }  /* 년 > 월 > 일 묶음은 한 단계씩 들여 쓴다 */
-  .rlist details.ry > summary { font-size: 16px; }
   .rlist > .rtitle-in + .range { margin-top: 12px; }
   .rlist > .btn[data-act="make"] { border-radius: 3px; background: var(--navy); }  /* 단추 라운드는 3px, 색은 범위에서 고른 칸(전체)과 같은 남색 */
   .rlist > .btn[data-act="make"]:not(:disabled):hover { background: #223c66; }  /* 고른 칸에 마우스를 올렸을 때와 같은 색 */
@@ -1396,21 +1390,6 @@ const kp = d => Object.fromEntries(new Intl.DateTimeFormat("en-GB", { timeZone: 
 const mdhm = d => { const p = kp(d); return `${+p.month}월 ${+p.day}일 ${p.hour}:${p.minute}`; };
 const mdh = d => { const p = kp(d); return `${+p.month}월 ${+p.day}일 ${+p.hour}시`; };
 const hm = d => { const p = kp(d); return `${p.hour}:${p.minute}`; };
-// 리포트 목록 묶음: 현황은 작성한 날(한국 날짜), 주간은 그 주가 든 달. 목록 순서(새것 먼저)를 그대로 둔다. items: [[리포트, 목록 안 순서]…]
-const R_OPEN = {};  // 담당자가 묶음 제목을 눌러 펴거나 접은 것: { 묶음 키: 펼침 여부 }
-function repGroups(list, wk) {
-  const out = [], thisYear = isoDay().slice(0, 4);
-  list.forEach((r, i) => {
-    const key = wk ? isoDay(new Date(r.period_start).getTime() + 3 * 864e5).slice(0, 7) : isoDay(new Date(r.created_at).getTime());
-    let g = out.find(x => x.key === key);
-    if (!g) {
-      const [y, m, d] = key.split("-"), yr = y === thisYear ? "" : `${+y}년 `;
-      out.push(g = { key, label: wk ? `${yr}${+m}월` : `${yr}${+m}월 ${+d}일${key === isoDay() ? " · 오늘" : ""}`, items: [] });
-    }
-    g.items.push([r, i]);
-  });
-  return out;
-}
 const weekLabel = rep => { const p = kp(new Date(rep.period_start).getTime() + 3 * 864e5); return `${+p.month}월 ${Math.ceil(p.day / 7)}주`; };  // 그 주의 목요일이 든 달로 센다
 const sumH = zs => Object.values(zs || {}).reduce((a, v) => a + v.high_hours, 0);
 const signed = n => n > 0 ? `+${n}시간` : n < 0 ? `−${-n}시간` : "변화 없음";
@@ -1652,33 +1631,6 @@ async function playDoc(root, tok) {
     }
   }
 }
-// 다음 주간 리포트 시각: 매주 월요일 9시(한국 시간, vercel.json 의 cron "0 0 * * 1"). 월요일 9시 전이면 그날이다
-function nextWeekly(now = new Date()) {
-  const k = new Date(now.getTime() + 9 * 3600e3);  // 한국 시간 날짜·시를 UTC 칸으로 읽는다
-  let add = (8 - k.getUTCDay()) % 7;
-  if (add === 0 && k.getUTCHours() >= 9) add = 7;
-  return new Date(Date.UTC(k.getUTCFullYear(), k.getUTCMonth(), k.getUTCDate() + add));  // 그날 0시 UTC = 한국 9시
-}
-const weeklyLabel = t => `${t.getUTCMonth() + 1}월 ${t.getUTCDate()}일(월) 9시`;
-// 리포트가 아직 없을 때 오른쪽 칸: 숫자 없이 언제, 무엇이 만들어지는지만 알려 준다. 미리 보기용 가짜 리포트는 넣지 않는다(AGENTS.md)
-function emptyDoc(wk) {
-  const items = [
-    ["요약", "4단계(짙음) 이상 예측 시간, 최고 예측일" + (wk ? ", 지난주 대비" : "")],
-    ["악취 예측 현황", "일자별 최고 예측 단계, 동별·시간대별 4단계 이상 예측 시간"],
-    ["현재 상황·전망 및 의심 구역 참고", wk ? "작성 시점의 3단계 이상 동과 앞으로 24시간 전망" : "작성 시점의 3단계 이상 동, 앞으로 24시간 전망, 의심 후보(점검 판단을 위한 참고)"],
-    ["숨길에 접수된 악취 제보 현황", "접수·반영 건수와 반영하지 않은 이유. 제보 내용과 위치는 담지 않아요"],
-    ["종합 의견 (AI 작성)", (wk ? "이번 주 예측·지난주 비교·접수 제보" : "기간 예측·앞으로 전망·접수 제보") + "를 이어 읽은 2~3문장. 숫자는 쓰지 않아요"],
-  ];
-  const head = wk ? `첫 주간 리포트는 ${weeklyLabel(nextWeekly())}에 만들어질 예정이에요` : "아직 작성한 현황 리포트가 없어요";
-  const lead = wk ? "매주 월요일 9시에 지난 7일의 예측을 정리해 주간 목록에 자동으로 올려요. 따로 누를 것은 없어요."
-    : "기간(31일까지)을 고르고 「리포트 발행」을 누르면 그 기간의 리포트를 바로 만들어요.";
-  const tail = wk ? "지금 바로 정리가 필요하면 「현황」을 누르고 기간을 골라 「리포트 발행」을 눌러 주세요."
-    : "만든 리포트는 글 복사와 인쇄를 할 수 있어요.";
-  return `<section class="card doc"><div class="dochead"><h2>${head}</h2></div>` +
-    `<p style="margin:0;line-height:1.7">${lead}</p>` +
-    `<h3>리포트에 들어가는 내용</h3><ul class="pts">${items.map(([h, t]) => `<li><b>${h}</b> · ${t}</li>`).join("")}</ul>` +
-    `<p class="note" style="margin:16px 0 0">${tail}</p></section>`;
-}
 // 현황 리포트 범위 고르기: 전체·서구·북구 하단 단추를 누르거나, 동을 여러 개 고른다. 동을 하나도 고르지 않으면 전체다
 const GU_W = { 서구: "서구", 북구: "북구 하단" };
 const guIds = gu => D.zones.filter(z => z.gu === gu).map(z => z.id);
@@ -1794,40 +1746,35 @@ function renderWeekly() {
   $("sub").textContent = (wk ? "주간 리포트는 매주 월요일 9시에 지난 7일을 자동으로 정리해요" : "현황 리포트는 고른 기간의 예측과 제보 건수를 정리해요") + " · 구청 화면에만 보여요";
   $("kpis").innerHTML = "";
   if (REPORTS === null) { REPORTS = []; LOADING = true; officerApi("/api/officer/reports").then(r => { REPORTS = r || []; LOADING = false; if (S.view === "weekly") render(); }); }
-  const all = repList(), list = all.filter(r => (r.kind === "weekly") === wk);
-  const busy = !wk && CUR && CUR.busy, making = busy && S.rep === "making";  // 작성 중인 리포트도 목록 맨 위에 보인다
-  const sel = making ? null : list.find(r => String(r.id) === String(S.rep)) || list[0];
-  if (!making) S.rep = sel ? sel.id : null;
+  const all = repList(), list = all.filter(r => (r.kind === "weekly") === wk).sort((a, b) => new Date(b.created_at) - new Date(a.created_at));  // 늘 새것부터
+  const inList = S.rsub === "list", cur = inList ? S.picked : S.rep;  // 목록 화면은 누른 리포트만, 작성 화면은 방금 발행한 리포트만 보여 준다
+  const busy = !wk && CUR && CUR.busy, making = busy && cur === "making";  // 작성 중인 리포트도 목록에 보인다
+  const sel = making ? null : list.find(r => String(r.id) === String(cur)) || (inList ? null : list[0]);
+  if (!making && !inList) S.rep = sel ? sel.id : null;
   const mine = sel && CUR && !CUR.busy && CUR.d && CUR.rep && String(CUR.rep.id) === String(sel.id);  // 방금 만든 리포트는 지금 화면의 집계까지 보여 준다
   // 현황은 리포트 제목(대상 기간·지역 또는 담당자가 적은 제목) 아래 작은 글씨로 작성 일시, 주간은 「12월 2주」처럼 보인다
-  const item = (r, i) => { const t = wk ? weekLabel(r) : escH(repTitle(r)), when = wk ? "" : `${mdhm(r.created_at)} 작성`, last = i === 0 && !busy;
-    return `<button data-rep="${escH(r.id)}" aria-pressed="${sel === r && String(S.rsub === "list" ? S.picked : sel.id) === String(r.id)}" aria-label="${t}${when ? ` · ${when}` : ""}${last ? " · 최근" : ""}">` +
-      `<span>${t}${when ? `<small>${when}</small>` : ""}</span><small>${last ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button>`; };
-  const groups = repGroups(list, wk);
-  const groupHtml = (g, gi) => { const open = R_OPEN[g.key] ?? (gi === 0 || g.items.some(([r]) => r === sel));
-    const [, , d] = g.key.split("-"), label = `${+d}일${g.key === isoDay() ? " · 오늘" : ""}`;
-    return `<details class="rg" data-rg="${escH(g.key)}"${open ? " open" : ""}><summary><span>${escH(label)}</span><small>${g.items.length}건</small></summary>${g.items.map(([r, i]) => item(r, i)).join("")}</details>`; };
-  // 목록은 년 → 월 → 일 순서로 접는다(2026-12-16). 맨 위 묶음과 지금 보는 리포트가 든 년·월은 처음에 펼친다
-  const tree = () => { const ys = [];
-    groups.forEach((g, gi) => { const [y, m] = g.key.split("-");
-      let Y = ys.find(x => x.y === y); if (!Y) ys.push(Y = { y, ms: [] });
-      let M = Y.ms.find(x => x.m === m); if (!M) Y.ms.push(M = { m, ds: [] });
-      M.ds.push([g, gi]); });
-    const has = ds => ds.some(([g, gi]) => gi === 0 || g.items.some(([r]) => r === sel)), cnt = ds => ds.reduce((a, [g]) => a + g.items.length, 0);
-    return ys.map(Y => { const kY = `y:${Y.y}`, all = Y.ms.flatMap(M => M.ds), oY = R_OPEN[kY] ?? has(all);
-      return `<details class="rg ry" data-rg="${kY}"${oY ? " open" : ""}><summary><span>${+Y.y}년</span><small>${cnt(all)}건</small></summary>` +
-        Y.ms.map(M => { const kM = `m:${Y.y}-${M.m}`, oM = R_OPEN[kM] ?? has(M.ds);
-          return `<details class="rg rm" data-rg="${kM}"${oM ? " open" : ""}><summary><span>${+M.m}월</span><small>${cnt(M.ds)}건</small></summary>${M.ds.map(([g, gi]) => groupHtml(g, gi)).join("")}</details>`; }).join("") + `</details>`; }).join(""); };
+  const canDel = r => r.mine || r.local;  // 직접 작성한 리포트만 지운다(서버도 다시 확인한다)
+  const item = r => { const t = wk ? weekLabel(r) : escH(repTitle(r)), when = wk ? "" : `${mdhm(r.created_at)} 작성`, last = r === list[0] && !busy;
+    return `<div class="rrow">${S.rdel ? `<label class="rck" title="${canDel(r) ? "" : "직접 작성한 리포트만 지울 수 있어요"}"><input type="checkbox" data-rck="${escH(r.id)}" aria-label="${t}${when ? ` · ${when}` : ""} 고르기${canDel(r) ? "" : "(직접 작성한 리포트만 지울 수 있어요)"}"${S.rdel.has(String(r.id)) ? " checked" : ""}${canDel(r) ? "" : " disabled"}></label>` : ""}` +
+      `<button data-rep="${escH(r.id)}" aria-label="${t}${when ? ` · ${when}` : ""}${last ? " · 최근" : ""}">` +
+      `<span>${t}${when ? `<small>${when}</small>` : ""}</span><small>${last ? "최근" : wk ? `${+kp(r.period_end).month}.${+kp(r.period_end).day}` : ""}</small></button></div>`; };
   const none = LOADING ? "불러오고 있어요." : wk ? "아직 만든 주간 리포트가 없어요. 매주 월요일 9시에 자동으로 만들어져요." : "아직 작성한 현황 리포트가 없어요. 「리포트 발행」을 누르면 고른 기간으로 바로 만들어요.";
   const formH = `<aside class="card rlist rmake">` +
       `<div class="rsteps"><section class="rstep st1"><label class="rtitle" for="rTitle">리포트 제목</label><input id="rTitle" class="rtitle-in" maxlength="${TITLE_MAX}" autocomplete="off" value="${escH(S.rTitle)}" placeholder="비워 두면 기간·지역으로 정해요"></section>` +
       `<section class="rstep st2">${calHtml()}${rangeErr() ? `<p class="note" role="alert" style="margin:6px 0 0;color:var(--up)">${rangeErr()}</p>` : ""}</section><section class="rstep st3">${scopePicker()}</section><section class="rstep st4">${simPicker()}</section></div>` +
       `<button class="btn" data-act="make" style="width:100%;margin-top:16px" ${CUR && CUR.busy || rangeErr() ? "disabled" : ""}>리포트 발행</button>` + `</aside>`;
-  const listH = `<aside class="card rlist rlistbox"><h3 class="rlhead">리포트 목록</h3>` +
-      (busy ? `<button data-rep="making" aria-pressed="${making}"><span>${escH(CUR.title)}<small>${mdhm(CUR.at)} 작성</small></span><small>작성 중</small></button>` : "") +
-      (list.length ? tree() : busy ? "" : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) + `</aside>`;
-  $("mainCard").innerHTML = `<div class="wgrid ${S.rsub === "list" ? "wlist" : "wmake"}">` + (S.rsub === "list" ? listH : formH) +  // 왼쪽 메뉴 「리포트 작성」·「리포트 목록」(2026-12-16)
-    (!making && !(sel && String(sel.id) === String(S.rsub === "list" ? S.picked : S.madeId)) ? (S.rsub === "list" ? `<section class="card doc rpick"><p>왼쪽 목록에서 리포트를 고르면 여기에 보여요.</p></section>` : "") : (making ? makingHtml() : sel ? (EDITS[sel.id] != null ? `<section class="card doc" id="doc">${EDITS[sel.id]}</section>` : sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null)) : LOADING ? `<section class="card doc"><div class="empty">${none}</div></section>` : emptyDoc(wk))) + `</div>`;
+  const own = list.filter(canDel), nDel = S.rdel ? S.rdel.size : 0;
+  const rows = [...(busy ? [`<div class="rrow"><button data-rep="making"><span>${escH(CUR.title)}<small>${mdhm(CUR.at)} 작성</small></span><small>작성 중</small></button></div>`] : []), ...list.map(item)];
+  const listH = `<section class="card rlist rlistbox"><div class="rlbar"><h3 class="rlhead">리포트 목록</h3>` +
+      `<div class="sort" role="group" aria-label="정렬"><button type="button" data-rsort="new" aria-pressed="${!S.rold}">최신순</button><button type="button" data-rsort="old" aria-pressed="${!!S.rold}">오래된 순</button></div>` +
+      `<button type="button" class="trash" data-rtrash aria-pressed="${!!S.rdel}" aria-label="${S.rdel ? "삭제 그만두기" : "리포트 삭제"}" title="${S.rdel ? "삭제 그만두기" : "리포트 삭제"}"${list.length ? "" : " disabled"}><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v5M14 11v5"/></svg></button></div>` +
+      (S.rdel ? `<div class="rldel">${own.length ? `<label><input type="checkbox" data-rckall${nDel === own.length ? " checked" : ""}>전체 선택</label><span class="note" style="margin:0">직접 작성한 리포트만 지울 수 있어요.</span><button type="button" class="btn danger solid" data-rdelgo${nDel ? "" : " disabled"}>${nDel ? `${nDel}건 삭제` : "삭제"}</button>` : "직접 작성한 리포트가 없어 지울 수 있는 것이 없어요."}</div>` : "") +
+      (rows.length ? (S.rold ? rows.reverse() : rows).join("") : `<p class="note" style="margin:10px 0 0;line-height:1.6">${LOADING ? none : "아직 없어요."}</p>`) +
+      ((REPORTS || []).length >= 20 ? `<p class="note">최근에 만든 20건까지 보여요.</p>` : "") + `</section>`;  // 20: backend/report.py list_reports
+  const docH = () => making ? makingHtml() : EDITS[sel.id] != null ? `<section class="card doc" id="doc">${EDITS[sel.id]}</section>` : sel.local ? sel.html : repHtml(sel, mine ? CUR.d : null);
+  $("mainCard").innerHTML = `<div class="wgrid ${inList ? "wlist" : "wmake"}">` +  // 왼쪽 메뉴 「리포트 작성」·「리포트 목록」(2026-12-16)
+    (inList ? (making || sel ? `<button type="button" class="btn ghost rback noprint" data-rback>‹ 목록으로</button>${docH()}` : listH)
+      : formH + (making || sel && String(sel.id) === String(S.madeId) ? docH() : "")) + `</div>`;
   DOC = making || !sel ? null : () => (EDITS[sel.id] != null ? docText() : sel.local ? sel.text : repText(sel, mine ? CUR.d : null));  // 고친 보고서는 고친 글을 복사한다
   editable(sel);
   XDOC = making || !sel ? null : () => ({ title: repTitle(sel), sheets: repSheets(sel, mine ? CUR.d : null) });  // .xlsx 파일
@@ -1849,8 +1796,23 @@ var SIM_OPEN = false;
   a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); set(!SIM_OPEN); });
   document.addEventListener("click", e => { if (SIM_OPEN && e.target.closest("[data-view],[data-rsub]")) set(false); }, true);  // 다른 탭을 누르면 먼저 접는다(그 뒤 화면이 다시 그려진다)
 })();
+// 리포트 목록: 정렬, 쓰레기통(S.rdel: 고른 리포트 번호 묶음, 없으면 체크박스를 숨긴다), 목록으로
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-rsort],[data-rtrash],[data-rdelgo],[data-rback]"); if (!b) return;
+  const d = b.dataset;
+  if (d.rdelgo != null) return askDelete([...S.rdel]);
+  if (d.rback != null) { const id = S.picked; S.picked = null; render(); scrollTo({ top: 0 }); return refocus(`[data-rep="${CSS.escape(String(id))}"]`); }
+  if (d.rsort) S.rold = d.rsort === "old"; else S.rdel = S.rdel ? null : new Set();
+  render(); refocus(d.rsort ? `[data-rsort="${d.rsort}"]` : "[data-rtrash]");
+});
+document.addEventListener("change", e => {
+  const d = e.target.dataset; if (!S.rdel || d.rck == null && d.rckall == null) return;
+  if (d.rckall != null) S.rdel = new Set(e.target.checked ? repList().filter(r => r.kind !== "weekly" && (r.mine || r.local)).map(r => String(r.id)) : []);
+  else if (e.target.checked) S.rdel.add(d.rck); else S.rdel.delete(d.rck);
+  render(); refocus(d.rck != null ? `[data-rck="${CSS.escape(d.rck)}"]` : "[data-rckall]");
+});
 // 왼쪽 메뉴의 「리포트 작성」·「리포트 목록」
-document.addEventListener("click", e => { const b = e.target.closest("[data-rsub]"); if (!b) return; if (S.view !== "weekly") logUse("weekly"); S.view = "weekly"; S.rsub = b.dataset.rsub; S.picked = null; render(); window.scrollTo({ top: 0 }); refocus(`[data-rsub="${b.dataset.rsub}"]`); });
+document.addEventListener("click", e => { const b = e.target.closest("[data-rsub]"); if (!b) return; if (S.view !== "weekly") logUse("weekly"); S.view = "weekly"; S.rsub = b.dataset.rsub; S.picked = null; S.rdel = null; render(); window.scrollTo({ top: 0 }); refocus(`[data-rsub="${b.dataset.rsub}"]`); });
 
 // 발행된 보고서는 글자를 눌러 바로 고칠 수 있다(제목·절 제목·문장·표 모두). 고친 내용은 이 탭에서만 기억하고(다른 리포트를 보다 와도 그대로), 새로고침하면 원래대로 돌아간다(2026-12-16)
 const EDITS = {};  // { 리포트 id: 고친 본문 HTML }
@@ -2044,6 +2006,7 @@ async function makeReport() {
     try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify([{ ...rep, stats: { range: rep.stats.range, ...sc, ...tb }, html: repHtml(rep, CUR.d), text: repText(rep, CUR.d) }, ...localReps()].slice(0, 10))); } catch { /* 저장 못 해도 결과는 보인다 */ }
     S.rep = id;
   } else S.rep = CUR.rep.id;
+  if (S.picked === "making") S.picked = S.rep;  // 목록에서 작성 과정을 보고 있었으면 그대로 그 리포트를 보여 준다
   S.rkind = "current";  // 방금 만든 것이 골라진 채로 보이게
   CUR.fresh = S.rep;     // 이 리포트를 처음 보여 줄 때만 쓰기 효과를 낸다
   S.madeId = S.rep;      // 「리포트 작성」 아래에는 발행한 리포트만 보인다(발행 전에는 비워 둔다, 2026-12-16)
@@ -2067,7 +2030,7 @@ document.addEventListener("click", async e => {
   const a = el.dataset.act;
   if (a === "make") makeReport();
   else if (el.dataset.rkind) { S.rkind = el.dataset.rkind; S.rep = null; render(); refocus(focusSel(el)); }
-  else if (el.dataset.rep) { S.rep = el.dataset.rep; S.picked = el.dataset.rep; render(); refocus(focusSel(el)); }
+  else if (el.dataset.rep) { S.picked = el.dataset.rep; S.rdel = null; render(); scrollTo({ top: 0 }); refocus("[data-rback]"); }
   else if (a === "print") print();
   else if (a === "copy" && DOC) {
     logUse("copy");
@@ -2148,31 +2111,38 @@ document.addEventListener("change", e => {
   S.rz = D.zones.filter(z => on.has(z.id)).map(z => z.id); S.rzOpen = true; render(); refocus(`[data-rzall="${gu}"]`);
 });
 document.addEventListener("toggle", e => { if (e.target.id === "rzBox") S.rzOpen = e.target.open; }, true);  // 동 목록을 펼친 채로 다시 그린다
-document.addEventListener("click", e => { const sm = e.target.closest("details.rg > summary"); if (sm) R_OPEN[sm.parentElement.dataset.rg] = !sm.parentElement.open; });  // 리포트 묶음: 담당자가 직접 펴고 접은 것만 기억한다
 
 /* ── 리포트 지우기: 직접 작성한 현황 리포트만(서버가 다시 확인한다). 목록은 담당자 모두가 같이 봐서 모두의 화면에서 사라지고, 되돌릴 수 없다 ── */
-let DEL = null;  // 지우려는 리포트 번호
+let DEL = null;  // 지우려는 리포트 번호들
 const toast = t => { const el = $("toast"); el.textContent = t; el.classList.add("on"); clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.classList.remove("on"); el.textContent = ""; }, 3000); };
 const dlgBtns = on => $("delDlg").querySelectorAll("button").forEach(b => (b.disabled = !on));
-function askDelete(rid) {
-  DEL = rid;
-  $("delP").textContent = String(rid).startsWith("local") ? "이 탭에만 보관된 리포트예요. 지우면 되돌릴 수 없어요."
+const isLocal = id => String(id).startsWith("local");
+function askDelete(ids) {
+  DEL = ids.map(String);
+  $("delH").textContent = DEL.length > 1 ? `고른 리포트 ${DEL.length}건을 지울까요?` : "이 현황 리포트를 지울까요?";
+  $("delP").textContent = DEL.every(isLocal) ? "이 탭에만 보관된 리포트예요. 지우면 되돌릴 수 없어요."
     : "리포트 목록은 구청 담당자 모두가 같이 봐요. 지우면 모든 담당자 화면에서 사라지고 되돌릴 수 없어요.";
   $("delErr").hidden = true; dlgBtns(true);
   $("delDlg").showModal();  // 처음에는 「취소」에 초점이 간다
 }
 async function doDelete() {
-  const rid = DEL, ok = $("delDlg").querySelector('[data-dlg="ok"]');
+  const ids = DEL, ok = $("delDlg").querySelector('[data-dlg="ok"]');
   dlgBtns(false); ok.textContent = "지우는 중…";
-  let done = false;
-  if (String(rid).startsWith("local")) { try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify(localReps().filter(r => String(r.id) !== String(rid)))); done = true; } catch { /* 지우지 못함 */ } }
-  else done = !!(await officerApi(`/api/officer/reports/${encodeURIComponent(rid)}`, "DELETE"));
+  const done = new Set(), loc = ids.filter(isLocal);
+  if (loc.length) { try { sessionStorage.setItem(LOCAL_KEY, JSON.stringify(localReps().filter(r => !loc.includes(String(r.id))))); loc.forEach(id => done.add(id)); } catch { /* 지우지 못함 */ } }
+  await Promise.all(ids.filter(id => !isLocal(id)).map(async id => { if (await officerApi(`/api/officer/reports/${encodeURIComponent(id)}`, "DELETE")) done.add(id); }));
   ok.textContent = "지우기";
-  if (!done) { $("delErr").textContent = "지우지 못했어요. 잠시 뒤 다시 해 주세요."; $("delErr").hidden = false; dlgBtns(true); return; }
-  REPORTS = (REPORTS || []).filter(r => String(r.id) !== String(rid));
-  if (CUR && CUR.rep && String(CUR.rep.id) === String(rid)) CUR = null;
-  if (String(S.rep) === String(rid)) S.rep = null;
-  DEL = null; $("delDlg").close(); render(); toast("리포트를 지웠어요.");
+  REPORTS = (REPORTS || []).filter(r => !done.has(String(r.id)));
+  if (CUR && CUR.rep && done.has(String(CUR.rep.id))) CUR = null;
+  if (done.has(String(S.rep))) S.rep = null;
+  if (done.has(String(S.picked))) S.picked = null;
+  DEL = ids.filter(id => !done.has(id));
+  if (DEL.length) {  // 지운 것은 목록에서 빼고, 남은 것만 다시 지울 수 있게 한다
+    if (S.rdel) S.rdel = new Set(DEL);
+    render(); $("delErr").textContent = `${ids.length > 1 ? `${DEL.length}건을 ` : ""}지우지 못했어요. 잠시 뒤 다시 해 주세요.`; $("delErr").hidden = false; dlgBtns(true); return;
+  }
+  DEL = null; S.rdel = null; $("delDlg").close(); render(); toast(ids.length > 1 ? `리포트 ${ids.length}건을 지웠어요.` : "리포트를 지웠어요.");
+  if (REPORTS.length + done.size >= 20) officerApi("/api/officer/reports").then(r => { if (r) { REPORTS = r; render(); } });  // 20건까지만 받았으면 그다음 것을 이어 받는다
   const next = $("mainCard").querySelector(".rlist [data-rep]") || $("mainCard").querySelector('[data-act="make"]');
   if (next) next.focus({ preventScroll: true });
 }
@@ -2225,13 +2195,13 @@ document.addEventListener("input", e => {  // 입력하는 동안에는 다시 �
 });
 document.addEventListener("keydown", e => { if (e.key === "Escape" && e.target.id === "titleEdit") { e.preventDefault(); closeRetitle(); } });
 document.addEventListener("click", e => {
-  const del = e.target.closest('[data-act="del"]'); if (del) return askDelete(del.dataset.rid);
+  const del = e.target.closest('[data-act="del"]'); if (del) return askDelete([del.dataset.rid]);
   const b = e.target.closest("[data-dlg]"); if (!b) return;
   if (b.dataset.dlg === "ok") doDelete(); else $("delDlg").close();
 });
 $("delDlg").addEventListener("close", () => {  // 취소하거나 Esc 로 닫으면 「삭제」 단추로 돌아간다
   if (DEL == null) return;
-  const back = document.querySelector(`[data-act="del"][data-rid="${CSS.escape(String(DEL))}"]`); DEL = null;
+  const back = document.querySelector("[data-rdelgo]") || document.querySelector(`[data-act="del"][data-rid="${CSS.escape(String(DEL[0]))}"]`); DEL = null;
   if (back) back.focus();
 });
 
@@ -2331,27 +2301,6 @@ loadVer(); setInterval(loadVer, 1800000);
   nav.addEventListener("click", e => { if (e.target.closest("#tabMenu button, #tabMenu a") && nav.classList.contains("open")) { set(false); setTimeout(() => btn.focus()); } });
   document.addEventListener("click", e => { if (!nav.contains(e.target)) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); } });
-})();
-</script>
-<script>
-// 리포트 왼쪽 칸이 스크롤을 부드럽게 따라온다. 목표 위치로 조금씩 다가가며(감속) 움직여서 딱딱하게 붙지 않는다
-(() => {
-  const rm = matchMedia("(prefers-reduced-motion: reduce)"), wide = matchMedia("(min-width: 1101px)");
-  const GAP = 20, EASE = 0.1;
-  let cur = 0, last = null;
-  function tick() {
-    const el = document.querySelector(".wgrid.wlist > .rlistbox");
-    if (el && wide.matches && !rm.matches) {
-      if (el !== last) { last = el; cur = 0; }
-      const box = el.parentElement.getBoundingClientRect(), max = Math.max(0, box.height - el.offsetHeight);
-      const target = Math.min(max, Math.max(0, GAP - box.top));  // 칸 위가 화면 위쪽보다 올라간 만큼
-      cur += (target - cur) * EASE;
-      if (Math.abs(target - cur) < 0.3) cur = target;
-      el.style.transform = cur ? `translateY(${cur.toFixed(1)}px)` : "";
-    } else if (el && el.style.transform) { el.style.transform = ""; cur = 0; }
-    requestAnimationFrame(tick);
-  }
-  requestAnimationFrame(tick);
 })();
 </script>
 </body>
