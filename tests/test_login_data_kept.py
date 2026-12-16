@@ -44,6 +44,36 @@ SUMGIL_MENU.clear(); setTimeout(() => console.log(JSON.stringify(log)), 50);""")
         self.assertEqual(sorted(out), ["sumgil-app-push", "unregister", "web"])
 
 
+    def test_push_turned_off_stays_off(self):
+        out = run("alerts.js", """
+const store = {}, localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } }, log = [];
+const window = { SoomgilApp: {}, Capacitor: { isNativePlatform: () => true } }, SoomgilApp = { hasPush: () => true, showAlert: () => log.push("local") };
+const SUMGIL_MENU = { forgetDevice: async () => log.push("forget") }, navigator = {}, toast = t => log.push(t), S = {}, $ = () => ({});
+const Capacitor = { nativePromise: async (p, m) => { log.push(m); return { receive: "granted" }; } };
+globalThis.fetch = async () => ({ ok: true, json: async () => ({ title: "t", text: "x", sent: [] }) });
+CODE;
+renderAlerts = () => {}; AL_LINK.app = "granted"; AL_LINK.here = true; AL = alDefault();
+(async () => { await alPushStop(); await alDemo(); console.log(JSON.stringify([AL_LINK.here, log])); })();""")
+        self.assertFalse(out[0])
+        self.assertEqual(out[1][0], "forget")
+        self.assertNotIn("register", out[1])  # 시연 알림을 눌러도 저절로 다시 켜지 않는다
+        self.assertNotIn("local", out[1])
+        self.assertIn("꺼져 있어요", out[1][-1])
+
+    def next_after(self, referrer, clear):
+        return run("auth.js", """
+const window = globalThis, location = { origin: "https://s.app" }, document = { referrer: "%s" }, store = { "sumgil-next": "/screens/report.html" };
+const sessionStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; }, removeItem: k => { delete store[k]; } };
+CODE;
+SUMGIL_NEXT.save(%s); console.log(JSON.stringify(SUMGIL_NEXT.get()));""" % (referrer, clear))
+
+    def test_kakao_login_returns_to_report(self):
+        # 카카오가 바로 돌려보내면 온 곳이 우리 사이트 첫 화면처럼 보인다. 그래도 악취 제보로 돌아간다
+        self.assertEqual(self.next_after("https://s.app/", "false"), "/screens/report.html")
+        self.assertIsNone(self.next_after("https://s.app/", ""))  # 로그인 화면에 첫 화면에서 왔으면 지운다
+        self.assertIn("SUMGIL_NEXT.save(false)", (ROOT / "prototype" / "screens" / "account.html").read_text(encoding="utf-8"))
+
+
 class AsosRetryTest(unittest.TestCase):
     def get(self, *answers):
         with patch.object(fetch_asos.requests, "get", side_effect=answers), patch.object(fetch_asos.time, "sleep"):

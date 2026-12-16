@@ -17,15 +17,16 @@ window.sumgilAuth = function () {
 };
 
 // 로그인한 뒤 돌아갈 화면: 악취 제보처럼 /screens/ 안의 주민 화면에서 로그인하러 왔으면 그 화면을 이 탭에 적어 둔다.
-// 카카오에서 돌아올 때(다른 사이트에서 옴)는 적어 둔 값을 그대로 쓰고, 첫 화면 등에서 왔으면 지운다
+// 카카오에서 돌아올 때(다른 사이트에서 옴)는 적어 둔 값을 그대로 쓰고, 첫 화면 등에서 왔으면 지운다.
+// 카카오가 바로 돌려보내면 온 곳이 우리 사이트 첫 화면("/")처럼 보여서, 카카오에서 돌아오는 화면(account.html)은 save(false)로 지우지 않고 둔다
 window.SUMGIL_NEXT = {
-  save() {
+  save(clear = true) {
     if (!document.referrer.startsWith(location.origin + "/")) return;
     const u = new URL(document.referrer);
     if (/^\/screens\/(login|account)\.html/.test(u.pathname)) return;
     try {
       if (/^\/screens\/(?!admin|public|address_detail)/.test(u.pathname)) sessionStorage.setItem("sumgil-next", u.pathname + u.search);
-      else sessionStorage.removeItem("sumgil-next");
+      else if (clear) sessionStorage.removeItem("sumgil-next");
     } catch { }
   },
   get() { try { const n = sessionStorage.getItem("sumgil-next") || ""; return n.startsWith("/screens/") ? n : null; } catch { return null; } },
