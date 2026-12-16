@@ -11,6 +11,8 @@
 - 쓰는 곳: 확산 모델의 물 면·지도 물 색(odor_model_v1.py), 다리 고르기(export_layers.py),
   둘레 바닥 그림(export_context.py), 강 한가운데 둘레 건물 빼기(export_outer.py). 모두 같은 면을 쓴다.
 - 자료: OpenStreetMap(© OpenStreetMap contributors, ODbL). 키가 필요 없는 공개 API(Overpass)를 한 번 부르고 결과를 저장해 둔다.
+- 강 가운데 섬(하중도)은 물 면에서 뺀다(ISLETS, 원자료 data/raw/osm/river_islets.json, OpenStreetMap API 로 받는다).
+  브이월드 금호강 면은 노곡동 쪽 금호꽃섬(29ha, 꽃밭·산책로가 있는 공원)까지 물로 칠해, 섬 안 산책로가 강 위에 그려졌다.
 """
 import argparse
 import datetime as dt
@@ -32,6 +34,9 @@ import geo_local as G  # noqa: E402
 RAW = ROOT / "data" / "raw" / "osm" / "nakdong_water.json"
 OVERPASS = "https://overpass-api.de/api/interpreter"
 NAME = "낙동강"
+ISLETS_RAW = ROOT / "data" / "raw" / "osm" / "river_islets.json"
+OSM_WAY = "https://api.openstreetmap.org/api/0.6/way/{id}/full"
+ISLETS = {32527698: "금호꽃섬"}  # 물 면에서 뺄 섬(OpenStreetMap way 번호: 이름). 금호강 하중도(노곡동 쪽, place=islet)
 BOX = (-14300.0, -14300.0, -2000.0, 14300.0)  # 바꾸는 범위(지도 좌표 m): 둘레 바닥 그림(±14,000m + 300m) 서쪽, 낙동강이 지나는 곳
 
 
@@ -100,8 +105,55 @@ def nakdong():
     return (g, sg.box(*j["bbox_lonlat"])) if not g.is_empty else None
 
 
+def fetch_islets() -> dict:
+    """ISLETS 의 섬 모양을 OpenStreetMap API 에서 받아 저장한다."""
+    import xml.etree.ElementTree as ET
+    out = []
+    for wid, name in ISLETS.items():
+        r = requests.get(OSM_WAY.format(id=wid), headers={"User-Agent": "sumgil-odor-map (research)"}, timeout=60)
+        r.raise_for_status()
+        root = ET.fromstring(r.content)
+        nodes = {n.get("id"): [float(n.get("lon")), float(n.get("lat"))] for n in root.findall("node")}
+        way = root.find("way")
+        out.append({"id": wid, "name": name, "version": int(way.get("version")), "timestamp": way.get("timestamp"),
+                    "lonlat": [nodes[nd.get("ref")] for nd in way.findall("nd")]})
+        time.sleep(1)
+    j = {"source": "OpenStreetMap API 0.6 (© OpenStreetMap contributors, ODbL)", "fetched": dt.date.today().isoformat(), "islets": out}
+    ISLETS_RAW.parent.mkdir(parents=True, exist_ok=True)
+    ISLETS_RAW.write_text(json.dumps(j, ensure_ascii=False), encoding="utf-8")
+    return j
+
+
+@lru_cache(maxsize=1)
+def islets():
+    """물 면에서 뺄 섬(경위도 면). 원자료가 없으면 None."""
+    if not ISLETS_RAW.exists():
+        return None
+    j = json.loads(ISLETS_RAW.read_text(encoding="utf-8"))
+    g = unary_union([sg.Polygon(i["lonlat"]).buffer(0) for i in j["islets"]])
+    return None if g.is_empty else g
+
+
 def features(path: Path) -> list[dict]:
-    """브이월드 하천 면 파일(GeoJSON)의 features. 낙동강은 받은 네모 안을 OpenStreetMap 물 면으로 바꾼다(밖은 브이월드 그대로)."""
+    """브이월드 하천 면 파일(GeoJSON)의 features. 낙동강은 받은 네모 안을 OpenStreetMap 물 면으로 바꾸고(밖은 브이월드 그대로),
+    강 가운데 섬(ISLETS)은 물 면에서 뺀다."""
+    feats = _features(path)
+    isl = islets()
+    if isl is None:
+        return feats
+    out = []
+    for ft in feats:
+        g = sg.shape(ft["geometry"])
+        if g.intersects(isl):
+            g = g.buffer(0).difference(isl)
+            if g.is_empty:
+                continue
+            ft = {**ft, "geometry": sg.mapping(g)}
+        out.append(ft)
+    return out
+
+
+def _features(path: Path) -> list[dict]:
     feats = json.loads(path.read_text(encoding="utf-8"))["features"]
     osm = nakdong()
     if osm is None:
@@ -124,6 +176,9 @@ if __name__ == "__main__":
     ap.add_argument("--refresh", action="store_true", help="OpenStreetMap 에서 다시 받는다")
     a = ap.parse_args()
     j = fetch() if a.refresh or not RAW.exists() else json.loads(RAW.read_text(encoding="utf-8"))
+    k = fetch_islets() if a.refresh or not ISLETS_RAW.exists() else json.loads(ISLETS_RAW.read_text(encoding="utf-8"))
+    for i in k["islets"]:
+        print(f"섬 {i['name']}(way {i['id']}): {G.geom_to_local(sg.Polygon(i['lonlat'])).area / 1e4:,.1f}ha · 받은 날 {k['fetched']} → {ISLETS_RAW.relative_to(ROOT)}")
     g = G.geom_to_local(water_of(j["elements"]))
     dom = sg.box(*G.box())
     print(f"{NAME}: 요소 {len(j['elements'])}개 · 받은 날 {j['fetched']} · 물 면 {g.area / 1e4:,.0f}ha · 계산 범위 안 {g.intersection(dom).area / 1e4:,.0f}ha → {RAW.relative_to(ROOT)}")

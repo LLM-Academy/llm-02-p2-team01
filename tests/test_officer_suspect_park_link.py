@@ -43,9 +43,10 @@ class SyncTest(unittest.TestCase):
 class ParkCardLinkTest(unittest.TestCase):
     def test_link_lists_candidates_or_reason(self):
         self.assertIn("function parkLink(k, cands, { where, share })", PAGE)  # 동 하나면 그 동, 전체면 냄새가 닿는 동들의 평균 몫
-        self.assertIn('class="go" data-cand="${i}" aria-pressed="${i === S.cand}">후보 ${LETTER[i]}</button>', PAGE)
-        self.assertIn("가 이 산단 안이에요.", PAGE)
-        self.assertIn("이 산단 안 배출원 점의 예측 냄새 몫(가장 큰 묶음 ${pctText(top)})이 의심 후보 3곳보다 작아 목록에 들지 않았어요.", PAGE)
+        # 「후보 A, B, C가 이 산단 안에 있어요.」(2026-12-16 이찬영 요청). 글자마다 단추이고, 화면 읽기에는 「후보 A」로 읽힌다
+        self.assertIn('`<div class="pklink">후보 ${inK.map(([, i]) => `<button type="button" class="go" data-cand="${i}" aria-pressed="${i === S.cand}" aria-label="후보 ${LETTER[i]}">${LETTER[i]}</button>`).join(", ")}가 이 산단 안에 있어요.</div>`', PAGE)
+        self.assertNotIn("의심 후보 목록의 ${inK", PAGE)
+        self.assertIn("이 산단 안 배출원 점의 예측 냄새 비중(가장 큰 묶음 ${pctText(top)})이 의심 후보 3곳보다 작아 목록에 들지 않았어요.", PAGE)  # 2026-12-16 「몫」을 「비중」으로
         self.assertIn("예측은 이 산단 전체에 냄새를 고르게 나눠 계산해요. 공장 하나하나의 자리를 쓰지 않아 의심 후보 목록에는 나오지 않아요.", PAGE)  # 제3산단
         self.assertIn("이 시각 예측 계산에서 ${where} 냄새에 닿지 않는 산단이에요.", PAGE)
         self.assertNotIn("빨간 부채꼴", PAGE)  # 바람 위쪽 부채꼴로 거르지 않고 그리지도 않는다(2026-12-15)
