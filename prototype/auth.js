@@ -16,6 +16,17 @@ window.sumgilAuth = function () {
   }).catch(e => { window.__sumgilSb = null; throw e; }));
 };
 
+// 내 정보(/api/me). 서버가 잠깐 늦거나 끊기면 로그아웃된 것처럼 보이지 않게 세 번까지 다시 부른다
+window.sumgilMe = async function (token) {
+  for (const wait of [1000, 3000, 0]) {
+    try {
+      const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${token}` } });
+      if (r.status < 500 || !wait) return r;
+    } catch (e) { if (!wait) throw e; }
+    await new Promise(ok => setTimeout(ok, wait));
+  }
+};
+
 // 위치정보 수집·이용 동의(시연용). 집 위치(동과 약 100m 좌표)와 제보 위치(동과 약 100m)를 하나로 묶어 받는다.
 // 회원가입 때 받고, 로그인했는데 동의 기록이 없는 사람에게는 화면을 열 때 한 번 묻는다. 동의하지 않으면 로그인 전처럼 지도와 예보만 본다.
 // 동의 기록은 서버(profiles.location_consent_*)가 원본이고, 이 브라우저(localStorage)에는 { 계정: { at, ver } } 로 빠르게 다시 보려고 남긴다.

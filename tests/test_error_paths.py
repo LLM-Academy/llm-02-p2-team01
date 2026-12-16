@@ -74,6 +74,14 @@ const wait = () => new Promise(r => setTimeout(r, 50));
         out = subprocess.run([NODE, "-e", js + run], capture_output=True, text=True, encoding="utf-8", check=True).stdout
         self.assertEqual(json.loads(out), [1, 3, True])  # 한 번만 부르고, 동을 바꾸면 다시 부른다
 
+    def test_hour_strip_reads_same_level_run(self):
+        """시간 칸을 누르면 같은 단계가 이어지는 처음과 끝을 말한다. 하루의 첫 시각과 마지막 시각도 맞아야 한다."""
+        js = (ROOT / "prototype" / "history.js").read_text(encoding="utf-8")
+        run = """const h = [...Array(6).fill(1), ...Array(6).fill(null), 3, 3, 4, ...Array(9).fill(2)];
+console.log(JSON.stringify([hsRun(h, 0), hsRun(h, 8), hsRun(h, 13), hsRun(h, 23), hsRun(Array(24).fill(1), 5)]));"""
+        out = subprocess.run([NODE, "-e", js + run], capture_output=True, text=True, encoding="utf-8", check=True).stdout
+        self.assertEqual(json.loads(out), [[0, 6], [6, 12], [12, 14], [15, 24], [0, 24]])
+
 
 if __name__ == "__main__":
     unittest.main()

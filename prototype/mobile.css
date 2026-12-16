@@ -10,6 +10,7 @@
   .top .logo, .top .logo a { font-size: 21px; white-space: nowrap; margin: 0; }
   .top .place { min-width: 0; }
   .top .pick { height: 38px; min-height: 0; font-size: 16px; padding: 0 10px; gap: 6px; min-width: 0; max-width: 58vw; overflow: hidden; }
+  @media (max-width: 380px) { .top .pick .pin, .top .pick .pin0 { display: none; } }  /* 좁은 화면: 동네 이름이 잘리지 않게 */
   .top .pick small { font-size: 13px; overflow: hidden; text-overflow: ellipsis; }
   .top .sp { display: block; flex: 1; height: auto; }
   .pop { position: fixed; left: 8px !important; right: 8px; top: 60px; width: auto; max-height: calc(100vh - 140px); overflow: auto; }
@@ -22,7 +23,7 @@
   .top .ptabs a::before { content: ""; width: 24px; height: 24px; background: currentColor; -webkit-mask: var(--ic) center / contain no-repeat; mask: var(--ic) center / contain no-repeat; }
   .top .ptabs a[aria-current="page"] { color: var(--accent, #1e5a7a); font-weight: 800; }
   .top .ptabs a:nth-child(1) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%208h11a3%203%200%201%200-3-3%22/%3E%3Cpath%20d%3D%22M3%2012h16a3%203%200%201%201-3%203%22/%3E%3Cpath%20d%3D%22M3%2016h7%22/%3E%3C/svg%3E"); }  /* 예보: 바람 물결 */
-  .top .ptabs a:nth-child(2) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a8%208%200%200%201-11.6%207.1L4%2020l1-4.6A8%208%200%201%201%2021%2012z%22/%3E%3Cpath%20d%3D%22M12%208v6M9%2011h6%22/%3E%3C/svg%3E"); }  /* 제보: 말풍선 */
+  .top .ptabs a:nth-child(2) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M21%2012a8%208%200%200%201-11.6%207.1L4%2020l1-4.6A8%208%200%201%201%2021%2012z%22/%3E%3Cpath%20d%3D%22M13%209v6M10%2012h6%22/%3E%3C/svg%3E"); }  /* 제보: 말풍선 */
   .top .ptabs a:nth-child(3) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M4%2020V10M10%2020V4M16%2020v-7M22%2020H2%22/%3E%3C/svg%3E"); }  /* 비교: 막대 */
   .top .ptabs a:nth-child(4) { --ic: url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%222%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Ccircle%20cx%3D%2212%22%20cy%3D%2212%22%20r%3D%229%22/%3E%3Cpath%20d%3D%22M12%207v5l3%202%22/%3E%3C/svg%3E"); }  /* 이력: 시계 */
 

@@ -16,6 +16,14 @@ const S = { view: document.body.dataset.view || "compare", checking: true, grp: 
   mode: "fc", reports: [], reflected: null, token: null, mine: null, news: 0 };
 // 제보 입력 상태
 const KINDS = [["다림질·탄 냄새", "천을 태우는 듯한 냄새"], ["화학약품 냄새", "시큼하거나 코를 찌르는 냄새"], ["분뇨·하수 냄새", "하수구, 썩은 달걀 같은 냄새"], ["음식물 썩는 냄새", "쉰내, 쓰레기 냄새"], ["기타", "다른 냄새면 직접 적어 주세요"]];
+// 냄새 종류 그림(불과 연기 · 독극물 · 똥 · 음식물과 파리). 아래 탭바 그림과 같은 선 굵기로 직접 그렸다. 기타는 그림이 없다
+const kIcon = d => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${d}</svg>`;
+const KIND_ICON = {
+  "다림질·탄 냄새": kIcon('<path d="M12 21.5a5 5 0 0 0 5-5c0-3.3-3.1-4.5-3.8-7.8-2.5 1.5-3.1 3.4-2.9 5-.8-.3-1.3-.9-1.5-1.8A6.2 6.2 0 0 0 7 16.5a5 5 0 0 0 5 5z"/><path d="M5.5 9.5c-1.6-1.5 1.3-2.8 0-4.7M18.5 9.5c-1.6-1.5 1.3-2.8 0-4.7M12 6c-1.3-1.2 1-2.2 0-3.7"/>'),
+  "화학약품 냄새": kIcon('<path d="M12 3a7.5 7.5 0 0 0-7.5 7.5c0 2.4 1.2 4.2 3 5.3V19A1.5 1.5 0 0 0 9 20.5h6a1.5 1.5 0 0 0 1.5-1.5v-3.2c1.8-1.1 3-2.9 3-5.3A7.5 7.5 0 0 0 12 3z"/><circle cx="9" cy="11" r="1.7" fill="currentColor"/><circle cx="15" cy="11" r="1.7" fill="currentColor"/><path d="M12 14v1M10.5 18v2.5M13.5 18v2.5"/>'),
+  "분뇨·하수 냄새": kIcon('<path d="M6.5 20.5h11a3.2 3.2 0 0 0 1-6.2 3 3 0 0 0-2.4-4.6c.4-2.9-2-3.3-3.7-6.7-.5 2.8-4.4 3-4.5 6.1 0 .3 0 .5.1.7a3 3 0 0 0-2.5 4.5 3.2 3.2 0 0 0 1 6.2z"/><path d="M9.7 13.2v.6M14.3 13.2v.6M9.5 16.5q2.5 1.9 5 0"/>'),
+  "음식물 썩는 냄새": kIcon('<path d="M9 10.5c-2.9-1.2-6 .7-6 4.3s2.6 6.7 4.6 6.7c.9 0 1.2-.5 2.1-.5s1.2.5 2.1.5c2 0 4.6-3.1 4.6-6.7s-3.1-5.5-6-4.3c-.5.2-.9.2-1.4 0zM9.7 10.5c0-1.7.5-2.9 1.6-3.7"/><circle cx="6.7" cy="15" r=".6" fill="currentColor"/><circle cx="9.5" cy="17.5" r=".6" fill="currentColor"/><path d="M18 4.5v3.5" stroke-width="2.6"/><path d="M17.5 5c-1-2.3-3.7-2.2-3.4-.5.2 1.2 2 1.3 3.4.5zM18.5 5c1-2.3 3.7-2.2 3.4-.5-.2 1.2-2 1.3-3.4.5z"/>'),
+};
 // 냄새 세기: 지도 예보와 같은 5단계 이름·색을 쓴다. 지도 단계는 계산한 농도이고, 여기 기준은 코로 느낀 정도다.
 // 기준 문장은 악취 조사에 쓰는 6단계 악취강도(0~5단계)를 참고해 쉬운 말로 적은 것이다(가정). 한 줄에 들어가게 짧게 둔다
 const POWERS = [
@@ -45,6 +53,7 @@ function loadCount(zid) {
 let R = null;
 
 const $ = id => document.getElementById(id);
+const MOB = matchMedia("(max-width: 720px)");  // 휴대전화 폭(mobile.css 와 같은 기준)
 const zoneName = id => (D.zones.find(z => z.id === id) || {}).name || SUMGIL_PROGRESS.OLD_ZONES[id] || "알 수 없는 동";  // 옛 법정동 번호: progress.js
 const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 // 동 단계는 서버 예보(/api/forecast: 센서 학습 모델·제보 반영이 들어간 1~5단계)를 쓴다. 첫 화면 지도·시간표와 같은 값.
@@ -89,10 +98,13 @@ function placeMap() {
   const w = document.querySelector(".mapwrap"), slot = S.view === "detail" && $("dtMap");
   if (!w) return;
   if (!slot) { w.classList.remove("placed"); w.removeAttribute("style"); return; }
-  const r = slot.getBoundingClientRect();
-  w.classList.add("placed"); Object.assign(w.style, { left: r.left + "px", top: r.top + "px", width: r.width + "px", height: r.height + "px" });
+  // 휴대전화는 페이지 전체가 스크롤되므로 문서에 붙여 둔다(화면에 고정하면 지도만 제자리에 남는다)
+  const r = slot.getBoundingClientRect(), y = MOB.matches ? scrollY : 0;
+  w.classList.add("placed"); Object.assign(w.style, { position: MOB.matches ? "absolute" : "", left: r.left + "px", top: r.top + y + "px", width: r.width + "px", height: r.height + "px" });
 }
 addEventListener("resize", () => placeMap());
+if ($("dt")) new ResizeObserver(() => placeMap()).observe($("dt"));  // 위 칸 높이가 달라져도 지도 자리를 다시 맞춘다
+MOB.addEventListener("change", () => render());
 function goZone(id) { S.zone = id; syncMap(true); render(); }
 const send = () => syncMap();
 addEventListener("message", e => { if (e.origin === location.origin && e.data && e.data.type === "sumgil-ready") { S.ready = true; syncMap(S.view === "detail"); sendFac(); } });
@@ -313,6 +325,7 @@ function strongText(x) {
   let e = a; while (e + 1 < n && x.lv[e + 1] >= 4) e++;
   return e === n - 1 ? `${from(a)} ~ ${hourOf(e)}시 넘어서도 계속` : `${from(a)} ~ ${hh(e)}`;
 }
+const CMP_PAGE = 10;
 function renderCompare() {
   const grp = S.grp || grpOf(S.zone), n = S.timeline.length, j3 = Math.min(n - 1, S.idx + 3);
   let rows = D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, x: info(z.id) }));
@@ -326,6 +339,9 @@ function renderCompare() {
     : S.sort === "peak" ? b.x.lv[b.x.pk] - a.x.lv[a.x.pk] || b.x.l - a.x.l || a.z.name.localeCompare(b.z.name, "ko")
     : rk.findIndex(o => o.z.id === a.z.id) - rk.findIndex(o => o.z.id === b.z.id));
   if (homeIn) rows.sort((a, b) => (b.z.id === HOME.zone) - (a.z.id === HOME.zone));  // 우리 집은 맨 위에
+  // 휴대전화에서는 10곳씩 나눠 보여 준다
+  const count = rows.length, pages = MOB.matches ? Math.ceil(count / CMP_PAGE) : 1, pg = S.page = Math.min(S.page || 0, pages - 1);
+  if (pages > 1) rows = rows.slice(pg * CMP_PAGE, (pg + 1) * CMP_PAGE);
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed, to = (t.dir + 180) % 360;
   const tick = i => `${(i + .5) / n * 100}%`;
   // 위: 왼쪽 요약(짙은 동 수 · 단계별 수 · 바람) / 오른쪽 작은 지도. 아래: 거르기 줄 + 동네 표를 한 카드에
@@ -372,11 +388,13 @@ function renderCompare() {
         <td class="sub">${x.l >= 2 && x.srcs.length ? `${x.srcs[0][0]} 쪽` : "—"}</td>
         <td class="go">${ICON_R}</td></tr>`; }).join("")}</tbody></table>
       </div>
+      ${pages > 1 ? `<nav class="cmppg" aria-label="동네 목록 넘기기"><button data-pg="-1" ${pg ? "" : "disabled"}>${ICON_L}이전</button><span class="num">${pg * CMP_PAGE + 1}–${pg * CMP_PAGE + rows.length} / ${count}곳</span><button data-pg="1" ${pg < pages - 1 ? "" : "disabled"}>다음${ICON_R}</button></nav>` : ""}
       <p class="tfoot">줄을 누르면 동네 상세로 이동해요.<span class="srcnote">출처: 대구광역시 서구청 대기정보시스템</span></p></section>`;
   const el = $("cmp"), goDetail = id => gotoView("detail", id);
   bindStep(el); bindLvHelp(el);
-  el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; render(); });
-  el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; render(); });
+  el.querySelectorAll("[data-grp]").forEach(b => b.onclick = () => { S.grp = b.dataset.grp; S.page = 0; render(); });
+  el.querySelectorAll("[data-sort]").forEach(b => b.onclick = () => { S.sort = b.dataset.sort; S.page = 0; render(); });
+  el.querySelectorAll("[data-pg]").forEach(b => b.onclick = () => { S.page += +b.dataset.pg; render(); document.querySelector(".cmpmain").scrollIntoView({ block: "start" }); });
   el.querySelector("[data-3d]").onclick = to3d;
   // 지도 위 동에 마우스를 올리면 그 동을 검은 테두리와 이름으로 보여 준다. 칸을 벗어나면 지금 동으로 돌아온다
   const box = $("miniBox");
@@ -574,7 +592,7 @@ function renderReport() {
     <div class="rp-head"><h2>${HORN}악취 제보하기</h2></div>
     <div class="rfrow">
       <span class="rflb">제보 위치</span>
-      <div><div class="rfwhere"><p class="where">${PIN}<span>${whereText}</span></p>
+      <div><div class="rfwhere"><p class="where">${PIN}<span class="wtext"><span>${whereText}</span></span></p>
           <div class="chips">${[["home", "우리 집"], ["gps", "현재 위치"]].map(([v, t]) => `<button type="button" data-w="${v}" aria-pressed="${R.where === v}">${t}</button>`).join("")}</div></div>
         <p class="rfnote${picked ? " warn" : " rp-hint"}">${picked ? "냄새를 직접 맡은 곳만 골라 주세요. 지금 있는 곳이면 '현재 위치'를 눌러 주세요."
           : "지도를 눌러 다른 곳으로 바꿀 수 있어요. 위치는 동과 약 100m 단위로만 저장하고, 예보에 반영되면 지도에 그 부근을 표시해요."}</p></div>
@@ -586,7 +604,7 @@ function renderReport() {
     </div>
     <div class="rfrow">
       <span class="rflb">냄새 종류</span>
-      <div><div class="rffill">${KINDS.map(([t, s]) => `<button type="button" data-k="${t}" title="${s || ""}" aria-pressed="${t === R.kind}">${t}</button>`).join("")}</div>
+      <div><div class="rffill kinds">${KINDS.map(([t, s]) => `<button type="button" data-k="${t}" title="${s || ""}" aria-label="${t}" aria-pressed="${t === R.kind}">${KIND_ICON[t] || ""}<span>${t.replace(/ 냄새$/, "")}</span></button>`).join("")}</div>
         ${R.kind === "기타" ? `<input id="rpOther" class="rfother" maxlength="${OTHER_MAX}" placeholder="어떤 냄새인지 적어 주세요 (선택, 예: 고무 타는 냄새)" aria-label="기타 냄새">` : ""}</div>
     </div>
     <div class="rfrow big">
@@ -599,13 +617,14 @@ function renderReport() {
     <div class="rfrow">
       <span class="rflb">느낀 곳 · 메모</span>
       <div class="rfline"><div class="rffill place">${segBtns(PLACES, R.place, "pl")}</div>
-        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 제보 내역에만 보여요" placeholder="메모(선택)"></div>
+        <textarea id="rpMemo" class="rfmemo" rows="1" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 제보 내역에만 보여요" placeholder="메모(선택)"></textarea></div>
     </div>
     <div class="sec last rffoot">
       <div class="rfbar"><div class="rpstat">${stat}</div>
         <button class="cta" data-r="submit" ${ok ? "" : "disabled"}>${R.redo ? "고쳐서 보내기" : "제보하기"}</button></div>
     </div>`;
   $("rpMemo").value = R.memo;
+  growMemo(); $("rpMemo").oninput = growMemo; runWhere();
   if ($("rpOther")) $("rpOther").value = R.other;
   el.querySelectorAll("[data-w]").forEach(b => b.onclick = () => setWhere(b.dataset.w));
   el.querySelectorAll("[data-t]").forEach(b => b.onclick = () => { R.when = +b.dataset.t; renderReport(); });
@@ -615,6 +634,24 @@ function renderReport() {
   el.querySelector("[data-r=pwall]").onclick = () => { R.pwOpen = !R.pwOpen; renderReport(); };
   el.querySelector("[data-r=submit]").onclick = async () => { if (ok && await rpAsk(sum, R.redo)) submitReport(); };
   if (focusId && $(focusId) && focusId !== "rpMemo") $(focusId).focus();  // 다시 그린 뒤에도 쓰던 칸에 머문다
+}
+// 메모가 길어지면 칸이 아래로 늘어난다
+function growMemo() { const m = $("rpMemo"); if (m) { m.style.height = "auto"; m.style.height = m.scrollHeight + 2 + "px"; } }
+// 제보 위치 글이 칸보다 길면 음악 제목처럼 왼쪽으로 천천히 밀어 끝까지 보여 준다(움직임은 resident.css .wtext.run)
+function runWhere() {
+  const box = document.querySelector("#rp .wtext"); if (!box) return;
+  const over = box.firstElementChild.scrollWidth - box.clientWidth;
+  box.classList.toggle("run", over > 2);
+  box.style.setProperty("--over", `${-over}px`); box.style.setProperty("--sec", `${4 + over / 25}s`);
+}
+addEventListener("resize", runWhere);
+// 예보하는 동 밖을 골랐을 때: 킁이가 화면 가운데에 크게 나와 알려 주고 잠시 뒤 사라진다(누르면 바로 닫힌다)
+function outPop() {
+  document.querySelector(".outpop")?.remove();
+  const d = document.createElement("div"); d.className = "outpop"; d.setAttribute("role", "alert");
+  d.innerHTML = `<img src="/brand/mascot/detective-smell.png" alt=""><b>킁이가 아직 서구 밖은<br>조사해 보지 못했어요</b><span>서구·북구 하단 안에서 골라 주세요.</span>`;
+  d.onclick = () => d.remove();
+  document.body.appendChild(d); setTimeout(() => d.remove(), 3500);
 }
 // 보내기 전 확인 창: 탐정 캐릭터가 고른 내용을 한 문장으로 되묻는다. "제보하기"를 눌러야 보내고, Esc 나 "고치기"는 보내지 않는다
 function rpAsk(sum, redo) {
@@ -650,13 +687,14 @@ addEventListener("message", e => {
   if (e.origin !== location.origin || !e.data || S.view !== "report") return;
   if (e.data.type === "sumgil-ready") pin3d();
   if (e.data.type === "sumgil-picked") pickLocal(e.data.x, e.data.y);
+  if (e.data.type === "sumgil-locate") R && S.mode === "rp" ? setWhere("gps") : S.logged || modal("악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요.");
 });
 // 지도에 찍은 곳: 예보하는 동 안인지 보고, 동과 주소를 채운다
 function pickLocal(x, y) {
   if (!R || S.mode !== "rp") return S.logged ? null : modal("악취를 제보하려면 로그인해 주세요. 제보는 제보 내역에도 남아요.");
   const z = zoneAt(x, y);
   K.seq++;
-  if (!z) { Object.assign(R, { where: "map", err: "그곳은 예보하는 동(서구·북구 하단) 밖이에요. 동 안을 찍어 주세요.", out: true, addr: "" }); return renderReport(); }
+  if (!z) { Object.assign(R, { where: "map", err: "예보하는 동 밖이에요", out: true, addr: "" }); outPop(); return renderReport(); }
   Object.assign(R, { where: "map", zone: z, x, y, out: false, err: "", addr: "" }); S.zone = z;
   render(); lookupAddr(x, y);
 }
@@ -694,10 +732,10 @@ function setWhere(w) {
       R.err = "위치를 확인하고 있어요…";
       navigator.geolocation.getCurrentPosition(p => {
         const [x, y] = toLocal(p.coords.latitude, p.coords.longitude), z = zoneAt(x, y);
-        Object.assign(R, { x, y, zone: z, out: !z, err: z ? "" : "지금 있는 곳은 숨길 예보 범위 밖이에요. 지도에서 골라 주세요." });
-        if (z) { pin3d(); lookupAddr(x, y); }
+        Object.assign(R, { x, y, zone: z, out: !z, err: z ? "" : "지금 있는 곳은 예보하는 동 밖이에요" });
+        if (z) { S.zone = z; pin3d(); lookupAddr(x, y); } else outPop();
         renderReport();
-      }, () => { Object.assign(R, { err: "위치 권한이 없어요. 지도에서 골라 주세요.", out: true }); renderReport(); }, { timeout: 10000 });
+      }, e => { Object.assign(R, { err: e.code === 1 ? "위치 권한이 없어요. 지도에서 골라 주세요." : "위치를 찾지 못했어요. 다시 누르거나 지도에서 골라 주세요.", out: true }); renderReport(); }, { timeout: 15000, maximumAge: 60000 });
     }
   }
   renderReport();
@@ -852,7 +890,7 @@ async function loadAccount() {
     const { data } = await sb.auth.getSession();
     if (!data.session) return;
     S.email = data.session.user.email || "";  // 내 메뉴 맨 위에 보인다(카카오 가입이라 없으면 우리 집 이름)
-    const r = await fetch("/api/me", { headers: { Authorization: `Bearer ${data.session.access_token}` } });
+    const r = await sumgilMe(data.session.access_token);
     if (!r.ok) return;
     const me = await r.json(), { home } = me;
     if (me.role && me.role !== "resident") { await sb.auth.signOut(); return location.replace("/screens/login.html?staff=" + me.role); }  // 관리자·구청 계정은 주민 화면에 남기지 않는다
