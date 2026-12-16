@@ -214,6 +214,7 @@ body { display: flex; flex-direction: column; }
 .status .act { font-size: clamp(18px, 2.3vh, 22px); font-weight: 800; line-height: 1.4; letter-spacing: -.02em; margin: clamp(8px, 1.6vh, 22px) 0 4px; }
 .status .next { font-size: clamp(15px, 1.9vh, 17px); font-weight: 600; margin: 0 0 8px; }
 .status .next:empty { display: none; }
+.status .act .hot { color: #c8372d; font-weight: 800; }  /* 짙어지는 시각 */
 .locmsg { font-size: 14px; color: var(--sub); margin-top: 4px; }
 .locmsg[hidden] { display: none; }
 .status.flash .lvbig { animation: flash 1.2s ease-out; }
@@ -221,19 +222,11 @@ body { display: flex; flex-direction: column; }
 /* 시간별 예보: 단계만큼 높은 세로 막대가 남는 세로 공간을 채운다 */
 .tbtns { display: flex; gap: 6px; flex: none; }
 .tbtns .sub-btn { min-height: 36px; }
-/* 일별·시간별 토글: 단추 하나라 어느 쪽을 눌러도 바뀐다 */
-.tsw { display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 36px; padding: 3px; border: 0; border-radius: 999px; background: #e4eaec; font-size: 13px; font-weight: 700; }
-.tsw span { padding: 0 11px; line-height: 30px; border-radius: 999px; color: var(--sub); white-space: nowrap; pointer-events: none; }
-.tsw[aria-checked="true"] span:first-child, .tsw[aria-checked="false"] span:last-child { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(22,32,42,.2); }
-.tsw:hover { background: #d9e1e4; }
-.bar.days { gap: 8px; } .hours.days { gap: 8px; }
-.bar.days button { font-size: 13px; font-weight: 800; }
-.bar.days button.nodata { background: #e4eaec; color: var(--sub); font-weight: 600; font-size: 11px; white-space: nowrap; }
 .sub-btn { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 14px; font-size: 14px; font-weight: 600; min-height: 40px; white-space: nowrap; }
 .sub-btn:hover { border-color: var(--faint); }
 .sub-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .band { position: relative; margin: 0 -12px; padding: 0 34px; margin-top: clamp(8px, 1.6vh, 24px); flex: 1; display: flex; flex-direction: column; min-height: 72px; }
-.bar { display: grid; grid-auto-rows: 100%; gap: 4px; flex: 1; min-height: 44px; max-height: 240px; align-items: end; }
+.bar { position: relative; display: grid; grid-auto-rows: 100%; gap: 4px; flex: 1; min-height: 44px; max-height: 240px; align-items: end; }
 .bar button { border: 0; border-radius: 3px 3px 0 0; padding: 0; min-height: 8px; }
 .bar button:hover { filter: brightness(.92); }
 .bar button.cur { box-shadow: 0 0 0 2.5px var(--ink); }
@@ -241,7 +234,8 @@ body { display: flex; flex-direction: column; }
 .bar button.old.cur { opacity: .8; }
 /* 시간별: 막대 대신 점. 높이 = 단계(왼쪽 축 1~5, 칸마다 1/5) 안에서 농도(OU)를 로그 눈금으로. 칸 전체가 누르고 끄는 자리다 */
 .bar.dots { touch-action: none; cursor: pointer; background: repeating-linear-gradient(to top, transparent 0 calc(20% - 1px), #e9edf0 calc(20% - 1px) 20%); }
-.bar.dots button { position: relative; height: 100% !important; background: transparent !important; border-radius: 0; box-shadow: none !important; opacity: 1; }
+.bar.dots { max-height: none; }  /* 단계 숫자(.yaxis)는 칸 전체 높이에 맞추므로 점 그래프도 같이 늘어난다. 높이를 막으면 숫자와 점이 어긋난다 */
+.bar.dots button { position: relative; z-index: 1; height: 100% !important; background: transparent !important; border-radius: 0; box-shadow: none !important; opacity: 1; }
 .bar.dots button:hover { filter: none; background: rgba(22,32,42,.04) !important; }
 .bar.dots button i { position: absolute; left: 50%; width: 12px; height: 12px; margin: 0 0 -6px -6px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(22,32,42,.18); transition: bottom .5s ease, transform .12s ease; }  /* 색은 단계 색(lvColor) */
 .bar.dots button.old i { opacity: .5; }  /* 지난 시간 */
@@ -264,7 +258,7 @@ body { display: flex; flex-direction: column; }
 .stepBtn:hover { border-color: var(--faint); } .stepBtn:disabled { opacity: .3; cursor: default; }
 #stepPrev { left: 0; } #stepNext { right: 0; }
 /* 지금 구분선: 왼쪽은 지난 시간, 오른쪽은 지금부터 앞으로. 지금 막대 바로 앞 틈에 세운다 */
-.nowline { position: absolute; top: -18px; bottom: 0; width: 2px; margin-left: -3px; background: var(--ink); pointer-events: none; }
+.nowline { position: absolute; top: -18px; bottom: 0; width: 2px; z-index: 0; margin-left: -3px; background: var(--ink); pointer-events: none; }  /* 점 그래프에서는 점(.bar.dots button, z-index 1) 뒤에 선다 */
 .stripIn { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
 .hours span.nowmark { color: var(--ink); font-weight: 700; }
 .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
@@ -277,12 +271,18 @@ body { display: flex; flex-direction: column; }
 .todo dd { margin: 0; font-size: clamp(16px, 2vh, 19px); font-weight: 800; letter-spacing: -.01em; }
 .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
 /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
-.guide { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
-.guide img { flex: none; width: 108px; height: auto; margin: 0 -4px -6px -6px; position: relative; top: 20px; z-index: 1; }  /* 그림 둘레 빈 곳만큼 당기고, 아래 창문·마스크 머리글 줄의 빈 첫 칸까지 내려 둔다(칸 높이는 그대로) */
-.guide p { position: relative; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
+/* 킁이의 생활 안내: 캐릭터와 말풍선을 칸 너비에 맞게 크게 */
+#todoTitle { font-size: 20px; }
+.guide { display: flex; align-items: center; gap: 14px; margin: 4px 0 8px; }
+.guide img { flex: none; width: 136px; height: auto; margin: 0 -4px 0 -6px; position: relative; z-index: 1; }  /* 그림 둘레 빈 곳만큼 당긴다 */
+.guide p { position: relative; flex: 1; min-width: 0; min-height: 104px; display: flex; flex-direction: column; justify-content: center; margin: 0; background: #e6f0f5; border-radius: 16px; padding: 14px 18px; font-size: 19px; font-weight: 700; line-height: 1.4; word-break: keep-all; }
 .guide p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
 .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
-.guide p .ai { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.45; }  /* 생활 코치 AI 글: 좁은 화면에서도 보인다 */
+.guide p .ai { display: block; margin-top: 5px; font-size: 15.5px; font-weight: 400; line-height: 1.45; }  /* 생활 코치 AI 글: 좁은 화면에서도 보인다 */
+.guide p .gsch { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(22,32,42,.1); }  /* 시간대 줄: 시각 + 할 일 */
+.guide p .gsl { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: 15px; font-weight: 600; line-height: 1.35; }  /* 할 일이 길면 시각 오른쪽 칸 안에서 줄을 바꾼다 */
+.guide p .gsl b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.guide p .gsl.w b { color: #b5483a; } .guide p .gsl.g b { color: #2e8b62; }
 .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
 .guide img { animation: bob 2.6s ease-in-out infinite; transform-origin: 50% 90%; }
 @keyframes bob { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(-2px) rotate(-2deg); } }
@@ -295,26 +295,9 @@ body { display: flex; flex-direction: column; }
 .tile.g { background: #e7f4ed; } .tile.g b { color: #2e8b62; }
 .panel.booting .guide, .panel.booting .tiles { visibility: hidden; }
 @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
-/* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) + 시간대 카드. 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
-.ccard { display: grid; grid-template-columns: 6.5em 1fr; align-items: center; border-radius: 12px; padding: clamp(4px, .8vh, 10px) 12px; margin-top: clamp(4px, .7vh, 8px); background: #f5f6f7; }  /* 한 화면에 들게 시간대 하나를 한 줄로 */
-.todo .chead { display: grid; grid-template-columns: 6.5em repeat(3, 1fr); margin: clamp(10px, 2vh, 20px) 0 0; padding: 0 12px; text-align: center; } .chead span { font-size: 12px; font-weight: 500; color: var(--sub); }  /* 항목 이름은 맨 위에 한 번만. 칸 너비는 .ccard 와 같다 */
-.ccard header { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.ccard header b { font-size: 15px; font-weight: 700; font-variant-numeric: tabular-nums; }
-.cbadge { display: inline-flex; align-items: center; gap: 6px; background: #eef1f3; border-radius: 999px; padding: 3px 10px; font-size: 12px; font-weight: 600; white-space: nowrap; }
-.cbadge i { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
-.cbadge.warn i { background: #e8762c; } .cbadge.good i { background: #2e9e6b; }
-.ccard ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); text-align: center; }
-.ccard li { white-space: nowrap; } .ccard li small { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }  /* 항목 이름은 위 .chead 에 보이고, 여기는 화면 낭독기용 */
-.ccard li b { display: block; font-size: 14px; line-height: 1.35; font-weight: 700; }
-.ccard header b { white-space: nowrap; } .ccard .cbadge { display: none; }  /* 상태는 창문·마스크·외출 글로 충분하다(한 줄로 줄인다) */
-.ccard:nth-of-type(n+5) { display: none; }  /* 지금 할 일 + 앞으로 세 묶음 */
-@media (max-height: 860px) { .ccard:nth-of-type(n+4) { display: none; } }
-.ccard.w { background: #fbeeea; } .ccard.w header b { color: #b5483a; }
-.ccard.g { background: #e7f4ed; } .ccard.g header b { color: #2e8b62; }
+/* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) 안에 시간대 줄(.gsch). 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
 body.logged .guide { margin-bottom: 0; }
-.aitag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e8f0f3; color: #1e5a7a; font-size: 11px; font-weight: 700; vertical-align: 2px; }
-.panel.booting .ccard, .panel.booting .chead { visibility: hidden; }
-@media (max-height: 860px) { .guide img { width: 86px; top: 14px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
+@media (max-height: 860px) { .guide img { width: 116px; } .guide p { min-height: 88px; padding: 10px 16px; font-size: 17px; } .guide p .ai { font-size: 14.5px; } .tile { padding: 6px 6px 7px; } }
 /* 제보·알림 */
 .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .acts .cnt { font-size: 14px; color: var(--sub); white-space: nowrap; }
@@ -339,10 +322,8 @@ body.logged .todo div { padding: clamp(3px, .6vh, 12px) 0; }
   .lvbig .n, body.logged .lvbig .n { font-size: 48px; }
   .status .act, body.logged .status .act { font-size: 17px; margin: 4px 0 2px; } .status .next { margin: 0; }
   .ph { font-size: 16px; } .todo { margin-top: 2px; } .todo div, body.logged .todo div { padding: 3px 0; } .todo dd { font-size: 15px; }
-  .band { margin-top: 2px; } .tbtns .sub-btn, .tsw { min-height: 30px; } .tsw span { line-height: 24px; }
-  .ccard li b, .ccard header b { font-size: 14px; }
+  .band { margin-top: 2px; } .tbtns .sub-btn { min-height: 30px; }
 }
-@media (max-height: 690px) { .ccard:nth-of-type(n+3) { display: none; } }
 @media (max-height: 820px) { .cta { min-height: 46px; } .cta { padding: 11px; } }
 /* 로그인이 필요할 때, 자료와 가정을 볼 때 뜨는 작은 창 */
 .modal { position: fixed; inset: 0; background: rgba(22,32,42,.4); display: grid; place-items: center; z-index: 50; padding: 16px; }
@@ -415,7 +396,6 @@ body.embed .pin.fac-on b { display: block; }
   body { height: auto; display: block; }
   /* 머리줄·아래 탭바·메뉴는 /mobile.css */
   /* 지도와 예보가 한 화면에 들어온다: 예보는 제 높이만큼, 지도는 남는 만큼(적어도 130px) */
-  body.logged .ccard:nth-of-type(n+3) { display: none; } 
   body:not(.embed) .app { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(130px, 1fr) auto;
     height: calc(100vh - 120px); height: calc(100dvh - 120px - env(safe-area-inset-bottom)); min-height: 500px; }
   .stage { order: -1; }
@@ -426,15 +406,14 @@ body.embed .pin.fac-on b { display: block; }
   .status .when { font-size: 13px; }
   .lvbig { margin-top: 2px; flex-wrap: nowrap; white-space: nowrap; gap: 4px 8px; } .lvbig .n, body.logged .lvbig .n { font-size: 36px; } .lvbig .w, body.logged .lvbig .w { font-size: 20px; } .lvbig .of { font-size: 13px; }
   .status .act, body.logged .status .act { font-size: 15px; margin: 4px 0 0; } .status .next { font-size: 13px; margin: 0; }
-  .ph { font-size: 15px; } .tbtns .sub-btn { min-height: 32px; padding: 0 12px; } .tsw { min-height: 32px; } .tsw span { line-height: 26px; }
-  .band { margin-top: 0; min-height: 0; flex: none; height: 106px; }
+  .ph { font-size: 15px; } .tbtns .sub-btn { min-height: 32px; padding: 0 12px; }
+  .band { margin-top: 0; min-height: 0; flex: none; height: 126px; } .yaxis span { min-height: 0; font-size: 10px; line-height: 1; }  /* 단계 숫자가 낮은 그래프의 줄과 맞게 */
   .bar { min-height: 30px; } .bartip { height: 24px; } .hours { padding-top: 2px; font-size: 12px; }
   body:not(.logged) #todoTitle { display: none; } .todo { margin-top: 0; } .todo div, body.logged .todo div { padding: 2px 0; } .todo dt { font-size: 13px; } .todo dd { font-size: 14px; }
-  .guide { margin: 0 0 2px; gap: 8px; } .guide img { width: 40px; animation: none; } .guide p { padding: 5px 10px; font-size: 14px; margin-bottom: 2px; } .guide p small { display: none; }
+  #todoTitle { font-size: 17px; } .guide { margin: 2px 0 4px; gap: 10px; } .guide img { width: 88px; } .guide p { min-height: 72px; padding: 8px 14px; font-size: 16px; } .guide p .ai { font-size: 13.5px; margin-top: 3px; }
   .tiles { gap: 6px; margin-top: 2px; } .tile { padding: 4px 4px 5px; border-radius: 10px; } .tile b { font-size: 14px; } .tile small, .tile i { font-size: 11px; }
-  .ccard { margin-top: 4px; padding: 3px 10px; } .ccard li b, .ccard header b { font-size: 13px; } .ccard li small { font-size: 11px; }
   .acts .cnt { font-size: 12px; margin: 0; } .plain { font-size: 12px; padding: 2px 0; }
-  @media (max-height: 700px) { .band { height: 98px; } .psec, body.logged .psec { padding: 3px 0; } }
+  @media (max-height: 700px) { .band { height: 118px; } .psec, body.logged .psec { padding: 3px 0; } }
   .zlabel { font-size: 12px; } .zlabel.sel { font-size: 13px; }
   .pin { width: 20px; height: 20px; } .pin svg { width: 12px; height: 12px; }
   .ctrl { bottom: 8px; right: 8px; } .wx { bottom: 8px; left: 8px; }
@@ -445,3 +424,4 @@ body.embed .pin.fac-on b { display: block; }
   .lgCard { top: 64px; } .wxCard { bottom: calc(68px + env(safe-area-inset-bottom)); }
   .stage:has(.lgCard:not([hidden]), .wxCard:not([hidden])) { z-index: 35; overflow: visible; }
 }
+.loc button svg { vertical-align: -3px; }

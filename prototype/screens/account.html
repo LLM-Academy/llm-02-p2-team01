@@ -41,6 +41,11 @@
   input:focus { outline: 0; border-color: var(--blue); background: #fff; }
   /* 주소를 치면 칸 밑에 찾은 주소가 쭉 나온다(회원가입과 같은 찾기) */
   .results { list-style: none; margin: 8px 0 0; padding: 6px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e5e8eb, 0 8px 24px rgba(25, 31, 40, .08); max-height: 300px; overflow-y: auto; }
+  /* 둥근 목록의 스크롤 막대가 모서리에 잘리지 않게: 투명 바탕의 가는 손잡이를 위아래로 띄운다(resident.css 와 같은 모양) */
+  .results::-webkit-scrollbar { width: 12px; }
+  .results::-webkit-scrollbar-track { background: transparent; margin: 14px 0; }
+  .results::-webkit-scrollbar-thumb { background: #d1d6db; border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+  @supports not selector(::-webkit-scrollbar) { .results { scrollbar-width: thin; scrollbar-color: #d1d6db transparent; } }
   .results:empty { display: none; }
   .results button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 12px 12px; border-radius: 10px; text-align: left; font-size: 15px; cursor: pointer; line-height: 1.45; }
   .results button:hover { background: var(--fill); }
@@ -73,7 +78,7 @@
   <a class="logo" href="/">숨길</a>
   <h1 id="title">우리 집 주소를 알려 주세요</h1>
   <p class="desc">우리 집 근처 냄새 예보를 먼저 보여 드려요.</p>
-  <div class="now" id="now" hidden><span class="ic" aria-hidden="true">🏠</span><div><small>지금 우리 집</small><b id="home"></b></div></div>
+  <div class="now" id="now" hidden><span class="ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 11 9-7.5 9 7.5M5.5 9v11.5h13V9M10 20.5v-6h4v6"/></svg></span><div><small>지금 우리 집</small><b id="home"></b></div></div>
   <p class="desc" id="state">로그인을 확인하고 있어요…</p>
   <form id="form" hidden novalidate>
     <label class="f" for="address">주소</label>

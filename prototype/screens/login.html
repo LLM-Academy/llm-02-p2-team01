@@ -606,7 +606,11 @@ if (S.mode !== "reset" && !confirmed) {
     if (need) say(NEED_OFFICER);  // 구청 화면에서 막혀서 온 경우
   } else if (location.hash === "#signup") { setMode("signup"); loadAddr(); }
   else if (back.get("error")) { setMode("login"); say("메일의 링크가 만료됐어요. 로그인하거나 비밀번호 찾기를 하면 다시 보내 드려요."); }
-  else { setMode("login"); if (STAFF[q.get("staff")]) say(STAFF[q.get("staff")]); }  // 주민 화면에서 관리자·구청 계정이 로그아웃돼 온 경우
+  else if (STAFF[q.get("staff")]) { setMode("login"); say(STAFF[q.get("staff")]); }  // 주민 화면에서 관리자·구청 계정이 로그아웃돼 온 경우
+  else { setMode("login"); sumgilAuth().then(async sb => {  // 주민 로그인이 남아 있으면 다시 묻지 않는다. 서버가 받지 않는 오래된 로그인이나 직원 계정은 그대로 로그인 창을 보여 준다
+    const { session } = (await sb.auth.getSession()).data, r = session && await sumgilMe(session.access_token);
+    if (r && r.ok && ((await r.json()).role || "resident") === "resident") await afterLogin(sb);
+  }).catch(() => {}); }
 }
 </script>
 <script src="/mobile.js"></script>
