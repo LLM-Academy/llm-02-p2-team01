@@ -2151,7 +2151,7 @@ function update() {
   setRise(f.rise);
 
   D.zones.forEach(z => {
-    const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? plainLevel(key, z.id, state.idx), el = zoneLabel[z.id];
+    const rf = RZ.has(z.id), l = aiLevel(z.id, state.idx) ?? pastAi(z.id, state.idx)?.lv ?? plainLevel(key, z.id, state.idx), el = zoneLabel[z.id];  // 이름표도 그래프·큰 숫자와 같은 값
     // 동이 22곳이라 이름표를 짧게: 단계 글자는 고른 동에만 쓰고, 나머지는 색 점과 이름만(단계는 마우스를 올리면 보인다)
     el.innerHTML = `<i class="dot" style="background:${lvColor(Math.max(l, 1))}"></i>${z.name}` + (z.id === state.zone ? ` <small>${LEVELS[l].w}</small>` : "") + (rf ? ` <em class="rf">제보 반영</em>` : "");
     el.title = `${z.name} · ${LEVELS[l].w}` + (rf ? " · 주민 제보를 반영해 올렸어요" : "");
@@ -2169,7 +2169,7 @@ function update() {
   });
 
   const zrow = zoneOf(state.zone);
-  const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) : null;  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
+  const zAi = !state.me || state.meZone ? aiLevel(state.zone, state.idx) ?? pastAi(state.zone, state.idx)?.lv ?? null : null;  // 지난 시간은 서버가 그때 낸 예보(그래프와 같은 값)  // 동 단위 학습 모델 예측이 있으면 그것을 쓴다
   // 내 위치 칸(f)은 이미 제보 반영이 들어 있어 다시 올리지 않는다
   const zl = zAi ?? (state.me ? f[cellOf(state.me.x, state.me.y)] : plainLevel(key, state.zone, state.idx));
   const zname = pickedDong() ? zrow.name : state.me ? `${WHO[state.meHow][0]}${state.meZone ? ` · ${zrow.name}` : ""}` : zrow.name;
@@ -2300,7 +2300,7 @@ function drawDays(bar, hours, strip, stripIn) {
     const k = new Date(Date.now() + 9 * 3600e3 + (i - 3) * 864e5), name = i === 3 ? "오늘" : `${k.getUTCDate()}(${"일월화수목금토"[k.getUTCDay()]})`;
     const d = days && days.find(x => x.date === k.toISOString().slice(0, 10)), l = d && d.risk, b = document.createElement("button");
     b.style.background = l ? lvColor(l) : ""; b.style.height = `${l ? l * 20 : 20}%`; b.style.color = l > 3 ? "#fff" : "#1f2328";
-    b.textContent = l || ""; b.dataset.tip = `${name} · ${l ? `최고 ${l}단계 ${LEVELS[l].w} (${l >= 3 && d.hour != null ? `${d.hour}시쯤, ` : ""}예측)` : c && c.loading && !days ? "불러오고 있어요" : "자료 없음"}`;
+    b.textContent = l || ""; b.dataset.tip = `${name} · ${l ? `최고 ${l}단계 ${LEVELS[l].w}${l >= 3 && d.hour != null ? ` (${d.hour}시쯤)` : ""}` : c && c.loading && !days ? "불러오고 있어요" : "자료 없음"}`;
     b.className = `${l ? "" : "nodata"}${i < 3 ? " old" : ""}${i === dayIdx ? " cur" : ""}`;
     b.setAttribute("aria-label", b.dataset.tip);  // 시각은 3단계 이상일 때만 붙인다: 낮은 날은 하루 내내 같은 단계라 서버가 가장 이른 0시를 보내 "0시에 가장 짙다"로 읽혔다
     b.onmouseenter = () => barTip(i);
@@ -2328,7 +2328,7 @@ addEventListener("resize", () => { wantCenter = state.idx === NOW; renderSchedul
 document.getElementById("daySw").onclick = e => {
   byDay = !byDay; stop(); dayIdx = 3; wantCenter = true;
   e.currentTarget.setAttribute("aria-checked", byDay);
-  document.getElementById("schedTitle").textContent = byDay ? "일별 예보" : "시간별 예보";
+  document.getElementById("schedTitle").textContent = byDay ? "일별 예보" : "시간별 예보";  // '예측'은 위 큰 숫자 옆에 있어 일별 제목·말풍선에 다시 적지 않는다
   document.getElementById("play").hidden = byDay;  // 재생은 시간별 지도에서만 한다
   update();
 };
