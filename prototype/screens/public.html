@@ -13,7 +13,7 @@
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
   - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황만, 주간 화면은 2026-12-16 뺐다). 버튼: 보고서 발행(리포트 탭 왼쪽 칸 맨 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 의심 구역 탭은 처음에 대상 동 전체(서구·북구 하단)를 보이고, 동을 고르면 오른쪽 역추적 지도가 그 동으로 확대된다(2026-12-15).
-    왼쪽 칸은 의심 후보 목록(냄새 몫 5위까지) → 의심되던 시간 → 의심되는 산업단지(등록 공장 생산품 포함) → 점검 이력 순서다(2026-12-16).
+    왼쪽 칸은 의심 후보 목록(냄새 몫 5위까지) → 의심되던 시간 → 의심되는 산업단지(등록 공장 생산품 포함) 순서다(2026-12-16). 점검 이력 카드는 사업장별 점검 자료가 없어 뺐다(2026-12-16 이찬영 요청).
     「대기배출시설 종별」 카드와 산업단지 칸의 「서구청 신고 현황」은 다른 칸과 겹쳐 뺐다(2026-12-16).
     카드 아래 설명글과 출처는 탭 맨 아래 「자세히」 한곳에 모은다(2026-12-16).
     「의심되는 산업단지」·「등록 공장 생산품」은 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
@@ -1036,31 +1036,43 @@ function parkCard(parks, cands, ctx) {
     `${parkLink(k, cands, ctx)}</div></section>`;
 }
 const GRADE_NOTE = "종별은 연간 대기오염물질 발생량 기준이에요(1종 80톤 이상 ~ 5종 2톤 미만).";
-// 고른 후보가 의심되던 시간: 지난 기록에서 동이 보통(3단계) 이상이고, 이 후보가 그 시각 그 동의 의심 후보 3곳(예측 냄새 몫 순서) 안에 들던 시간.
-// 막대 높이는 그 시각 단계다(전체면 그런 동 가운데 가장 높은 단계)
+// 고른 후보가 의심되던 시간(역추적): 지난 6시간과 지금의 실측 바람(wind.json past + 지금 칸)으로 시간마다 의심 후보를 다시 고른다.
+// 냄새가 닿는(2단계 이상, REACH_LV) 동에서 이 후보가 그 시각 그 동의 의심 후보 3곳(예측 냄새 몫 순서) 안에 들던 시간을 센다. 막대 높이는 그 시각 단계다(전체면 그런 동 가운데 가장 높은 단계).
+// 후보를 고르는 기준(2단계)과 세는 기준을 맞췄다. 예전에는 보통(3단계) 이상만 세서, 2단계까지인 날에는 지금 꼽힌 후보도 늘 0시간이었다(2026-12-16 이찬영 요청)
+// (2026-12-16 이찬영 요청: 예전에는 지도 자료의 예시 밤(data.js timeline)을 썼는데, 지금 바람으로 고른 후보와 시점이 달라 역추적의 뜻과 맞지 않았다)
+// 지난 시간은 서버가 그때 낸 예보를 남겨 두는 6시간(backend/forecast.py PAST_H)만 쓴다. 바람은 9시간 받지만, 더 앞 시간은 단계가 확산 계산뿐이라
+// 서버 예보(센서 동은 학습 모델)와 다른 계산이 한 그림에 섞였다(2026-12-16 이찬영과 6시간으로 정함)
+const HIST_H = 6;
+const windRows = () => (live && live.timeline.length && live.timeline[0].kind === "obs" ? [...(live.past || []).slice(-HIST_H), live.timeline[0]] : []);
+// 지난 시간 단계: 그 시각에 낸 서버 예보(/api/forecast past), 남아 있지 않으면 확산 계산 단계. 지금 칸은 지도와 같은 서버 예보 단계
+const lvWas = (t, zid) => { const f = t.kind === "past" && FC && FC[zid] && FC[zid].past ? FC[zid].past[t.hour] : null; return f != null ? f : lvOf(t, zid); };
 function histCard(c, ctx) {
-  if (!c) return `<section class="card scard hcard" aria-label="의심되던 시간">${shd("의심되던 시간", `<span class="note">지난 기록</span>`)}<div class="sbody"><div class="empty">고른 의심 후보가 없어요.</div></div></section>`;
+  const rows = windRows();
+  if (!c || !rows.length) return `<section class="card scard hcard" aria-label="의심되던 시간">${shd("의심되던 시간", `<span class="note">지난 실측 바람</span>`)}<div class="sbody"><div class="empty">${!c ? "고른 의심 후보가 없어요." : "자료 없음 · 기상청 지난 바람을 받지 못했어요."}</div></div></section>`;
   const zz = ctx.all ? D.zones : [ctx.z];
-  const hist = D.timeline.map(tt => {
-    const on = zz.filter(q => lvOf(tt, q.id) >= WATCH && suspects(tt, q).some(x => x.id === c.id));
-    return { tt, on, lv: on.length ? Math.max(...on.map(q => lvOf(tt, q.id))) : ctx.all ? 0 : lvOf(tt, ctx.z.id) };
+  const hist = rows.map(tt => {
+    const on = zz.filter(q => lvWas(tt, q.id) >= REACH_LV && suspects(tt, q).some(x => x.id === c.id));
+    return { tt, on, lv: on.length ? Math.max(...on.map(q => lvWas(tt, q.id))) : ctx.all ? 0 : lvWas(tt, ctx.z.id) };
   });
+  const span = `${rows[0].label} ~ 지금 · 실측 바람`;
   const n = hist.length, hits = hist.filter(x => x.on.length).length, step = 100 / n, bw = step * .45, pc = v => `${v.toFixed(2)}%`;
   let y = "", s = "";
   for (let l = 1; l <= 5; l++) { y += `<text x="0" y="${144 - l * 24}">${l}</text>`; s += `<line x1="0" x2="100%" y1="${140 - l * 24}" y2="${140 - l * 24}" stroke="#e4e8ec"/>`; }
   hist.forEach((x, i) => {
-    const bx = i * step + (step - bw) / 2, tip = escH(`${pastLabel(x.tt)} · ${x.on.length ? `${x.on.map(q => q.name).join("·")} ${x.lv}단계 ${WORD[x.lv]}<br>이 후보가 의심 후보 3곳 안이었어요` : `${ctx.all ? "" : `${ctx.z.name} ${x.lv}단계 ${WORD[x.lv]}<br>`}의심 시간 아님`}`);
+    const bx = i * step + (step - bw) / 2, tip = escH(`${x.tt.label} · ${DIRNAME[x.tt.dir]}풍 ${x.tt.ws}m/s · ${x.on.length ? `${x.on.map(q => q.name).join("·")} ${x.lv}단계 ${WORD[x.lv]}<br>이 후보가 의심 후보 3곳 안이었어요` : `${ctx.all ? "" : `${ctx.z.name} ${x.lv}단계 ${WORD[x.lv]}<br>`}의심 시간 아님`}`);
     s += x.on.length ? `<rect x="${pc(bx)}" y="${140 - x.lv * 24}" width="${pc(bw)}" height="${x.lv * 24}" rx="3" style="fill:var(--l${x.lv})" data-tip="${tip}"/>`
       : `<rect x="${pc(bx)}" y="132" width="${pc(bw)}" height="8" rx="3" fill="#cfd6dd" data-tip="${tip}"/>`;
-    if (i % 2 === 0) s += `<text x="${pc(bx + bw / 2)}" y="158" text-anchor="middle">${x.tt.hour}시</text>`;
+    if (n <= 12 || (n - 1 - i) % 2 === 0) s += `<text x="${pc(bx + bw / 2)}" y="158" text-anchor="middle">${x.tt.kind === "obs" ? "지금" : `${x.tt.hour}시`}</text>`;
   });
-  return `<section class="card scard hcard" aria-label="후보 ${LETTER[S.cand]}가 의심되던 시간">${shd(`후보 ${LETTER[S.cand]}가 의심되던 시간`, `<span class="note">${D.meta.timelineTitle} · <b>${n}시간 중 ${hits}시간</b></span>`)}<div class="sbody">` +
-    `<div class="hchart" role="img" aria-label="${escH(`${D.meta.timelineTitle} ${n}시간 가운데 ${hits}시간 동안 의심 후보였어요. 막대 높이는 ${ctx.all ? "그런 동 가운데 가장 높은" : `${ctx.z.name}`} 단계예요`)}">` +
+  return `<section class="card scard hcard" aria-label="후보 ${LETTER[S.cand]}가 의심되던 시간">${shd(`후보 ${LETTER[S.cand]}가 의심되던 시간`, `<span class="note">${span} · <b>${n}시간 중 ${hits}시간</b></span>`)}<div class="sbody">` +
+    `<div class="hchart" role="img" aria-label="${escH(`${span} ${n}시간 가운데 ${hits}시간 동안 의심 후보였어요. 막대 높이는 ${ctx.all ? "그런 동 가운데 가장 높은" : `${ctx.z.name}`} 단계예요`)}">` +
     `<svg class="hy" width="18" height="166" aria-hidden="true">${y}</svg><svg class="hb" width="100%" height="166" aria-hidden="true">${s}</svg></div>` +
     `</div></section>`;
 }
-const histNote = ctx => (ctx.all ? "색 막대는 보통(3단계) 이상인 동에서 이 후보가 의심 후보였던 시간이에요(높이는 가장 높은 단계)."
-  : `색 막대는 ${ctx.z.name}이 보통(3단계) 이상이고 이 후보가 의심 후보였던 시간이에요(높이는 그 시각 단계).`);
+const histNote = ctx => `지난 ${Math.max(0, windRows().length - 1)}시간과 지금, 그 시각에 실제로 분 바람으로 시간마다 의심 후보 3곳을 다시 골랐어요. ` +
+  (ctx.all ? "색 막대는 냄새가 닿는(약함, 2단계 이상) 동에서 이 후보가 의심 후보 3곳 안에 든 시간이에요(높이는 가장 높은 단계). "
+    : `색 막대는 ${ctx.z.name}에 냄새가 닿고(약함, 2단계 이상) 이 후보가 의심 후보 3곳 안에 든 시간이에요(높이는 그 시각 단계). `) +
+  "단계는 그 시각에 낸 서버 예보이고, 남아 있지 않은 시간은 확산 계산 단계예요. 바람 출처: 기상청(지금은 AWS 846 대구서구, 지난 시간은 종관 143 대구).";
 // 의심 후보 목록(탭 맨 위, 2026-12-16 이찬영 요청): 예측 냄새 몫이 큰 순서 5곳. 1~3위가 의심 후보이고 누르면 고른다.
 // 예전 「의심되는 사업장」(냄새 몫 TOP 5) 막대를 이 표에 합쳤다. 4·5위는 몫이 작아 후보에 넣지 않은 배출원을 견주어 보라고 회색 줄로 둔다
 function candTable(cands, parks, ctx, top5 = cands) {
@@ -1085,7 +1097,6 @@ function candNote(cands, top5, ctx) {
     : `"예측 냄새 몫"은 그 시각 ${z.name} 냄새(확산 계산) 가운데 이 후보에서 온 비율이에요. 후보 순서도 이 몫이 큰 순서예요. 거리는 ${z.name} 가운데에서 잰 값이에요.`;
   return `${note}${top5.length > cands.length ? " 4·5위는 몫이 작아 의심 후보에 넣지 않았어요." : ""}${dyeNote(top5)}`;
 }
-const inspectCard = () => `<section class="card scard" aria-label="과거 점검 이력">${shd("과거 점검 이력", `<span class="note">연결 전</span>`)}<div class="sbody"><div class="empty">구청 점검·인허가 자료가 아직 연결되지 않았어요.</div></div></section>`;
 // 「공개 자료 전체 보기」 창: 고른 산단의 공개 자료 집계 전부(생산품·업종·종별·용도지역·출처)
 function parkFull(k, info) {
   const f = info.factories, e = info.emitters, big = e ? e.grade.slice(0, 3).reduce((a, n) => a + n, 0) : 0, top = e && e.industry.length ? e.industry[0][1] : 1;
@@ -1165,7 +1176,7 @@ function renderSuspect() {
   const k = parks.find(x => x.name === S.park) || null, info = k && PK ? PK.parks[k.name] : null;
   const body = !reach ? (all ? `<section class="card scard"><div class="sbody"><div class="empty">이 시각에는 냄새가 닿는 동(2단계 이상)이 없어 역추적할 동이 없어요. 지도에 색이 칠해지는 동이 생기면 그 동들의 의심 후보를 보여 줘요.</div></div></section>` : noTrace(z, t, zs))
     : !traced ? noShare(all ? zs : [z], t, ok)
-    : candTable(cands, parks, ctx, top5) + histCard(c, ctx) + parkCard(parks, cands, ctx) + inspectCard() + moreNotes(cands, top5, ctx, c, k, info);
+    : candTable(cands, parks, ctx, top5) + histCard(c, ctx) + parkCard(parks, cands, ctx) + moreNotes(cands, top5, ctx, c, k, info);
   $("mainCard").innerHTML = `<div class="susgrid"><div class="suscol"><div class="sushead"><h1>의심 구역</h1>${zoneChips(t, zs)}</div>${body}</div>` +
     `<section class="smapbox" id="smapBox" aria-label="역추적 지도"><div class="smsvg" id="smapSvg"></div>` +
     `<div class="smzoom" role="group" aria-label="지도 확대·축소"><button type="button" data-szoom="in" aria-label="확대" title="확대">+</button><button type="button" data-szoom="out" aria-label="축소" title="축소">−</button>` +
@@ -1966,7 +1977,8 @@ async function loadFc() {
     if (!r.ok) throw new Error("예보 " + r.status);
     const d = await r.json(), H = new Intl.DateTimeFormat("en-GB", { timeZone: "Asia/Seoul", hour: "numeric", hourCycle: "h23" });
     FC = Object.fromEntries((d.zones || []).map(z => [z.zone_id, { sensor: !!z.sensor,
-      byHour: Object.fromEntries((z.hours || []).map(h => [+H.format(new Date(h.target_at)), h.base_risk != null ? h.base_risk : h.risk])) }]));
+      byHour: Object.fromEntries((z.hours || []).map(h => [+H.format(new Date(h.target_at)), h.base_risk != null ? h.base_risk : h.risk])),
+      past: Object.fromEntries((z.past || []).map(h => [+H.format(new Date(h.target_at)), h.base_risk != null ? h.base_risk : h.risk])) }]));  // past: 지난 몇 시간에 그때 낸 예보
   } catch { /* 확산 단계 그대로 */ }
   render();
 }
