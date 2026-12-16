@@ -1027,12 +1027,8 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alhint { margin: 0 0 0 6px; font-size: 14px; color: var(--alfaint); }
 .aladdl { border: 0; background: none; padding: 0; font-size: 16px; font-weight: 700; color: var(--alb); cursor: pointer; white-space: nowrap; }
 .aladdl small { font-weight: 500; color: var(--alfaint); font-size: 14px; margin-left: 2px; }
-/* 야간 방해 금지 */
-.alquiet { margin-top: 24px; background: var(--altrack); border-radius: 14px; padding: 16px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
-.altime { font-size: 15px; color: var(--alfaint); font-variant-numeric: tabular-nums; }
 /* 체크: 둥근 칸. 켜면 파란 동그라미에 흰 체크 */
 .alck { display: flex; align-items: center; gap: 14px; padding: 8px 0; font-size: 16px; color: var(--ink); cursor: pointer; }
-.alquiet .alck { padding: 0; }
 .alck input { appearance: none; -webkit-appearance: none; width: 26px; height: 26px; margin: 0; border-radius: 50%; background: #d1d6db; flex: none; cursor: pointer; transition: background .15s; }
 .alck input:checked { background: var(--alb) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M6 12.5l4 4 8-9'/%3E%3C/svg%3E") center / 16px no-repeat; }
 .alck input:focus-visible { outline: 2px solid var(--alb); outline-offset: 2px; }
