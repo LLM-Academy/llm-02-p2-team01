@@ -338,7 +338,7 @@ def plan_alerts(st: dict, home_zone: str | None, fc: dict, now: datetime, sent: 
 
 
 def send_due(now: datetime) -> dict:
-    """알림을 켠 사람마다 보낼 알림을 골라 보내고 기록한다."""
+    """알림을 켠 사람마다 보낼 알림을 골라 보낸다. 보내기 전에 기록해 두어 중간에 멈춰도 같은 알림이 또 가지 않는다. 못 보냈으면 기록을 지운다."""
     db = get_db()
     users = [r for r in db.table("alert_settings").select("user_id,settings").execute().data if r["settings"].get("on")]
     if not users:
@@ -356,12 +356,13 @@ def send_due(now: datetime) -> dict:
     for s in (db.table("alert_log").select("user_id,zone_id,kind,sent_at").in_("user_id", ids)
               .gte("sent_at", (now - timedelta(days=1)).isoformat()).execute().data):
         log.setdefault(s["user_id"], []).append({**s, "sent_at": datetime.fromisoformat(s["sent_at"]).astimezone(KST)})
-    done = []
+    sent = 0
     for u in users:
         for m in plan_alerts(u["settings"], homes.get(u["user_id"]), fc, now, log.get(u["user_id"], []), names):
             how = u["settings"].get("how", "browser")
+            row = db.table("alert_log").insert({"user_id": u["user_id"], "zone_id": m["zone_id"], "kind": m["kind"], "channel": how}).execute().data[0]
             if deliver(db, u["user_id"], how, m["text"]):
-                done.append({"user_id": u["user_id"], "zone_id": m["zone_id"], "kind": m["kind"], "channel": how})
-    if done:
-        db.table("alert_log").insert(done).execute()
-    return {"users": len(users), "sent": len(done)}
+                sent += 1
+            else:
+                db.table("alert_log").delete().eq("id", row["id"]).execute()
+    return {"users": len(users), "sent": sent}
