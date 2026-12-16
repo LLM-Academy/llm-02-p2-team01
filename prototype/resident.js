@@ -791,9 +791,9 @@ async function submitReport() {
   if (j.after != null && j.before != null && j.after !== j.before) { S.reflected = { zone: R.zone, from: S.idx }; loadForecast(); }  // 서버 예보가 바뀌었으니 다시 받는다
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
-  R.result = { before, after: j.after ?? (S.live ? lvl(R.zone, S.idx) : null), count: j.people, newPerson: true, old: R.when > 30,
+  R.result = { before, after: j.after ?? (S.live ? lvl(R.zone, S.idx) : null), count: j.people, old: R.when > 30,
     now: !!j.reflected && !held, held, addr, sent: clock(0), rec };
-  S.mode = "done"; render();
+  S.mode = "done"; render(); toTop();  // "제보가 접수됐어요"와 킁이부터 보인다
   // 왼쪽 3D 지도의 제보 자리에 숨길 캐릭터가 나타난다(상황은 위에서 센 값 그대로). 여기서 쓰는 정확한 자리는 이 화면과 지도 사이에서만 오간다
   if (map) map.contentWindow.postMessage({ type: "sumgil-reported", x: R.x, y: R.y, zone: R.zone, count: R.result.count, reflected: R.result.now, held, old: R.result.old }, location.origin);
 }
@@ -809,6 +809,8 @@ function oneLine() {
   });
 }
 addEventListener("resize", oneLine); document.fonts.ready.then(oneLine);
+// 제보하기 단추는 화면 아래에 있어 스크롤이 내려가 있다. 웹은 제보 칸, 휴대전화는 화면 전체가 스크롤된다
+const toTop = () => { document.querySelector(".rpform").scrollTop = 0; scrollTo(0, 0); };
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·걸러 낸 제보를 사람 수에서 빼므로 그때는 1을 더한다.
@@ -816,17 +818,16 @@ function renderDone() {
   const counted = (S.mine || []).some(m => m.zone === r.zone && (!x.rec || m.id !== x.rec.id) && ["pending", "applied"].includes(m.status) && Date.now() - m.at < 1800e3);
   const mineIn = counted || (!x.held && !x.off);
   const n = Math.max(1, x.count + (mineIn ? 0 : 1)), lvNow = x.after;
-  // 오른쪽 칸 "같은 동 제보" 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
+  // "○○동 30분 안 제보" 칸 왼쪽 설명. 위 진행 단계와 겹치지 않게 몇 명 더인지와 예외 상황만 말한다
   const cnt = x.held ? "관리자가 확인하고 있어요"
-    : x.off ? "관리자가 확인했고 예보에는 반영하지 않았어요"
-    : x.old ? "30분보다 전 악취라 사람 수에 넣지 않아요"
+    : x.off ? "예보에 반영하지 않았어요"
+    : x.old ? "30분이 지나 세지 않아요"
     : x.now ? "이번 제보로 예보에 반영됐어요"
     : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
     : n < PG_MIN ? `${PG_MIN - n}명 더 모이면 반영돼요`
     : "관리자가 확인하고 있어요";
-  const fc = lvNow == null ? `<b>자료 없음</b>` : x.after !== x.before
-    ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
-    : lvBadge(lvNow);
+  const fc = lvNow == null ? `<b>자료 없음</b>`
+    : lvBadge(lvNow) + (x.after !== x.before && x.before != null ? `<small>${x.before}단계에서 ${x.after > x.before ? "올랐어요" : "내렸어요"}</small>` : "");
   const ago = x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`;
   el.innerHTML = `
     <div class="dcard dmain">
@@ -834,7 +835,7 @@ function renderDone() {
       ${x.rec ? `<div class="pgbox"><div class="pgtop"><b>진행 상황</b></div>
         ${mySteps(x.rec)}</div>` : ""}
       <div class="dtwo">
-        <section class="dbox"><small>내가 보낸 것</small>
+        <section class="dbox"><h3>내가 보낸 것</h3>
           <dl class="dnrows">
             <div><dt>냄새 종류</dt><dd><b>${r.other ? `기타(${esc(r.other)})` : r.kind}</b></dd></div>
             <div><dt>세기</dt><dd>${lvBadge(r.level)}</dd></div>
@@ -844,12 +845,11 @@ function renderDone() {
             ${r.memo ? `<div><dt>메모</dt><dd><span class="memo-t">${esc(r.memo)}</span></dd></div>` : ""}
           </dl>
         </section>
-        <section class="dbox"><small>${zn}</small>
+        <section class="dbox"><h3>${zn} 30분 안 제보</h3>
           <div class="dside">
-            <div><span class="muted">30분 안 제보</span>
-              <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, ${PG_MIN}명이면 예보에 반영">${Array.from({ length: Math.max(PG_MIN, n) }, (_, i) => `<i class="${i < n ? "on" : ""}">${i + 1}</i>`).join("")}</div>
-              <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에서 볼 수 있어요</small>" : x.newPerson || x.old ? "" : `<small>한 사람이 여러 번 보내도 1명으로 세요</small>`}</div>
-            <div class="dnow-fc"><span class="muted">지금 예보</span><div class="dfc">${fc}</div></div>
+            <div><div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, ${PG_MIN}명이면 예보에 반영">${Array.from({ length: Math.max(PG_MIN, n) }, (_, i) => `<i class="${i < n ? "on" : ""}">${i + 1}</i>`).join("")}</div>
+              <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에 나와요</small>" : ""}</div>
+            <div class="dnow-fc"><span class="muted">지금 예보</span>${fc}</div>
           </div>
         </section>
       </div>
@@ -866,7 +866,7 @@ function renderDone() {
   // 같은 곳에서 다른 냄새를 이어서 제보한다(위치는 그대로 둔다)
   el.querySelector("[data-r=again]").onclick = () => {
     const keep = { where: R.where, x: R.x, y: R.y, zone: R.zone, addr: R.addr };
-    openReport(); Object.assign(R, keep); render(); pin3d();
+    openReport(); Object.assign(R, keep); render(); toTop(); pin3d();
   };
 }
 
