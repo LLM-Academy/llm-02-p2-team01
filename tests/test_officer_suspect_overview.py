@@ -85,7 +85,8 @@ class ZoomTest(unittest.TestCase):
 class LayoutTest(unittest.TestCase):
     def test_card_order_follows_mock(self):
         b = body("renderSuspect")
-        order = ["candTable(cands, parks, ctx, top5)", "parkCard(parks, cands, ctx)", "histCard(c, ctx)", "productCard(k, info)", "inspectCard()"]
+        # 2026-12-16 이찬영 요청: 의심되던 시간을 산업단지 위로, 등록 공장 생산품은 산업단지 칸 안으로
+        order = ["candTable(cands, parks, ctx, top5)", "histCard(c, ctx)", "parkCard(parks, cands, ctx)", "inspectCard()", "moreNotes("]
         idx = [b.index(x) for x in order]
         self.assertEqual(idx, sorted(idx))
 
@@ -93,7 +94,8 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('document.body.classList.toggle("sus", S.view === "suspect");', PAGE)
         self.assertIn("body.sus .titlerow { display: none; }", PAGE)
         self.assertIn('<div class="sushead"><h1>의심 구역</h1>', body("renderSuspect"))
-        self.assertIn('<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span>기준 ${when}</span>', body("renderSuspect"))
+        # 기준 시각은 바람 칩과 같은 칩이고, 지금이면 「기준 지금」만 쓴다(2026-12-16 이찬영 요청)
+        self.assertIn('<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span class="tag ${isObs ? "obs" : ""}">기준 ${b.live && cur.now ? "지금" : bare(cur.full)}</span><span class="tag ${isObs ? "obs" : ""}">', body("renderSuspect"))
 
     def test_candidates_are_not_confirmed_causes(self):
         self.assertIn('<span class="warn">원인을 확정한 것이 아니에요. 점검 참고 자료예요.</span>', body("candTable"))

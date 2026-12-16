@@ -48,7 +48,7 @@ class OfficerSideTest(unittest.TestCase):
             self.assertIn('</style>\n<link rel="stylesheet" href="/officer.css">', page)
 
     def test_sends_only_ids_and_levels(self):
-        self.assertIn('postMessage({ type: "sumgil-zones", zones: zs.map(([id, lv]) => ({ id, lv })), blink }, location.origin)', PUBLIC)
+        self.assertIn('postMessage({ type: "sumgil-zones", zones: zs.map(([id, lv]) => ({ id, lv })), blink, ...(edge ? { edge } : {}) }, location.origin)', PUBLIC)
         self.assertIn("sendZones(true);", PUBLIC)  # 누를 때만 깜빡이고 카메라를 옮긴다
         self.assertIn("  syncMap();\n  sendZones(false);\n}", PUBLIC)  # 다시 그릴 때는 색만 고친다
 
