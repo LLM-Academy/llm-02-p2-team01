@@ -38,10 +38,11 @@ from shapely.ops import linemerge, unary_union
 
 ROOT = Path(__file__).resolve().parents[1]
 RAW = ROOT / "data" / "raw" / "layers"
-RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM). 확산 모델이 물을 그릴 때 쓰는 것과 같은 파일
+RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM, 낙동강은 river_water.py 가 OpenStreetMap 물 면으로 바꾼다). 확산 모델이 물을 그릴 때 쓰는 것과 같은 면
 OUT = ROOT / "prototype" / "data" / "layers.js"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+import river_water  # noqa: E402
 
 DOMAIN = box(*G.box())
 
@@ -136,7 +137,7 @@ def load_water(rivers: Path = RIVERS, domain=DOMAIN):
     """하천 면(지도 좌표, 범위 안). 파일이 없으면 None 이고, 그러면 다리를 고르지 않는다."""
     if not rivers.exists():
         return None
-    ws = [G.geom_to_local(shape(f["geometry"])).buffer(0).intersection(domain) for f in json.loads(rivers.read_text())["features"]]
+    ws = [G.geom_to_local(shape(f["geometry"])).buffer(0).intersection(domain) for f in river_water.features(rivers)]
     ws = [w for w in ws if not w.is_empty]
     return unary_union(ws) if ws else None
 
@@ -365,7 +366,7 @@ def build(raw: Path = RAW, domain=DOMAIN, rivers: Path = RIVERS) -> dict:
         "meta": {
             "label": "도로 선·폭·차로 수: 공개 데이터(브이월드, 국토지리정보원 연속수치지형도 도로중심선 1:5,000) · "
                      "도로 이름: 공개 데이터(브이월드 국가교통정보 표준노드링크) · "
-                     "다리: 표준노드링크의 교량 표시와 하천 면(브이월드)을 겹쳐 고름, 폭은 도로중심선 값, 높이·모양은 가정 · "
+                     "다리: 표준노드링크의 교량 표시와 하천 면(브이월드, 낙동강은 OpenStreetMap)을 겹쳐 고름, 폭은 도로중심선 값, 높이·모양은 가정 · "
                      "공원·녹지: 공개 데이터(브이월드 도시계획 공간시설, 다 만들었거나 일부 만든 곳) · "
                      "녹지지역: 공개 데이터(브이월드 용도지역)",
             "roadClass": ROAD_CLASS, "roadCols": ["폭(m)", "차로 수(일방통행이면 음수)"], "roadsNoWidth": no_width, "bridgesNoWidth": lost,

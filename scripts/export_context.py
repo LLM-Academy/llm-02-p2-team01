@@ -9,7 +9,8 @@
 - 땅, 녹지(녹지지역·공원·해발 HILL_M 이상), 물(하천), 큰길(고속·국도·시속 50km 이상 길), 산 음영(지형)
 - 동 경계, 이름, 건물은 넣지 않는다(3D 범위 밖은 배경일 뿐이다). 가장자리 FADE_M 은 점점 투명하게 해 하늘에 녹아들게 한다.
 
-데이터 라벨: 공개 데이터(브이월드 표준노드링크·하천·용도지역·도시계획시설, Copernicus DEM GLO-30).
+데이터 라벨: 공개 데이터(브이월드 표준노드링크·하천·용도지역·도시계획시설, Copernicus DEM GLO-30), 낙동강 물 면은 OpenStreetMap(© OpenStreetMap contributors, ODbL).
+낙동강은 river_water.py 가 브이월드 하천 면 대신 OpenStreetMap 물 면으로 바꾼다(3D 범위 안 물 면과 같은 자료).
 키 값은 출력하지 않는다.
 """
 import json
@@ -25,6 +26,7 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+import river_water  # noqa: E402
 from export_layers import GREEN_KINDS, PARK_DONE, road_class  # noqa: E402
 from fetch_layers import fetch  # noqa: E402
 
@@ -136,7 +138,8 @@ def render() -> Image.Image:
     for fname in ("green_zone.json", "parks.json"):
         for g in polys(load(fname)):
             draw_poly(dr, g, n, GREEN, GREEN)  # 녹지 안 구멍은 그대로 녹지로 둔다(산 색과 겹쳐 얼룩지지 않게)
-    for g in polys(load("rivers.json")):
+    load("rivers.json")  # 없으면 받는다
+    for g in polys(river_water.features(RAW / "rivers.json")):
         draw_poly(dr, g, n, WATER, LAND)
     roads = load("roads.json")
     k = n / CONTEXT_L

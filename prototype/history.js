@@ -42,9 +42,16 @@ function hsLoad(zid) {
 // 하루 자료: 3시간 칸마다 단계(없으면 null)와 제보한 사람 수
 function hsDay(zid, d) {
   const x = (HS.data[zid] || {})[hsKey(d)];
-  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kind: x.kind, recalc: !!x.recalc };
-  return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kind: null };
+  // kinds: 그날 들어온 냄새 이름(제보한 사람이 많은 순). 요약 카드에만 칩으로 보이고, 3시간 칸은 제보한 주민 수만 보인다. 예전 서버는 kind(가장 많은 냄새 하나)만 주므로 그때는 그것만 쓴다
+  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kinds: x.kinds || (x.kind ? [x.kind] : []), recalc: !!x.recalc };
+  return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kinds: [] };
 }
+
+// 냄새 이름을 짧게(서버 backend/report_check.py SMELL_KO). 끝의 "냄새"만 떼면 "음식물 썩는"·"타는"처럼 어색해 정해 둔 말을 쓴다
+// 제보 화면에서 고르는 냄새는 5가지(resident.js KINDS)라 이름도 그 화면에 맞춘다(서버 "하수·분뇨" → "분뇨·하수").
+// 예전에 받던 "타는 냄새"는 지금 고를 수 없어 "다림질·탄"으로 묶고, 묶여서 겹친 이름은 한 번만 쓴다
+const HS_SHORT = { "하수·분뇨 냄새": "분뇨·하수", "화학약품 냄새": "화학약품", "음식물 썩는 냄새": "음식물", "다림질·탄 냄새": "다림질·탄", "타는 냄새": "다림질·탄" };
+const hsList = ks => [...new Set((ks || []).map(k => HS_SHORT[k] || k))];
 
 function renderHistory() {
   const el = $("hs");
@@ -58,9 +65,6 @@ function renderHistory() {
   const hm = h => `${String(h).padStart(2, "0")}:00`;
   const span = (a, b) => `${hm(a)} – ${hm(b)}`;
   const calm = x.top === 1;   // 하루 내내 1단계(냄새 거의 없음)
-  // 제보가 들어온 시간: 처음 칸 시작 ~ 마지막 칸 끝
-  const withRep = x.blocks.filter(b => b.people);
-  const repSpan = withRep.length ? span(withRep[0].h, withRep[withRep.length - 1].h + HS_BLOCK) : "";
   const sq = v => v ? `<i class="hssq" style="background:${F[v]}"></i>` : "";
   const name = zoneName(zid) + (isHome() ? " · 우리 집" : "");
   const first = hsDate(start + 6), last = hsDate(start);
@@ -90,20 +94,19 @@ function renderHistory() {
     </div>
     <section class="card hsdays" aria-label="날짜 고르기">${order.map(([y, i]) => `<button data-day="${i}" aria-current="${i === HS.day}">
       <span class="num hsd">${md(y.d)} <em>${HS_DOW[y.d.getUTCDay()]}</em></span>
-      <b>${y.top ? `${sq(y.top)}${y.top}단계` : "없음"}</b>
+      <b>${y.top ? `${sq(y.top)}${y.top}단계` : "없음"}</b>${y.top ? `<span class="hsw">${WORD[y.top]}</span>` : ""}
       <small>${y.total ? `제보 ${y.total}명` : "&nbsp;"}</small></button>`).join("")}</section>
     <section class="card hssum">
       <div class="hsmain"><span class="muted">${longDay(x.d)} · ${esc(zoneName(zid))}</span>
-        <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong>
-        ${x.recalc ? `<small class="hsrecalc">그날 실제 바람으로 다시 계산한 예측이에요.</small>` : ""}</div>
-      <div class="hsstat"><span class="muted">제보한 주민</span><strong><b class="num">${x.total}</b>명${x.total && x.kind ? ` <em>${x.total > 1 ? "주로 " : ""}${esc(x.kind)}</em>` : ""}</strong></div>
-      <div class="hsstat"><span class="muted">제보 들어온 때</span><strong class="num">${repSpan || "제보 없음"}</strong></div>
+        <strong>${!x.top ? "이날은 예보 기록이 없어요" : calm ? "하루 내내 냄새가 거의 없었어요" : `최고 ${x.top}단계 · ${WORD[x.top]}이었어요`}</strong></div>
+      <div class="hsstat"><span class="muted">하루 제보 주민</span><strong><b class="num">${x.total}</b>명</strong></div>
+      <div class="hsstat"><span class="muted">제보된 악취</span>${x.kinds.length ? `<div class="hschips">${hsList(x.kinds).map(k => `<span>${esc(k)}</span>`).join("")}</div>` : `<strong class="hsnone">없음</strong>`}</div>
     </section>
     <section class="card hsday" aria-label="시간대별 예측 단계">
       <div class="hsline">${hours.map((v, i) => `<button data-hour="${i}" class="${i >= ha && i < hb ? "on" : ""}" aria-pressed="${i === h}" aria-label="${hsHour(i)} ${v ? `${v}단계 ${WORD[v]}` : "자료 없음"}"><span class="num">${i}</span><i style="${v ? `background:${F[v]}` : ""}"></i></button>`).join("")}</div>
       <p class="hssay" aria-live="polite">${sq(lv)}<span>${say}</span></p>
     </section>
-    <p class="muted hsnote">시각을 누르면 그때 예측 단계를 알려 드려요. 빗금은 자료가 없는 시각이에요.</p>`;
+    <p class="muted hsnote">시각을 누르면 그때 예측 단계를 알려 드려요. 빗금은 자료가 없는 시각이에요.${x.recalc ? " · 예보 저장 전이라 실제 바람으로 채운 날이에요." : ""}</p>`;
   el.querySelectorAll("[data-day]").forEach(b => b.onclick = () => { HS.day = +b.dataset.day; HS.hour = null; renderHistory(); });
   el.querySelectorAll("[data-hour]").forEach(b => b.onclick = () => { HS.hour = +b.dataset.hour; renderHistory(); el.querySelector(`[data-hour="${HS.hour}"]`).focus({ preventScroll: true }); });
   el.querySelectorAll("[data-wk]").forEach(b => b.onclick = () => { HS.week = Math.max(0, Math.min(HS_WEEKS - 1, HS.week + +b.dataset.wk)); HS.day = 0; HS.hour = null; renderHistory(); });
