@@ -210,10 +210,12 @@
   /* 실시간 악취 현황 표: 남색 제목 줄과 줄무늬(관리자 제보 관리 화면과 같은 모양). 단계 칸은 말 길이가 달라도 너비가 같다 */
   table.live th { font-weight: 700; font-size: 13px; color: #fff; background: var(--navy); border-bottom: 0; padding: 10px; }
   table.live tbody tr:nth-child(even) td { background: #f5f7fa; }
-  table.live .lv.w { min-width: 100px; }
   table.live th, table.live td { text-align: center; }
   /* 줄 사이를 넓히고, 마우스를 올린 줄은 어둡게 칠하고 남색 띠와 그림자를 둬 누르는 줄임을 알린다(2026-12-15 윤가언 요청) */
   table.live th { padding: 13px 10px; } table.live td { padding: 15px 10px; }
+  /* 단계 칸은 칸 너비에 맞춰 줄어든다(넓으면 100px 까지). 표가 좁은 칸에서도 가로 스크롤 없이 다 들어온다(2026-12-16 윤가언 요청) */
+  table.live .lv.w { min-width: 0; width: 100%; max-width: 100px; padding: 0 4px; }
+  table.live th, table.live td { padding-left: 4px; padding-right: 4px; }
   table.live tbody tr.row:hover td { background: #d5dfea; box-shadow: inset 0 1px 0 #9fb0c4, inset 0 -1px 0 #9fb0c4; }
   table.live tbody tr.row:hover td:first-child { box-shadow: inset 4px 0 0 var(--navy), inset 0 1px 0 #9fb0c4, inset 0 -1px 0 #9fb0c4; }
   table.live tbody tr.row:hover .rowbtn { text-decoration: underline; cursor: pointer; }
@@ -759,7 +761,7 @@
       <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><button type="button" data-rsub="make">리포트 작성</button><button type="button" data-rsub="list">리포트 목록</button></span>
     </div>
     <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
-    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴" hidden><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sim.html?sub=list">시뮬레이션 기록</a></span>
+    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴" hidden><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>

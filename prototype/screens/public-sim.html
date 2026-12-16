@@ -42,9 +42,9 @@
     그래서 두 지도는 지금 시각(예보 바람은 맨 앞)만 보여 준다. 배출원 표는 왼쪽 「산단 3곳」, 오른쪽 「처리 시설·매립장 3곳」이고 하수·폐수 처리 시설 3곳은 한 줄로 묶어 함께 바꾼다.
     표의 줄에는 짧은 이름만 적고(배출량·근거·조업 시간 근거 같은 작은 글은 뺐다) 표 제목의 수는 줄 수다. 예보 바람 글은 「출처: 기상청」만 남긴다.
     「저장하기」로 시뮬레이션 기록에 남긴다. 넓은 화면에서는 스크롤 없이 한 화면에 담는다.
-  - 2026-12-16 이건협 요청: 「저장하기」를 누르면 바꾼 것으로 이름을 자동으로 지어 두고(고칠 수 있다) 저장한다. 왼쪽 메뉴 「시뮬레이션 기록」(?sub=list)에서
-    저장한 시뮬레이션을 다시 열거나 지우고, 리포트 작성의 「시뮬레이션 기록」에서 골라 리포트에 넣는다(/simstore.js). 서버에는 POST /api/officer/sims 로 보내고,
-    이름·목록은 목록 API 가 생길 때까지 이 브라우저에도 둔다. 왼쪽 메뉴 「리포트」·「시뮬레이션」은 밑 목록을 펼치고 한쪽을 펼치면 다른 쪽은 접는다.
+  - 2026-12-16 이건협 요청: 「저장하기」를 누르면 바꾼 것으로 이름을 자동으로 지어 두고(고칠 수 있다) 저장한다. 저장한 것은 왼쪽 메뉴 「시뮬레이션 기록」
+    (윤가언 님 screens/public-sims.html)에서 보고, 리포트 작성의 「시뮬레이션 기록」에서 골라 리포트에 넣는다(/simstore.js). 서버에는 POST /api/officer/sims 로 보내고,
+    이름·지도 그림(리포트용)은 이 브라우저에도 둔다. 왼쪽 메뉴 「리포트」·「시뮬레이션」은 밑 목록을 펼치고 한쪽을 펼치면 다른 쪽은 접는다.
   - 2026-12-16 윤가언 요청으로 그 뒤 바뀐 것: 「2D | 3D」는 변경 후 지도 안 오른쪽 위에, 「저장하기」는 제목 줄 오른쪽에 둔다. 지도 왼쪽 아래 「염색산단 둘레」 작은 그림과 「처음 보기」 단추는 뺐다.
     새 배출원 자리는 변경 후 지도(3D·2D 모두)를 눌러 고른다. 칸 제목은 「바람 변경」「배출량 변경」이다. 지도가 정사각형에 가깝게 커지도록 아래 카드를 낮췄고(풍향·풍속을 나란히),
     바람 글(출처·잔잔한 시각 안내)은 카드 높이를 바꾸지 않는 자리(칸 제목 옆·화면 제목 줄)에 둬 「직접 고르기 | 예보 바람」을 바꿔도 지도 크기가 그대로다.
@@ -310,21 +310,10 @@
   .top .tabnav .seg .rsubnav button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; }
   .top .tabnav .seg .rsubnav button::before { content: "- "; }
   .top .tabnav .seg .rsubnav button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .top .tabnav .seg .rsubnav a[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
   .top .tabnav .seg .rsubnav button[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
-  @media (max-width: 1024px) { .tabnav .tchev { display: none; } .rsubnav { flex-direction: row; margin: 0; padding: 0; border: 0; } .top .tabnav .seg .rsubnav button { color: var(--sub); } .top .tabnav .seg .rsubnav button[aria-current="page"] { background: var(--chip); color: var(--ink); } }
+  @media (max-width: 1024px) { .tabnav .tchev { display: none; } .rsubnav { flex-direction: row; margin: 0; padding: 0; border: 0; } .top .tabnav .seg .rsubnav button { color: var(--sub); } .top .tabnav .seg .rsubnav button[aria-current="page"], .top .tabnav .seg .rsubnav a[aria-current="page"] { background: var(--chip); color: var(--ink); } }
   /* 시뮬레이션 실행 | 기록: 고른 쪽 칸만 보인다 */
-  main[data-sub="run"] .listonly, main[data-sub="list"] > .maps, main[data-sub="list"] > #note3, main[data-sub="list"] > .wctl, main[data-sub="list"] #saveBtn { display: none !important; }
-  main[data-sub="list"] { height: auto; min-height: 0; } main[data-sub="list"] .simrec { align-self: start; height: auto; }
-  .recs { list-style: none; margin: 0; padding: 0; }
-  .recs li { display: flex; align-items: center; gap: 12px 20px; padding: 14px 4px; border-top: 1px solid var(--line); }
-  .recs li:first-child { border-top: 0; }
-  .recs .rinfo { flex: 1; min-width: 0; display: grid; gap: 4px; }
-  .recs .rinfo b { font-size: 15px; overflow-wrap: anywhere; }
-  .recs .rinfo small { color: var(--sub); font-size: 12px; }
-  .recs .rsrc { font-size: 13px; color: var(--ink); line-height: 1.5; }
-  .recs li:hover { background: #f5f7fa; }
-  .recs .btn:not(.line) { background: var(--navy); }
-  @media (max-width: 700px) { .recs li { flex-direction: column; align-items: stretch; } }
   #saveDlg { width: min(520px, calc(100vw - 32px)); padding: 20px 22px; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 12px 40px rgba(27,36,48,.25); }
   #saveDlg::backdrop { background: rgba(27,36,48,.4); }
   #saveDlg h2 { margin: 0 0 14px; font-size: 17px; }
@@ -348,13 +337,13 @@
       <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><a href="/screens/public.html?view=weekly&amp;rsub=make">리포트 작성</a><a href="/screens/public.html?view=weekly&amp;rsub=list">리포트 목록</a></span>
     </div>
     <a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
-    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><button type="button" data-ssub="run">시뮬레이션 실행</button><button type="button" data-ssub="list">시뮬레이션 기록</button></span>
+    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><a href="/screens/public-sim.html" aria-current="page">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>
   </div>
 </header>
-<main data-sub="run">
+<main>
   <!-- 제목 줄 오른쪽 끝: 지금 화면의 시뮬레이션을 시뮬레이션 기록에 남긴다(2026-12-16 윤가언 요청) -->
   <div class="titlerow"><h1 id="simH1">시뮬레이션</h1><p class="pickbar" id="pickNote" role="status" hidden></p><p class="note" id="calmNote" hidden></p>
     <p class="note" id="saveNote" role="status"></p><button class="btn" id="saveBtn">저장하기</button></div>
@@ -388,11 +377,6 @@
     </div>
   </section>
 
-  <!-- 시뮬레이션 기록(왼쪽 메뉴 「시뮬레이션 기록」, 2026-12-16 이건협 요청): 저장한 시뮬레이션 목록. 「열기」는 그 입력값으로 시뮬레이션 실행을 다시 연다 -->
-  <section class="card simrec listonly" aria-labelledby="recTitle">
-    <div class="dhead"><h2 id="recTitle">시뮬레이션 기록</h2></div>
-    <div id="recList"><p class="note">불러오고 있어요.</p></div>
-  </section>
 </main>
 
 <!-- 시뮬레이션 저장: 이름은 바꾼 것으로 자동으로 지어 두고, 담당자가 고칠 수 있다 -->
@@ -909,7 +893,7 @@ $("saveDlg").addEventListener("close", async () => {
   $("saveBtn").disabled = true; say("저장하고 있어요.");
   const data = simSnap(); data.img3 = await map3dImgs();  // 변경 전·후 3D 그림(리포트에서 2D | 3D 로 골라 본다)
   const rec = await SimStore.save(name, data, snapshot());
-  $("saveBtn").disabled = false; RECS = null;  // 기록 목록은 다음에 열 때 다시 불러온다
+  $("saveBtn").disabled = false;
   say(!rec ? "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."
     : rec.sid != null ? `「${name}」을 시뮬레이션 기록에 저장했어요.` : `서버에 저장하지 못해 「${name}」을 이 브라우저에만 저장했어요.`);
 });
@@ -1041,38 +1025,6 @@ async function loadLive() {
   if (W.mode === "fixed") sel = nowHour();
   ready = true; renderWind(); compute(); drawAll();
 }
-// ---- 시뮬레이션 기록(왼쪽 메뉴, ?sub=list): 저장한 시뮬레이션 목록. 「열기」는 그 입력값으로 시뮬레이션 실행을 다시 연다. 「지우기」는 되돌릴 수 없다
-let SUB = new URLSearchParams(location.search).get("sub") === "list" ? "list" : "run", RECS = null;
-const whenText = iso => { const d = new Date(iso); return Number.isNaN(+d) ? "" : d.toLocaleString("ko-KR", { timeZone: "Asia/Seoul", month: "numeric", day: "numeric", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }); };
-async function renderRecs() {
-  if (RECS === null) { $("recList").innerHTML = '<p class="note">불러오고 있어요.</p>'; RECS = await SimStore.list(); }
-  $("recList").innerHTML = !RECS.length ? '<p class="note">아직 저장한 시뮬레이션이 없어요. 「시뮬레이션 실행」에서 바꿔 본 뒤 「저장하기」를 눌러 주세요.</p>' :
-    `<ul class="recs">${RECS.map(r => { const d = r.data || {}, dn = (d.dongs || []).filter(z => z.a !== z.b).length;
-      return `<li><div class="rinfo"><b>${escT(r.name)}</b><small>${whenText(r.created_at)} 저장${r.local && r.sid == null ? " · 이 브라우저에만" : ""} · ${escT((d.wind || {}).text || "")}</small>` +
-        `<span class="rsrc">${(d.sources || []).length ? (d.sources || []).map(escT).join("<br>") : "바꾼 배출원 없음"}${dn ? ` · 단계가 바뀐 동 ${dn}곳` : ""}</span></div>` +
-        `<div class="btns"><button class="btn small" data-ropen="${escT(r.id)}">열기</button><button class="btn line small" data-rdel="${escT(r.id)}">지우기</button></div></li>`; }).join("")}</ul>`;
-}
-const escT = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]);
-$("recList").addEventListener("click", async e => {
-  const o = e.target.closest("[data-ropen]"), d = e.target.closest("[data-rdel]");
-  if (o) { const r = (RECS || []).find(x => String(x.id) === o.dataset.ropen), inp = r && r.data && r.data.input; if (!inp) return;
-    SC = JSON.parse(JSON.stringify(inp.sc)); W.mode = inp.w.mode === "fcst" && live ? "fcst" : "fixed"; W.dir = inp.w.dir; W.speed = inp.w.speed; wPicked = true; picking = false;
-    sel = W.mode === "fixed" ? nowHour() : 0;
-    renderSites(); renderAdds(); renderWind(); setSub("run"); later();
-    say(`「${r.name}」을 열었어요.`); }
-  if (d) { const r = (RECS || []).find(x => String(x.id) === d.dataset.rdel); if (!r || !confirm(`「${r.name}」 기록을 지울까요? 되돌릴 수 없어요.`)) return;
-    if (await SimStore.remove(r.id)) { RECS = RECS.filter(x => x !== r); renderRecs(); } else alert("지우지 못했어요. 잠시 뒤 다시 눌러 주세요."); }
-});
-// 「시뮬레이션 실행」 ↔ 「시뮬레이션 기록」: 같은 화면에서 칸만 바꾼다(주소 ?sub=list). 기록을 보는 동안 3D 는 쉰다
-function setSub(v, push = true) {
-  SUB = v; document.querySelector("main").dataset.sub = v;
-  document.querySelectorAll("[data-ssub]").forEach(b => b.setAttribute("aria-current", b.dataset.ssub === v ? "page" : "false"));
-  $("simH1").textContent = v === "list" ? "시뮬레이션 기록" : "시뮬레이션";
-  if (push) history.replaceState(null, "", v === "list" ? "?sub=list" : location.pathname);
-  if (v === "list") { MAPS.forEach(m => { if (m.v3) m.v3.pause(); }); renderRecs(); }
-  else { MAPS.forEach(m => { if (m.v3 && view === "3d") m.v3.resume(); }); if (HOURS.length) drawAll(); }
-}
-document.querySelectorAll("[data-ssub]").forEach(b => b.addEventListener("click", () => { setSub(b.dataset.ssub); window.scrollTo({ top: 0 }); }));
 // 왼쪽 메뉴 「리포트」·「시뮬레이션」: 바로 옮겨 가지 않고 밑의 목록을 펼친다. 한쪽을 펼치면 다른 쪽은 접는다(2026-12-16 이건협 요청).
 // 「- 리포트 작성」·「- 리포트 목록」을 누르면 구청 화면의 리포트 탭으로 간다. 「시뮬레이션」 목록은 처음에 펼쳐 둔다(지금 화면). 좁은 화면 메뉴도 닫지 않는다
 (() => {
@@ -1084,7 +1036,6 @@ document.querySelectorAll("[data-ssub]").forEach(b => b.addEventListener("click"
 })();
 
 renderSites(); renderAdds(); renderWind();
-setSub(SUB, false);
 open3d();
 loadLive();
 </script>

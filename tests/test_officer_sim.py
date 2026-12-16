@@ -228,6 +228,15 @@ class RulesTest(unittest.TestCase):
                 self.assertIn(f'aria-label="{n}"', menu)  # 화면 읽기 프로그램도 같은 이름을 읽는다
             self.assertNotIn('class="ls"', menu)
             self.assertNotIn('class="lf"', menu)
+        # 「시뮬레이션 기록」은 윤가언 님 기록 화면(public-sims.html)으로 간다. 그 화면도 같은 왼쪽 메뉴(누르면 밑 목록을 펼친다)를 쓴다(2026-12-16 이건협 요청)
+        SIMS_PAGE = (ROOT / "prototype" / "screens" / "public-sims.html").read_text(encoding="utf-8")
+        for page in (PUBLIC, SIM, SIMS_PAGE):
+            self.assertIn('<a href="/screens/public-sims.html"', page[page.index('id="ssubnav"'):page.index("</nav>")])
+            self.assertNotIn("?sub=list", page)
+        menu = SIMS_PAGE[SIMS_PAGE.index('<div class="seg" id="tabMenu">'):SIMS_PAGE.index("</nav>")]
+        groups = [re.findall(r'>([^<>]+)</a>', g) for g in re.findall(r'<span class="rsubnav"[^>]*>(.*?)</span>', menu)]
+        self.assertEqual(groups, [["리포트 작성", "리포트 목록"], ["시뮬레이션 실행", "시뮬레이션 기록"]])
+        self.assertIn('open(x.sub.hidden ? x.id : x.id === "rsubnav" ? "ssubnav" : null)', SIMS_PAGE)
 
     def test_no_folder_named_public_in_prototype(self):
         # 배포 서버(Vercel)는 public 이라는 이름의 폴더를 올리지 않아 그 안 화면이 404 가 됐다(2026-12-14, screens/public/sim.html).
@@ -235,6 +244,30 @@ class RulesTest(unittest.TestCase):
         bad = [str(d.relative_to(ROOT)) for d in (ROOT / "prototype").rglob("public") if d.is_dir()]
         self.assertEqual(bad, [])
         self.assertTrue((ROOT / "prototype" / "screens" / "public-sim.html").exists())
+
+    @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
+    def test_history_screen_lists_saved_runs(self):
+        """시뮬레이션 기록(2026-12-16 윤가언 요청): 메뉴 「시뮬레이션 기록」 → public-sims.html. 저장한 것을 읽어 바람 · 바꾼 것 · 달라진 동을 보여 준다."""
+        page = (ROOT / "prototype" / "screens" / "public-sims.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="/screens/public-sims.html">시뮬레이션 기록</a>', page)
+        self.assertIn('fetch("/api/officer/sims", { headers: { Authorization:', page)
+        self.assertIn('<html lang="ko" class="locked">', page)  # 담당자 확인 전에는 보이지 않는다
+        js = page[page.index("const esc ="):page.index("// 구청 담당자로")]
+        run = {"created_at": "2026-12-16T03:00:00+00:00", "wind": {"mode": "fixed", "dir": 315, "speed": 1},
+               "scenario": {"sites": [{"label": "염색산단 · 신고 악취배출업소 70곳", "s": 0, "e": 24, "on": 50, "off": 0},
+                                      {"label": "매립장", "s": 9, "e": 18, "on": 100, "off": 0}, {"label": "<b>", "s": 0, "e": 24, "on": 100, "off": 0}],
+                            "adds": [{"x": 1, "y": 2, "emit": 1000, "s": 0, "e": 24, "dong": "비산7동"}]},
+               "result": {"zones": [{"name": "비산7동", "before": [2, 3], "after": [2, 2]}, {"name": "평리1동", "before": [1], "after": [1]}]}}
+        r = subprocess.run([NODE, "-e", js + f"const r = {json.dumps(run, ensure_ascii=False)};"
+                            "console.log(JSON.stringify([windText(r.wind), windText({mode:'fcst'}), changeText(r.scenario), diffText(r.result.zones), rowHtml(r), esc('<b>')]))"],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        wind, fcst, chg, diff, row, esc = json.loads(r.stdout)
+        self.assertEqual((wind, fcst), ("북서풍 1m/s", "예보 바람"))
+        self.assertEqual(chg, ["염색산단: 조업 중 배출량 50%", "매립장: 조업 9~18시, 조업 중 배출량 100%, 조업 밖 0%", "새 배출원: 비산7동, 조업 0~24시"])
+        self.assertEqual(diff, ["비산7동 3→2단계"])  # 그대로인 동은 적지 않는다
+        self.assertIn("2026년 12월 16일", row)  # 한국 시간
+        self.assertEqual(esc, "&lt;b&gt;")
 
 if __name__ == "__main__":
     unittest.main()

@@ -329,6 +329,16 @@ class OdorReportsTest(unittest.TestCase):
         row = db.table.return_value.insert.call_args.args[0]
         self.assertEqual(set(row), {"officer_id", "wind", "scenario", "result"})
         self.assertEqual((row["officer_id"], row["scenario"]["sites"][0]["on"], row["result"]["zones"][0]["after"]), ("o", 50, [1]))
+        # 시뮬레이션 기록 화면: 담당자만 읽고, 새것부터 50개, 누가 저장했는지(officer_id)는 보내지 않는다
+        self.assertEqual(client.get("/api/officer/sims").status_code, 401)
+        db = MagicMock()
+        q = db.table.return_value.select.return_value.order.return_value.limit
+        q.return_value.execute.return_value.data = [{"id": 7}]
+        with patch.object(officers, "current_officer_id", return_value="o"), patch.object(officers, "get_db", return_value=db):
+            self.assertEqual(client.get("/api/officer/sims").json(), {"runs": [{"id": 7}]})
+        db.table.return_value.select.assert_called_once_with("id,wind,scenario,result,created_at")
+        db.table.return_value.select.return_value.order.assert_called_once_with("created_at", desc=True)
+        q.assert_called_once_with(50)
         self.assertEqual(client.post("/api/admin/officers", json={"login_id": "A!", "password": "a" * 12}).status_code, 422)
         self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "short"}).status_code, 422)
 

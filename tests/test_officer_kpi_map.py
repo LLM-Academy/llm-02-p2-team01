@@ -35,7 +35,7 @@ class OfficerSideTest(unittest.TestCase):
         self.assertIn('<th scope="col">${isNow ? "현재" : "그 시각"}</th><th scope="col">1시간 후</th>', PUBLIC)
         self.assertIn("${S.all ? \"접기\" : \"전체 보기\"}</button>` : \"\") + legend();", PUBLIC)
         self.assertIn('["북구", "북구"]].map(([k, w]) => `<button data-gu=', PUBLIC)
-        self.assertIn("table.live .lv.w { min-width: 100px; }", PUBLIC)  # 단계 칸 너비를 맞춘다
+        self.assertIn("table.live .lv.w { min-width: 0; width: 100%; max-width: 100px; padding: 0 4px; }", PUBLIC)  # 단계 칸 너비를 맞추되 좁은 칸에서는 줄어든다(가로 스크롤 없이)
         self.assertIn('aria-pressed="${r.z.id === S.zone}">${r.z.name}</button></td><td>${chipW(r.l)}</td>', PUBLIC)  # 동 이름 옆 작은 글(구·센서)은 두지 않는다
 
     def test_left_menu_shared_by_three_screens(self):

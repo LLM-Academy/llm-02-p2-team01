@@ -1,7 +1,7 @@
 """시뮬레이션 저장과 리포트의 「시뮬레이션」 항목(2026-12-16 이건협 요청)의 약속을 본다.
 
 - 시뮬레이션 화면(prototype/screens/public-sim.html): 「저장하기」(윤가언 님 단추)는 바꾼 배출원·바람·동별 단계로 이름을 자동으로 지어 두고, 담당자가 고쳐 저장한다.
-  왼쪽 메뉴 「시뮬레이션 기록」(?sub=list)에서 저장한 것을 보고, 「열기」로 그 입력값을 다시 연다.
+  저장한 것은 왼쪽 메뉴 「시뮬레이션 기록」(윤가언 님 screens/public-sims.html)에서 본다.
 - 기록(prototype/simstore.js)은 서버 POST /api/officer/sims(sim_runs 표, 윤가언 님 형식)에 보내고, 이름과 리포트에 넣을 값은 서버 목록 API 가 생길 때까지 이 브라우저(localStorage)에도 둔다.
 - 리포트 작성(prototype/screens/public.html): 「시뮬레이션 기록」에서 고르면 리포트 끝에 「시뮬레이션 (가정)」 항목이 생기고, 고르지 않으면 넣지 않는다.
 실행: .venv/bin/python -m unittest discover -s tests
@@ -69,16 +69,11 @@ class SimScreenTest(unittest.TestCase):
         self.assertIn('o.toDataURL("image/jpeg", 0.75)', imgs)
         self.assertNotIn("img", chunk(SIM, "const snapshot = () => ({", "\n});"))  # 서버로 보내는 값에는 넣지 않는다
 
-    def test_records_view_from_left_menu(self):
-        self.assertIn('<span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><button type="button" data-ssub="run">시뮬레이션 실행</button><button type="button" data-ssub="list">시뮬레이션 기록</button></span>', SIM)
-        self.assertIn('new URLSearchParams(location.search).get("sub") === "list"', SIM)
-        self.assertIn('main[data-sub="run"] .listonly, main[data-sub="list"] > .maps, main[data-sub="list"] > #note3, main[data-sub="list"] > .wctl', SIM)
-        self.assertIn('data-ropen="${escT(r.id)}">열기</button>', SIM)
-        self.assertIn("되돌릴 수 없어요.", SIM)  # 지우기는 한 번 묻는다
-
-    def test_records_rest_3d_while_listing(self):
-        self.assertIn('if (v === "list") { MAPS.forEach(m => { if (m.v3) m.v3.pause(); }); renderRecs(); }', SIM)
-
+    def test_records_go_to_history_screen(self):
+        """「시뮬레이션 기록」은 윤가언 님 기록 화면(public-sims.html)으로 간다. 시뮬레이션 화면 안 기록 칸(?sub=list)은 뺐다(2026-12-16 이건협 요청)."""
+        self.assertIn('<span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><a href="/screens/public-sim.html" aria-current="page">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span>', SIM)
+        for w in ("data-ssub", "setSub(", "renderRecs", 'id="recList"', "data-sub="):
+            self.assertNotIn(w, SIM)
 
 class ReportTest(unittest.TestCase):
     def test_picker_is_last_step_and_optional(self):
