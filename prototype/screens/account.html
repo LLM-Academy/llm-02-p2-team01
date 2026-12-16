@@ -41,6 +41,11 @@
   input:focus { outline: 0; border-color: var(--blue); background: #fff; }
   /* 주소를 치면 칸 밑에 찾은 주소가 쭉 나온다(회원가입과 같은 찾기) */
   .results { list-style: none; margin: 8px 0 0; padding: 6px; border-radius: 16px; background: #fff; box-shadow: 0 0 0 1px #e5e8eb, 0 8px 24px rgba(25, 31, 40, .08); max-height: 300px; overflow-y: auto; }
+  /* 둥근 목록의 스크롤 막대가 모서리에 잘리지 않게: 투명 바탕의 가는 손잡이를 위아래로 띄운다(resident.css 와 같은 모양) */
+  .results::-webkit-scrollbar { width: 12px; }
+  .results::-webkit-scrollbar-track { background: transparent; margin: 14px 0; }
+  .results::-webkit-scrollbar-thumb { background: #d1d6db; border-radius: 99px; border: 3px solid transparent; background-clip: padding-box; }
+  @supports not selector(::-webkit-scrollbar) { .results { scrollbar-width: thin; scrollbar-color: #d1d6db transparent; } }
   .results:empty { display: none; }
   .results button { width: 100%; display: flex; align-items: center; gap: 10px; border: 0; background: none; padding: 12px 12px; border-radius: 10px; text-align: left; font-size: 15px; cursor: pointer; line-height: 1.45; }
   .results button:hover { background: var(--fill); }

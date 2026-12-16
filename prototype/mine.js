@@ -7,10 +7,10 @@
 const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
 const MY = { days: 30, sel: null, news: null, filter: "all", zone: "" };
-// 상태로 거르기. 취소한 제보는 '전체'에 넣지 않고 '취소'에서만 본다
-const MY_FILTERS = [["all", "전체"], ["on", "지도에 반영"], ["wait", "대기 중"], ["off", "반영 안 됨"], ["canceled", "취소"]];
+// 상태로 거르기. '전체'에는 취소한 제보도 넣고, 취소한 제보는 체크할 수 없어 민원 첨부 자료에는 들어가지 않는다
+const MY_FILTERS = [["all", "전체"], ["wait", "대기 중"], ["on", "반영됨"], ["off", "반영 안 됨"], ["canceled", "취소"]];  // 결과가 아직 바뀔 수 있는 대기 중을 앞에, 직접 취소한 제보는 맨 뒤에
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
-const myIn = (r, f) => f === "all" ? r.status !== "canceled" : myGroup(r) === f;
+const myIn = (r, f) => f === "all" || myGroup(r) === f;  // 전체에는 취소한 제보도 넣어 칸 숫자의 합과 맞춘다
 
 const PG = window.SUMGIL_PROGRESS;   // 진행 단계와 서버 API(progress.js)
 const myList = () => (S.mine || []).map(r => ({ ...r, id: r.key, rid: r.id })).sort((a, b) => b.at - a.at);   // 화면의 고르기(체크 칸)는 글자 id 를, 서버에는 번호(rid)를 쓴다
@@ -36,21 +36,29 @@ function mySteps(r) {
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
-const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "반영 안 됨", on: "지도에 반영", off: "반영 안 됨", canceled: "취소한 제보" };
+const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "인원 미달", on: "반영됨", off: "반영 제외", canceled: "취소한 제보" };
 function myChip(r) {
   const st = myGet(r);
   return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
 }
+// 관리자가 반영하지 않은 이유의 종류(서버 reports.reason_code, backend/report_check.py REASONS). 서버는 관리자가 반영하지 않은 제보에만 준다
+const MY_WHY = {
+  below_need: "30분 안에 같은 동 이웃 3명이 모이지 않아 반영하지 않았어요.",
+  data_mismatch: "그 시각 바람 방향이나 센서 값과 맞지 않아 반영하지 않았어요.",
+  duplicate: "앞서 보낸 제보와 겹쳐 반영하지 않았어요.",
+  unrelated: "악취와 관계없는 내용이라 반영하지 않았어요.",
+  other: "내용을 확인할 수 없어 반영하지 않았어요.",
+};
 // 상세 창: 지금 상태 제목과 쉬운 설명 한 줄(상태마다 하나만 말한다)
 function myStatus(r) {
   const st = myGet(r), at = r.handledAt || r.created, live = Date.now() - at < MY_REFLECT_MS;
   const [t, say] = {
     wait: ["이웃 제보를 기다리고 있어요", "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요."],
-    few: ["지도에는 반영되지 않았어요", "30분 안에 같은 동 이웃 3명의 제보가 모이지 않았어요. 기록은 그대로 남아 있어요."],
-    hold: ["관리자가 확인하고 있어요. 끝나면 알려 드려요", ""],
-    on: live ? ["지도에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
-      : ["지도에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 지도에는 없어요.`],
-    off: ["지도에는 반영하지 않았어요", "관리자가 확인한 뒤 반영하지 않기로 했어요."],
+    few: ["예보에는 반영되지 않았어요", "30분 안에 같은 동 이웃 3명의 제보가 모이지 않았어요."],
+    hold: ["관리자가 확인하고 있어요", ""],
+    on: live ? ["예보에 반영됐어요", "이 제보로 그 동 예보가 올라갔어요. 2시간쯤 이어져요."]
+      : ["예보에 반영됐었어요", `${myWhen(at)}에 반영했어요. 2시간이 지나 지금 예보에는 없어요.`],
+    off: ["예보에는 반영하지 않았어요", MY_WHY[r.reasonCode] || "관리자가 확인한 뒤 반영하지 않기로 했어요."],
     canceled: ["취소한 제보예요", "제보한 사람 수에 넣지 않아요."],
   }[st.state] || ["", ""];
   return { st, t, say, met: st.state === "on" && live };
@@ -100,7 +108,9 @@ function renderMine() {
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
-  if (!MY.sel) MY.sel = new Set();  // 민원 첨부 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다
+  // 민원 첨부 자료에 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '다시 고르기'로 돌아오면
+  // 그때 고른 기록(DOC_KEY)과 기간을 되살려 한두 건만 빼거나 더할 수 있게 한다
+  if (!MY.sel) { const p = myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
@@ -130,7 +140,6 @@ function renderMine() {
   const empty = !all.length && S.mineErr ? `<div class="card mycard myempty"><p>제보 내역을 불러오지 못했어요. 잠시 뒤 다시 보여 드려요.</p></div>`
     : !all.length ? `<div class="card mycard myempty"><p>${MY.days ? "이 기간에는 제보가 없어요." : "아직 제보가 없어요."} 냄새가 나면 바로 알려 주세요.</p><a class="cta" href="/screens/report.html">악취 제보하기</a></div>`
     : !list.length ? `<p class="muted">이 상태의 제보가 없어요.</p>` : "";
-  const hidden = MY.filter === "all" ? count("canceled") : 0;
 
 
   el.innerHTML = `
@@ -146,12 +155,10 @@ function renderMine() {
       </div>
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
-      ${hidden ? `<p class="muted mycap">취소한 제보 ${hidden}건은 '취소'에서 볼 수 있어요.</p>` : ""}
-      ${live.length ? `<div class="mypick" role="region" aria-label="첨부 자료 만들기"><div class="mypickbox">
-        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>
-        <button class="mypickx" id="myClear">선택 풀기</button>`
-        : `<span><b>첨부 자료 만들기</b><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
-        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>첨부 자료 만들기</button></div></div>` : ""}
+      ${live.length ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><div class="mypickbox">
+        ${picked.length ? `<span><b>${picked.length}건 선택</b></span>`
+        : `<span><small>목록에서 넣을 기록을 체크해 주세요</small></span>`}
+        <button class="cta mygo" id="myGo" ${picked.length ? "" : "disabled"}>민원 첨부 자료 만들기</button></div></div>` : ""}
     </div>`;
   $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
   $("myAll").onclick = () => { shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
@@ -160,8 +167,8 @@ function renderMine() {
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => myOpen(all.find(r => r.id === b.dataset.open), b));
   if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
   if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
-  if ($("myClear")) $("myClear").onclick = () => { MY.sel.clear(); renderMine(); };
 }
+function myPick() { try { const p = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); return p && Array.isArray(p.ids) ? p : null; } catch { return null; } }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
   location.href = "/screens/report-doc.html";
@@ -186,7 +193,7 @@ function myOpen(r, from) {
     ${myCompare(r)}
     <div class="mdfacts">
       <div><small>냄새 종류</small><b>${esc(r.kind)}</b></div>
-      <div><small>맡은 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
+      <div><small>느낀 곳</small><b>${PLACE_TXT[r.place] || "실외"}</b></div>
       <div><small>제보 당시 풍향·풍속</small><b>${myWind(r)}</b></div>
     </div>
     <section class="mdstat ${ms.met ? "met" : ""}">
@@ -244,8 +251,7 @@ function renderDoc() {
   if (!el) return;
   if (!S.logged) return myNeed(el, "민원 첨부 자료");
   if (!S.mine) { el.innerHTML = `<div class="card mycard"><p class="muted">내 제보를 불러오고 있어요…</p></div>`; return; }
-  let pick = null;
-  try { pick = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); } catch { }
+  const pick = myPick();
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   if (!rows.length) {
     el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
@@ -281,7 +287,8 @@ function renderDoc() {
     <div class="docgrid">
       <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
-          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : ""}</li>`; }).join("")}</ul>
+          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : "<span></span>"}
+          <button class="docdrop" type="button" data-drop="${r.id}" aria-label="${docDay(r.at)} ${p2(p.h)}:${p2(p.mi)} 기록 빼기">빼기</button></li>`; }).join("")}</ul>
         <p class="docfoot">위치는 동까지만 적어요. 바람은 기상청 예보예요.</p>
         <button class="cta docsave" id="docPdf">PDF로 저장</button></section>
       <section class="card doctext"><h2>민원 글</h2><p class="docsub">칸마다 복사해서 민원 사이트에 붙여 넣어 주세요</p>
@@ -290,15 +297,20 @@ function renderDoc() {
         <div class="docwhere"><p>처리 기관을 <b>${office}</b>로 골라 직접 내 주세요 · 숨길과 관계없는 사이트예요</p>
           <div class="docsites">${DOC_SITES.map(([t, s, u], i) => `<a class="docsite${i ? "" : " main"}" href="${u}" target="_blank" rel="noopener noreferrer"><b>${t}</b><small>${s}</small>${ICON_OUT}</a>`).join("")}</div></div></section>
     </div>
-    <article class="docprint" aria-hidden="true"><h1>악취 기록</h1>
+    <article class="docprint" aria-hidden="true"><h1>악취 발생 기록</h1>
       <table class="docinfo"><tbody>
         <tr><th>대상 지역</th><td>${esc(area)}</td></tr><tr><th>기간</th><td>${esc(period)}</td></tr>
         <tr><th>기록 수</th><td>${rows.length}건</td></tr><tr><th>작성일</th><td>${ymd(p0)}</td></tr>
         <tr><th>출처</th><td>숨길(대구 서구·북구 악취 예보)에서 주민이 남긴 기록</td></tr></tbody></table>
       <table class="doctable"><thead><tr><th>일시</th><th>동</th><th>냄새 종류</th><th>세기</th><th>느낀 곳</th><th>그때 바람</th></tr></thead>
-        <tbody>${old.map(r => `<tr><td>${at(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${PLACE_TXT[r.place] || "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
+        <tbody>${old.map(r => `<tr><td>${at(r.at)}</td><td>${esc(zoneName(r.zone))}</td><td>${esc(r.kind)}</td><td>${esc(docLv(r))}</td><td>${r.place === "in" ? "실내(밖에서 들어옴)" : "실외"}</td><td>${esc(myWind(r))}</td></tr>`).join("")}</tbody></table>
       <p class="docnote">주민이 직접 느낀 냄새를 기록한 자료입니다. 위치는 동 단위로만 적었으며, 특정 사업장을 지목하지 않습니다. 바람은 기상청 예보 값입니다.</p>
       <p class="docask"><b>요청 사항</b> 위 일시에 악취가 발생했는지 확인해 주시고, 반복될 경우 원인을 살펴봐 주시기 바랍니다.</p></article>`;
+  // 기록 줄의 [빼기]: 고른 기록에서 그 한 건만 빼고 다시 그린다(제목·글·PDF 모두 다시 만든다). 제보 내역의 체크도 같이 빠진다
+  el.querySelectorAll("[data-drop]").forEach(b => b.onclick = () => {
+    sessionStorage.setItem(DOC_KEY, JSON.stringify({ ...pick, ids: pick.ids.filter(id => id !== b.dataset.drop) }));
+    renderDoc();
+  });
   const texts = { docTitle: title, docBody: body };
   el.querySelectorAll("[data-copy]").forEach(b => b.onclick = async () => {
     try {
