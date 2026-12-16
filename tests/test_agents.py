@@ -242,7 +242,7 @@ class ReportTest(unittest.TestCase):
         self.assertEqual([(d["date"][-2:], d["max_risk"], d["high_hours"]) for d in s["days"]], [("09", None, 0), ("10", 4, 1), ("11", 2, 0)])
         self.assertEqual(s["clock"][19], 1)
         self.assertEqual(s["reports"]["zones"], {"비산동": {"count": 2, "applied": 1}, "평리동": {"count": 1, "applied": 0}})
-        self.assertEqual((s["reports"]["total"], s["reports"]["smells"]["음식물 썩는 냄새"]), (3, 2))
+        self.assertEqual((s["reports"]["total"], s["reports"]["smells"]["음식물 냄새"]), (3, 2))
 
     def test_period_stats_status_and_reason_kinds(self):
         from scripts.live_server import KST

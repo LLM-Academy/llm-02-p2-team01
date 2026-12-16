@@ -14,7 +14,7 @@
   const NOTES = ["내용을 확인하기 어려웠어요", "예측·바람과 많이 달라 더 지켜볼게요", "냄새 종류를 알 수 없었어요", "같은 제보가 여러 번 들어왔어요"];
   const LABEL = { wait: "확인 중", few: "인원 미달", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "예보에 반영", off: "반영 제외", canceled: "취소한 제보" };
   const USES = { make: "리포트 작성", copy: "글 복사", weekly: "주간 리포트 열람" };
-  const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
+  const SMELL = { ironing: "탄 내", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 냄새", chemical: "화학약품 냄새", other: "기타" };
   // 세기(strength)는 지도 예보와 같은 1~5단계다
   const POWER = ["", "거의 없음", "약함", "보통", "짙음", "매우 짙음"];
   const RANK = { held: 0, filtered: 1, pending: 2, dismissed: 3, applied: 4, canceled: 5 };  // 묶음 상태: 관리자가 먼저 볼 것이 앞

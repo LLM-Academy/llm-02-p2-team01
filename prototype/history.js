@@ -43,14 +43,14 @@ function hsLoad(zid) {
 function hsDay(zid, d) {
   const x = (HS.data[zid] || {})[hsKey(d)];
   // kinds: 그날 들어온 냄새 이름(제보한 사람이 많은 순). 요약 카드에만 칩으로 보이고, 3시간 칸은 제보한 주민 수만 보인다. 예전 서버는 kind(가장 많은 냄새 하나)만 주므로 그때는 그것만 쓴다
-  if (x) return { d, blocks: x.blocks, top: x.top, total: x.total, kinds: x.kinds || (x.kind ? [x.kind] : []), recalc: !!x.recalc };
+  if (x) return { d, hours: x.hours, blocks: x.blocks, top: x.top, total: x.total, kinds: x.kinds || (x.kind ? [x.kind] : []), recalc: !!x.recalc };
   return { d, blocks: Array.from({ length: 24 / HS_BLOCK }, (_, i) => ({ h: i * HS_BLOCK, lv: null, people: 0 })), top: null, total: 0, kinds: [] };
 }
 
-// 냄새 이름을 짧게(서버 backend/report_check.py SMELL_KO). 끝의 "냄새"만 떼면 "음식물 썩는"·"타는"처럼 어색해 정해 둔 말을 쓴다
+// 냄새 이름을 짧게(서버 backend/report_check.py SMELL_KO). 끝의 "냄새"만 떼면 "타는"처럼 어색해 정해 둔 말을 쓴다
 // 제보 화면에서 고르는 냄새는 5가지(resident.js KINDS)라 이름도 그 화면에 맞춘다(서버 "하수·분뇨" → "분뇨·하수").
-// 예전에 받던 "타는 냄새"는 지금 고를 수 없어 "다림질·탄"으로 묶고, 묶여서 겹친 이름은 한 번만 쓴다
-const HS_SHORT = { "하수·분뇨 냄새": "분뇨·하수", "화학약품 냄새": "화학약품", "음식물 썩는 냄새": "음식물", "다림질·탄 냄새": "다림질·탄", "타는 냄새": "다림질·탄" };
+// 예전에 받던 "타는 냄새"는 지금 고를 수 없어 "탄 내"로 묶고, 묶여서 겹친 이름은 한 번만 쓴다
+const HS_SHORT = { "하수·분뇨 냄새": "분뇨·하수", "화학약품 냄새": "화학약품", "음식물 냄새": "음식물", "타는 냄새": "탄 내" };
 const hsList = ks => [...new Set((ks || []).map(k => HS_SHORT[k] || k))];
 
 function renderHistory() {
