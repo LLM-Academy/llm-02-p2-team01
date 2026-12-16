@@ -800,6 +800,15 @@ async function submitReport() {
 const CHECK = `<svg width="30" height="30" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg>`;
 const lvBadge = v => `<span class="lvbadge" style="background:${F[v]};color:${v >= 4 ? "#fff" : "#1f2328"}">${v}단계 · ${WORD[v]}</span>`;
 const PG_MIN = SUMGIL_PROGRESS.MIN;  // 반영 기준 사람 수(progress.js)
+// 완료 화면의 글은 모두 한 줄로 보인다: 칸보다 길면 들어갈 때까지 글자를 줄인다(직접 쓴 메모만 줄을 바꾼다)
+function oneLine() {
+  document.querySelectorAll(".dmain :is(.dnrows dd:not(:has(.memo-t)), .dside b, .dside small, .pgsay, .dn-note, .dn-at)").forEach(el => {
+    const t = el.matches("dd") ? el.firstElementChild : el;
+    t.style.fontSize = "";
+    for (let f = parseFloat(getComputedStyle(t).fontSize); el.scrollWidth > el.clientWidth && f > 10; f -= .5) t.style.setProperty("font-size", `${f - .5}px`, "important");
+  });
+}
+addEventListener("resize", oneLine); document.fonts.ready.then(oneLine);
 function renderDone() {
   const r = S.reports.at(-1), x = R.result, el = $("rp"), zn = zoneName(r.zone);
   // 완료 화면에서만 내 제보는 늘 1명으로 보여 준다. 서버는 보류·걸러 낸 제보를 사람 수에서 빼므로 그때는 1을 더한다.
@@ -851,6 +860,7 @@ function renderDone() {
       <button class="sub-btn" data-r="again">다른 악취 제보</button>
       <button class="sub-btn" data-r="mine">제보 내역</button>
     </div>`;
+  oneLine();
   el.querySelector("[data-r=back]").onclick = () => gotoView("home", r.zone);
   el.querySelector("[data-r=mine]").onclick = () => { location.href = "/screens/myreports.html"; };
   // 같은 곳에서 다른 냄새를 이어서 제보한다(위치는 그대로 둔다)
