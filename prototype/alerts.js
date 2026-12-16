@@ -13,7 +13,7 @@ const AL_NAMES = [["어린이집·학교", "school"], ["회사", "work"], ["부�
 const AL_LV = [[1, "거의 없음부터", "1단계 이상 · 아주 자주 와요"], [2, "약함부터", "2단계 이상 · 예민하면"], [3, "보통부터", "3단계 이상 · 자주 알려요"], [4, "짙음부터", "4단계 이상 · 추천"], [5, "매우 짙을 때만", "5단계 · 꼭 필요할 때만"]];
 const AL_LEAD = [[30, "30분 전"], [60, "1시간 전"], [120, "2시간 전"]];
 const AL_MAX = 4;   // 우리 집 + 3곳
-const alDefault = () => ({ on: true, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", quiet: true, max: 3 });
+const alDefault = () => ({ on: true, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", quiet: false, max: 3 });  // 야간 방해 금지는 없앴다. 우리 집은 하루 종일, 추가한 곳은 고른 시간대에 알린다
 let AL = null, AL_SAVED = "", AL_LOADING = false, AL_NEW = false, AL_ERR = false;  // AL_NEW: 서버에 저장한 설정이 아직 없다(보이는 값은 기본값일 뿐 알림이 오지 않는다)
 const AL_LINK = { push: 0, kakao: false, kakaoUser: false };  // 서버에 등록된 기기 수, 카카오톡 연결 여부, 카카오로 로그인한 계정인지
 const alApi = (method, body) => fetch("/api/me/alerts", { method, headers: { Authorization: `Bearer ${S.token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
@@ -24,7 +24,7 @@ function alLoad() {
   if (AL_APP) alAppLoad().catch(() => { }).then(() => AL && renderAlerts());
   else navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager.getSubscription()).then(x => { AL_LINK.here = !!x; }).catch(() => { });
   alKakaoBack().then(() => alApi("GET"))
-    .then(j => { AL = { ...alDefault(), ...(j.settings || {}) }; AL_NEW = !j.settings; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
+    .then(j => { AL = { ...alDefault(), ...(j.settings || {}), quiet: false }; AL_NEW = !j.settings; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
     .catch(() => { AL_ERR = true; })  // 기본값을 보여 주면 저장할 때 원래 설정이 지워진다
     .finally(() => { AL_SAVED = JSON.stringify(AL); AL_LOADING = false; renderAlerts(); });
 }
@@ -154,8 +154,8 @@ function alForm() {
   const sel = (id, label, body) => `<label class="alf"><span>${label}</span><span class="alsel">${body}</span></label>`;
   return `<div class="aladd">
     <div class="alfrow">
-      ${sel("", "장소명", `<input id="alName" maxlength="20" placeholder="예: 회사, 학교" value="${esc(AL_UI.name)}" aria-label="장소명" autocomplete="off">`)}
-      ${sel("", "동", `<input id="alZone" maxlength="20" placeholder="동 이름 치거나 고르기" value="${AL_UI.zone ? esc(zoneName(AL_UI.zone)) : ""}" aria-label="동" autocomplete="off">`)}
+      ${sel("", "장소 이름", `<input id="alName" maxlength="20" placeholder="예: 회사, 학교" value="${esc(AL_UI.name)}" aria-label="장소 이름" autocomplete="off">`)}
+      ${sel("", "동", `<input id="alZone" maxlength="20" placeholder="동 이름을 쓰거나 고르기" value="${AL_UI.zone ? esc(zoneName(AL_UI.zone)) : ""}" aria-label="동" autocomplete="off">`)}
       <div class="alf"><span>알릴 시각</span><span class="alhrs">
         ${alHourBtn("alFrom", "시작 시각", AL_UI.from_h)}<span class="alto">~</span>
         ${alHourBtn("alTo", "끝 시각", AL_UI.to_h)}</span></div>
@@ -210,7 +210,7 @@ function renderAlerts() {
       </header>
       <div class="alwide"><div class="alprow"><h2 class="alt">관심 동네</h2>
           <div class="alpls">${places.map(p => `<span class="alpl ${p.fixed ? "home" : ""} ${p.on ? "" : "dim"} ${AL_UI.adding && AL_UI.edit === p.id ? "editing" : ""}">
-            ${p.fixed ? `<button class="alpt alhome" data-home title="우리 집은 하루 종일 알려요"><b>${esc(p.name)}</b> <small>${esc(zoneName(p.zone))}</small></button>`
+            ${p.fixed ? `<button class="alpt alhome" data-home title="우리 집은 하루 종일 알려요">${esc(p.name)} · ${esc(p.zone ? zoneName(p.zone) : HOME.name || "서비스 지역 밖")}</button>`
               : `<button class="alon ${p.on ? "on" : ""}" data-pon="${p.id}" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)} 알림 ${p.on ? "끄기" : "켜기"}" title="${p.on ? "알림 받는 중 · 눌러서 끄기" : "알림 꺼 둠 · 눌러서 켜기"}"></button><button class="alpt" data-pt="${p.id}" title="눌러서 고치기">${esc(p.name)} · ${esc(zoneName(p.zone))} <small class="alptime">${alTimeText(p)}</small></button><button class="alx" data-del="${p.id}" aria-label="${esc(p.name)} 지우기">✕</button>`}</span>`).join("")}
             ${!AL_UI.adding && places.length === 1 ? `<span class="alhint">자주 가는 곳을 더하면 함께 알려 드려요</span>` : ""}</div>
           ${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>(${places.length - 1}/${AL_MAX - 1})</small></button>` : ""}</div>
@@ -222,15 +222,14 @@ function renderAlerts() {
         ${seg("lv", AL.lv, AL_LV.map(([v]) => [v, `<u style="background:${F[v]}"></u>${v === 1 ? "거의 없음" : WORD[v]}`]), "악취 기준")}</div>
         <div class="alsec"><h3 class="alt">미리 알림</h3>
         ${seg("lead", AL.lead, AL_LEAD, "미리 알림")}</div>
-        <div class="alquiet">${chk("quiet", AL.quiet, "야간 방해 금지")}<span class="altime">23:00~07:00</span></div>
       </section>
       <section class="card alcard"><h2 class="alh">어떻게 받을까요</h2>
         <div class="alsec"><div class="alth"><h3 class="alt">받는 곳</h3><span class="alnoti">${notiLine}</span></div>
         ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}</div>
         <div class="alsec"><h3 class="alt">함께 받기</h3>
         ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
-        ${chk("w:daily", AL.what.daily, "내일 예보 (18시)")}
-        ${chk("w:neigh", AL.what.neigh, "이웃 제보 변동")}</div>
+        ${chk("w:daily", AL.what.daily, "저녁 6시에 내일 예보 받기")}
+        ${chk("w:neigh", AL.what.neigh, "이웃 제보로 예보가 오를 때")}</div>
       </section>
     </div>
     </div>`;
@@ -240,7 +239,7 @@ function renderAlerts() {
   el.querySelectorAll("[data-on]").forEach(b => b.onclick = () => { if (AL.on === (b.dataset.on === "1")) return; set(() => { AL.on = b.dataset.on === "1"; }); $("alSave").click(); });
   el.querySelectorAll("[data-ck]").forEach(b => b.onchange = () => set(() => {
     const k = b.dataset.ck;
-    if (k === "quiet") AL.quiet = b.checked; else AL.what[k.slice(2)] = b.checked;
+    AL.what[k.slice(2)] = b.checked;
   }));
   el.querySelectorAll("[data-how]").forEach(b => b.onclick = () => set(() => { AL.how = b.dataset.how; }));
   el.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => set(() => { AL.lv = +b.dataset.lv; }));

@@ -6,13 +6,13 @@
 // - 구청 화면(public.html)과 구청 리포트에는 주민 제보를 넣지 않는다.
 // 개인정보 규칙: 주소와 정확한 좌표는 서버에도 없다(약 100m로 줄인 자리만 있다). 동, 냄새, 시각, 세기만 쓴다. 메모는 그 주민과 관리자만 본다.
 (function () {
-  const STEPS = ["접수", "AI 확인", "관리자 확인", "지도에 반영"];
+  const STEPS = ["접수", "AI 확인", "관리자 확인", "예보에 반영"];
   const ADMIN = 2;                      // 관리자 확인 단계 번호. AI가 괜찮다고 본 제보는 이 단계를 건너뛴다(skip)
   const MIN = 3;                        // 지도에 반영하는 기준: 믿을 만한 제보를 낸 서로 다른 사람 수(backend NEED 와 같다)
   const SEEN = "sumgil-pg-seen-v3";     // 주민이 마지막으로 본 상태 { 제보키: 상태 }. 그 뒤로 바뀌면 "새 소식"
   // 반영하지 않을 때 관리자가 고르는 이유(주민에게 보인다). 직접 쓰지 않고 고르기만 해서 사업장 이름이 들어갈 일이 없다
   const NOTES = ["내용을 확인하기 어려웠어요", "예측·바람과 많이 달라 더 지켜볼게요", "냄새 종류를 알 수 없었어요", "같은 제보가 여러 번 들어왔어요"];
-  const LABEL = { wait: "확인 중", few: "반영 안 됨", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "지도에 반영", off: "반영 안 함", canceled: "취소한 제보" };
+  const LABEL = { wait: "확인 중", few: "인원 미달", hold: "보류 · 확인 중", filtered: "AI가 걸러 냄", on: "예보에 반영", off: "반영 제외", canceled: "취소한 제보" };
   const USES = { make: "리포트 작성", copy: "글 복사", weekly: "주간 리포트 열람" };
   const SMELL = { ironing: "다림질·탄 냄새", burnt: "타는 냄새", sewage: "분뇨·하수 냄새", food: "음식물 썩는 냄새", chemical: "화학약품 냄새", other: "기타" };
   // 세기(strength)는 지도 예보와 같은 1~5단계다
@@ -28,7 +28,7 @@
     return { id: r.id, key: `r${r.id}`, zone: r.zone_id, smell: r.smell, odd: r.smell === "other",
       kind: r.smell === "other" && d.other_smell ? `기타(${d.other_smell})` : SMELL[r.smell] || r.smell,
       power: POWER[r.strength] || "", level: r.strength || 0, strength: r.strength, at: ms(r.occurred_at), created: ms(r.created_at), lv: r.forecast_risk,
-      status: r.status, handledBy: r.handled_by, handledAt: ms(r.handled_at), note: r.handle_note || "",
+      status: r.status, handledBy: r.handled_by, handledAt: ms(r.handled_at), note: r.handle_note || "", reasonCode: r.reason_code || "",
       reason: r.ai_reason || "", verdict: r.ai_verdict, facts: r.ai_facts || null, wind: r.wind || (r.ai_facts && r.ai_facts.wind) || "",
       place: d.place, score: d.score, memo: d.memo || "" };
   }
@@ -50,10 +50,10 @@
   const mineState = r => { const st = get(r); return st.state === "filtered" ? { ...st, state: "hold", why: "" } : st; };  // 주민에게 보일 상태
   const label = st => LABEL[st.state];
   function say(st) {
-    return { wait: "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요.", few: "지도에는 반영하지 않았어요. 기록은 남아 있어요.",
-      hold: "관리자가 확인하고 있어요. 끝나면 알려 드려요.", on: "지도와 예보에 반영됐어요.",
+    return { wait: "30분 안에 같은 동 이웃 3명이 모이면 바로 반영돼요.", few: "예보에는 반영되지 않았어요.",
+      hold: "관리자가 확인하고 있어요.", on: "예보에 반영됐어요.",
       filtered: "제보 확인 에이전트가 거짓 제보로 의심해 걸렀어요. 되살리면 다시 사람 수에 넣어요.",
-      off: "지도에는 반영하지 않았어요.", canceled: "취소한 제보예요. 사람 수에 넣지 않아요." }[st.state];
+      off: "예보에는 반영하지 않았어요.", canceled: "취소한 제보예요. 사람 수에 넣지 않아요." }[st.state];
   }
 
   // 관리자 화면의 묶음: 같은 동 · 같은 냄새 · 30분 칸. 버튼 한 번이 묶음의 제보 모두에 적용된다
