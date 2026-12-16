@@ -386,13 +386,13 @@ body[data-view="compare"] .left { background: var(--paper); }
 .rpform.done #rp { flex: 1 0 auto; }
 .dmain { flex: 1; display: flex; flex-direction: column; }
 /* 내가 보낸 것 아래에 같은 동 제보 현황을 쌓는다. 줄마다 한 줄: 길면 글자를 줄인다(resident.js oneLine). 직접 쓴 메모만 줄을 바꾼다 */
-.dmain :is(.dnrows dt, .dnrows dd, .dside b, .dside small, .pgsay, .dn-note, .dn-at, .dfc) { white-space: nowrap; }
+.dmain :is(.dnrows dt, .dnrows dd, .dside b, .dside small, .pgsay, .dn-note, .dn-at) { white-space: nowrap; }
 .dmain :is(.dside b, .dside small) { max-width: 100%; }
-.dtwo { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; min-height: 0; }
+.dtwo { flex: 1; display: grid; grid-template: 1fr auto / minmax(0, 1fr); gap: 12px; margin-top: 14px; min-height: 0; }
 .dbox { border: 0; background: #f1f4f6; border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; min-width: 0; }  /* 접수 화면 칸은 모두 같은 회색 둥근 칸(위 진행 안내 .pgsay 와 같은 바탕·모서리) */
 .dmain .pgsay { border-radius: 12px; }
-.dbox .dnrows > div, .dbox .dside > div { border-top-color: #e3e8eb; }  /* 회색 칸 위에서도 보이는 나눔 줄 */
-.dbox > small { font-size: 13px; color: var(--faint); }
+.dbox .dnrows > div { border-top-color: #e3e8eb; }  /* 회색 칸 위에서도 보이는 나눔 줄 */
+.dbox > h3 { margin: 0; font-size: 16px; font-weight: 700; }
 .dnrows { flex: 1; display: flex; flex-direction: column; margin: 4px 0 0; }
 .dnrows > div { flex: 1; display: grid; grid-template-columns: 4.6em 1fr; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid #edf1f2; }
 .dnrows > div:first-child { border-top: 0; }
@@ -400,9 +400,10 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dnrows dd { margin: 0; min-width: 0; }
 .dnrows dd b { font-size: 16px; font-weight: 600; }
 .dnrows .memo-t { white-space: pre-wrap; overflow-wrap: anywhere; font-size: 15px; }
-.dside { flex: 1; display: flex; flex-direction: column; justify-content: space-around; }
-.dside > div { padding: 10px 0; border-top: 1px solid #edf1f2; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; }
-.dside > div:first-child { border-top: 0; }
+/* 왼쪽: 모인 사람 수와 상태 / 오른쪽: 지금 예보 단계 */
+.dside { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 12px; }
+.dside > div { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; min-width: 0; }
+.dside > .dnow-fc { align-items: center; gap: 6px; } .dnow-fc .lvbadge { padding: 6px 18px; font-size: 18px; }
 .dside .muted { font-size: 13.5px; }
 .dside b { font-size: 16px; }
 .dside small { font-size: 12.5px; color: var(--faint); }
@@ -410,8 +411,6 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dppl i { width: 34px; height: 34px; border-radius: 50%; background: #e1e7ea; color: #fff; display: grid; place-items: center; font-style: normal; font-size: 14px; font-weight: 800; }
 .dppl i.on { background: var(--accent); }
 .dbox .dppl i:not(.on) { background: #fff; color: #b0b8c1; box-shadow: inset 0 0 0 1px #dde3e7; }  /* 회색 칸 위에서 아직 안 모인 자리는 흰 동그라미 */
-.dfc { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
-.dbox .dside > div { align-items: center; text-align: center; } .dnow-fc .dfc { justify-content: center; } .dnow-fc .dfc > .lvbadge { padding: 8px 26px; font-size: 21px; } .dnow-fc .lvchg .lvbadge { padding: 6px 14px; font-size: 16px; }  /* 지금 예보 단계는 가운데 크게 */
 .nonow { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 240px; color: var(--sub); text-align: center; } .nonow p { margin: 0; } .nonow b { color: var(--ink); font-size: 18px; }
 .dcard { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: clamp(14px, 2vh, 20px) clamp(18px, 2vw, 24px); }
 .dn-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 14px; border-bottom: 1px solid var(--rule); text-align: center; }
@@ -433,7 +432,6 @@ body[data-view="compare"] .left { background: var(--paper); }
 .tile .memo-t { display: block; white-space: pre-wrap; overflow-wrap: anywhere; font-weight: 500; }
 .dn-note { font-size: 13px; margin-top: 8px; }
 .lvbadge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 800; white-space: nowrap; }
-.lvchg { display: inline-flex; align-items: center; gap: 6px; }
 .dn-act { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
 .dn-act .cta { min-height: 50px; padding: 10px 16px; font-size: 17px; }
 .dn-act .sub-btn { min-height: 50px; font-size: 15px; }
@@ -441,7 +439,7 @@ body[data-view="compare"] .left { background: var(--paper); }
   .rpform.done #rp { gap: 8px; }
   .dn-head { padding-bottom: 8px; gap: 2px; } .dn-ok { width: 44px; height: 44px; } .dn-ok svg { width: 24px; height: 24px; } .dn-head h2 { font-size: 20px; } .tiles { gap: 8px; margin-top: 8px; } .tile { padding: 7px 12px; }
   .dn-act .cta, .dn-act .sub-btn { min-height: 46px; }
-  .dtwo { margin-top: 8px; } .dnrows > div { min-height: 26px; } .pgbox { padding: 6px 0 8px; } .dbox { padding: 8px 14px; } .dside > div { padding: 6px 0; } .dmain .dn-note { margin-top: 4px; } .dnrows dd b, .dside b { font-size: 15px; } .dppl { margin: 4px 0; } .dppl i { width: 28px; height: 28px; } .dn-char { width: 52px; }
+  .dtwo { margin-top: 8px; } .dnrows > div { min-height: 26px; } .pgbox { padding: 6px 0 8px; } .dbox { padding: 8px 14px; } .dmain .dn-note { margin-top: 4px; } .dnrows dd b, .dside b { font-size: 15px; } .dppl { margin: 4px 0; } .dppl i { width: 28px; height: 28px; } .dn-char { width: 52px; }
 }
 
 /* 냄새 제보 화면 배치: 왼쪽 평면 지도 카드 + 오른쪽 입력 카드 */
@@ -1168,7 +1166,9 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   .mapcol #dtMap { flex: none; height: 260px; }
   body[data-view="report"] .body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
   .rpmap { height: 400px; flex: none; order: -1; }  /* 좁은 화면: 지도를 먼저(위치를 찍고 나서 아래에서 적는다) */
-  .rpform { overflow: visible; padding: 14px; }
+  .dmain .pgsay { font-size: 13px !important; }
+  .body:has(.rpform.done) .rpmap { order: 1; }  /* 접수한 뒤에는 "제보가 접수됐어요"가 먼저, 지도는 아래 */
+  .rpform { overflow: visible; padding: 14px; } .dnow-fc .lvbadge { padding: 5px 12px; font-size: 15px; }
   /* 제보 완료: 좁은 화면 여백과 글자 크기 */
   .dcard { padding: 16px 14px; } .dbox { padding: 12px 14px; }
   .dnrows > div { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .dnrows dt { font-size: 13.5px; } .dnrows dd b { font-size: 15px; letter-spacing: -.02em; }
