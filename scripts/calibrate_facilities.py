@@ -65,7 +65,7 @@ def main():
         print(f"{ex.loc[i, 'name'][:24]}: 세기 {ex.loc[i, 'weight']} → {w:.4f}, 경계 {got[k]:.2f} OU (실측 {target[k]})")
         ex.loc[i, "weight"] = round(w, 4)
         ex.loc[i, "model_boundary_ou"] = round(float(got[k]), 2)
-    ex["weight_basis"] = ex["weight_basis"].str.replace(" 비율", "", regex=False).str.replace(r"( · 확산 계산 경계값을 맞춤)?$", " · 확산 계산 경계값을 맞춤", regex=True)
+    ex["weight_basis"] = ex["weight_basis"].str.replace(" 비율", "", regex=False).str.replace(" · 확산 계산 경계값을 맞춤", "", regex=False) + " · 확산 계산 경계값을 맞춤"
     ex.to_csv(CSV, index=False, encoding="utf-8")
     print(f"공기층 높이 {hmix:.2f}m · 계산 평균 {_} · {time.time() - t0:.0f}초 · {CSV.name} 저장")
 

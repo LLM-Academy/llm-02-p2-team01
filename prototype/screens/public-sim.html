@@ -430,10 +430,10 @@ function levelsOf(ou) {
 // (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 0.5m/s 확산, backend/forecast.py snap).
 const CALM = 0.3, VENT_GRID = 250, POOL_R = 250, RISE_R = 60;
 const calmOf = t => t.ws < CALM;
-// 실제 배출원 자리: 염색산단 등록 공장(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
+// 실제 배출원 자리: 염색산단 신고 악취배출업소(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
 const VENT_SITES = SITES.map(s => (s.group === "dye" ? D.sources.map(([x, y]) => [x, y]) : s.kind === "point" ? [[s.x, s.y]] : []));
 // 피어오를 자리 [x, y, 단계]: 내뿜는 배출원(f[j] > 0)과 새 배출원 자리(adds = [[x, y]…]) 가운데 그 칸 단계(lv)가 2 이상인 곳.
-// 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
+// 붙어 있는 공장(염색산단 70곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
 function calmVents(lv, f, adds) {
   const best = new Map(), pick = ([x, y]) => {
     const c = Math.floor((x - GX0) / RES), r = Math.floor((y - GY0) / RES);
@@ -502,8 +502,8 @@ const VB = (() => {
   return { x0: w, y0: s, x1: w + span, y1: s + span, span };
 })();
 const addName = (n, i) => `${i + 1}. 새 배출원`;
-// 짧은 배출원 이름(지도 글자·바꾼 것 줄): "염색산단 등록 공장 155곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
-const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장) \d+곳$/, "").trim();
+// 짧은 배출원 이름(지도 글자·바꾼 것 줄): "염색산단 신고 악취배출업소 70곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
+const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장|악취배출업소) \d+곳$/, "").trim();
 // 뒤에 숫자(%, 시각)를 붙여 쓸 이름: 숫자로 끝나는 이름(하수 처리 시설 1)에는 가운뎃점을 넣어 '1 0%'가 '10%'로 읽히지 않게 한다
 const tagName = s => { const n = shortName(s); return /\d$/.test(n) ? `${n} ·` : n; };
 // 배출원 표의 줄(2026-12-16 윤가언 요청): 왼쪽은 산단(넓은 구역), 오른쪽은 처리 시설·매립장. 하수·폐수 처리 시설은 한 줄로 묶어 함께 바꾼다. 줄에는 짧은 이름만 적는다.

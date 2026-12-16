@@ -210,7 +210,7 @@ class NameTagTest(unittest.TestCase):
     def test_number_ended_names_get_a_dot_before_figures(self):
         """숫자로 끝나는 배출원 이름 뒤에 %나 시각을 바로 붙이면 '하수 처리 시설 1 0%'가 10%로 읽힌다. 가운뎃점을 넣는다."""
         part = SIM[SIM.index("const shortName = s =>"):SIM.index("\n", SIM.index("const tagName = s =>"))]
-        labels = ["하수 처리 시설 1 · 비산7동", "음식물 처리 시설 · 상중이동", "염색산단 등록 공장 155곳", "제3산단(산단 안에 고르게 둔 가정)"]
+        labels = ["하수 처리 시설 1 · 비산7동", "음식물 처리 시설 · 상중이동", "염색산단 신고 악취배출업소 70곳", "제3산단(산단 안에 고르게 둔 가정)"]
         body = part + "\nconsole.log(JSON.stringify(" + json.dumps(labels, ensure_ascii=False) + ".map(label => tagName({ label }))));"
         r = subprocess.run([NODE, "-e", body], capture_output=True, text=True)
         self.assertEqual(r.returncode, 0, r.stderr[-800:])
