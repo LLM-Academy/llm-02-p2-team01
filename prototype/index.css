@@ -222,14 +222,6 @@ body { display: flex; flex-direction: column; }
 /* 시간별 예보: 단계만큼 높은 세로 막대가 남는 세로 공간을 채운다 */
 .tbtns { display: flex; gap: 6px; flex: none; }
 .tbtns .sub-btn { min-height: 36px; }
-/* 일별·시간별 토글: 단추 하나라 어느 쪽을 눌러도 바뀐다 */
-.tsw { display: grid; grid-template-columns: 1fr 1fr; align-items: center; min-height: 36px; padding: 3px; border: 0; border-radius: 999px; background: #e4eaec; font-size: 13px; font-weight: 700; }
-.tsw span { padding: 0 11px; line-height: 30px; border-radius: 999px; color: var(--sub); white-space: nowrap; pointer-events: none; }
-.tsw[aria-checked="true"] span:first-child, .tsw[aria-checked="false"] span:last-child { background: #fff; color: var(--ink); box-shadow: 0 1px 3px rgba(22,32,42,.2); }
-.tsw:hover { background: #d9e1e4; }
-.bar.days { gap: 8px; } .hours.days { gap: 8px; }
-.bar.days button { font-size: 13px; font-weight: 800; }
-.bar.days button.nodata { background: #e4eaec; color: var(--sub); font-weight: 600; font-size: 11px; white-space: nowrap; }
 .sub-btn { border: 1px solid var(--line); background: #fff; border-radius: 6px; padding: 0 14px; font-size: 14px; font-weight: 600; min-height: 40px; white-space: nowrap; }
 .sub-btn:hover { border-color: var(--faint); }
 .sub-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
@@ -327,7 +319,7 @@ body.logged .todo div { padding: clamp(3px, .6vh, 12px) 0; }
   .lvbig .n, body.logged .lvbig .n { font-size: 48px; }
   .status .act, body.logged .status .act { font-size: 17px; margin: 4px 0 2px; } .status .next { margin: 0; }
   .ph { font-size: 16px; } .todo { margin-top: 2px; } .todo div, body.logged .todo div { padding: 3px 0; } .todo dd { font-size: 15px; }
-  .band { margin-top: 2px; } .tbtns .sub-btn, .tsw { min-height: 30px; } .tsw span { line-height: 24px; }
+  .band { margin-top: 2px; } .tbtns .sub-btn { min-height: 30px; }
 }
 @media (max-height: 820px) { .cta { min-height: 46px; } .cta { padding: 11px; } }
 /* 로그인이 필요할 때, 자료와 가정을 볼 때 뜨는 작은 창 */
@@ -411,7 +403,7 @@ body.embed .pin.fac-on b { display: block; }
   .status .when { font-size: 13px; }
   .lvbig { margin-top: 2px; flex-wrap: nowrap; white-space: nowrap; gap: 4px 8px; } .lvbig .n, body.logged .lvbig .n { font-size: 36px; } .lvbig .w, body.logged .lvbig .w { font-size: 20px; } .lvbig .of { font-size: 13px; }
   .status .act, body.logged .status .act { font-size: 15px; margin: 4px 0 0; } .status .next { font-size: 13px; margin: 0; }
-  .ph { font-size: 15px; } .tbtns .sub-btn { min-height: 32px; padding: 0 12px; } .tsw { min-height: 32px; } .tsw span { line-height: 26px; }
+  .ph { font-size: 15px; } .tbtns .sub-btn { min-height: 32px; padding: 0 12px; }
   .band { margin-top: 0; min-height: 0; flex: none; height: 106px; }
   .bar { min-height: 30px; } .bartip { height: 24px; } .hours { padding-top: 2px; font-size: 12px; }
   body:not(.logged) #todoTitle { display: none; } .todo { margin-top: 0; } .todo div, body.logged .todo div { padding: 2px 0; } .todo dt { font-size: 13px; } .todo dd { font-size: 14px; }
