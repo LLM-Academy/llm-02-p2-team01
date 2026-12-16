@@ -6,10 +6,11 @@
 필요: .env 의 VWORLD_KEY, data/raw/dem/copernicus 의 지형(산 음영과 산 색)
 
 그리는 것과 색은 3D 화면 바닥(prototype/index.html 의 BASE_COL, ROAD_COL)과 같게 맞춘다.
-- 땅, 녹지(녹지지역·공원·해발 HILL_M 이상), 물(하천), 큰길(고속·국도·시속 50km 이상 길), 산 음영(지형)
+- 땅, 녹지(숲·덤불·풀밭, ESA WorldCover 2021 10m, scripts/land_cover.py), 물(하천), 큰길(고속·국도·시속 50km 이상 길), 산 음영(지형)
 - 동 경계, 이름, 건물은 넣지 않는다(3D 범위 밖은 배경일 뿐이다). 가장자리 FADE_M 은 점점 투명하게 해 하늘에 녹아들게 한다.
 
-데이터 라벨: 공개 데이터(브이월드 표준노드링크·하천·용도지역·도시계획시설, Copernicus DEM GLO-30), 낙동강 물 면은 OpenStreetMap(© OpenStreetMap contributors, ODbL).
+데이터 라벨: 공개 데이터(브이월드 표준노드링크·하천·용도지역·도시계획시설, Copernicus DEM GLO-30), 낙동강 물 면은 OpenStreetMap(© OpenStreetMap contributors, ODbL),
+녹지는 ESA WorldCover 2021(© ESA WorldCover project / Copernicus Sentinel 자료 가공, CC BY 4.0).
 낙동강은 river_water.py 가 브이월드 하천 면 대신 OpenStreetMap 물 면으로 바꾼다(3D 범위 안 물 면과 같은 자료).
 키 값은 출력하지 않는다.
 """
@@ -26,8 +27,9 @@ from PIL import Image, ImageDraw, ImageFilter
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+import land_cover  # noqa: E402
 import river_water  # noqa: E402
-from export_layers import GREEN_KINDS, PARK_DONE, road_class  # noqa: E402
+from export_layers import road_class  # noqa: E402
 from fetch_layers import fetch  # noqa: E402
 
 RAW = ROOT / "data" / "raw" / "context"
@@ -38,7 +40,6 @@ CONTEXT_L = 28000.0  # 그림 한 변(m). 3D 범위(8km)의 3.5배
 PX = 4096            # 그림 한 변(점)
 SS = 2               # 매끄럽게 그리려고 SS배 크게 그린 뒤 줄인다
 FADE_M = 3000.0      # 가장자리에서 이만큼(m) 안쪽까지 점점 투명하게
-HILL_M = 75.0        # 해발 이 높이(m) 이상은 산으로 보고 녹지 색(index.html 의 HILL_M 과 같은 값)
 
 # index.html 과 같은 색. 땅은 3D 범위의 '예보하는 곳 밖'(옅은 막을 덮은 땅)과 같게 맞춘다.
 LAND, GREEN, WATER, ROAD = (248, 247, 244), (183, 220, 162), (166, 211, 239), (153, 160, 170)
@@ -47,8 +48,6 @@ ROAD_W = [26, 18, 8]  # 도로 등급별 굵기(m). index.html 의 ROAD_STYLE �
 LAYERS = {  # 파일: (브이월드 레이어, 남길 조건)
     "roads.json": ("LT_L_MOCTLINK", lambda p: road_class(p) <= 2),
     "rivers.json": ("LT_C_WKMSTRM", None),
-    "green_zone.json": ("LT_C_UQ111", lambda p: "녹지" in (p.get("uname") or "")),
-    "parks.json": ("LT_C_UPISUQ153", lambda p: p.get("exc_nam") in PARK_DONE and p.get("lcl_nam") in GREEN_KINDS),
 }
 
 
@@ -132,12 +131,11 @@ def render() -> Image.Image:
     img = Image.new("RGB", (n, n), LAND)
     dr = ImageDraw.Draw(img)
     zc = heights(1024)
-    # 산(해발 HILL_M 이상)은 녹지 색. 3D 범위 안과 같은 기준이다.
-    hill = Image.fromarray(((zc >= HILL_M) * 255).astype(np.uint8)).resize((n, n), Image.BILINEAR).point(lambda v: 255 if v >= 128 else 0)
-    img.paste(GREEN, (0, 0, n, n), hill)
-    for fname in ("green_zone.json", "parks.json"):
-        for g in polys(load(fname)):
-            draw_poly(dr, g, n, GREEN, GREEN)  # 녹지 안 구멍은 그대로 녹지로 둔다(산 색과 겹쳐 얼룩지지 않게)
+    # 녹지: 숲·덤불·풀밭(ESA WorldCover 10m). 그림 한 점(약 6.8m)마다 갈래를 읽고, 크게 늘려 가장자리를 매끄럽게 한다.
+    c = (np.arange(PX) + 0.5) / PX * CONTEXT_L - CONTEXT_L / 2
+    gx, gy = np.meshgrid(c, -c)
+    green = Image.fromarray((land_cover.green_at(gx, gy) * 255).astype(np.uint8)).resize((n, n), Image.BILINEAR).point(lambda v: 255 if v >= 128 else 0)
+    img.paste(GREEN, (0, 0, n, n), green)
     load("rivers.json")  # 없으면 받는다
     for g in polys(river_water.features(RAW / "rivers.json")):
         draw_poly(dr, g, n, WATER, LAND)

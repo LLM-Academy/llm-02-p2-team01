@@ -17,7 +17,8 @@ roadNames  [[이름, 등급, x0, y0, x1, y1, ...], ...]   가까이 볼 때 길 
                                              이름 없는 길과 NAME_MIN_M 보다 짧은 토막은 뺀다.
 parks  [[[x0, y0, ...], [구멍...]], ...]     도시계획 공원·녹지 가운데 다 만들었거나 일부 만든 곳(exc_nam 이 PARK_DONE 에 든 것).
                                              계획만 있는 곳('미집행')은 뺀다. 일부 만든 곳은 계획 구역 전체가 칠해진다.
-green  [[[x0, y0, ...], [구멍...]], ...]     녹지지역(용도지역). 산·강변을 넓게 덮는 '구역'이라 실제 숲·풀밭과는 다를 수 있다.
+green  [[[x0, y0, ...], [구멍...]], ...]     숲·덤불·풀밭(ESA WorldCover 2021 10m 토지피복, scripts/land_cover.py).
+                                              전에는 녹지지역(용도지역)이었으나 매립장·둔치·논밭까지 덮어 바꿨다.
 
 데이터 라벨: 공개 데이터(브이월드). 도로 선·폭·차로 수는 국토지리정보원 연속수치지형도 도로중심선(1:5,000)이다.
 그 자료 설명서(전국 연속수치지형도 데이터베이스설계서 5.1.1, 수치지형도 지형·지물 속성목록)에 따르면 도로 폭은 '도로경계석의 외측 끝,
@@ -42,6 +43,7 @@ RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(�
 OUT = ROOT / "prototype" / "data" / "layers.js"
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+import land_cover  # noqa: E402
 import river_water  # noqa: E402
 
 DOMAIN = box(*G.box())
@@ -352,7 +354,7 @@ def polys_out(geoms: list, tol: float, min_area: float) -> list[list[list[int]]]
 
 def build(raw: Path = RAW, domain=DOMAIN, rivers: Path = RIVERS) -> dict:
     """raw 폴더의 원자료를 domain(지도 좌표 상자)으로 잘라 화면용 자료로. 칸 하나 몫이다(build_all 이 칸마다 부른다)."""
-    road_feats, fac, zone = load("roads_moctlink.json", raw), load("green_facility.json", raw), load("green_zone.json", raw)
+    road_feats, fac = load("roads_moctlink.json", raw), load("green_facility.json", raw)
     center = load("roads_centerline.json", raw)
     shaped = [(k, g) for k, g in ((road_shape(f["properties"]), local(f, domain)) for f in center) if k is not None and not g.is_empty]
     no_width = sum(1 for f in center if road_shape(f["properties"]) is None)
@@ -361,14 +363,14 @@ def build(raw: Path = RAW, domain=DOMAIN, rivers: Path = RIVERS) -> dict:
     roads = roads_out(flat_roads)
     done = [f for f in fac if f["properties"].get("exc_nam") in PARK_DONE and f["properties"].get("lcl_nam") in GREEN_KINDS]
     parks = polys_out([local(f, domain) for f in done], tol=1.5, min_area=100.0)
-    green = polys_out([local(f, domain) for f in zone], tol=4.0, min_area=400.0)
+    green = polys_out(land_cover.green_polys(domain), tol=6.0, min_area=600.0)  # 10m 점 6개(600㎡)보다 작은 조각은 뺀다(파일 크기)
     return {
         "meta": {
             "label": "도로 선·폭·차로 수: 공개 데이터(브이월드, 국토지리정보원 연속수치지형도 도로중심선 1:5,000) · "
                      "도로 이름: 공개 데이터(브이월드 국가교통정보 표준노드링크) · "
                      "다리: 표준노드링크의 교량 표시와 하천 면(브이월드, 낙동강은 OpenStreetMap)을 겹쳐 고름, 폭은 도로중심선 값, 높이·모양은 가정 · "
-                     "공원·녹지: 공개 데이터(브이월드 도시계획 공간시설, 다 만들었거나 일부 만든 곳) · "
-                     "녹지지역: 공개 데이터(브이월드 용도지역)",
+                     "공원: 공개 데이터(브이월드 도시계획 공간시설, 다 만들었거나 일부 만든 곳) · "
+                     + land_cover.LABEL,
             "roadClass": ROAD_CLASS, "roadCols": ["폭(m)", "차로 수(일방통행이면 음수)"], "roadsNoWidth": no_width, "bridgesNoWidth": lost,
             "parksUsed": len(done), "parksRaw": len(fac), "bridges": len(bridges),
             "generated": time.strftime("%Y-%m-%d %H:%M"),
@@ -410,7 +412,7 @@ def main() -> None:
     print(f"  다리(강·하천을 건너는 길): {len(data['bridges'])}개 · {br_km:.1f}km · 폭을 찾지 못해 뺀 다리 {data['meta']['bridgesNoWidth']}개")
     print(f"  도로 이름: {len({r[0] for r in data['roadNames']}):,}개 · 토막 {len(data['roadNames']):,}개")
     print(f"  공원·녹지(다 만들었거나 일부 만든 곳): 원자료 {data['meta']['parksRaw']}곳 중 {data['meta']['parksUsed']}곳 → 면 {len(data['parks'])}개")
-    print(f"  녹지지역: 면 {len(data['green'])}개")
+    print(f"  녹지(숲·덤불·풀밭, ESA WorldCover): 면 {len(data['green'])}개")
     print(f"→ {OUT.relative_to(ROOT)} ({OUT.stat().st_size / 1e3:.0f}KB)")
 
 
