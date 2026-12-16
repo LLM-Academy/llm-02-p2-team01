@@ -567,8 +567,10 @@
   .rlist details.rg details.rg { margin-left: 14px; }  /* 년 > 월 > 일 묶음은 한 단계씩 들여 쓴다 */
   .rlist details.ry > summary { font-size: 16px; }
   .rlist > .rtitle-in + .range { margin-top: 12px; }
-  .rlist > .btn[data-act="make"] { border-radius: 3px; }  /* 단추 라운드는 3px로 맞춘다 */
+  .rlist > .btn[data-act="make"] { border-radius: 3px; background: var(--navy); }  /* 단추 라운드는 3px, 색은 범위에서 고른 칸(전체)과 같은 남색 */
+  .rlist > .btn[data-act="make"]:not(:disabled):hover { background: #223c66; }  /* 고른 칸에 마우스를 올렸을 때와 같은 색 */
   .rlist > .btn[data-act="make"] + .range { margin-top: 14px; }
+  .rlist .rtitle-in, .rlist .range input { margin-top: 10px; }  /* 이름표와 입력칸 사이(포커스 테두리가 이름표에 붙지 않게) */
   /* 왼쪽 작성·목록 칸 숨기기/보이기: 숨기면 리포트가 넓게 보인다 */
   .rtogbar { margin: 0 0 8px; }
   .rtog { border: 1px solid #c3ccd6; border-radius: 3px; background: var(--panel); padding: 5px 12px; font-size: 13px; font-weight: 600; color: var(--ink); }
