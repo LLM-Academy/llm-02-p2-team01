@@ -225,7 +225,7 @@ class RulesTest(unittest.TestCase):
         # 왼쪽 메뉴의 아래 목록(2026-12-16 윤가언 요청): 처음에는 숨기고, 넓은 화면에서 마우스를 올렸을 때만 나온다
         self.assertEqual(re.findall(r'<span class="sub">(.*?)</span></span>', SIM), [
             '<a href="/screens/public.html?view=weekly">리포트 작성</a><a href="/screens/public.html?view=weekly">리포트 기록</a>',
-            '<a href="/screens/public-sim.html">시뮬레이션 실행</a><span class="soon" aria-disabled="true">시뮬레이션 기록'])
+            '<a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a>'])
         self.assertIn(".tabnav .mgroup { display: contents; } .tabnav .sub { display: none; }", SIM)
         self.assertIn(".top .tabnav .mgroup:hover .sub, .top .tabnav .mgroup:focus-within .sub { display: block; }",
                       (ROOT / "prototype" / "officer.css").read_text(encoding="utf-8"))
@@ -237,6 +237,30 @@ class RulesTest(unittest.TestCase):
         bad = [str(d.relative_to(ROOT)) for d in (ROOT / "prototype").rglob("public") if d.is_dir()]
         self.assertEqual(bad, [])
         self.assertTrue((ROOT / "prototype" / "screens" / "public-sim.html").exists())
+
+    @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
+    def test_history_screen_lists_saved_runs(self):
+        """시뮬레이션 기록(2026-12-16 윤가언 요청): 메뉴 「시뮬레이션 기록」 → public-sims.html. 저장한 것을 읽어 바람 · 바꾼 것 · 달라진 동을 보여 준다."""
+        page = (ROOT / "prototype" / "screens" / "public-sims.html").read_text(encoding="utf-8")
+        self.assertIn('<a href="/screens/public-sims.html">시뮬레이션 기록</a>', page)
+        self.assertIn('fetch("/api/officer/sims", { headers: { Authorization:', page)
+        self.assertIn('<html lang="ko" class="locked">', page)  # 담당자 확인 전에는 보이지 않는다
+        js = page[page.index("const esc ="):page.index("// 구청 담당자로")]
+        run = {"created_at": "2026-12-16T03:00:00+00:00", "wind": {"mode": "fixed", "dir": 315, "speed": 1},
+               "scenario": {"sites": [{"label": "염색산단 · 신고 악취배출업소 70곳", "s": 0, "e": 24, "on": 50, "off": 0},
+                                      {"label": "매립장", "s": 9, "e": 18, "on": 100, "off": 0}, {"label": "<b>", "s": 0, "e": 24, "on": 100, "off": 0}],
+                            "adds": [{"x": 1, "y": 2, "emit": 1000, "s": 0, "e": 24, "dong": "비산7동"}]},
+               "result": {"zones": [{"name": "비산7동", "before": [2, 3], "after": [2, 2]}, {"name": "평리1동", "before": [1], "after": [1]}]}}
+        r = subprocess.run([NODE, "-e", js + f"const r = {json.dumps(run, ensure_ascii=False)};"
+                            "console.log(JSON.stringify([windText(r.wind), windText({mode:'fcst'}), changeText(r.scenario), diffText(r.result.zones), rowHtml(r), esc('<b>')]))"],
+                           capture_output=True, text=True, encoding="utf-8")
+        self.assertEqual(r.returncode, 0, r.stderr)
+        wind, fcst, chg, diff, row, esc = json.loads(r.stdout)
+        self.assertEqual((wind, fcst), ("북서풍 1m/s", "예보 바람"))
+        self.assertEqual(chg, ["염색산단: 조업 중 배출량 50%", "매립장: 조업 9~18시, 조업 중 배출량 100%, 조업 밖 0%", "새 배출원: 비산7동, 조업 0~24시"])
+        self.assertEqual(diff, ["비산7동 3→2단계"])  # 그대로인 동은 적지 않는다
+        self.assertIn("2026년 12월 16일", row)  # 한국 시간
+        self.assertEqual(esc, "&lt;b&gt;")
 
 if __name__ == "__main__":
     unittest.main()
