@@ -37,27 +37,24 @@ class ParkCardTest(unittest.TestCase):
     def test_seogu_disclosure_counts_and_note(self):
         """서구청 정보공개 회신(2026-12): 산업단지 칸의 「서구청 신고 현황」(악취배출업소·24시간 조업 수)은 다른 칸과 겹쳐 뺐다(2026-12-16 이찬영 요청).
         악취배출업소 수는 의심 후보 목록 설명(염색산단 묶음)에, 비공개·부존재 안내는 탭 맨 아래 「자세히」에 남는다."""
-        self.assertIn("g = info && info.seogu", PAGE)
         self.assertNotIn('statBox("악취배출업소"', PAGE)
         self.assertNotIn('class="slabel">서구청 신고 현황', PAGE)
-        self.assertIn('sec("서구청 정보공개 회신", g ? SEOGU_REPLY : "")', PAGE)
-        self.assertIn("공공기관의 정보공개에 관한 법률 제9조 제1항 제7호", PAGE)
-        self.assertIn("악취 실태조사·저감 대책 연구 보고서는 없다고 받았어요", PAGE)
+        # 비공개·부존재 안내는 「자세히」에 있다가 「자세히」째 뺐다(2026-12-16 이찬영 요청: 탭 맨 아래 「자세히」(설명글·출처), 의심 후보 목록의 경고, 「예측」 칩을 뺐다)
+        self.assertNotIn("SEOGU_REPLY", PAGE)
 
     def test_dye_candidates_note_park_wide_odor_count(self):
         """염색산단 묶음 후보 옆에 근거를 적는다: 신고 악취배출업소를 묶은 것이고, 세기는 하루 조업시간에 비례한다."""
-        self.assertIn("염색산단 묶음 후보는 서구청에 신고한 악취배출업소를 500m 칸으로 묶은 것이에요.", PAGE)
-        self.assertIn("신고 ${g.odor}곳 가운데 지도 자리와 맞은 ${D.sources.length}곳을 배출원으로 두고, 세기는 하루 조업시간에 비례해 나눴어요(가정). 연구원과 공동폐수처리장은 넣지 않았어요", PAGE)
-        self.assertIn('list.some(x => x.group === "dye")', PAGE)
-        self.assertIn('${top5.length > cands.length ? " 4·5위는 몫이 작아 의심 후보에 넣지 않았어요." : ""}${dyeNote(top5)}', body_of("candNote"))  # 탭 맨 아래 「자세히」 안
+        # 이 설명은 「자세히」 안에 있다가 「자세히」째 뺐다(2026-12-16 이찬영 요청: 탭 맨 아래 「자세히」(설명글·출처), 의심 후보 목록의 경고, 「예측」 칩을 뺐다). 후보 표의 「신고 업소 n곳」 칸은 남는다
+        self.assertNotIn("DYE_ODOR", PAGE)
+        self.assertNotIn("function candNote", PAGE)
 
     def test_parks_drawn_with_grey_hatch_and_selectable_by_button(self):
         self.assertIn('<pattern id="pkh"', PAGE)
         self.assertIn('fill="url(#pkh)"', PAGE)
-        self.assertIn('data-park="${escH(x.name)}" aria-pressed=', PAGE)
+        self.assertIn('data-park="${escH(g.x.name)}" aria-pressed="${g.x === k}"', body_of("parkPie"))  # 산단 고르기는 파이 옆 줄 단추(2026-12-16 이찬영 요청, 예전 머리 단추)
         self.assertIn("function parksOf(t, z)", PAGE)
         self.assertIn("}).filter(k => k.share > 0).sort((a, b) => b.share - a.share);", PAGE)  # 냄새를 보낸 산단만, 몫이 큰 순서
-        self.assertIn("${escH(x.name)} ${pctText(x.share)}</button>", PAGE)  # 산단 단추에 예측 냄새 몫
+        self.assertIn("${escH(g.x.name)}<b>${pctText(g.x.share)}</b></button>", body_of("parkPie"))  # 줄마다 예측 냄새 비중
 
 
 if __name__ == "__main__":

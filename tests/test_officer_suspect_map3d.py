@@ -69,11 +69,8 @@ class ToggleTest(unittest.TestCase):
         self.assertIn('document.body.classList.toggle("s3d", S.view === "suspect" && S.s3d);', body("render"))
 
     def test_note_says_what_3d_shows(self):
-        # 3D 안내는 지도 위 띠가 아니라 탭 맨 아래 「자세히」에 둔다(2026-12-16 이찬영 요청)
-        b = body("moreNotes")
-        self.assertIn('sec("3D 지도", S.s3d ? `3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요.', b)
-        self.assertIn('${ctx.all ? "동은 위 「대상 동」에서 골라요." : "고른 동은 예측 단계 색으로 칠하고 진한 선으로 둘렀어요."} 2D 지도와 같은 자리를 보여 줘요.', b)
-        self.assertNotIn("3D 지도는 예측 냄새 흐름", body("renderSuspect"))
+        # 3D 안내 글은 「자세히」로 내렸다가 「자세히」째 뺐다(2026-12-16 이찬영 요청: 탭 맨 아래 「자세히」(설명글·출처), 의심 후보 목록의 경고, 「예측」 칩을 뺐다)
+        self.assertNotIn("3D 지도는 예측 냄새 흐름", PAGE)
 
     def test_chosen_dong_gets_a_dark_thick_edge_in_3d(self):
         # 2D 역추적 지도처럼 고른 동은 진한 선(#1b2430)으로 두른다. 요약 칸에서 칠하는 동은 단계 색 선 그대로다
@@ -327,8 +324,14 @@ class PanZoomTest(unittest.TestCase):
 
 class NameTest(unittest.TestCase):
     def test_card_names(self):
-        self.assertEqual(PAGE.count('aria-label="의심되는 산업단지">${shd("의심되는 산업단지",'), 2)
-        self.assertIn('aria-label="의심 후보 목록">${shd(`의심 후보 목록 ${TAG.pred}`,', body("candTable"))
+        self.assertIn('aria-label="의심되는 산업단지">${shd("의심되는 산업단지", `<span class="note">공개 자료</span>`)}', PAGE)  # 산단이 없을 때
+        # 머리의 산단 단추는 파이로 옮기고, 그 자리에 「공개 자료 전체 보기 →」를 두었다(2026-12-16 이찬영 요청)
+        self.assertIn('aria-label="의심되는 산업단지">${shd("의심되는 산업단지", info ? `<button type="button" class="go" data-pkall>공개 자료 전체 보기 →</button>` : "")}', body("parkCard"))
+        self.assertEqual(PAGE.count("data-pkall>공개 자료 전체 보기 →</button>"), 1)
+        self.assertIn('`<div class="pkprod"><div class="slabel">등록 공장 생산품</div>`', body("parkCard"))
+        self.assertNotIn("글에 많이 나온 말과 공장 수", PAGE)
+        self.assertIn('aria-label="후보 역추적">${shd("후보 역추적"', body("histCard"))  # 예전 「후보 ○가 의심되던 시간」(2026-12-16 이찬영 요청)
+        self.assertIn('aria-label="의심 후보 목록">${shd("의심 후보 목록")}', body("candTable"))  # 「예측」 칩·경고 없이(2026-12-16 이찬영 요청: 탭 맨 아래 「자세히」(설명글·출처), 의심 후보 목록의 경고, 「예측」 칩을 뺐다)
         self.assertNotIn('aria-label="의심되는 사업장"', PAGE)  # 2026-12-16 의심 후보 목록에 합쳤다
         self.assertIn("「의심되는 산업단지」 칸에서 공개 자료로 볼 수 있어요.", body("candTable"))
         self.assertNotIn("냄새가 온 산업단지", PAGE)
@@ -337,7 +340,6 @@ class NameTest(unittest.TestCase):
     def test_rows_below_third_are_still_not_candidates(self):
         b = body("candTable")
         self.assertIn('<tr class="dim"><td><i class="rank" style="background:#d5dbe1" aria-hidden="true"></i>${cands.length + j + 1}위</td>', b)  # 누를 수 없는 회색 줄
-        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", body("candNote"))
 
 
 if __name__ == "__main__":
