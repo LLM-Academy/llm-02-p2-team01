@@ -46,8 +46,8 @@
       <!-- 안의 글은 자리만 잡아 두는 것(로딩 중에는 보이지 않는다): 값이 채워질 때 아래 칸이 밀려 내려가지 않게 -->
       <p class="when" id="sWhen">우리 동네 · 지금 예측</p>
       <div class="lvbig"><span class="wait">예보를 불러오고 있어요…</span><span class="n" id="sNum">1</span><span class="w" id="sLv">냄새 거의 없음</span><span class="of">예측</span></div>
-      <p class="act" id="sAct">평소처럼 창문을 열고 환기해도 좋아요.</p>
-      <p class="next" id="sNext">예보 끝까지 지금과 비슷해요</p>
+      <p class="act" id="sAct">예보를 불러오고 있어요.</p>
+      <p class="next" id="sNext"></p>
       <p class="locmsg" id="locMsg" hidden></p>
     </div>
 
@@ -1900,7 +1900,7 @@ document.getElementById("locBtn").onclick = () => {
     const { x, y } = toLocal(p.coords.latitude, p.coords.longitude);
     if (!inDomain(x, y)) {
       const km = (Math.hypot(x, y) / 1000).toFixed(1);
-      locMsg.textContent = `지금 위치는 계산 범위 밖이에요(서구 중심에서 약 ${km}km). '지도에서 위치 찍기'로 서구 안 한 곳을 골라 보세요.`;
+      locMsg.innerHTML = `지금 위치는 계산 범위 밖이에요(서구 중심에서 약 ${km}km).<br>'지도에서 위치 찍기'로 서구 안 한 곳을 골라 보세요.`;  // 두 문장을 두 줄로(km 는 계산한 숫자라 그대로 넣는다)
       return;
     }
     setMe(x, y, "gps");
@@ -2256,7 +2256,7 @@ function hourOu(k, i, zoneView) {
   const bar = document.getElementById("bar");
   let drag = false;
   const pick = e => {
-    const r = bar.getBoundingClientRect(), n = bar.children.length;
+    const r = bar.getBoundingClientRect(), n = bar.querySelectorAll("button").length;  // 칸 수(현재 선 <i> 는 세지 않는다)
     if (!n || !r.width) return;
     const i = barLo + Math.min(n - 1, Math.max(0, Math.floor((e.clientX - r.left) / r.width * n)));
     if (i !== state.idx) { state.idx = i; stop(); update(); }
@@ -2300,9 +2300,9 @@ function drawDays(bar, hours, strip, stripIn) {
     const k = new Date(Date.now() + 9 * 3600e3 + (i - 3) * 864e5), name = i === 3 ? "오늘" : `${k.getUTCDate()}(${"일월화수목금토"[k.getUTCDay()]})`;
     const d = days && days.find(x => x.date === k.toISOString().slice(0, 10)), l = d && d.risk, b = document.createElement("button");
     b.style.background = l ? lvColor(l) : ""; b.style.height = `${l ? l * 20 : 20}%`; b.style.color = l > 3 ? "#fff" : "#1f2328";
-    b.textContent = l || ""; b.dataset.tip = `${name} · ${l ? `최고 ${l}단계 ${LEVELS[l].w} (${d.hour}시쯤, 예측)` : c && c.loading && !days ? "불러오고 있어요" : "자료 없음"}`;
+    b.textContent = l || ""; b.dataset.tip = `${name} · ${l ? `최고 ${l}단계 ${LEVELS[l].w} (${l >= 3 && d.hour != null ? `${d.hour}시쯤, ` : ""}예측)` : c && c.loading && !days ? "불러오고 있어요" : "자료 없음"}`;
     b.className = `${l ? "" : "nodata"}${i < 3 ? " old" : ""}${i === dayIdx ? " cur" : ""}`;
-    b.setAttribute("aria-label", b.dataset.tip);
+    b.setAttribute("aria-label", b.dataset.tip);  // 시각은 3단계 이상일 때만 붙인다: 낮은 날은 하루 내내 같은 단계라 서버가 가장 이른 0시를 보내 "0시에 가장 짙다"로 읽혔다
     b.onmouseenter = () => barTip(i);
     b.onclick = () => { dayIdx = i; update(); };
     bar.appendChild(b);
@@ -2344,7 +2344,7 @@ function oneLine() {
 addEventListener("resize", oneLine); document.fonts.ready.then(oneLine);
 function renderSchedule() {
   const bar = document.getElementById("bar"), hours = document.getElementById("hours"), lvls = [];
-  bar.innerHTML = ""; document.querySelector(".nowline")?.remove();
+  bar.innerHTML = "";
   bar.classList.remove("days"); hours.classList.remove("days");
   const dots = !byDay, n0 = D.timeline.length;
   barLo = dots ? Math.max(0, NOW - HOUR_SPAN) : 0;
@@ -2375,8 +2375,7 @@ function renderSchedule() {
   if (NOW && !byDay) {  // '현재' 세로선: 고른 시각과 상관없이 늘 지금 칸 가운데
     const line = document.createElement("i");
     line.className = "nowline"; line.style.left = `calc((100% + 4px) * ${(NOW - barLo + 0.5) / n} - 1px)`; line.innerHTML = "<b>현재</b>";  // 4px: 칸 사이 틈
-    line.style.bottom = `${hours.offsetHeight}px`;
-    hours.after(line);
+    bar.appendChild(line);  // 칸 줄(.bar) 안에 둬서 선 아래 끝이 늘 가로축에 붙는다. 시각 글씨 높이를 재서 맞추지 않는다(글꼴이 늦게 오면 어긋났다)
   }
   if (dots) {
     const ax = document.getElementById("yaxis");
@@ -2404,14 +2403,16 @@ function renderSchedule() {
   const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW, E + 1)), NOW);
   const todoTitle = document.getElementById("todoTitle"); todoTitle.hidden = false;
   // 생활 안내: 위 요약 칸이 보고 있는 곳의 동 예보로 만든다(우리 집을 보고 있으면 생활 코치 답, 내 위치·찍은 곳·고른 동이면 그 동).
-  // 모양과 기준(backend/coach.py action_of)은 같다. 예보 자료가 없으면(서버가 꺼진 시험판) 아래 예전 안내로 보여 준다
+  // 모양과 기준(backend/coach.py action_of)은 같다. 서버 예보를 못 받았으면(서버가 꺼졌거나 느릴 때) 지도 계산 단계로 같은 모양을 만든다
   const atHome = ACC.logged && state.meHow === "home" && !pickedDong();
   const zp = !atHome && zonePlan(state.zone);
-  if (atHome || zp.schedule.length) {
-    const plan = atHome ? (COACH || homePlan()) : zp;
+  const local = !atHome && !zp.schedule.length && !REPLAY && D.timeline.length > 1
+    ? lv1.slice(NOW, E + 1).map((l, k) => ({ h: D.timeline[NOW + k].hour, window: l >= 4 ? "창문 닫기" : l === 3 ? "짧게 환기" : "환기하기 좋음" })) : [];
+  if (atHome || zp.schedule.length || local.length) {
+    const plan = atHome ? (COACH || homePlan()) : zp.schedule.length ? zp : { schedule: local };
     // 말풍선은 같은 말을 두 번 하지 않는다: 굵은 줄 = 지금 할 일, 작은 줄 = 그때 함께 할 일, 아래 줄 = 앞으로 바뀌는 때(시각 + 할 일)
     // 냄새가 어떤지·언제까지인지는 위 요약 칸이 말한다. 행동은 서버가 단계로 정한 값 그대로다
-    const sc = plan.schedule.filter(x => Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${+KST_H.format(new Date(x.at))}시`;  // 01시 → 1시
+    const sc = plan.schedule.filter(x => x.h != null || Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${x.h ?? +KST_H.format(new Date(x.at))}시`;  // 01시 → 1시. h: 지도 계산으로 만든 칸
     const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
     const WIN = { "창문 닫기": "창문 닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "창문 열기" };
     const line = g => { const w = g[0].window, cls = w === "창문 닫기" ? " w" : w === "환기하기 좋음" ? " g" : "";
@@ -2465,6 +2466,10 @@ function renderSchedule() {
       : down >= 0 && l === 3 ? `${H(down)}쯤 냄새가 옅어져요.`
       : stay();
     document.getElementById("sAct").innerHTML = s; nx = "";
+  } else if (D.timeline.length > 1) {
+    // 지난 시간·지난 기록을 볼 때도 같은 틀: 그때 냄새가 어땠는지 한 문장만. 할 일(창문·환기)은 지난 일이라 말하지 않는다
+    const PAST = ["", "거의 없었어요", "약했어요", "보통이었어요", "짙었어요", "매우 짙었어요"];
+    document.getElementById("sAct").textContent = `${D.timeline[state.idx].hour}시에는 냄새가 ${PAST[lv1[state.idx]]}.`; nx = "";
   }
   document.getElementById("sNext").textContent = nx;
   oneLine();

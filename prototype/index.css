@@ -234,7 +234,7 @@ body { display: flex; flex-direction: column; }
 .sub-btn:hover { border-color: var(--faint); }
 .sub-btn[aria-pressed="true"] { border-color: var(--accent); color: var(--accent); }
 .band { position: relative; margin: 0 -12px; padding: 0 34px; margin-top: clamp(8px, 1.6vh, 24px); flex: 1; display: flex; flex-direction: column; min-height: 72px; }
-.bar { display: grid; grid-auto-rows: 100%; gap: 4px; flex: 1; min-height: 44px; max-height: 240px; align-items: end; }
+.bar { position: relative; display: grid; grid-auto-rows: 100%; gap: 4px; flex: 1; min-height: 44px; max-height: 240px; align-items: end; }
 .bar button { border: 0; border-radius: 3px 3px 0 0; padding: 0; min-height: 8px; }
 .bar button:hover { filter: brightness(.92); }
 .bar button.cur { box-shadow: 0 0 0 2.5px var(--ink); }
@@ -265,7 +265,7 @@ body { display: flex; flex-direction: column; }
 .stepBtn:hover { border-color: var(--faint); } .stepBtn:disabled { opacity: .3; cursor: default; }
 #stepPrev { left: 0; } #stepNext { right: 0; }
 /* 지금 구분선: 왼쪽은 지난 시간, 오른쪽은 지금부터 앞으로. 지금 막대 바로 앞 틈에 세운다 */
-.nowline { position: absolute; top: -18px; bottom: 0; width: 2px; margin-left: -3px; background: var(--ink); pointer-events: none; }  /* 점 그래프에서는 점(.bar.dots button, z-index 1) 뒤에 선다 */
+.nowline { position: absolute; top: -18px; bottom: 0; width: 2px; z-index: 0; margin-left: -3px; background: var(--ink); pointer-events: none; }  /* 점 그래프에서는 점(.bar.dots button, z-index 1) 뒤에 선다 */
 .stripIn { position: relative; flex: 1; display: flex; flex-direction: column; min-height: 0; min-width: 100%; }
 .hours span.nowmark { color: var(--ink); font-weight: 700; }
 .hours { display: grid; gap: 4px; border-top: 1.5px solid var(--ink); padding-top: 8px; font-size: 13px; color: var(--sub); font-variant-numeric: tabular-nums; }
