@@ -430,11 +430,15 @@ function renderDetail() {
   const rows = [];
   for (let k = S.idx; k < n; k++) { const c = kindOf(x.lv[k]), g = rows[rows.length - 1];
     if (g && g.c === c) { g.b = k; g.top = Math.max(g.top, x.lv[k]); } else rows.push({ c, s: k, b: k, top: x.lv[k] }); }
-  const hName = k => k === x.ni ? `지금 ${hourOf(k)}시` : `${hourOf(k)}시`;
   const span = g => g.s === g.b ? hName(g.s) : `${g.s === x.ni ? "지금" : `${hourOf(g.s)}시`} ~ ${hourOf(g.b)}시`;
-  // 줄 아래 작은 글: 닫는 때는 마스크·외출, 그 앞 첫 줄에는 빨래 들이는 때
-  const subOf = (g, i) => g.c === "shut" ? "마스크 쓰고, 외출은 미뤄 주세요"
-    : i === 0 && upAt > g.s ? `빨래는 ${hourOf(upAt)}시 전에 들여 주세요` : "";
+  const hName = k => k === x.ni ? `지금 ${hourOf(k)}시` : `${hourOf(k)}시`;
+  // 아래 칸은 할 일 종류마다 한 칸(닫기 → 짧게 환기 → 환기 괜찮음). 칸 안에 그 할 일을 하는 시간들을 ' · '로 잇는다.
+  // 다른 할 일이 있으면 환기 괜찮은 칸은 '그 밖의 시간'으로 쓴다
+  const sp = g => g.s === g.b ? hName(g.s) : `${g.s === x.ni ? "지금" : hourOf(g.s)}~${hourOf(g.b)}시`;
+  const KIND = { shut: ["창문 닫기", "bad", "공기청정기를 켜고, 외출은 미뤄 주세요"], short: ["짧게 환기", "mid", "창문은 잠깐만 열어 주세요"],
+    good: ["환기 괜찮아요", "good", upAt > S.idx ? `빨래는 ${hourOf(upAt)}시 전에 들여 주세요` : ""] };
+  const kinds = ["shut", "short", "good"].filter(c => rows.some(g => g.c === c));
+  const timesOf = c => c === "good" && kinds.length > 1 ? "그 밖의 시간" : rows.filter(g => g.c === c).map(sp).join(" · ");
   // 냄새가 오는 곳: 4km 안 시설 종류와 지금 냄새 비중(%)을 한 줄에. 비중이 있는데 4km 밖이면 '4km 밖'으로 넣는다
   const share = {};
   x.srcs.forEach(([lb, v]) => { const g = D.meta.groups.find(o => o.label === lb); if (g) share[g.id] = v; });
@@ -474,8 +478,7 @@ function renderDetail() {
       </section>
       <section class="card dtodo">
         <h2>오늘 이렇게 해요</h2>
-        <ul class="dacts">${rows.map((g, i) => `<li><span class="dt-time"><b>${span(g)}</b></span>
-          <i class="ddot ${ACT[g.c][1]}"></i><span class="dt-do"><b>${ACT[g.c][0]}</b>${subOf(g, i) ? `<small>${subOf(g, i)}</small>` : ""}</span></li>`).join("")}</ul>
+        <ul class="dacts">${kinds.map(c => `<li class="${KIND[c][1]}"><i class="ddot ${KIND[c][1]}"></i><div><p><b>${KIND[c][0]}</b><b class="dk-t">${timesOf(c)}</b></p>${KIND[c][2] ? `<small>${KIND[c][2]}</small>` : ""}</div></li>`).join("")}</ul>
       </section>
     </div>
     <div class="dright">
