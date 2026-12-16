@@ -26,7 +26,7 @@ VERDICT_STATUS = {"ok": "pending", "suspect": "filtered", "unsure": "held"}
 REASONS = {"below_need": "반영 기준에 못 미침", "data_mismatch": "바람 방향·센서 값과 맞지 않음",
            "duplicate": "같은 사람·같은 집의 중복 제보", "unrelated": "악취와 관계없는 내용", "other": "기타(확인 불가)"}
 AI_REASONS = ("data_mismatch", "duplicate", "unrelated", "other")  # 기준 미달은 사람 수를 세는 코드가 정하는 일이라 에이전트는 고르지 않는다
-SMELL_KO = {"ironing": "다림질·탄 냄새", "burnt": "타는 냄새", "sewage": "하수·분뇨 냄새", "food": "음식물 썩는 냄새",
+SMELL_KO = {"ironing": "탄 내", "burnt": "타는 냄새", "sewage": "하수·분뇨 냄새", "food": "음식물 냄새",
             "chemical": "화학약품 냄새", "other": "기타"}
 DIR_KO = {0: "북", 45: "북동", 90: "동", 135: "남동", 180: "남", 225: "남서", 270: "서", 315: "북서"}
 ITEMS = ("NH₃", "H₂S", "TVOC")

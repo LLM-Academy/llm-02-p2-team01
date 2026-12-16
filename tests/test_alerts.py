@@ -150,6 +150,34 @@ class SendDueTest(unittest.TestCase):
         self.assertEqual((out["sent"], [r["user_id"] for r in log]), (1, ["b"]))
 
 
+class DeliverTest(unittest.TestCase):
+    """기기 알림은 늘, 카카오톡은 더 고른 사람에게만"""
+
+    def go(self, kakao, devices=1, token=True):
+        db = MagicMock()
+        rows = {"push_subscriptions": [{"endpoint": "https://p", "p256dh": "", "auth": ""}] * devices, "kakao_tokens": [{"user_id": "a", "token": "t"}] * token}
+        db.table.side_effect = lambda n: MagicMock(**{"select.return_value.eq.return_value.execute.return_value.data": rows[n]})
+        with patch.object(al, "push_send", return_value=True), patch.object(al, "kakao_send", return_value=True):
+            return al.deliver(db, "a", kakao, "글")
+
+    def test_kakao_is_extra(self):
+        self.assertEqual(self.go(False), ["push"])
+        self.assertEqual(self.go(True), ["push", "kakao"])
+        self.assertEqual(self.go(True, devices=0), ["kakao"])
+        self.assertEqual(self.go(True, devices=0, token=False), [])
+
+    def test_old_choice_still_means_kakao(self):
+        self.assertEqual([al.wants_kakao(s) for s in ({"how": "kakao"}, {"how": "browser"}, {"how": "kakao", "kakao": False}, {"how": "browser", "kakao": True}, {})],
+                         [True, False, False, True, False])
+
+    def test_demo_text_copies_the_forecast(self):
+        t = datetime(2026, 12, 16, 21, tzinfo=KST)
+        say = lambda *risks: al.demo_text("평리3동", [{"t": t + timedelta(hours=i), "risk": r} for i, r in enumerate(risks)])  # noqa: E731
+        self.assertIn("22시쯤 4단계 짙음", say(2, 4, 3))
+        self.assertIn("거의 없을 것으로 예측", say(1, 1))
+        self.assertNotIn("단계 ", say())  # 자료가 없으면 단계를 지어내지 않는다
+
+
 class AppPushTest(unittest.TestCase):
     """안드로이드 앱 알림(FCM)"""
     sub = {"endpoint": "fcm:abc", "p256dh": "", "auth": ""}

@@ -85,6 +85,7 @@ const RATIO = 240 / 320;   // 그림 가로/세로
 const TAIL = 0.35;         // 퇴장 뒤 반짝이가 사라질 때까지(초)
 const BUBBLE_AT = 0.42;    // 말풍선 아래 끝 높이(캐릭터 키 비율). 꼬리가 얼굴 옆을 가리킨다
 const GAP = 0.5;           // 발 가운데에서 말풍선까지(그림 가로 비율). 그림 끝에서 시작해 옆으로 뻗은 머리카락·돋보기를 가리지 않는다
+const SWAP = 60;           // 첫 화면 설명: 말풍선 쪽을 바꾸기 전에 더 벗어나야 하는 거리(px)
 const clamp01 = v => Math.max(0, Math.min(1, v));
 const easeOut = p => 1 - (1 - p) ** 3;
 const easeIn = p => p * p;
@@ -164,7 +165,7 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
 
   function play(x, y, choice) {
     if (on) finish();
-    at = [x, y]; T = 0; on = true;
+    at = [x, y]; T = 0; on = true; side = "right";
     inside = !!choice.wide; g.style.zIndex = inside ? 7 : 5;  // 첫 화면 설명: 작은 지도에서도 다 보이게 지도 안쪽에 세운다
     h = stage.clientWidth < 520 ? 96 : 116; w = Math.round(h * RATIO);  // 키(px). 그림이 세로로 길어 보이는 넓이가 예전과 비슷하게 잡았다
     let t = 0; ph = plan(choice).map(q => { const s = { ...q, t0: t }; t += q.dur; return s; }); ends = t;
@@ -275,8 +276,11 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
     const s = project(at[0], at[1]), W = stage.clientWidth;
     if (inside) {
       const H = stage.clientHeight, r = W - 8 - GAP * w - bw, l = 8 + GAP * w + bw;  // x 가 r 이하면 말풍선이 오른쪽, l 이상이면 왼쪽에 들어간다
-      s.x = Math.max(w / 2 + 4, Math.min(W - w / 2 - 4, s.x));
-      if (s.x > r && s.x < l && r > w / 2 && l < W - w / 2) s.x = s.x - r < l - s.x ? r : l;
+      // 지도가 날아가는 동안 좌우로 왔다 갔다 하지 않게 오른쪽으로 시작하고, 자리를 잡은 뒤 크게(SWAP) 벗어났을 때만 쪽을 바꾼다
+      if (r < w / 2 + 4) side = "top";
+      else if (T > 2 && side === "right" && s.x > Math.max(r, l) + SWAP) side = "left";
+      else if (T > 2 && side === "left" && s.x < Math.min(r, l) - SWAP) side = "right";
+      s.x = Math.max(side === "left" ? l : w / 2 + 4, Math.min(side === "right" ? r : W - w / 2 - 4, s.x));
       s.y = Math.min(H - 8, Math.max(s.y, Math.max(h, BUBBLE_AT * h + bh) + 8));
       s.vis = true;
     }
@@ -297,10 +301,10 @@ export function createBuddy({ stage, project, windDir = () => null, onFlow = () 
 
   // 말풍선 왼쪽 위 모서리(캐릭터 발 기준 px). 오른쪽 → 왼쪽 → 머리 위 순서로 화면 안에 들어가는 자리를 고른다
   function bubbleAt(x, W) {
-    const gap = GAP * w, y = -BUBBLE_AT * h - bh;
-    if (x + gap + bw <= W - 6) { side = "right"; return [gap, y]; }
-    if (x - gap - bw >= 6) { side = "left"; return [-gap - bw, y]; }
-    side = "top";
+    const gap = GAP * w, y = -BUBBLE_AT * h - bh, fits = { right: x + gap + bw <= W - 6, left: x - gap - bw >= 6 };
+    if (!inside && !fits[side]) side = fits.right ? "right" : fits.left ? "left" : "top";  // 지금 자리에 들어가면 그대로 둔다
+    if (side === "right") return [gap, y];
+    if (side === "left") return [-gap - bw, y];
     const left = Math.max(6 - x, Math.min(W - 6 - x - bw, -bw / 2));
     bubble.style.setProperty("--tx", `${Math.max(16, Math.min(bw - 16, -left))}px`);  // 꼬리는 캐릭터 머리를 가리킨다
     return [left, -h - 2 - bh];

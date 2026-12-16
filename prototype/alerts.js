@@ -1,9 +1,9 @@
 // 알림 설정(screens/alerts.html). resident.js 보다 먼저 불러온다. S, D, HOME, WORD, F, zoneName, esc, toast, $ 는 resident.js 에 있다.
 //
-// 설정은 서버(/api/me/alerts, alert_settings 표)에 저장해 기기를 바꿔도 남는다.
-// 보내기는 서버(backend/alerts.py)가 1시간마다 예보를 보고 한다. 받는 방법은 둘 중 하나:
-//  - 브라우저 알림: 이 기기를 웹 푸시로 등록한다(/sw.js). 기기마다 한 번 등록한다.
-//  - 카카오톡: 카카오로 로그인한 계정만. "카카오톡 메시지" 동의를 받아 내 카카오톡(나와의 채팅)으로 보낸다.
+// 설정은 바꿀 때마다 서버(/api/me/alerts, alert_settings 표)에 바로 저장해 기기를 바꿔도 남는다(저장 단추 없음).
+// 보내기는 서버(backend/alerts.py)가 1시간마다 예보를 보고 한다. 받는 곳:
+//  - 기본: 웹은 브라우저 알림(이 기기를 웹 푸시로 등록한다, /sw.js), 앱은 앱 알림. 기기마다 한 번 등록한다.
+//  - 더 고를 수 있는 것: 카카오톡. 카카오로 로그인한 계정만. "카카오톡 메시지" 동의를 받아 내 카카오톡(나와의 채팅)으로 보낸다.
 // 개인정보 규칙: 장소는 주소가 아니라 동 이름만 고른다. 건강 정보는 묻지 않고 단계로만 고른다.
 const AL_TIMES = { always: "하루 종일", day: "평일 낮 08~18시", night: "저녁·밤 18~08시" };  // 예전에 저장한 장소를 보여 줄 때만 쓴다
 // 직접 정한 시각: from_h시부터 to_h시 전까지(서버 backend/alerts.py in_window). 끝이 시작보다 작으면 밤을 넘는다
@@ -13,8 +13,8 @@ const AL_NAMES = [["어린이집·학교", "school"], ["회사", "work"], ["부�
 const AL_LV = [[1, "거의 없음부터", "1단계 이상 · 아주 자주 와요"], [2, "약함부터", "2단계 이상 · 예민하면"], [3, "보통부터", "3단계 이상 · 자주 알려요"], [4, "짙음부터", "4단계 이상 · 추천"], [5, "매우 짙을 때만", "5단계 · 꼭 필요할 때만"]];
 const AL_LEAD = [[30, "30분 전"], [60, "1시간 전"], [120, "2시간 전"]];
 const AL_MAX = 4;   // 우리 집 + 3곳
-const alDefault = () => ({ on: true, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", quiet: false, max: 3 });  // 야간 방해 금지는 없앴다. 우리 집은 하루 종일, 추가한 곳은 고른 시간대에 알린다
-let AL = null, AL_SAVED = "", AL_LOADING = false, AL_NEW = false, AL_ERR = false;  // AL_NEW: 서버에 저장한 설정이 아직 없다(보이는 값은 기본값일 뿐 알림이 오지 않는다)
+const alDefault = () => ({ on: false, places: [], lv: 4, what: { before: true, clear: true, daily: false, neigh: false }, lead: 60, how: "browser", kakao: false, quiet: false, max: 3 });  // 저장한 적이 없으면 알림이 오지 않으니 꺼짐으로 보인다. 야간 방해 금지는 없앴다. 우리 집은 하루 종일, 추가한 곳은 고른 시간대에 알린다
+let AL = null, AL_SAVED = "", AL_LOADING = false, AL_BUSY = false, AL_ERR = false;
 const AL_LINK = { push: 0, kakao: false, kakaoUser: false };  // 서버에 등록된 기기 수, 카카오톡 연결 여부, 카카오로 로그인한 계정인지
 const alApi = (method, body) => fetch("/api/me/alerts", { method, headers: { Authorization: `Bearer ${S.token}`, ...(body ? { "Content-Type": "application/json" } : {}) },
   body: body ? JSON.stringify(body) : undefined }).then(r => r.ok ? r.json() : Promise.reject(r));
@@ -24,7 +24,8 @@ function alLoad() {
   if (AL_APP) alAppLoad().catch(() => { }).then(() => AL && renderAlerts());
   else navigator.serviceWorker?.getRegistration("/sw.js").then(r => r && r.pushManager.getSubscription()).then(x => { AL_LINK.here = !!x; }).catch(() => { });
   alKakaoBack().then(() => alApi("GET"))
-    .then(j => { AL = { ...alDefault(), ...(j.settings || {}), quiet: false }; AL_NEW = !j.settings; AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
+    .then(j => { const st = j.settings || {}; AL = { ...alDefault(), ...st, kakao: st.kakao ?? st.how === "kakao", how: "browser", quiet: false };  // 예전에는 브라우저와 카카오톡 중 하나만 골랐다(how)
+      AL_LINK.push = j.push_devices; AL_LINK.kakao = j.kakao; })
     .catch(() => { AL_ERR = true; })  // 기본값을 보여 주면 저장할 때 원래 설정이 지워진다
     .finally(() => { AL_SAVED = JSON.stringify(AL); AL_LOADING = false; renderAlerts(); });
 }
@@ -59,16 +60,16 @@ async function alAppRegister() {
 }
 // 알림 설정을 열 때: 허용 상태를 확인하고, 전에 등록한 기기면 다시 등록한다(토큰이 바뀌었을 수 있다)
 async function alAppLoad() {
-  if (!SoomgilApp.hasPush()) { AL_LINK.app = "none"; return; }
+  AL_LINK.noPush = !SoomgilApp.hasPush();  // Firebase 설정 없이 만든 앱: 서버가 보내는 알림은 못 받고, 시연 알림만 띄울 수 있다
   AL_LINK.app = alAppState(await alApp("checkPermissions"));
-  if (AL_LINK.app === "granted" && localStorage.getItem("sumgil-app-push")) await alAppRegister();
+  if (!AL_LINK.noPush && AL_LINK.app === "granted" && localStorage.getItem("sumgil-app-push")) await alAppRegister();
 }
 // 이 기기를 알림 받을 곳으로 등록한다(앱 알림·웹 푸시). 허용을 안 하면 등록하지 않는다
 async function alPushOn() {
   if (AL_APP) {
     try {
       if (AL_LINK.app === "default") AL_LINK.app = alAppState(await alApp("requestPermissions"));
-      if (AL_LINK.app === "granted") { await alAppRegister(); toast("이 기기에서 알림을 받아요"); }
+      if (AL_LINK.app === "granted" && !AL_LINK.noPush) { await alAppRegister(); toast("이 기기에서 알림을 받아요"); }
     } catch { toast("이 기기를 알림 받을 곳으로 등록하지 못했어요"); }
     return renderAlerts();
   }
@@ -86,6 +87,38 @@ async function alPushOn() {
     AL_LINK.push = Math.max(1, AL_LINK.push); AL_LINK.here = true;
   } catch { toast("이 기기를 알림 받을 곳으로 등록하지 못했어요"); }
   renderAlerts();
+}
+// 바꾼 설정을 바로 저장한다. 저장하는 사이 또 바꾸면 마지막 모습까지 이어서 저장하고, 못 했으면 저장된 모습으로 되돌린다
+async function alSave() {
+  if (AL_BUSY) return;
+  AL_BUSY = true;
+  while (JSON.stringify(AL) !== AL_SAVED) {
+    const body = JSON.stringify(AL);
+    try { await alApi("PUT", JSON.parse(body)); AL_SAVED = body; }
+    catch { AL = JSON.parse(AL_SAVED); toast("바꾼 설정을 저장하지 못했어요. 다시 눌러 주세요"); renderAlerts(); }
+  }
+  AL_BUSY = false;
+}
+// 시연 알림: 서버가 우리 동네의 실제 예보로 알림을 바로 한 번 보낸다. 서버 알림이 이 기기에 닿지 않으면 같은 글을 이 기기에 직접 띄운다
+async function alLocal(title, body) {
+  if (alNotiState() !== "granted") return false;
+  if (AL_APP) { if (!SoomgilApp.showAlert) return false; SoomgilApp.showAlert(title, body); return true; }
+  const reg = await navigator.serviceWorker.register("/sw.js"); await navigator.serviceWorker.ready;
+  await reg.showNotification(title, { body, icon: "/brand/detective-icon.png", badge: "/brand/detective-icon.png", data: { url: "/" } });
+  return true;
+}
+async function alDemo() {
+  if (AL_UI.demo) return;
+  AL_UI.demo = true; $("alDemo").disabled = true;
+  try {
+    if (!AL_LINK.here && alNotiState() !== "none") await alPushOn();
+    const j = await fetch("/api/me/alerts/test", { method: "POST", headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject());
+    const here = (AL_LINK.here && j.sent.includes("push")) || await alLocal(j.title, j.text).catch(() => false), kakao = j.sent.includes("kakao");
+    const to = [here && "이 기기", kakao && "카카오톡"].filter(Boolean).join("와 ");
+    toast(!to ? (alNotiState() === "denied" ? "알림이 막혀 있어요. 알림을 허용한 뒤 다시 눌러 주세요" : "알림을 띄우지 못했어요. 알림 허용을 확인해 주세요")
+      : `${to}에 알림을 보냈어요${AL.kakao && AL_LINK.kakao && !kakao ? ". 카카오톡에는 닿지 않았어요" : ""}`);
+  } catch { toast("시연 알림을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요"); }
+  AL_UI.demo = false; renderAlerts();
 }
 // 장소 더하기·고치기 칸(한 줄). edit: 고치는 장소 id(없으면 새로 더하기), name: 장소명(직접 쓴 이름)
 const AL_UI = { adding: false, edit: null, name: "", zone: "", from_h: 8, to_h: 18 };
@@ -184,37 +217,34 @@ function renderAlerts() {
     el.innerHTML = `<div class="card alcard"><h1>알림 설정</h1><p class="muted">저장한 설정을 불러오고 있어요…</p></div>`;
     return alLoad();
   }
-  const places = alPlaces(), dirty = JSON.stringify(AL) !== AL_SAVED;
+  const places = alPlaces();
   const noti = alNotiState();
   const seg = (attr, cur, opts, label) => `<div class="alseg" role="group" aria-label="${label}">${opts.map(([v, t]) =>
     `<button class="${cur === v ? "on" : ""}" data-${attr}="${v}" aria-pressed="${cur === v}">${t}</button>`).join("")}</div>`;
   const chk = (key, v, t, s = "") => `<label class="alck"><input type="checkbox" data-ck="${key}" ${v ? "checked" : ""}><span>${t}${s ? `<small>${s}</small>` : ""}</span></label>`;
-  const kakaoLine = AL_LINK.kakao ? `<span class="alok" title="카카오톡 나와의 채팅으로 받아요">카카오톡 연결됨</span><button class="allink" id="alKakaoOff">연결 끊기</button>`
-    : AL_LINK.kakaoUser ? `<span class="alwarn">카카오톡 연결 필요</span><button class="allink" id="alKakao">연결하기</button>`
-    : `<span class="alwarn">카카오로 로그인한 계정만 쓸 수 있어요</span>`;
-  const notiLine = AL.how === "kakao" ? kakaoLine
-    : noti === "granted" ? (AL_LINK.here ? `<span class="alok">이 기기에서 알림을 받아요</span>`
+  // 켜고 끄는 스위치: 어디를 눌러도 지금과 반대로 바뀐다
+  const sw = (id, on, label, off = false) => `<button type="button" class="alsw" id="${id}" role="switch" aria-checked="${on}" aria-label="${label}" ${off ? "disabled" : ""}><span>${on ? "켜짐" : "꺼짐"}</span><i></i></button>`;
+  const notiLine = noti === "granted" ? (AL_LINK.noPush ? `<span class="alwarn">앱 알림 연결을 준비하고 있어요. 지금은 카카오톡으로 받을 수 있어요</span>`
+      : AL_LINK.here ? `<span class="alok">이 기기에서 알림을 받아요</span>`
       : `<span class="alwarn">이 기기 등록 필요</span><button class="allink" id="alHere">등록하기</button>`)
-    : noti === "default" ? `<span class="alwarn">${AL_APP ? "앱" : "브라우저"} 권한 필요</span><button class="allink" id="alAllow">허용하기</button>`
+    : noti === "default" ? `<span class="alwarn">알림 허용 필요</span><button class="allink" id="alAllow">허용하기</button>`
     : noti === "denied" ? `<span class="alwarn">알림이 막혀 있어요. ${AL_APP ? "휴대폰 설정 → 앱 → 숨길 → 알림" : "주소창 왼쪽 자물쇠"}에서 허용해 주세요</span>`
-    : `<span class="alwarn">${AL_APP ? "이 앱은 아직 앱 알림을 쓸 수 없어요" : "이 브라우저는 알림을 지원하지 않아요"}</span>`;
+    : `<span class="alwarn">${AL_APP ? "알림 상태를 확인하지 못했어요" : "이 브라우저는 알림을 지원하지 않아요"}</span>`;
+  const kakaoOn = AL.kakao && AL_LINK.kakao;  // 연결까지 돼야 켜진 것이다
+  const kakaoLine = AL_LINK.kakao ? `나와의 채팅으로 와요 <button class="allink" id="alKakaoOff">연결 끊기</button>`
+    : AL_LINK.kakaoUser ? "켜면 카카오톡 연결 화면으로 가요" : "카카오로 로그인한 계정만 쓸 수 있어요";
 
   el.innerHTML = `
     <div class="alwrap ${AL.on ? "" : "off"}">
     <section class="card alcard">
-      <header class="alhead">
-        <h1>악취 알림</h1>
-        ${seg("on", AL.on ? 1 : 0, [[1, "켜짐"], [0, "꺼짐"]], "악취 알림 켜고 끄기").replace('class="alseg"', 'class="alseg master"')}
-        <span class="alhr"></span>
-        <button class="cta alsm" id="alSave" ${dirty || AL_NEW ? "" : "disabled"}>${dirty || AL_NEW ? "저장" : "저장됨"}</button>
-      </header>
-      <div class="alwide"><div class="alprow"><h2 class="alt">관심 동네</h2>
+      <header class="alhead"><h1>악취 알림</h1>${sw("alOn", AL.on, "악취 알림")}</header>
+      <div class="alwide"><h2 class="alt">관심 동네</h2>
           <div class="alpls">${places.map(p => `<span class="alpl ${p.fixed ? "home" : ""} ${p.on ? "" : "dim"} ${AL_UI.adding && AL_UI.edit === p.id ? "editing" : ""}">
             ${p.fixed ? `<button class="alpt alhome" data-home title="우리 집은 하루 종일 알려요">${esc(p.name)} · ${esc(p.zone ? zoneName(p.zone) : HOME.name || "서비스 지역 밖")}</button>`
-              : `<button class="alon ${p.on ? "on" : ""}" data-pon="${p.id}" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)} 알림 ${p.on ? "끄기" : "켜기"}" title="${p.on ? "알림 받는 중 · 눌러서 끄기" : "알림 꺼 둠 · 눌러서 켜기"}"></button><button class="alpt" data-pt="${p.id}" title="눌러서 고치기">${esc(p.name)} · ${esc(zoneName(p.zone))} <small class="alptime">${alTimeText(p)}</small></button><button class="alx" data-del="${p.id}" aria-label="${esc(p.name)} 지우기">✕</button>`}</span>`).join("")}
-            ${!AL_UI.adding && places.length === 1 ? `<span class="alhint">자주 가는 곳을 더하면 함께 알려 드려요</span>` : ""}</div>
-          ${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>(${places.length - 1}/${AL_MAX - 1})</small></button>` : ""}</div>
-          ${AL_UI.adding ? alForm() : ""}</div>
+              : `<button class="alon ${p.on ? "on" : ""}" data-pon="${p.id}" role="switch" aria-checked="${p.on}" aria-label="${esc(p.name)} 알림 ${p.on ? "끄기" : "켜기"}" title="${p.on ? "알림 받는 중 · 눌러서 끄기" : "알림 꺼 둠 · 눌러서 켜기"}"></button><button class="alpt" data-pt="${p.id}" title="눌러서 고치기">${esc(p.name)} · ${esc(zoneName(p.zone))} <small class="alptime">${alTimeText(p)}</small></button><button class="alx" data-del="${p.id}" aria-label="${esc(p.name)} 지우기">✕</button>`}</span>`).join("")}</div>
+          ${AL_UI.adding ? alForm() : ""}
+          <div class="alpfoot">${!AL_UI.adding && places.length === 1 ? `<span class="alhint">자주 가는 곳을 더하면 함께 알려 드려요</span>` : ""}
+          ${AL_UI.adding ? `<button class="aladdl" id="alAddNo">닫기</button>` : places.length < AL_MAX ? `<button class="aladdl" id="alAdd">+ 장소 추가 <small>(${places.length - 1}/${AL_MAX - 1})</small></button>` : ""}</div></div>
     </section>
     <div class="algrid">
       <section class="card alcard"><h2 class="alh">언제 알릴까요</h2>
@@ -224,24 +254,24 @@ function renderAlerts() {
         ${seg("lead", AL.lead, AL_LEAD, "미리 알림")}</div>
       </section>
       <section class="card alcard"><h2 class="alh">어떻게 받을까요</h2>
-        <div class="alsec"><div class="alth"><h3 class="alt">받는 곳</h3><span class="alnoti">${notiLine}</span></div>
-        ${seg("how", AL.how, [["browser", AL_APP ? "앱 알림" : "브라우저"], ["kakao", "카카오톡"]], "받는 곳")}</div>
-        <div class="alsec"><h3 class="alt">함께 받기</h3>
+        <div class="alsec"><h3 class="alt">받는 곳</h3>
+          <div class="alto2"><div><b>${AL_NOTI}</b><small class="alnoti">${notiLine}</small></div><span class="albase">기본</span></div>
+          <div class="alto2"><div><b>카카오톡으로도 받기</b><small class="alnoti">${kakaoLine}</small></div>${sw("alKakao", kakaoOn, "카카오톡으로도 받기", !AL_LINK.kakao && !AL_LINK.kakaoUser)}</div></div>
+        <div class="alsec"><h3 class="alt">알림 항목 설정</h3>
         ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
         ${chk("w:daily", AL.what.daily, "저녁 6시에 내일 예보 받기")}
         ${chk("w:neigh", AL.what.neigh, "이웃 제보로 예보가 오를 때")}</div>
+        <button type="button" class="aldemo" id="alDemo" ${AL_UI.demo ? "disabled" : ""}>시연 알림 받기</button>
       </section>
     </div>
     </div>`;
 
-  const set = fn => { fn(); renderAlerts(); };
-  // 맨 위 켜짐/꺼짐은 누르는 즉시 저장한다(저장 단추를 따로 누르지 않아도 마이페이지 등에 바로 반영되게)
-  el.querySelectorAll("[data-on]").forEach(b => b.onclick = () => { if (AL.on === (b.dataset.on === "1")) return; set(() => { AL.on = b.dataset.on === "1"; }); $("alSave").click(); });
+  const set = fn => { fn(); renderAlerts(); alSave(); };
+  $("alOn").onclick = () => { set(() => { AL.on = !AL.on; }); if (AL.on && !AL_LINK.here) alPushOn(); };  // 처음 켤 때 이 기기를 등록한다
   el.querySelectorAll("[data-ck]").forEach(b => b.onchange = () => set(() => {
     const k = b.dataset.ck;
     AL.what[k.slice(2)] = b.checked;
   }));
-  el.querySelectorAll("[data-how]").forEach(b => b.onclick = () => set(() => { AL.how = b.dataset.how; }));
   el.querySelectorAll("[data-lv]").forEach(b => b.onclick = () => set(() => { AL.lv = +b.dataset.lv; }));
   el.querySelectorAll("[data-lead]").forEach(b => b.onclick = () => set(() => { AL.lead = +b.dataset.lead; }));
   // 장소 칩 앞 체크: 그 장소 알림만 켜고 끈다(지우지 않고 꺼 둔다)
@@ -276,23 +306,20 @@ function renderAlerts() {
       if (p) Object.assign(p, v, { on: true }); else AL.places.push({ id: `p${Date.now()}`, ...v, on: true });
       AL_UI.adding = false;
     });
-    toast(AL_UI.edit ? "장소를 고쳤어요. 저장을 눌러 주세요" : "장소를 추가했어요. 저장을 눌러 주세요");
+    toast(AL_UI.edit ? "장소를 고쳤어요" : "장소를 추가했어요");
   };
   if ($("alAllow")) $("alAllow").onclick = alPushOn;
   if ($("alHere")) $("alHere").onclick = alPushOn;
-  if ($("alKakao")) $("alKakao").onclick = alKakaoGo;
+  $("alDemo").onclick = alDemo;
+  $("alKakao").onclick = async () => {
+    set(() => { AL.kakao = !kakaoOn; });
+    if (kakaoOn || AL_LINK.kakao) return;
+    while (AL_BUSY) await new Promise(ok => setTimeout(ok, 100));  // 저장이 끝난 뒤 카카오 화면으로 간다
+    if (AL.kakao) alKakaoGo();
+  };
   if ($("alKakaoOff")) $("alKakaoOff").onclick = async () => {
     try { await fetch("/api/me/kakao", { method: "DELETE", headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r : Promise.reject());
       AL_LINK.kakao = false; toast("카카오톡 연결을 끊었어요"); } catch { toast("연결을 끊지 못했어요. 다시 눌러 주세요"); }
     renderAlerts();
   };
-  $("alSave").onclick = async () => {
-    try { await alApi("PUT", AL); } catch { return toast("저장하지 못했어요. 다시 눌러 주세요"); }
-    AL_SAVED = JSON.stringify(AL); AL_NEW = false;
-    toast(AL.on ? "알림 설정을 저장했어요" : "알림을 꺼 두었어요");
-    renderAlerts();
-    if (AL.on && AL.how === "browser" && !AL_LINK.here) alPushOn();   // 처음 저장할 때 이 기기를 등록한다
-    if (AL.on && AL.how === "kakao" && !AL_LINK.kakao && AL_LINK.kakaoUser) alKakaoGo();
-  };
-
 }

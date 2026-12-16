@@ -61,9 +61,22 @@ class AlertSettings(BaseModel):
     lv: Literal[1, 2, 3, 4, 5]
     what: AlertWhat
     lead: Literal[30, 60, 120]
-    how: Literal["browser", "kakao"]
+    how: Literal["browser", "kakao"] = "browser"  # 예전 화면은 둘 중 하나를 골랐다. 지금은 기기 알림이 기본이고 카카오톡은 kakao 로 더한다
+    kakao: bool | None = None  # 카카오톡으로도 받기. 없으면 예전 값(how)을 따른다
     quiet: bool = False  # 없앤 '야간 방해 금지'. 예전 화면과 저장된 설정에 남아 있어 받기만 하고 쓰지 않는다
     max: Literal[0, 3, 5]
+
+    @model_validator(mode="after")
+    def old_how(self):
+        if self.kakao is None:
+            self.kakao = self.how == "kakao"
+        return self
+
+
+def wants_kakao(st: dict) -> bool:
+    """카카오톡으로도 받는지. kakao 가 없는 예전 설정은 how 로 본다."""
+    k = st.get("kakao")
+    return st.get("how") == "kakao" if k is None else k
 
 
 @router.get("/me/alerts")
@@ -259,24 +272,46 @@ def kakao_send(db, row: dict, text: str) -> bool:
         return False
 
 
-def deliver(db, uid: str, how: str, text: str) -> bool:
-    """설정한 방법으로 보낸다. 하나라도 닿으면 True."""
-    if how == "kakao":
-        rows = db.table("kakao_tokens").select("user_id,token").eq("user_id", uid).execute().data
-        return bool(rows) and kakao_send(db, rows[0], text)
+TITLE = "숨길 · 악취 알림"
+
+
+def deliver(db, uid: str, kakao: bool, text: str) -> list[str]:
+    """등록한 기기(브라우저·앱)에 보내고, kakao 면 카카오톡으로도 보낸다. 닿은 곳을 돌려준다(없으면 빈 목록)."""
     subs = db.table("push_subscriptions").select("endpoint,p256dh,auth").eq("user_id", uid).execute().data
-    return sum(push_send(db, s, "숨길 · 악취 알림", text) for s in subs) > 0
+    out = ["push"] if sum(push_send(db, s, TITLE, text) for s in subs) else []
+    if kakao:
+        rows = db.table("kakao_tokens").select("user_id,token").eq("user_id", uid).execute().data
+        if rows and kakao_send(db, rows[0], text):
+            out.append("kakao")
+    return out
+
+
+def demo_text(name: str, rows: list[dict]) -> str:
+    """시연 알림 글. 우리 동네 실제 예보 가운데 앞으로 6시간에서 가장 짙은 때를 옮긴다. rows: [{t(KST), risk}] 시각순."""
+    if not rows:
+        return "[시연] 알림은 이렇게 와요. 실제 알림은 예보가 고른 단계를 넘을 때 보내 드려요."
+    top = max(rows, key=lambda r: r["risk"])
+    if top["risk"] == 1:
+        return f"[시연 · {name}] 앞으로 6시간은 냄새가 거의 없을 것으로 예측돼요. 환기하기 좋아요."
+    tail = "창문을 미리 닫아 두세요." if top["risk"] >= 3 else "냄새가 느껴지면 창문을 닫아 주세요."
+    return f"[시연 · {name}] {top['t'].hour}시쯤 {top['risk']}단계 {WORD[top['risk']]}으로 예측돼요. {tail}"
 
 
 @router.post("/me/alerts/test")
 def alerts_test(authorization: str | None = Header(None)):
-    """저장한 방법으로 시험 알림을 한 번 보낸다(예보와 상관없이)."""
-    uid, db = current_user_id(authorization), get_db()
+    """시연 알림: 우리 집 동의 실제 예보로 알림을 지금 한 번 보낸다. sent 는 닿은 곳(push·kakao)이고, 비어 있으면 화면이 이 기기에 직접 띄운다."""
+    uid, db, now = current_user_id(authorization), get_db(), datetime.now(KST)
     rows = db.table("alert_settings").select("settings").eq("user_id", uid).execute().data
-    how = rows[0]["settings"].get("how", "browser") if rows else "browser"
-    if not deliver(db, uid, how, "[숨길] 시험 알림이에요. 실제 알림은 예보가 고른 단계를 넘을 때 와요."):
-        raise HTTPException(409, "카카오톡이 연결되지 않았어요." if how == "kakao" else "이 계정에 알림을 받을 기기가 없어요.")
-    return {"ok": True, "how": how}
+    home = db.table("profiles").select("home_zone_id").eq("id", uid).execute().data
+    zone, name, fc = home[0]["home_zone_id"] if home else None, "", []
+    if zone:
+        name = db.table("zones").select("name").eq("id", zone).execute().data[0]["name"]
+        fc = [{"t": datetime.fromisoformat(r["target_at"]).astimezone(KST), "risk": r["risk"]} for r in
+              db.table("latest_forecasts").select("target_at,risk").eq("zone_id", zone)
+              .gte("target_at", now.replace(minute=0, second=0, microsecond=0).isoformat())
+              .lte("target_at", (now + timedelta(hours=6)).isoformat()).order("target_at").execute().data]
+    text = demo_text(name, fc)
+    return {"title": TITLE, "text": text, "sent": deliver(db, uid, bool(rows) and wants_kakao(rows[0]["settings"]), text)}
 
 
 # ── 보낼 알림 고르기 (1시간마다, backend/verify.py 의 /api/cron/verify 가 부른다) ──
@@ -356,9 +391,10 @@ def send_due(now: datetime) -> dict:
     sent = 0
     for u in users:
         for m in plan_alerts(u["settings"], homes.get(u["user_id"]), fc, now, log.get(u["user_id"], []), names):
-            how = u["settings"].get("how", "browser")
-            row = db.table("alert_log").insert({"user_id": u["user_id"], "zone_id": m["zone_id"], "kind": m["kind"], "channel": how}).execute().data[0]
-            if deliver(db, u["user_id"], how, m["text"]):
+            kakao = wants_kakao(u["settings"])
+            row = db.table("alert_log").insert({"user_id": u["user_id"], "zone_id": m["zone_id"], "kind": m["kind"],
+                                                "channel": "kakao" if kakao else "browser"}).execute().data[0]  # kakao 는 기기와 카카오톡에 함께 보낸 것
+            if deliver(db, u["user_id"], kakao, m["text"]):
                 sent += 1
             else:
                 db.table("alert_log").delete().eq("id", row["id"]).execute()

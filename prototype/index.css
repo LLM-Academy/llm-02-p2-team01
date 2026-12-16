@@ -61,7 +61,14 @@ body { display: flex; flex-direction: column; }
 .ctrl button { width: 40px; height: 40px; border-radius: 50%; border: 1px solid var(--line); background: #fff; color: var(--ink);
   box-shadow: 0 2px 6px rgba(0,0,0,.08); cursor: pointer; padding: 0; display: grid; place-items: center; font-family: inherit; position: relative; }
 .ctrl button:hover { background: #f5f7f9; }
-.ctrl svg { width: 20px; height: 20px; }
+.ctrl svg { width: 20px; height: 20px; } .ctrl [hidden] { display: none; }
+.ctrl .small, body.mapfull .ctrl .big { display: none; } body.mapfull .ctrl .small { display: inline; }
+/* 지도 전체 보기: 지도가 화면을 꽉 채운다(머리줄·탭바 위) */
+body.mapfull:not(.embed) { overflow: hidden; } body.mapfull:not(.embed) .stage { position: fixed; inset: 0; z-index: 60; height: auto; }
+body.mapfull .ctrl { bottom: calc(14px + env(safe-area-inset-bottom)); }
+/* 현재 위치를 찾을 때 지도 위에 잠깐 뜨는 안내 */
+.mapmsg { position: absolute; left: 50%; top: 72px; transform: translateX(-50%); z-index: 8; margin: 0; width: max-content; max-width: calc(100% - 32px); padding: 10px 16px; border-radius: 12px; background: rgba(27,36,48,.92); color: #fff; font-size: 14px; line-height: 1.5; text-align: center; white-space: pre-line; pointer-events: none; }
+.mapmsg[hidden] { display: none; }
 .ctrl .zoom { display: flex; flex-direction: column; border-radius: 20px; background: #fff; border: 1px solid var(--line); box-shadow: 0 2px 6px rgba(0,0,0,.08); }
 .ctrl .zoom button { border: 0; box-shadow: none; background: transparent; font-size: 22px; line-height: 1; }
 .ctrl .zoom button + button { border-top: 1px solid var(--line); border-radius: 0 0 20px 20px; }
@@ -83,6 +90,7 @@ body { display: flex; flex-direction: column; }
 .wxBtn b { font-size: 14px; display: block; } .wxBtn small { color: var(--sub); font-size: 11px; }
 .wdial { width: 38px; height: 38px; border-radius: 50%; background: #f1f5f8; position: relative; flex: none; }
 .wdial svg { position: absolute; inset: 3px; transition: transform .3s; }
+.wxBar .compass svg { inset: 8px; }
 .wico { width: 26px; height: 26px; flex: none; color: #6b7682; }
 .wxCard { position: absolute; left: 0; bottom: calc(100% + 8px); width: 300px; max-width: calc(100vw - 90px); background: #fff; border: 1px solid var(--line);
   border-radius: 14px; box-shadow: 0 8px 24px rgba(0,0,0,.12); overflow: hidden; }
@@ -419,7 +427,7 @@ body.embed .pin.fac-on b { display: block; }
   .ctrl { bottom: 8px; right: 8px; } .wx { bottom: 8px; left: 8px; }
   /* 펼친 카드는 지도 칸이 낮아도 다 보이게 화면에 띄운다 */
   .banner { gap: 6px; } .banner #modeTag, .ctrl .zoom, .wxBtn small { display: none; }  /* 확대·축소는 두 손가락으로, 시각은 아래 예보에 있다 */
-  .wxBar { padding: 2px; } .wxBar .compass { width: 36px; height: 36px; } .wxBtn b { font-size: 13px; }
+  .wxBar { padding: 2px; } .wxBar .compass { width: 36px; height: 36px; } .wxBar .compass svg { inset: 6px; } .compass .n span { font-size: 9.5px; } .wxBtn b { font-size: 13px; }
   .lgCard, .wxCard { position: fixed; left: 8px; right: 8px; width: auto; max-width: none; z-index: 45; max-height: calc(100dvh - 140px); overflow: auto; }
   .lgCard { top: 64px; } .wxCard { bottom: calc(68px + env(safe-area-inset-bottom)); }
   .stage:has(.lgCard:not([hidden]), .wxCard:not([hidden])) { z-index: 35; overflow: visible; }

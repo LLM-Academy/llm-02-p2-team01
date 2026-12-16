@@ -158,7 +158,7 @@ function mpAttend(pt) {
   const key = `${pm.getUTCFullYear()}-${String(pm.getUTCMonth() + 1).padStart(2, "0")}`;
   const cal = mpCalendar(!pt ? [] : MP.mon ? (pt.months || {})[key] || [] : pt.days || [], pt ? pt.streak || 0 : 0, !!pt, MP.mon);
   const todayOk = pt && (pt.days || []).includes(new Date(Date.now() + 9 * 3600e3).getUTCDate());
-  const btn = todayOk ? `<span class="mpok">${MP_I.check}오늘 출석 +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
+  const btn = todayOk ? `<span class="mpok">${MP_I.check}<b>출석 완료</b> +10P</span>` : `<button class="mpcheck" data-mpcheck>출석 도장 찍기</button>`;
   // 연속 출석 줄 아래에는 가장 가까운 보너스 목표 하나만(7일 연속 +20P, 30일 개근 +120P. 같은 날이면 30일 개근)
   const n7 = pt && mpNext(pt.streak || 0, 7, todayOk), n30 = pt && mpNext(pt.streak || 0, 30, todayOk);
   const goal = pt && (n30.left <= n7.left ? [n30, "30일 개근 보너스 +120P"] : [n7, "7일 연속 보너스 +20P"]);

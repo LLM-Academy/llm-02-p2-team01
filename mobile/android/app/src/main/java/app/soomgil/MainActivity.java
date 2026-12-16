@@ -1,7 +1,10 @@
 package app.soomgil;
 
+import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
+import android.app.PendingIntent;
+import android.content.Intent;
 import android.os.Bundle;
 import android.print.PrintAttributes;
 import android.print.PrintManager;
@@ -33,6 +36,16 @@ public class MainActivity extends BridgeActivity {
             /** Firebase 설정(google-services.json)을 넣고 빌드했는지. 없이 알림을 등록하면 앱이 꺼진다 */
             @JavascriptInterface
             public boolean hasPush() { return getResources().getIdentifier("google_app_id", "string", getPackageName()) != 0; }
+
+            /** 이 휴대전화에 알림을 바로 띄운다(알림 설정의 시연 알림). 알림을 허용하지 않았으면 안드로이드가 띄우지 않는다 */
+            @JavascriptInterface
+            public void showAlert(String title, String body) {
+                PendingIntent open = PendingIntent.getActivity(MainActivity.this, 0,
+                        new Intent(MainActivity.this, MainActivity.class), PendingIntent.FLAG_IMMUTABLE);
+                getSystemService(NotificationManager.class).notify(1, new Notification.Builder(MainActivity.this, "soomgil_alerts")
+                        .setSmallIcon(R.drawable.ic_stat_soomgil).setContentTitle(title).setContentText(body)
+                        .setStyle(new Notification.BigTextStyle().bigText(body)).setContentIntent(open).setAutoCancel(true).build());
+            }
 
             /** 웹뷰에는 window.print 가 없어서 안드로이드 인쇄 창(PDF로 저장)을 연다 */
             @JavascriptInterface
