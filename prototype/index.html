@@ -493,7 +493,7 @@
       <!-- 안의 글은 자리만 잡아 두는 것(로딩 중에는 보이지 않는다): 값이 채워질 때 아래 칸이 밀려 내려가지 않게 -->
       <p class="when" id="sWhen">우리 동네 · 지금 예측</p>
       <div class="lvbig"><span class="wait">예보를 불러오고 있어요…</span><span class="n" id="sNum">1</span><span class="w" id="sLv">냄새 거의 없음</span><span class="of">5단계 중 · 예측</span></div>
-      <p class="act" id="sAct">평소처럼 창문을 열고 환기하셔도 좋아요.</p>
+      <p class="act" id="sAct">평소처럼 창문을 열고 환기해도 좋아요.</p>
       <p class="next" id="sNext">예보 끝까지 지금과 비슷해요</p>
       <p class="locmsg" id="locMsg" hidden></p>
     </div>
@@ -647,7 +647,7 @@
 <!-- 배출원별 농도(data/sim.js)는 지도가 뜬 뒤에 받는다(아래 지도 코드 끝 loadSim) -->
 <script src="/auth.js"></script>
 <script src="/progress.js?v=1220a"></script>
-<script src="/usermenu.js?v=1218b"></script>
+<script src="/usermenu.js?v=1220a"></script>
 <script type="importmap">
 { "imports": {
   "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
@@ -694,8 +694,8 @@ const gridH = (G, x, y) => {
   return (at(r, c) * (1 - u) + at(r, c + 1) * u) * (1 - v) + (at(r + 1, c) * (1 - u) + at(r + 1, c + 1) * u) * v;
 };
 const LEVELS = [
-  { w: "냄새 거의 없음", a: "평소처럼 창문을 열고 환기하셔도 좋아요.", c: "--l1" },
-  { w: "냄새 거의 없음", a: "평소처럼 창문을 열고 환기하셔도 좋아요.", c: "--l1" },
+  { w: "냄새 거의 없음", a: "평소처럼 창문을 열고 환기해도 좋아요.", c: "--l1" },
+  { w: "냄새 거의 없음", a: "평소처럼 창문을 열고 환기해도 좋아요.", c: "--l1" },
   { w: "약함", a: "환기는 괜찮아요. 냄새가 느껴지면 창문을 닫아 주세요.", c: "--l2" },
   { w: "보통", a: "천식·비염이 있는 가족은 창문을 닫아 두세요.", c: "--l3" },
   { w: "짙음", a: "창문을 닫고 공기청정기를 켜 두세요. 빨래는 실내에 두세요.", c: "--l4" },
@@ -2310,7 +2310,7 @@ const pickedDong = () => state.me && isPickName(state.meHow) && state.meZone;  /
 // 우리 집은 로그인한 주민만: 내 계정에 등록한 우리 집(동과 약 100m 좌표, 서버 /api/me)을 쓴다. 로그인 전에는 기억하지 않는다.
 const ACC = { logged: false, real: false, session: false, home: null, noConsent: null };  // noConsent: 로그인은 했지만 위치정보 동의가 없는 계정
 const readHome = () => ACC.logged ? ACC.home : null;
-function renderHome() { homeBtn.hidden = !readHome(); }  // 주소 바꾸기는 나의 포인트 화면에서 한다
+function renderHome() { homeBtn.hidden = !readHome(); }  // 주소 바꾸기는 내 포인트 화면에서 한다
 function setMe(x, y, how) {
   state.me = { x, y }; state.meHow = how; state.picking = false; autoFit = false;
   pin.position.set(x, zAt(x, y), -y); pin.visible = true;
@@ -3594,7 +3594,7 @@ function renderActs() {
   if (ACC.logged) loadRepCount(state.zone);
   const z = D.zones.find(o => o.id === state.zone), cnt = (REP_COUNT[state.zone] || {}).people || 0;  // 이웃 동은 제보를 받지 않아 세지 않는다
   rc.hidden = !ACC.logged || !z;
-  rc.innerHTML = ACC.logged && z ? `최근 30분 제보 <b>${cnt}명</b>${reflectedZones().has(state.zone) ? " · 예보에 반영됨" : ""}` : "";  // 반영 여부는 지도 '제보 반영' 표시와 같은 값
+  rc.innerHTML = ACC.logged && z ? `30분 안 제보 <b>${cnt}명</b>${reflectedZones().has(state.zone) ? " · 예보에 반영됨" : ""}` : "";  // 반영 여부는 지도 '제보 반영' 표시와 같은 값
 }
 // 맨 위 계정 줄: 로그인 전에는 로그인, 로그인 후에는 우리 집 동과 메뉴
 function renderAcct() {

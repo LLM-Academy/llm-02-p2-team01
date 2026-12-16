@@ -3,7 +3,7 @@
 // 어느 화면인지는 <body data-view="compare|detail|report">로 정한다. 화면을 옮길 때는 주소(?dong=)로 동을 넘긴다.
 const D = window.SUMGIL_DATA;
 const WORD = ["냄새 거의 없음", "냄새 거의 없음", "약함", "보통", "짙음", "매우 짙음"];
-const ACT = ["", "평소처럼 창문을 열고 환기하셔도 좋아요.", "환기는 괜찮아요. 냄새가 느껴지면 창문을 닫아 주세요.", "천식·비염이 있는 가족은 창문을 닫아 두세요.",
+const ACT = ["", "평소처럼 창문을 열고 환기해도 좋아요.", "환기는 괜찮아요. 냄새가 느껴지면 창문을 닫아 주세요.", "천식·비염이 있는 가족은 창문을 닫아 두세요.",
   "창문을 닫고 공기청정기를 켜 두세요. 빨래는 실내에 두세요.", "환기와 바깥 활동을 이 시간 뒤로 미뤄 주세요."];
 const F = ["", "var(--l1)", "var(--l2)", "var(--l3)", "var(--l4)", "var(--l5)"];
 const T = ["", "var(--t1)", "var(--t2)", "var(--t3)", "var(--t4)", "var(--t5)"];
@@ -491,7 +491,7 @@ function renderDetail() {
         ${fl.length ? `<div class="dflist">${fl.map(o => `<button class="dfrow" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)} 지도에서 보기"><span class="dfpin" aria-hidden="true">${PIN}</span><b>${FAC_SHORT[o.g] || gLabel(o.g)}</b><small>${o.where}</small><i><u style="width:${o.v}%"></u></i><em class="num">${o.v ? `${o.v}%` : "—"}</em></button>`).join("")}</div>
           <p class="fac-h">${showV ? "%는 지금 냄새 비중이에요 · " : ""}시설을 누르면 지도에 보여요</p>`
           : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}
-        <div class="repline"><i class="${cnt ? "on" : ""}"></i>주민 제보 30분 안<b>${cnt}명${reflected ? " · 예보에 반영됐어요" : ""}</b></div></section>
+        <div class="repline"><i class="${cnt ? "on" : ""}"></i>30분 안 제보<b>${cnt}명${reflected ? " · 예보에 반영됐어요" : ""}</b></div></section>
     </div></div>`;
   const el = $("dt");
   bindStep(el);
@@ -563,7 +563,7 @@ function renderReport() {
     : `<b>${zoneName(R.zone)}</b> <span class="muted">· 지도에서 고른 곳</span>`;
   const n = people(R.zone || "");
   const stat = !R.zone || R.out ? `<span class="muted">제보 위치를 먼저 골라 주세요.</span>`
-    : `<span>${zoneName(R.zone)} 30분 내 제보 <b class="num">${n}명</b></span>
+    : `<span>${zoneName(R.zone)} 30분 안 제보 <b class="num">${n}명</b></span>
        <span class="${prev ? "warn" : "muted"}">${dup ? "이미 예보에 반영된 제보라 바꿀 수 없어요"
          : R.redo ? `${hhmm(R.redo.created)}에 같은 냄새를 보냈어요 · 보내면 그 제보를 고쳐요`
          : reflectedAt(R.zone, nowIdx()) ? "이미 예보에 반영됐어요" : "30분 안에 같은 동 이웃 3명이 모이면 예보에 반영돼요"}</span>`;
@@ -604,7 +604,7 @@ function renderReport() {
     <div class="rfrow">
       <span class="rflb">느낀 곳 · 메모</span>
       <div class="rfline"><div class="rffill place">${segBtns(PLACES, R.place, "pl")}</div>
-        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 내 제보 내역에만 보여요" placeholder="메모(선택)"></div>
+        <input id="rpMemo" class="rfmemo" maxlength="${MEMO_MAX}" aria-label="메모(선택). 나와 숨길 관리자만 봐요" placeholder="메모(선택)"></div>
     </div>
     <div class="sec last rffoot">
       <div class="rfbar"><div class="rpstat">${stat}</div>
@@ -780,10 +780,10 @@ function renderDone() {
       <div class="dtwo">
         <section class="dbox"><small>내가 보낸 것</small>
           <dl class="dnrows">
-            <div><dt>냄새</dt><dd><b>${r.other ? `기타(${esc(r.other)})` : r.kind}</b></dd></div>
+            <div><dt>냄새 종류</dt><dd><b>${r.other ? `기타(${esc(r.other)})` : r.kind}</b></dd></div>
             <div><dt>세기</dt><dd>${lvBadge(r.level)}</dd></div>
             <div><dt>시각</dt><dd><b>${r.time}${ago}</b></dd></div>
-            <div><dt>장소</dt><dd><b>${PLACES.find(p => p[0] === r.place)[1]}</b></dd></div>
+            <div><dt>느낀 곳</dt><dd><b>${PLACES.find(p => p[0] === r.place)[1]}</b></dd></div>
             ${x.addr ? `<div><dt>위치</dt><dd><b>${esc(x.addr)} 근처</b></dd></div>` : ""}
             ${r.memo ? `<div><dt>메모</dt><dd><span class="memo-t">${esc(r.memo)}</span></dd></div>` : ""}
           </dl>
@@ -792,7 +792,7 @@ function renderDone() {
           <div class="dside">
             <div><span class="muted">30분 안 제보</span>
               <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, ${PG_MIN}명이면 예보에 반영">${Array.from({ length: Math.max(PG_MIN, n) }, (_, i) => `<i class="${i < n ? "on" : ""}">${i + 1}</i>`).join("")}</div>
-              <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에서 볼 수 있어요</small>" : x.newPerson || x.old ? "" : `<small>같은 분 제보는 1명으로 세요</small>`}</div>
+              <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에서 볼 수 있어요</small>" : x.newPerson || x.old ? "" : `<small>한 사람이 여러 번 보내도 1명으로 세요</small>`}</div>
             <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
           </div>
         </section>
@@ -834,7 +834,7 @@ function act(a, t) {
 }
 // 로그인은 했지만 위치정보 동의가 없는 사람: 동의 창을 다시 띄우고, 동의하면 화면을 새로 연다
 async function askConsent() { if (await SUMGIL_CONSENT.gate(S.noConsent, true)) location.reload(); }
-function modal(desc) { if (S.noConsent) return askConsent(); $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 가족 시간표도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
+function modal(desc) { if (S.noConsent) return askConsent(); $("mDesc").textContent = desc || "로그인하면 우리 집 기준 예보와 오늘 할 일도 볼 수 있어요."; $("modal").classList.add("on"); $("mYes").focus(); }
 $("mNo").onclick = () => $("modal").classList.remove("on");
 $("mYes").onclick = () => { location.href = "/screens/login.html"; };
 addEventListener("keydown", e => { if (e.key === "Escape") $("modal").classList.remove("on"); });

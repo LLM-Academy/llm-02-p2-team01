@@ -384,7 +384,7 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dbox .dnrows > div, .dbox .dside > div { border-top-color: #e3e8eb; }  /* 회색 칸 위에서도 보이는 나눔 줄 */
 .dbox > small { font-size: 13px; color: var(--faint); }
 .dnrows { flex: 1; display: flex; flex-direction: column; margin: 4px 0 0; }
-.dnrows > div { flex: 1; display: grid; grid-template-columns: 3.4em 1fr; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid #edf1f2; }
+.dnrows > div { flex: 1; display: grid; grid-template-columns: 4.6em 1fr; align-items: center; gap: 10px; min-height: 36px; border-top: 1px solid #edf1f2; }
 .dnrows > div:first-child { border-top: 0; }
 .dnrows dt { color: var(--faint); font-size: 14px; }
 .dnrows dd { margin: 0; min-width: 0; }

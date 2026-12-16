@@ -201,8 +201,8 @@ function renderMypage() {
   const el = $("mp");
   if (!el) return;
   if (!S.logged) {
-    el.innerHTML = `<div class="card alcard alneed"><h1>나의 포인트</h1>
-      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "나의 포인트는 로그인해야 볼 수 있어요."}</p>
+    el.innerHTML = `<div class="card alcard alneed"><h1>내 포인트</h1>
+      <p class="muted">${S.checking ? "로그인을 확인하고 있어요…" : "내 포인트는 로그인해야 볼 수 있어요."}</p>
       ${S.checking ? "" : `<div class="btnrow"><button class="cta" data-act="login">로그인 · 회원가입</button><button class="sub-btn" data-act="toMap">예보로 가기</button></div>`}</div>`;
     return;
   }
