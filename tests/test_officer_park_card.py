@@ -35,6 +35,14 @@ class ParkCardTest(unittest.TestCase):
         self.assertIn("공공기관의 정보공개에 관한 법률 제9조 제1항 제7호", PAGE)
         self.assertIn("악취 실태조사·저감 대책 연구 보고서는 없다고 받았어요", PAGE)
 
+    def test_dye_candidates_note_park_wide_odor_count(self):
+        """염색산단 묶음 후보 옆에는 산단 전체 악취배출업소 수만 적고, 묶음(위치)마다 세지 않는다."""
+        self.assertIn("염색산단 전체에는 서구청에 신고한 악취배출업소가 ${g.odor}곳 있어요", PAGE)
+        self.assertIn("묶음마다 몇 곳인지는 세지 않았어요.", PAGE)
+        self.assertIn('list.some(x => x.group === "dye")', PAGE)
+        self.assertIn("${note}${dyeNote(cands)}", PAGE)
+        self.assertIn("${dyeNote(list)}", PAGE)
+
     def test_parks_drawn_with_grey_hatch_and_selectable_by_button(self):
         self.assertIn('<pattern id="pkh"', PAGE)
         self.assertIn('fill="url(#pkh)"', PAGE)

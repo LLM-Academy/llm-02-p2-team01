@@ -801,6 +801,10 @@ const placeText = (z, x) => (x.inside ? `${z.name} 안` : `${x.side}쪽 ${(x.dis
 const candName = c => (c.group === "dye" ? "염색산단 사업장 묶음" : c.group === "industry" ? `${c.park || "다른 산업단지"} 사업장 묶음` : GROUP[c.group].label);
 // 산업단지: 지도 경계(D.parks, 이름이 같은 조각은 한 산단)와 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)
 const PK = window.SUMGIL_PARKS || null;
+// "염색산단 묶음" 후보 옆 근거: 염색산단 전체의 서구청 신고 악취배출업소 수(정보공개 회신, parks.js). 묶음(500m 칸)마다 세지 않는다(위치에 묶인 수는 담당자 API 로만 줘야 해서, 2026-12-16 이찬영 결정)
+const DYE_ODOR = (g => g ? `염색산단 묶음 후보는 염색산단 등록 공장을 500m 칸으로 묶은 것이에요. 염색산단 전체에는 서구청에 신고한 악취배출업소가 ${g.odor}곳 있어요(서구청 정보공개 회신, ${g.asof}). 묶음마다 몇 곳인지는 세지 않았어요.` : "")(
+  PK && PK.parks && PK.parks["염색산단"] && PK.parks["염색산단"].seogu);
+const dyeNote = list => DYE_ODOR && list.some(x => x.group === "dye") ? ` ${DYE_ODOR}` : "";
 const PARKS = Object.values(D.parks.reduce((m, pc) => { const k = m[pc.name] ||= { name: pc.name, pieces: [], area: 0 }; k.pieces.push(pc); k.area += pc.area || 0; return m; }, {}));
 const inRing = (x, y, r) => { let c = false; for (let i = 0, j = r.length - 1; i < r.length; j = i++) { const [xi, yi] = r[i], [xj, yj] = r[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c; } return c; };
 // 의심 후보(점)가 든 산단 이름. 염색산단 공장 묶음과 폐수 처리 시설 하나는 염색산단, 서대구산단 사업장 묶음은 서대구산단 경계 안이다. 두 칸을 잇는 데 쓴다.
@@ -1033,7 +1037,7 @@ function top5Card(list, ctx) {
       : `<div class="t5row dim"><b>${i + 1}위</b>${bar}<span class="note">${candShort(x)}</span></div>`;
   };
   return `<section class="card scard t5card" aria-label="의심되는 사업장">${shd("의심되는 사업장", `<span class="note">예측 냄새 몫 큰 순서 · ${ctx.all ? "동 평균" : ctx.where}</span>`)}<div class="sbody">` +
-    (list.length ? list.map(row).join("") + (list.length > 3 ? `<p class="note" style="margin:6px 0 0">4·5위는 몫이 작아 의심 후보에 넣지 않았어요.</p>` : "")
+    (list.length ? list.map(row).join("") + (list.length > 3 || dyeNote(list) ? `<p class="note" style="margin:6px 0 0;line-height:1.6">${list.length > 3 ? "4·5위는 몫이 작아 의심 후보에 넣지 않았어요." : ""}${dyeNote(list)}</p>` : "")
       : `<div class="empty">예측 냄새 몫이 있는 배출원이 없어요.</div>`) + `</div></section>`;
 }
 // 대기배출시설 종별: 고른 산단의 종별 사업장 수. 냄새 단계 색(노랑~자주)과 헷갈리지 않게 남색 짙기로 나눈다(짙을수록 큰 시설)
@@ -1090,7 +1094,7 @@ function candTable(cands, parks, ctx) {
       : `이 시각 예측 계산에서 ${where}에 닿는 배출원 냄새가 없어요.`}</div>`;
   const note = all ? `"평균 냄새 몫"은 냄새가 닿는 동 ${ctx.zs.length}곳마다 그 동 냄새(확산 계산) 가운데 이 후보에서 온 비율을 평균한 값이에요.${ctx.miss.length ? ` ${ctx.miss.map(q => q.name).join("·")}은 예보로는 냄새가 닿지만 확산 계산으로는 배출원 냄새가 닿지 않아 0으로 평균했어요(동을 누르면 까닭을 보여 줘요).` : ""} "후보로 꼽힌 동"은 이 후보가 그 동의 의심 후보 3곳(예측 냄새 몫 순서)에 든 동이에요. 동을 고르면 그 동의 의심 후보를 보여 줘요.`
     : `"예측 냄새 몫"은 그 시각 ${z.name} 냄새(확산 계산) 가운데 이 후보에서 온 비율이에요. 후보 순서도 이 몫이 큰 순서예요. 거리는 ${z.name} 가운데에서 잰 값이에요.`;
-  return `<section class="card scard" aria-label="의심 후보 목록">${shd(`의심 후보 목록 ${TAG.pred}`, `<span class="warn">원인을 확정한 것이 아니에요. 점검 참고 자료예요.</span>`)}<div class="sbody">${body}<p class="note" style="margin:8px 0 0;line-height:1.6">${note}</p></div></section>`;
+  return `<section class="card scard" aria-label="의심 후보 목록">${shd(`의심 후보 목록 ${TAG.pred}`, `<span class="warn">원인을 확정한 것이 아니에요. 점검 참고 자료예요.</span>`)}<div class="sbody">${body}<p class="note" style="margin:8px 0 0;line-height:1.6">${note}${dyeNote(cands)}</p></div></section>`;
 }
 function productCard(k, info) {
   const f = info && info.factories;

@@ -599,10 +599,12 @@ const SPEEDS = [[0.5, "아주 약한 바람"], [1, "약한 바람"], [2.5, "보�
 const ZONES = S.zones.map(id => D.zones.find(z => z.id === id));
 const MAX_ADD = 5;
 const emitOf = s => Math.round(s.weight * OER);
-const basisOf = s => s.group === "dye" ? "대구시 2024 실태조사 실측" : "가정";
+const DYE_SG = ((window.SUMGIL_PARKS || {}).parks || {})["염색산단"] && window.SUMGIL_PARKS.parks["염색산단"].seogu;  // 서구청 정보공개 회신(parks.js)
+// 염색산단 이름 줄에 서구청 신고 악취배출업소 수를 붙인다(산단 전체 수, 2026-12-16 이찬영 요청)
+const basisOf = s => s.group === "dye" ? `대구시 2024 실태조사 실측${DYE_SG ? ` · 서구청 신고 악취배출업소 ${DYE_SG.odor}곳` : ""}` : "가정";
 // 염색산단 조업 시간 근거: 서구청 정보공개 회신(2026-12, scripts/export_park_info.py 가 parks.js 에 센 수). 몇 시에 시작하는지는 받지 못해 시각은 바꾸지 않는다(2026-12-16 이찬영 요청)
 const DYE_HOURS = (g => g ? `<small class="tlsrc" title="서구청 정보공개 회신(${g.asof}): 대기·폐수배출업소 ${g.sites}곳 가운데 ${g.allday}곳이 24시간, ${g.partday}곳이 하루 8~20시간 조업해요. 몇 시에 시작하는지는 받지 못했어요.">서구청 신고 ${g.sites}곳: 24시간 ${g.allday}곳 · 8~20시간 ${g.partday}곳</small>` : "")(
-  ((window.SUMGIL_PARKS || {}).parks || {})["염색산단"] && window.SUMGIL_PARKS.parks["염색산단"].seogu);
+  DYE_SG);
 const disp = l => Math.max(1, l);
 const fmt = v => Math.round(v).toLocaleString("ko-KR");
 const zoneAt = (x, y) => { const r = Math.floor((y - GY0) / RES), c = Math.floor((x - GX0) / RES), z = r >= 0 && r < NY && c >= 0 && c < NX ? ZG[r * NX + c] : 255; return z === 255 ? null : z; };  // 그 자리 동 번호(ZONES), 동 밖이면 null
