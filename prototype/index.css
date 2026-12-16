@@ -214,6 +214,7 @@ body { display: flex; flex-direction: column; }
 .status .act { font-size: clamp(18px, 2.3vh, 22px); font-weight: 800; line-height: 1.4; letter-spacing: -.02em; margin: clamp(8px, 1.6vh, 22px) 0 4px; }
 .status .next { font-size: clamp(15px, 1.9vh, 17px); font-weight: 600; margin: 0 0 8px; }
 .status .next:empty { display: none; }
+.status .act .hot { color: #c8372d; font-weight: 800; }  /* 짙어지는 시각 */
 .locmsg { font-size: 14px; color: var(--sub); margin-top: 4px; }
 .locmsg[hidden] { display: none; }
 .status.flash .lvbig { animation: flash 1.2s ease-out; }
