@@ -2414,7 +2414,7 @@ function renderSchedule() {
     const WIN = { "창문 닫기": "창문 닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "창문 열기" };
     const line = g => { const w = g[0].window, cls = w === "창문 닫기" ? " w" : w === "환기하기 좋음" ? " g" : "";
       return `<span class="gsl${cls}"><b>${hr(g[0])}부터</b><span>${WIN[w] || esc(w)}</span></span>`; };
-    todoTitle.textContent = "생활 안내";  // 어디인지는 위 요약 칸에 있어 제목에 장소를 쓰지 않는다
+    todoTitle.textContent = "킁이의 생활 안내";  // 말하는 캐릭터(킁이)를 제목에 쓴다. 어디인지는 위 요약 칸에 있어 장소를 쓰지 않는다
     const w0 = sc[0] ? sc[0].window : "", one = coachLine(w0, groups.length > 1), next = groups.slice(1, 3);
     document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${w0 === "창문 닫기" ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p>${esc(one.text)}${one.sub ? `<span class="ai">${esc(one.sub)}</span>` : ""}${next.length ? `<span class="gsch">${next.map(line).join("")}</span>` : ""}</p></section>`;
     renderActs();
