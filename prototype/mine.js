@@ -36,7 +36,7 @@ function mySteps(r) {
     <p class="pgsay ${st.state}">${PG.say(st)}</p>`;
 }
 // 목록 줄: 지금 상태 하나만 색 점과 글자로(예보 비교는 상세 창에서 본다)
-const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "인원 미달", on: "예보에 반영", off: "반영 제외", canceled: "취소한 제보" };
+const MY_ROW = { wait: "대기 중", hold: "대기 중", few: "인원 미달", on: "반영됨", off: "반영 제외", canceled: "취소한 제보" };
 function myChip(r) {
   const st = myGet(r);
   return `<span class="myst ${st.state}"><i aria-hidden="true"></i>${MY_ROW[st.state] || myLabel(st)}</span>`;
