@@ -119,11 +119,11 @@ function mpHistList(pt) {
     <ul class="mphist">${rows.length ? rows.map(h => `<li><span class="mpico" aria-hidden="true">${MP_KIND[h.kind][0]}</span><div>${esc(h.title)}<small>${mpWhen(h.at)}</small></div><b class="num ${h.p < 0 ? "minus" : ""}">${h.p > 0 ? "+" : ""}${mpP(h.p)}</b></li>`).join("") : `<li class="muted">이 종류의 내역이 없어요</li>`}</ul>`;
 }
 function mpEarn() {
-  return `<ul class="mpearn">${MP_EARN.map(([i, t, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><b>${t}</b><em>${p}</em></li>`).join("")}</ul>
+  return `<div class="mpscroll" tabindex="0"><ul class="mpearn">${MP_EARN.map(([i, t, p]) => `<li><span class="mpico" aria-hidden="true">${i}</span><b>${t}</b><em>${p}</em></li>`).join("")}</ul>
     <div class="mprules-box">
       <h3>꼭 알아 두세요</h3>
-      <ul class="mprl" tabindex="0">${MP_RULES.map(t => `<li>${t}</li>`).join("")}</ul>
-    </div>`;
+      <ul class="mprl">${MP_RULES.map(t => `<li>${t}</li>`).join("")}</ul>
+    </div></div>`;
 }
 // 내 포인트 카드 아래 흰 바탕: 포인트 내역과 받는 법을 위 탭으로 바꾼다. 내역이 없으면 받는 법부터 보여 준다
 function mpSide(pt) {
