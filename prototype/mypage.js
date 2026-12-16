@@ -100,7 +100,7 @@ function mpWallet(real) {
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
     <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `포인트 교환까지 <b class="num">${mpP(left)}</b> 남았어요` : "포인트로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div></div>
     ${mpSide(real)}
-    ${real ? `<p class="mpfoot"><span>30일 내 소멸 ${mpP(pt.expiring || 0)}</span></p>` : ""}</section>`;
+    ${real && (MP.side || ((real.history || []).length ? "hist" : "earn")) === "hist" ? `<p class="mpfoot"><span>30일 내 소멸 ${mpP(pt.expiring || 0)}</span></p>` : ""}</section>`;  // 소멸 줄은 포인트 내역 탭에서만
 }
 
 function mpHistList(pt) {
