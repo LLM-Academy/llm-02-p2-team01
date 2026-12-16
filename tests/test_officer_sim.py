@@ -44,6 +44,15 @@ CONDS = "const CONDS = []; for (const dir of D.dirs) for (const speed of D.speed
 
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
 class CalcTest(unittest.TestCase):
+    def test_dye_hours_basis_from_seogu(self):
+        """염색산단 조업 시간 옆에 서구청 정보공개 회신의 24시간 조업 수를 근거로 적는다(시각은 바꾸지 않는다)."""
+        self.assertIn('<script src="/data/parks.js"></script>', SIM)
+        self.assertIn('window.SUMGIL_PARKS.parks["염색산단"].seogu', SIM)
+        self.assertIn("서구청 신고 ${g.sites}곳: 24시간 ${g.allday}곳 · 8~20시간 ${g.partday}곳", SIM)
+        self.assertIn("몇 시에 시작하는지는 받지 못했어요.", SIM)
+        self.assertIn('${s.group === "dye" ? DYE_HOURS : ""}', SIM)
+        self.assertIn("서구청 신고 악취배출업소 ${DYE_SG.odor}곳", SIM)  # 염색산단 이름 줄(산단 전체 수)
+
     def test_before_equals_forecast(self):
         """바꾸기 전 = 예보: 64개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
         out = node(CONDS + """
