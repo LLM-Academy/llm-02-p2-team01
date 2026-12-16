@@ -69,7 +69,7 @@ function mpCalendar(days = [], streak = 0, on = false, off = 0) {
       const gift = !done && (n30 && n30.day === d ? 120 : n7 && n7.day === d ? 20 : 0);
       if (d === today) return done ? `<span class="today stamped">${stamp(d, true)}</span>`
         : `<button class="today ${wd(d)}" data-mpcheck aria-label="${d}일 출석하기" title="눌러서 출석하기"><b>${d}</b>${STAR}${gift ? `<i>🎁 +${gift}</i>` : ""}</button>`;
-      return done ? `<span class="stamped ${wd(d)}">${stamp(d)}</span>` : `<span class="${gift ? "next" : ""} ${wd(d)}">${d}${gift ? `<i>🎁 +${gift}</i>` : ""}</span>`;
+      return done ? `<span class="stamped ${wd(d)}">${stamp(d)}</span>` : `<span class="${gift ? "gift" : ""} ${wd(d)}">${d}${gift ? `<i>🎁 +${gift}</i>` : ""}</span>`;
     })];
   while (cells.length % 7) cells.push('<span class="x"></span>');
   return { title: `${y}년 ${m + 1}월`, rows: cells.length / 7, count: days.length,
@@ -153,7 +153,7 @@ function mpAttend(pt) {
     <p class="muted">${goalLine}</p></div>${btn}</div>`;
   return `<section class="mpcard mpcal" aria-label="출석 체크">
     <h2>출석 체크 <span class="mpmon"><button data-mpmon="1" aria-label="이전 달">‹</button><small>${cal.title}</small><button data-mpmon="-1" aria-label="다음 달" ${MP.mon ? "" : "disabled"}>›</button></span></h2>${head}
-    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},1fr)">${cal.html}</div></section>`;
+    <div class="cal" style="grid-template-rows:auto repeat(${cal.rows},minmax(0,1fr))">${cal.html}</div></section>`;
 }
 
 // 출석 도장: 서버(POST /api/me/attend)가 오늘(한국 시간) 출석을 남기고 바뀐 포인트 자료를 돌려준다. 하루 한 번이고, 이미 했으면 그대로다

@@ -1246,7 +1246,7 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpcal .cal span, .mpcal .cal button.today { display: flex; flex-direction: column; align-items: center; justify-content: center; border-radius: 9px; font-size: 13.5px; color: var(--sub); background: #f4f6f6; min-height: 34px; }
 .mpcal .cal span.x { background: transparent; }
 .mpcal .cal span.ok { background: var(--accent); color: #fff; font-weight: 700; }
-.mpcal .cal span.next { background: #fdf4e3; color: #b7791f; font-weight: 700; }
+.mpcal .cal span.gift { background: #fdf4e3; color: #b7791f; font-weight: 700; }
 .mpcal .cal button.today { border: 0; font: inherit; cursor: pointer; }
 .mpcal .cal button.today:hover { background: var(--accent-soft); }
 .mpcal .cal .today { outline: 2px solid var(--accent); outline-offset: -2px; background: var(--white); color: var(--accent); font-weight: 800; }
@@ -1281,8 +1281,8 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpcal .cal button.today svg { margin-top: 8px; }
 .mpcal .cal button.today i { font-size: 10px; margin-top: 0; }
 .mpcal .cal button.today:hover { background: #e8f3ff; }
-.mpcal .cal span.next { background: #fff6dd; color: #b7791f; box-shadow: inset 0 0 0 1.5px #f6c445; font-weight: 800; }
-.mpcal .cal span.next i { color: #b7791f; }
+.mpcal .cal span.gift { background: #fff6dd; color: #b7791f; box-shadow: inset 0 0 0 1.5px #f6c445; font-weight: 800; }
+.mpcal .cal span.gift i { color: #b7791f; }
 /* 출석 체크 카드: 옅은 민트·하늘 바탕(내 포인트 머리 칸의 청록과 같은 계열), 날짜 칸·연속 출석·보너스 칸은 흰 바탕으로 띄운다 */
 .mpcard.mpcal { background: linear-gradient(155deg, #cfeee2 0%, #d8ebf7 55%, #e4eefb 100%); border-color: #bfdde6; box-shadow: 0 4px 16px rgba(30,90,122,.10); }
 .mpcal .mpstreak { background: #fff; border: 1px solid #e1ecf0; }
@@ -1291,7 +1291,7 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpcal .cal span, .mpcal .cal button.today { background: #fff; box-shadow: 0 0 0 1px #d6e5ec inset; }
 .mpcal .cal span.x { box-shadow: none; }
 .mpcal .cal span.stamped { box-shadow: 0 0 0 1px #f8d3cc inset; }
-.mpcal .cal span.next { box-shadow: inset 0 0 0 1.5px #f6c445; }
+.mpcal .cal span.gift { box-shadow: inset 0 0 0 1.5px #f6c445; }
 .mpearn { list-style: none; margin: 0; padding: 0; flex: 1; display: grid; grid-auto-rows: 1fr; gap: 8px; }
 .mpearn li { display: flex; align-items: center; gap: 12px; padding: 10px 14px; background: #f7f9f9; border: 1px solid #eef1f1; border-radius: 12px; }
 .mpearn li .mpico { background: var(--white); }
