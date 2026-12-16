@@ -45,6 +45,7 @@ from shapely.prepared import prep
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / "scripts"))
 import geo_local as G  # noqa: E402
+import river_water  # noqa: E402
 from bldg_filter import is_underground  # noqa: E402
 from fetch_outer_buildings import HALF, OUT as CELLS  # noqa: E402
 
@@ -57,7 +58,7 @@ DEMS = [ROOT / "data" / "raw" / "dem" / "copernicus" / f"Copernicus_DSM_COG_10_N
 UNIT = 2          # 1m 를 2칸으로(0.5m). 가운데에서 ±16,383m 까지 int16 에 들어간다(28km 네모는 ±14,000m)
 SIMPLIFY = 1.0    # m. 둘레는 멀리서 보므로 안쪽(0.6m)보다 조금 더 편다
 MIN_AREA = 8.0    # m², 안쪽 건물과 같은 값
-RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM). 지도에 그리는 강과 같은 자료
+RIVERS = ROOT / "data" / "raw" / "boundary" / "rivers_bbox.json"  # 하천 면(브이월드 LT_C_WKMSTRM, 낙동강은 OpenStreetMap 물 면). 지도에 그리는 강과 같은 자료
 WATER_IN_M = 20.0  # 강 면 안쪽으로 이만큼 넘게 들어간 건물은 뺀다. 물가는 강 면이 거칠어 실제 땅 위 건물이 걸리므로 남긴다
 FLOOR_M = 3.3     # 한 층 높이(가정)
 NO_FLOOR = 2      # 층수가 없을 때 층수(가정)
@@ -91,7 +92,7 @@ def deep_water(rivers: Path = RIVERS, inset: float = WATER_IN_M):
     """
     if not rivers.exists():
         return None
-    ws = [G.geom_to_local(sg.shape(f["geometry"])).buffer(0) for f in json.loads(rivers.read_text(encoding="utf-8"))["features"]]
+    ws = [G.geom_to_local(sg.shape(f["geometry"])).buffer(0) for f in river_water.features(rivers)]
     return prep(unary_union(ws).buffer(-inset))
 
 
