@@ -33,11 +33,15 @@ class SourceTest(unittest.TestCase):
     def test_card_uses_past_wind_not_the_sample_night(self):
         b = body("histCard")
         self.assertIn("const rows = windRows();", b)
-        self.assertIn("const hist = rows.map(tt => {", b)
-        self.assertIn("suspects(tt, q).some(x => x.id === c.id)", b)  # 바람 칸마다 후보를 다시 고른다
+        self.assertIn("const hist = rows.map(tt => donutAt(tt, c, ctx, cands));", b)  # 바람 칸마다 도넛 하나
+        d = body("donutAt")
+        self.assertIn("suspects(tt, q).some(x => x.id === c.id)", d)  # 바람 칸마다 후보를 다시 고른다
         # 세는 기준은 후보를 고르는 기준과 같은 2단계(냄새가 닿는 동)다. 3단계만 세면 약한 날 지금 꼽힌 후보도 늘 0시간이었다
-        self.assertIn("lvWas(tt, q.id) >= REACH_LV && suspects(tt, q)", b)
-        self.assertNotIn(">= WATCH", b)
+        self.assertIn("filter(q => lvWas(tt, q.id) >= REACH_LV)", d)
+        self.assertNotIn(">= WATCH", b + d)
+        # 몫은 표·지도와 같은 계산(전체면 냄새 닿는 동 평균 allShare, 동 하나면 candShare)
+        self.assertIn("ctx.all ? allShare(tt, zz, x) : candShare(tt, ctx.z.id, x)", d)
+        self.assertIn("ctx.all ? suspectsAll(tt, zz) : suspects(tt, ctx.z)", d)
         self.assertNotIn("D.timeline", b)
         self.assertNotIn("timelineTitle", b)
         self.assertIn("자료 없음 · 기상청 지난 바람을 받지 못했어요.", b)
@@ -79,6 +83,40 @@ FC = { Z: { past: { 5: 4 } } };
 console.log(JSON.stringify([lvWas({ hour: 5, kind: "past" }, "Z"), lvWas({ hour: 6, kind: "past" }, "Z"), lvWas({ hour: 7, kind: "obs" }, "Z"), lvWas({ hour: 5, kind: "past" }, "Y")]));""")
         # 그때 낸 예보가 있으면 그 단계, 없으면 확산 단계(lvOf), 지금 칸은 지도와 같은 lvOf
         self.assertEqual(out, [4, "lvOf:6", "lvOf:7", "lvOf:5"])
+
+
+@unittest.skipUnless(NODE, "node 가 없어 화면 코드를 돌릴 수 없어요")
+class DonutTest(unittest.TestCase):
+    """시간마다 도넛(2026-12-16 이찬영 요청): donutSvg 를 화면 코드 그대로 그려 본다."""
+
+    def draw(self, d, sel=1):
+        stub = ('const RANKC = ["#d6423f", "#ee7b30", "#e0a21a"], LETTER = "ABC";\n'
+                'const pctText = v => (v < 1 ? "1% 미만" : `${Math.round(v)}%`);\n'
+                'const escH = t => String(t ?? "").replace(/[&<>"]/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", \'"\': "&quot;" })[c]);\n')
+        code = stub + re.search(r"\nconst RANKT = [^\n]*\n", PAGE).group(0) + body("donutSvg")  # 한 줄짜리(끝에 주석이 붙어 있다)
+        js = code + f"console.log(JSON.stringify(donutSvg({json.dumps(d)}, {sel})));"
+        return json.loads(subprocess.run([NODE, "-e", js], capture_output=True, text=True, check=True).stdout)
+
+    def test_segments_follow_shares_and_colors(self):
+        svg = self.draw({"zz": [1], "segs": [{"i": 0, "v": 50}, {"i": 1, "v": 25}, {"i": -1, "v": 10}], "mine": 25, "hit": True})
+        arcs = re.findall(r'stroke="([^"]+)" stroke-width="10" stroke-dasharray="([\d.]+) ', svg)
+        self.assertEqual([a[0] for a in arcs], ["#d6423f", "#ee7b30", "#8a96a3"])  # 후보 A·B 색, 그 시각에만 꼽힌 배출원은 회색
+        c = 2 * 3.141592653589793 * 38
+        self.assertAlmostEqual(float(arcs[0][1]), c * .5 - 1.5, places=1)  # 조각 길이는 몫에 비례(조각 사이 틈 1.5)
+        self.assertAlmostEqual(float(arcs[1][1]), c * .25 - 1.5, places=1)
+        self.assertIn("후보 B", svg)
+        self.assertIn(">25%</text>", svg)  # 가운데 숫자는 고른 후보의 몫
+        self.assertIn("fill:#c75f1a", svg)  # 의심 후보 3곳 안이면 후보 색 글자
+
+    def test_no_reach_is_empty(self):
+        svg = self.draw({"zz": [], "segs": [], "mine": 0, "hit": False})
+        self.assertNotIn("stroke-dasharray", svg)  # 냄새가 닿지 않은 시간은 빈 고리
+        self.assertIn(">–</text>", svg)
+
+    def test_small_share_is_short(self):
+        svg = self.draw({"zz": [1], "segs": [{"i": 1, "v": .4}], "mine": .4, "hit": False})
+        self.assertIn(">&lt;1%</text>", svg)
+        self.assertIn("fill:var(--sub)", svg)  # 3곳 밖이면 회색 글자
 
 
 if __name__ == "__main__":
