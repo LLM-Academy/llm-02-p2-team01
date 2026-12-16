@@ -69,10 +69,20 @@ class ToggleTest(unittest.TestCase):
         self.assertIn('document.body.classList.toggle("s3d", S.view === "suspect" && S.s3d);', body("render"))
 
     def test_note_says_what_3d_shows(self):
-        b = body("renderSuspect")
-        self.assertIn('(S.s3d ? `<span class="note sm3d">3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요.', b)
-        self.assertIn("2D 지도와 같은 자리를 보여 줘요.</span>` : \"\")", b)
-        self.assertIn('${all ? "동은 위 「대상 동」에서 골라요. " : "고른 동은 예측 단계 색으로 칠했어요. "}', b)
+        # 3D 안내는 지도 위 띠가 아니라 탭 맨 아래 「자세히」에 둔다(2026-12-16 이찬영 요청)
+        b = body("moreNotes")
+        self.assertIn('sec("3D 지도", S.s3d ? `3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요.', b)
+        self.assertIn('${ctx.all ? "동은 위 「대상 동」에서 골라요." : "고른 동은 예측 단계 색으로 칠하고 진한 선으로 둘렀어요."} 2D 지도와 같은 자리를 보여 줘요.', b)
+        self.assertNotIn("3D 지도는 예측 냄새 흐름", body("renderSuspect"))
+
+    def test_chosen_dong_gets_a_dark_thick_edge_in_3d(self):
+        # 2D 역추적 지도처럼 고른 동은 진한 선(#1b2430)으로 두른다. 요약 칸에서 칠하는 동은 단계 색 선 그대로다
+        i = MAP.index('e.data.type !== "sumgil-zones"')
+        blk = MAP[i:MAP.index("\n  });", i)]
+        self.assertIn("const tok = ++zoneTok, edge = !!e.data.edge;", blk)
+        self.assertIn('new LineMaterial({ color: 0x1b2430, linewidth: 2.5, transparent: true, depthTest: false })', blk)
+        self.assertIn("if (tok !== zoneTok) return;", blk)  # 그 사이에 다른 동을 고르면 늦게 온 선을 그리지 않는다
+        self.assertIn('import(`three/addons/lines/${n}.js`)', MAP)  # 굵은 선은 이때만 불러온다
 
 
 class OverlapTest(unittest.TestCase):
@@ -149,8 +159,11 @@ def view(zone, **more):
     return {**VIEW, "zone": zone, **more}
 
 
-def zones(zs, blink):
-    return {"type": "sumgil-zones", "zones": [{"id": i, "lv": lv} for i, lv in zs], "blink": blink}
+def zones(zs, blink, edge=False):
+    m = {"type": "sumgil-zones", "zones": [{"id": i, "lv": lv} for i, lv in zs], "blink": blink}
+    if edge:
+        m["edge"] = True  # 의심 구역에서 고른 동은 2D 지도처럼 진한 선으로 두른다
+    return m
 
 
 def sus(cam=False):
@@ -181,9 +194,9 @@ class MessageTest(unittest.TestCase):
 
     def test_3d_zone_is_painted_in_level_colour_and_moved_once(self):
         o = self.out["dong"]
-        self.assertEqual(o["now"], [view("B", undim=True), sus(), zones([("B", 3)], False)])
-        self.assertEqual(o["later"], [sus(cam=True), zones([("B", 3)], False)])  # 새로 골랐을 때만 카메라를 옮긴다
-        self.assertEqual(self.out["again"], {"now": [view("B", undim=True), sus(), zones([("B", 3)], False)], "later": []})  # 다시 그릴 때는 사람이 옮겨 둔 자리 그대로
+        self.assertEqual(o["now"], [view("B", undim=True), sus(), zones([("B", 3)], False, edge=True)])
+        self.assertEqual(o["later"], [sus(cam=True), zones([("B", 3)], False, edge=True)])  # 새로 골랐을 때만 카메라를 옮긴다
+        self.assertEqual(self.out["again"], {"now": [view("B", undim=True), sus(), zones([("B", 3)], False, edge=True)], "later": []})  # 다시 그릴 때는 사람이 옮겨 둔 자리 그대로
 
     def test_back_to_all_clears_paint_and_moves(self):
         o = self.out["backAll"]
@@ -192,7 +205,7 @@ class MessageTest(unittest.TestCase):
 
     def test_to_2d_leaves_the_hidden_map_alone(self):
         self.assertEqual(self.out["to2d"], {"now": [view("B")], "later": []})
-        self.assertEqual(self.out["dong2"]["later"], [sus(cam=True), zones([("B", 3)], False)])
+        self.assertEqual(self.out["dong2"]["later"], [sus(cam=True), zones([("B", 3)], False, edge=True)])
 
     def test_leaving_the_tab_restores_the_shared_map(self):
         o = self.out["toLive"]  # 3D 를 보다가 다른 탭으로: 처음 화면으로 돌리고 후보 번호를 걷는다
@@ -214,7 +227,7 @@ class MapSideTest(unittest.TestCase):
         b = body("syncMap")
         self.assertIn('const msg = { type: "sumgil-view", view, idx, zone: S.zone, compact: true, wx: true };', b)
         self.assertEqual(re.findall(r"msg\.(\w+) =", b), ["undim", "home"])
-        self.assertIn('if (S.view === "suspect" && S3 && S3 !== "all" && SM) { zs.push([S3, lvOf(SM.t, S3)]); blink = false; }', PAGE)
+        self.assertIn('if (S.view === "suspect" && S3 && S3 !== "all" && SM) { zs.push([S3, lvOf(SM.t, S3)]); blink = false; edge = true; }', PAGE)
 
     def test_map_handles_undim_and_home(self):
         i = MAP.index('e.data.type !== "sumgil-view"')

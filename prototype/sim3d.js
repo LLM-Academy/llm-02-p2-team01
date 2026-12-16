@@ -107,7 +107,8 @@ const farCanvas = im => ctxFar || (ctxFar = (() => {
 
 // host: 3D 를 그릴 빈 칸. opt = { D: data.js, zones: 동(화면의 동 단계와 같은 순서), sites: 배출원(sim.js), css: CSS 변수 읽기,
 //       inset: 작은 그림으로 크게 볼 네모 { x0, y0, x1, y1, title }(없으면 두지 않는다), label: 지도 그림을 읽어 줄 글 }
-// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · setPicking() · onPick() · pause() · resume().
+// 돌려주는 것: show(그림) · home() · pickAt() · selectZone() · onView() · setView() · getView() · setPicking() · onPick() · pause() · resume() · snap(가로 px).
+// snap: 리포트에 넣을 그림(2026-12-16 이건협 요청). 지금 보이는 3D 를 이름표·표·나침반까지 JPEG 한 장으로 돌려준다(Promise, 칸이 안 보이면 null).
 // show 에 넘기는 그림은 public-sim.html frame3d() 가 만든다.
 export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const M = D.meta, RES = M.res;
@@ -126,18 +127,18 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const cols = [0, 1, 2, 3, 4, 5].map(l => (l ? hexRGB(css(`--l${l}`)) : [0, 0, 0]));
   const LC = cols.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
 
-  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표와 가정 표시, 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
+  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표(「가정」 표시는 2026-12-16 윤가언 요청으로 뺐고 오른쪽 아래 글에 남는다), 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
   host.innerHTML = `<canvas role="img" aria-label="${label || "고른 시각의 냄새 확산 모양(3D, 가정)"}"></canvas><div class="lab3"></div>` +
-    `<p class="ov3"><span class="t"></span> <span class="tag virt">가정</span></p>` +
+    `<p class="ov3"><span class="t"></span></p>` +
     `<svg class="cmp3" viewBox="-40 -40 80 100" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
     `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text>` +
     `<rect x="-27" y="42" width="54" height="17" rx="8.5"></rect><text class="ws" y="51"></text></svg>` +
     (inset ? `<div class="in3" aria-hidden="true"><canvas></canvas><span>${inset.title || ""}</span></div>` : "") +
-    `<button type="button" class="home3">처음 보기</button><p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;
+    `<p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;  // 「처음 보기」 단추는 뺐다(2026-12-16 윤가언 요청)
   const canvas = host.querySelector("canvas"), labLayer = host.querySelector(".lab3"), ov3 = host.querySelector(".ov3"), ovText = host.querySelector(".ov3 .t");
   const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n"), calmMark = host.querySelector(".cmp3 .calm"), wsMark = host.querySelector(".cmp3 .ws");
   const cmpEl = host.querySelector(".cmp3"), inBox = host.querySelector(".in3"), inCv = inBox ? inBox.querySelector("canvas") : null;
-  const scEl = host.querySelector(".sc3"), homeEl = host.querySelector(".home3");
+  const scEl = host.querySelector(".sc3");
 
   // ---- 장면
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });  // WebGL 이 없으면 여기서 오류가 나고, 화면이 평면으로 되돌린다
@@ -305,10 +306,10 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const areas = zones.map(z => z.area || 0);
   let marks = [], order = Z.map((_, i) => i), selZ = null, RESV = [];
   const pv = new THREE.Vector3();
-  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 작은 그림, 아래쪽 설명 글과 「처음 보기」(가운데 좌표와 크기, 둘레 3px 여유)
+  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 작은 그림, 아래쪽 설명 글(가운데 좌표와 크기, 둘레 3px 여유)
   function reserve() {
     const hb = host.getBoundingClientRect();
-    RESV = [ov3, cmpEl, inBox, scEl, homeEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
+    RESV = [ov3, cmpEl, inBox, scEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
       return { x: b.left - hb.left + b.width / 2, y: b.top - hb.top + b.height / 2, w: b.width + 6, h: b.height + 6 }; }).filter(b => b.w > 6);
   }
   function placeLabels() {
@@ -519,7 +520,6 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
     const hit = ray.intersectObject(ground, false)[0];
     return hit ? { x: hit.point.x, y: -hit.point.z } : null;
   }
-  host.querySelector(".home3").onclick = home;
   fit(); home();
   vP.copy(camera.position); vT.copy(controls.target);  // 처음 자리는 알리지 않는다(두 지도가 같은 처음 보기로 시작한다)
 
@@ -556,8 +556,46 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
     }
     inDirty = true; kick();
   }
+  // 리포트에 넣을 그림(2026-12-16 이건협 요청): 방금 그린 WebGL 그림 위에 HTML 로 띄운 이름표·배출원 글자·왼쪽 위 표·아래 설명 글을 화면과 같은 자리·CSS 로 그리고,
+  // 나침반(SVG)은 계산된 색을 붙여 그림으로 옮긴다. 그린 바로 뒤에 읽어야 WebGL 그림이 비지 않는다
+  async function snap(w = 640) {
+    const hw = host.clientWidth, hh = host.clientHeight;
+    if (!hw || !hh) return null;
+    renderer.render(scene, camera); placeLabels(); turnCompass();
+    const k = w / hw, o = document.createElement("canvas"); o.width = w; o.height = Math.round(hh * k);
+    const g = o.getContext("2d"), hb = host.getBoundingClientRect();
+    g.fillStyle = "#e6edf1"; g.fillRect(0, 0, o.width, o.height);
+    g.drawImage(canvas, 0, 0, o.width, o.height);
+    g.scale(k, k);
+    const box = el => { const b = el.getBoundingClientRect(); return { x: b.left - hb.left, y: b.top - hb.top, w: b.width, h: b.height }; };
+    const pill = (el, parts) => {
+      const cs = getComputedStyle(el), b = box(el);
+      if (cs.visibility === "hidden" || cs.display === "none" || !b.w) return;
+      g.beginPath(); g.roundRect(b.x, b.y, b.w, b.h, Math.min(parseFloat(cs.borderTopLeftRadius) || 0, b.h / 2));
+      if (cs.backgroundColor !== "rgba(0, 0, 0, 0)") { g.fillStyle = cs.backgroundColor; g.fill(); }
+      const bw = parseFloat(cs.borderTopWidth) || 0; if (bw) { g.lineWidth = bw; g.strokeStyle = cs.borderTopColor; g.stroke(); }
+      g.textBaseline = "middle";
+      (parts || [el]).forEach(e => {
+        const c = getComputedStyle(e), eb = box(e);
+        if (e.tagName === "I") { g.beginPath(); g.arc(eb.x + eb.w / 2, eb.y + eb.h / 2, eb.w / 2, 0, 7); g.fillStyle = c.backgroundColor; g.fill(); return; }
+        g.font = `${c.fontWeight} ${c.fontSize} ${c.fontFamily}`; g.fillStyle = c.color;
+        g.fillText(e.textContent, eb.x + (e === el ? (parseFloat(c.paddingLeft) || 0) + bw : 0), eb.y + eb.h / 2);
+      });
+    };
+    [...labLayer.children].forEach(el => pill(el, el.classList.contains("zl3") ? [...el.children] : null));
+    pill(ovText); pill(scEl);
+    try {
+      const cb = box(cmpEl), svg = cmpEl.cloneNode(true), dst = svg.querySelectorAll("*");
+      cmpEl.querySelectorAll("*").forEach((e, i) => { const c = getComputedStyle(e);
+        ["fill", "stroke", "stroke-width", "font-size", "font-weight", "font-family", "text-anchor", "dominant-baseline"].forEach(p => dst[i].style.setProperty(p, c.getPropertyValue(p))); });
+      svg.setAttribute("xmlns", "http://www.w3.org/2000/svg"); svg.setAttribute("width", cb.w); svg.setAttribute("height", cb.h);
+      const img = new Image(); img.src = "data:image/svg+xml;charset=utf-8," + encodeURIComponent(new XMLSerializer().serializeToString(svg));
+      await img.decode(); g.drawImage(img, cb.x, cb.y, cb.w, cb.h);
+    } catch { /* 나침반을 못 옮기면 빼고 준다 */ }
+    return o.toDataURL("image/jpeg", 0.8);
+  }
   return {
-    show, home, pickAt, selectZone, setView, getView, setPicking,
+    show, home, pickAt, selectZone, setView, getView, setPicking, snap,
     onView(cb) { viewCb = cb; },
     onPick(cb) { pickCb = cb; },
     pause() { alive = false; if (raf) cancelAnimationFrame(raf); raf = 0; },

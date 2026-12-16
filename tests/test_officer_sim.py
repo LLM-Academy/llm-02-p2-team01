@@ -2,7 +2,7 @@
 
 - 바꾸기 전 계산이 예보(data.js)와 같다: 배출원별로 나눠 둔 농도를 다시 더하면 같은 단계가 나온다.
 - 배출량·조업 시간·새 배출원 계산이 배출량에 정비례한다(확산을 새로 계산하지 않는다).
-- 담당자 로그인 확인, "가정" 표시, 저장·전송 없음, 사업장 이름 없음.
+- 담당자 로그인 확인, "가정" 표시, 「저장하기」를 누를 때만 전송, 사업장 이름 없음.
 실행: .venv/bin/python -m unittest discover -s tests
 """
 import csv
@@ -44,14 +44,11 @@ CONDS = "const CONDS = []; for (const dir of D.dirs) for (const speed of D.speed
 
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
 class CalcTest(unittest.TestCase):
-    def test_dye_hours_basis_from_seogu(self):
-        """염색산단 조업 시간 옆에 서구청 정보공개 회신의 24시간 조업 수를 근거로 적는다(시각은 바꾸지 않는다)."""
-        self.assertIn('<script src="/data/parks.js"></script>', SIM)
-        self.assertIn('window.SUMGIL_PARKS.parks["염색산단"].seogu', SIM)
-        self.assertIn("서구청 신고 ${g.sites}곳: 24시간 ${g.allday}곳 · 8~20시간 ${g.partday}곳", SIM)
-        self.assertIn("몇 시에 시작하는지는 받지 못했어요.", SIM)
-        self.assertIn('${s.group === "dye" ? DYE_HOURS : ""}', SIM)
-        self.assertIn('"대구시 2024 실태조사 실측 · 업소끼리는 하루 조업시간에 비례"', SIM)  # 염색산단 이름 줄: 전체 세기는 실측, 나누는 비율은 조업시간
+    def test_rows_show_short_names_only(self):
+        """표의 줄에는 짧은 이름만 적는다(2026-12-16 윤가언 요청): 배출량·근거 글과 염색산단 조업 시간 근거(서구청 신고 수)는 뺐다."""
+        self.assertIn('<div class="nm">${r.label}</div>', SIM)
+        for w in ("DYE_HOURS", "DYE_SG", "basisOf", "tlsrc", "/data/parks.js", "서구청 신고"):
+            self.assertNotIn(w, SIM)
 
     def test_before_equals_forecast(self):
         """바꾸기 전 = 예보: 64개 바람 조건 모두에서 칸 단계와 동 단계가 data.js 와 같다."""
@@ -165,22 +162,24 @@ class RulesTest(unittest.TestCase):
         self.assertIn('location.replace("/screens/login.html?officer&need=officer")', SIM)
 
     def test_marked_as_assumption(self):
-        self.assertIn("가정 · 시뮬레이션", SIM)
-        self.assertGreaterEqual(SIM.count('<span class="tag virt">가정</span>'), 3)
+        self.assertNotIn('class="tag virt"', SIM)  # 지도 위·칸 제목 옆·왼쪽 메뉴 아래 「가정」 표시는 뺐다(2026-12-16 윤가언 요청)
+        self.assertIn("땅 높이 1.3배 · 건물은 상자 · 가정", (ROOT / "prototype" / "sim3d.js").read_text(encoding="utf-8"))  # 지도 오른쪽 아래 글
 
     def test_inputs_for_emission_hours_and_place(self):
-        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", "옮기기", "지도에서 새 배출원 놓기", "천 OU·m³/분"):
+        for w in ("조업 시간", "조업 중 배출량", "조업 밖 배출량", 'id="addBtn" aria-pressed="false">추가</button>', "천 OU·m³/분"):
             self.assertIn(w, SIM)
 
-    def test_saved_only_when_asked(self):
-        """시뮬레이션은 「시뮬레이션 저장」을 누를 때만 기록으로 남긴다(2026-12-16 이건협 요청, /simstore.js). 화면 스크립트가 직접 저장소·서버에 쓰지 않는다."""
+    def test_sent_only_when_saved(self):
+        """서버로 보내는 것은 「저장하기」 → 이름 창 「저장」을 눌렀을 때 한 번(POST /api/officer/sims, 2026-12-16 윤가언 요청)뿐이다.
+        보내기와 이 브라우저 기록(이름·리포트용 값)은 /simstore.js 가 맡고, 화면 스크립트는 직접 저장하지 않는다(2026-12-16 이건협 요청)."""
         script = SIM[SIM.index('<script src="/data/data.js"></script>'):]
         self.assertNotIn("localStorage", script)
         self.assertNotIn("sessionStorage", script)
-        self.assertIsNone(re.search(r"method:\s*\"(POST|PUT|PATCH|DELETE)\"", script))
+        self.assertEqual(re.findall(r"method:\s*\"(POST|PUT|PATCH|DELETE)\"", script), [])
         self.assertEqual(re.findall(r'fetch\("([^"]+)"', script), ["/wind.json"])
         self.assertEqual(script.count("SimStore.save("), 1)
-        self.assertIn('const rec = await SimStore.save(name, simSnap());', script)
+        self.assertLess(script.index('$("saveDlg").addEventListener("close"'), script.index("SimStore.save("))
+
     def test_no_absolute_words(self):
         text = re.sub(r"<style>.*?</style>", "", SIM, flags=re.S)  # CSS 의 width: 100% 는 화면 문구가 아니다
         text = text.replace("배출량 100%는 지금 예보에 쓰는 값", "").replace("(모든 배출원 100%, 24시간)", "")  # 배출량 비율 100%는 예측 단정이 아니다
@@ -229,6 +228,7 @@ class RulesTest(unittest.TestCase):
                 self.assertIn(f'aria-label="{n}"', menu)  # 화면 읽기 프로그램도 같은 이름을 읽는다
             self.assertNotIn('class="ls"', menu)
             self.assertNotIn('class="lf"', menu)
+
     def test_no_folder_named_public_in_prototype(self):
         # 배포 서버(Vercel)는 public 이라는 이름의 폴더를 올리지 않아 그 안 화면이 404 가 됐다(2026-12-14, screens/public/sim.html).
         # 딸린 화면은 폴더 대신 이름 앞에 붙인다(public-sim.html)

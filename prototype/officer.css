@@ -15,6 +15,11 @@
   .top .tabnav .seg button, .top .tabnav .seg a { display: block; width: 100%; text-align: left; padding: 11px 14px; border-radius: 4px; color: #dbe3f0; font-size: 14px; font-weight: 600; }
   .top .tabnav .seg button:hover, .top .tabnav .seg a:hover { background: rgba(255, 255, 255, .08); color: #fff; }
   .top .tabnav .seg button[aria-selected="true"], .top .tabnav .seg a[aria-current="page"] { background: #2e4878; color: #fff; font-weight: 700; box-shadow: none; }
+  /* 아래 목록: 「리포트」「시뮬레이션」에 마우스를 올리거나 글쇠로 들어갔을 때만 그 아래에 나온다(2026-12-16 윤가언 요청) */
+  .top .tabnav .mgroup { display: block; }
+  .top .tabnav .mgroup:hover .sub, .top .tabnav .mgroup:focus-within .sub { display: block; }
+  .top .tabnav .seg .sub a, .top .tabnav .seg .sub .soon { display: block; margin-top: 2px; padding: 7px 14px 7px 28px; font-size: 13px; font-weight: 500; color: #c9d3e3; }
+  .top .tabnav .seg .sub .soon { color: #7f8dab; cursor: default; }
   .top .right { margin: auto 0 0; padding: 14px 24px 20px; border-top: 1px solid rgba(255, 255, 255, .14); flex-direction: column; align-items: flex-start; gap: 12px; }
   .top .right a, .top .right .link { padding: 0; color: #c9d3e3; font-size: 14px; }
   .top .right a:hover, .top .right .link:hover { color: #fff; }

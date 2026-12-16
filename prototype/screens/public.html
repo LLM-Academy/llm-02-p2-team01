@@ -7,13 +7,13 @@
 <link rel="stylesheet" href="/levels.css">
 <!--
   숨길 구청 화면. 보기 전용이다. 담당자가 누르는 일은 "리포트 작성"과, 직접 작성한 현황 리포트의 "삭제"다(팀 결정 2026-12-13).
-  - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/public-sim.html)으로 간다. 「시뮬레이션 저장」을 누를 때만 기록으로 남기고, 리포트 작성의 「시뮬레이션 기록」에서 고르면 리포트 끝에 「시뮬레이션 (가정)」 항목으로 들어간다(2026-12-16 이건협 요청, /simstore.js).
+  - 위쪽 「시뮬레이션」은 배출량·조업 시간·배출원 자리를 바꿔 보는 가정 화면(screens/public-sim.html)으로 간다. 결과는 그 화면의 「저장하기」를 눌렀을 때만 시뮬레이션 기록에 남기고(2026-12-16), 리포트 작성의 「시뮬레이션 기록」에서 고르면 리포트 끝에 「시뮬레이션 (가정)」 항목으로 들어간다(2026-12-16 이건협 요청, /simstore.js)
   - 제보는 구청이 아니라 숨길(관리자 화면 admin.html)이 받는다. 리포트에만 동별 제보 건수를 싣고 제보 내용은 싣지 않는다.
     주민 화면으로 가는 길은 두지 않는다.
   - 리포트를 만들거나 복사하거나 주간 리포트를 열면 횟수를 서버(/api/officer/usage)에 남긴다. 관리자 화면이 그 횟수를 센다.
   - 탭: 실시간 악취 현황(지금) · 의심 구역(역추적, 냄새가 닿는(2단계 이상) 동) · 리포트(현황만, 주간 화면은 2026-12-16 뺐다). 버튼: 리포트 발행(리포트 탭 왼쪽 칸 맨 위, 기간과 범위(전체·구·동 여러 개)를 고른다), 삭제(직접 작성한 현황 리포트만, 확인 창을 거친다).
   - 의심 구역 탭은 처음에 대상 동 전체(서구·북구 하단)를 보이고, 동을 고르면 오른쪽 역추적 지도가 그 동으로 확대된다(2026-12-15).
-    왼쪽 칸은 의심 후보 목록(냄새 몫 5위까지) → 의심되는 산업단지 → 의심되던 시간·생산품 → 점검 이력 순서다(2026-12-16).
+    왼쪽 칸은 의심 후보 목록(냄새 몫 5위까지) → 의심되던 시간 → 의심되는 산업단지(등록 공장 생산품 포함) → 점검 이력 순서다(2026-12-16).
     「대기배출시설 종별」 카드와 산업단지 칸의 「서구청 신고 현황」은 다른 칸과 겹쳐 뺐다(2026-12-16).
     카드 아래 설명글과 출처는 탭 맨 아래 「자세히」 한곳에 모은다(2026-12-16).
     「의심되는 산업단지」·「등록 공장 생산품」은 공개 자료 집계(/data/parks.js, scripts/export_park_info.py)를 보여 준다. 회사 이름은 담지 않는다.
@@ -270,9 +270,10 @@
   .zchips button { display: inline-flex; align-items: center; gap: 6px; min-height: 30px; padding: 0 10px; border-radius: 99px; border: 1px solid var(--line); background: var(--panel); font-size: 12px; font-weight: 600; white-space: nowrap; }
   .zchips button i { width: 10px; height: 10px; border-radius: 50%; flex: none; }
   .zchips button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #fff; }
-  .srow { display: flex; flex-wrap: wrap; gap: 12px; }
-  .srow > .scard { flex: 1 1 260px; }  /* 넓은 화면은 메뉴가 왼쪽이라 왼쪽 칸이 640px 안팎이다. 그 너비에서도 두 장씩 놓이게 */
-  .srow > .pkcard, .srow > .hcard { flex: 1.4 1 360px; }
+  .pkprod { margin-top: 14px; }
+  .slabel.row { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .slabel.row .go { padding: 0; border: 0; background: none; font: inherit; font-size: 13px; font-weight: 600; color: var(--accent); }
+  .slabel.row .go:hover { text-decoration: underline; }
   .scard { padding: 0; overflow: hidden; display: flex; flex-direction: column; }
   .shd { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px; min-height: 42px; padding: 4px 16px; background: var(--chip); border-bottom: 1px solid var(--line); }
   .shd .r { margin-left: auto; display: flex; align-items: center; gap: 8px; }
@@ -301,11 +302,13 @@
   details.more > p { margin: 4px 0 0; }
   details.srcnote > p { margin: 8px 0 0; }
   details.srcnote b { color: var(--ink); margin-right: 4px; }
-  svg.hchart { width: 100%; height: auto; display: block; }
-  svg.hchart text { font-size: 13px; fill: var(--sub); }
+  .hchart { display: flex; }  /* 가로는 카드 너비만큼 늘고(막대 자리는 %), 세로와 글자 크기는 그대로다 */
+  .hchart svg { display: block; overflow: visible; }
+  .hchart .hb { flex: 1 1 auto; min-width: 0; }
+  .hchart text { font-size: 12px; fill: var(--sub); }
   table.ctable td { white-space: nowrap; }
   .srcnote { margin: 0; line-height: 1.6; }
-  .smapbox { position: sticky; top: 76px; height: calc(100dvh - 96px); min-height: 560px; border: 1px solid var(--line); border-radius: 4px; background: #f1f2f4; overflow: hidden; }
+  .smapbox { position: sticky; top: 76px; height: calc(100dvh - 96px); min-height: 560px; background: var(--bg); overflow: hidden; }  /* 테두리 없이 화면 바탕과 이어 보인다(2026-12-16 이찬영 요청) */
   @media (min-width: 1025px) { .smapbox { top: 20px; height: calc(100dvh - 40px); } }  /* 넓은 화면은 메뉴가 왼쪽이라 위가 비어 있다(officer.css) */
   /* 역추적 지도 2D ↔ 3D(2026-12-15 이찬영 요청). 3D 는 다른 탭과 같은 3D 지도 칸(#mapCard. iframe 은 하나뿐이고 옮기면 다시 열린다)을
      제자리에 둔 채 역추적 지도 칸과 같은 자리·같은 크기로 겹쳐 보인다. 바깥 격자(.grid)를 .susgrid 와 같은 두 칸으로 나누고 오른쪽 칸에 붙인다.
@@ -317,10 +320,9 @@
   @media (min-width: 1025px) { body.s3d .grid.full > .mapcard { top: 20px; height: calc(100dvh - 40px); } }
   body.s3d .mapcard > .cardhead { display: none; }
   body.s3d .mapcard iframe { height: 100%; border-radius: 0; }
-  body.s3d .smapbox { background: none; border-color: transparent; pointer-events: none; }
+  body.s3d .smapbox { background: none; pointer-events: none; }
   body.s3d .smapbox .smbar { pointer-events: auto; }
   body.s3d .smapbox .smsvg, body.s3d .smapbox .smcard { visibility: hidden; }  /* 자리는 남겨 둔다(2D 로 돌아올 때 지도 여백 계산이 그대로 맞게) */
-  .smbar .sm3d { flex-basis: 100%; line-height: 1.5; }
   .smsvg { position: absolute; inset: 0; touch-action: none; cursor: grab; user-select: none; -webkit-user-select: none; }
   .smzoom { position: absolute; left: 14px; bottom: 14px; display: grid; gap: 4px; }
   .smzoom button { min-width: 36px; height: 36px; padding: 0 8px; border: 1px solid var(--line); border-radius: 8px; background: rgba(255, 255, 255, .97); font: inherit; font-size: 16px; font-weight: 700; color: var(--ink); cursor: pointer; }
@@ -644,7 +646,7 @@
   @media (max-width: 760px) { .rcrow { flex-direction: column; } .rcsum { margin-top: 0; } }
   /* 칸 제목(2026-12-16): 동그라미 번호 대신 굵은 제목 + 아래 얇은 선. 칸은 상자 없이 한 카드 안에 이어 둔다 */
   .rstep { counter-increment: none; border: 0; background: none; padding: 0; }
-  .rsteps { gap: 22px; }
+  .rsteps { gap: 40px; }  /* 리포트 제목·기간·범위·시뮬레이션 기록 칸 사이(2026-12-16 이건협 요청: 22px → 40px) */
   .rstep > .rtitle::before, .rstep .rclbl::before, .rstep #rsLbl::before { content: none; display: none; }
   .rstep > .rtitle { display: block; padding-bottom: 8px; margin-bottom: 12px !important; border-bottom: 1px solid var(--line); font-size: 15px; font-weight: 700; color: var(--ink); }
   .rstep .rcal > .rshead, .rstep .rscope > .rshead { padding-bottom: 8px; margin-bottom: 4px; border-bottom: 1px solid var(--line); }
@@ -660,16 +662,26 @@
   .rsim .rshead b { font-size: 13px; color: var(--navy); text-align: right; overflow-wrap: anywhere; }
   .rsim > .note { margin: 0 0 8px; }
   .simlist { display: grid; gap: 4px; margin-top: 8px; max-height: 320px; overflow-y: auto; }
-  .simlist button { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font-size: 14px; color: var(--ink); cursor: pointer; }
+  /* 시뮬레이션 기록 고르기: 줄마다 동그라미, 고른 줄은 연한 남색 바탕에 동그라미를 채운다. 「선택 안 함」은 회색 글자(2026-12-16 이건협 요청 A안) */
+  .simlist button { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; padding: 10px 12px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font-size: 14px; color: var(--ink); }
+  .simlist button .sr { flex: none; width: 16px; height: 16px; border-radius: 50%; border: 2px solid #9aa7b5; background: #fff; }
+  .simlist button > span:not(.sr) { flex: 1; min-width: 0; }
   .simlist button small { flex: none; color: var(--sub); font-size: 12px; }
-  .simlist button:hover { background: #eef3f9; border-color: #c3ccd6; }
-  .simlist button[aria-selected="true"] { border-color: var(--navy); background: var(--navy); color: #fff; font-weight: 700; }
-  .simlist button[aria-selected="true"] small { color: rgba(255,255,255,.8); }
+  .simlist button.none { color: var(--sub); }
+  .simlist button:hover { background: #f5f7fa; }
+  .simlist button[aria-selected="true"] { border-color: var(--navy); background: #eef3f9; color: var(--ink); font-weight: 700; }
+  .simlist button .sok { flex: none; padding: 1px 8px; border-radius: 999px; background: var(--navy); color: #fff; font-size: 11px; font-style: normal; font-weight: 700; }
+  .simlist button[aria-selected="true"] .sr { border-color: var(--navy); background: var(--navy); box-shadow: inset 0 0 0 3px #fff; }
   /* 리포트의 「시뮬레이션」 항목: 동마다 단계 칩(변경 전 → 변경 후) */
-  .simchips { display: flex; flex-wrap: wrap; gap: 6px 8px; margin: 6px 0 4px; }
-  .simchips span { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: 1px solid var(--line); border-radius: 3px; background: var(--panel); font-size: 13px; }
-  .simchips span.chg { border-color: #9fb0c4; background: #f5f7fa; }
-  .simchips b { font-weight: 700; margin-right: 2px; }
+  /* 리포트 「시뮬레이션 (가정)」의 변경 전 | 변경 후 지도 그림(2026-12-16 이건협 요청). 좁은 화면은 위아래로 */
+  .simimgs { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; margin: 10px 0 4px; }
+  .simwrap .simdim { display: inline-flex; margin-top: 10px; } .simwrap .simdim button { padding: 4px 14px; }
+  .simwrap[data-d="2d"] .simimgs[data-dim="3d"], .simwrap[data-d="3d"] .simimgs[data-dim="2d"] { display: none; }
+  @media print { .simwrap .simdim { display: none; } }
+  .simimgs figure { margin: 0; break-inside: avoid; }
+  .simimgs img { width: 100%; display: block; border: 1px solid var(--line); border-radius: 4px; }
+  .simimgs figcaption { font-size: 13px; color: var(--sub); margin-top: 6px; }
+  @media (max-width: 700px) { .simimgs { grid-template-columns: 1fr; } }
   .rpick { display: grid; place-items: center; min-height: 220px; color: var(--sub); font-size: 15px; }
   .rpick p { margin: 0; }
   .rlistbox .rlhead { margin: 0 0 6px; font-size: 15px; font-weight: 700; color: var(--ink); }
@@ -1054,8 +1066,7 @@ function drawSusMap() {
   const box = $("smapBox"), el = $("smapSvg"); if (!box || !el || !SM) return;
   const W = box.clientWidth, H = box.clientHeight; if (!W || !H) return;
   const bar = box.querySelector(".smbar"), card = box.querySelector(".smcard");
-  const n3 = bar && bar.querySelector(".sm3d");  // 3D 안내 줄 높이는 빼고 잰다(2D 와 3D 가 같은 범위에 맞게)
-  const pt = bar ? bar.offsetTop + bar.offsetHeight - (n3 ? n3.offsetHeight + 4 : 0) + 14 : 16, pb = card ? H - card.offsetTop + 14 : 16, pl = 18, pr = 18;
+  const pt = bar ? bar.offsetTop + bar.offsetHeight + 14 : 16, pb = card ? H - card.offsetTop + 14 : 16, pl = 18, pr = 18;
   const { all, z, cands } = SM;
   // 전체는 냄새가 닿는(2단계 이상) 동과 후보에 맞춘다. 닿는 동이 없으면 대상 동 전체다
   // (2026-12-16 이찬영 요청: 대상 동 전체에 맞추면 냄새가 닿지 않는 넓은 동 쪽이 비고 후보 쪽이 작게 보였다. −·끌기로 넓혀 볼 수 있다)
@@ -1161,7 +1172,11 @@ function parkCard(parks, cands, ctx) {
     `<div><div class="slabel">단지 규모</div>` +
       statBox("등록 공장", f && f.shared ? escH(f.shared) : `경계 면적 약 ${Math.round(k.area / 1e4).toLocaleString()}만 ㎡`, f ? f.factories.toLocaleString() : null, "곳") +
       statBox("대기배출시설", e ? `1~3종(큰 시설) ${big}곳` : "대구시 자료라 대구 밖 산단은 없어요", e ? e.total.toLocaleString() : null, "곳") + `</div>` +
-    `</div>${parkLink(k, cands, ctx)}</div></section>`;
+    `</div>` +
+    // 등록 공장 생산품(2026-12-16 이찬영 요청으로 따로 있던 카드를 이 칸에 넣었다). 위 산단 단추로 고른 산단을 따라 바뀐다
+    `<div class="pkprod"><div class="slabel row"><span>등록 공장 생산품 <span class="note">· 글에 많이 나온 말과 공장 수</span></span>${info ? `<button type="button" class="go" data-pkall>공개 자료 전체 보기 →</button>` : ""}</div>` +
+      (f && f.products.length ? `<div class="chips">${f.products.map(([w, n]) => `<span>${escH(w)} <b>${n}</b></span>`).join("")}</div>` : `<div class="note">자료 없음</div>`) + `</div>` +
+    `${parkLink(k, cands, ctx)}</div></section>`;
 }
 const GRADE_NOTE = "종별은 연간 대기오염물질 발생량 기준이에요(1종 80톤 이상 ~ 5종 2톤 미만).";
 // 고른 후보가 의심되던 시간: 지난 기록에서 동이 보통(3단계) 이상이고, 이 후보가 그 시각 그 동의 의심 후보 3곳(예측 냄새 몫 순서) 안에 들던 시간.
@@ -1173,17 +1188,18 @@ function histCard(c, ctx) {
     const on = zz.filter(q => lvOf(tt, q.id) >= WATCH && suspects(tt, q).some(x => x.id === c.id));
     return { tt, on, lv: on.length ? Math.max(...on.map(q => lvOf(tt, q.id))) : ctx.all ? 0 : lvOf(tt, ctx.z.id) };
   });
-  const n = hist.length, hits = hist.filter(x => x.on.length).length, step = (374 - 26) / n, bw = Math.min(14, step - 4);
-  let s = "";
-  for (let l = 1; l <= 5; l++) s += `<path d="M20 ${140 - l * 24}H376" stroke="#e4e8ec"/><text x="4" y="${144 - l * 24}">${l}</text>`;
+  const n = hist.length, hits = hist.filter(x => x.on.length).length, step = 100 / n, bw = step * .45, pc = v => `${v.toFixed(2)}%`;
+  let y = "", s = "";
+  for (let l = 1; l <= 5; l++) { y += `<text x="0" y="${144 - l * 24}">${l}</text>`; s += `<line x1="0" x2="100%" y1="${140 - l * 24}" y2="${140 - l * 24}" stroke="#e4e8ec"/>`; }
   hist.forEach((x, i) => {
-    const bx = 26 + i * step, tip = escH(`${pastLabel(x.tt)} · ${x.on.length ? `${x.on.map(q => q.name).join("·")} ${x.lv}단계 ${WORD[x.lv]}<br>이 후보가 의심 후보 3곳 안이었어요` : `${ctx.all ? "" : `${ctx.z.name} ${x.lv}단계 ${WORD[x.lv]}<br>`}의심 시간 아님`}`);
-    s += x.on.length ? `<rect x="${bx.toFixed(1)}" y="${140 - x.lv * 24}" width="${bw.toFixed(1)}" height="${x.lv * 24}" rx="3" style="fill:var(--l${x.lv})" data-tip="${tip}"/>`
-      : `<rect x="${bx.toFixed(1)}" y="132" width="${bw.toFixed(1)}" height="8" rx="3" fill="#cfd6dd" data-tip="${tip}"/>`;
-    if (i % 2 === 0) s += `<text x="${(bx + bw / 2).toFixed(1)}" y="158" text-anchor="middle">${x.tt.hour}시</text>`;
+    const bx = i * step + (step - bw) / 2, tip = escH(`${pastLabel(x.tt)} · ${x.on.length ? `${x.on.map(q => q.name).join("·")} ${x.lv}단계 ${WORD[x.lv]}<br>이 후보가 의심 후보 3곳 안이었어요` : `${ctx.all ? "" : `${ctx.z.name} ${x.lv}단계 ${WORD[x.lv]}<br>`}의심 시간 아님`}`);
+    s += x.on.length ? `<rect x="${pc(bx)}" y="${140 - x.lv * 24}" width="${pc(bw)}" height="${x.lv * 24}" rx="3" style="fill:var(--l${x.lv})" data-tip="${tip}"/>`
+      : `<rect x="${pc(bx)}" y="132" width="${pc(bw)}" height="8" rx="3" fill="#cfd6dd" data-tip="${tip}"/>`;
+    if (i % 2 === 0) s += `<text x="${pc(bx + bw / 2)}" y="158" text-anchor="middle">${x.tt.hour}시</text>`;
   });
   return `<section class="card scard hcard" aria-label="후보 ${LETTER[S.cand]}가 의심되던 시간">${shd(`후보 ${LETTER[S.cand]}가 의심되던 시간`, `<span class="note">${D.meta.timelineTitle} · <b>${n}시간 중 ${hits}시간</b></span>`)}<div class="sbody">` +
-    `<svg class="hchart" viewBox="0 0 380 166" role="img" aria-label="${escH(`${D.meta.timelineTitle} ${n}시간 가운데 ${hits}시간 동안 의심 후보였어요. 막대 높이는 ${ctx.all ? "그런 동 가운데 가장 높은" : `${ctx.z.name}`} 단계예요`)}">${s}</svg>` +
+    `<div class="hchart" role="img" aria-label="${escH(`${D.meta.timelineTitle} ${n}시간 가운데 ${hits}시간 동안 의심 후보였어요. 막대 높이는 ${ctx.all ? "그런 동 가운데 가장 높은" : `${ctx.z.name}`} 단계예요`)}">` +
+    `<svg class="hy" width="18" height="166" aria-hidden="true">${y}</svg><svg class="hb" width="100%" height="166" aria-hidden="true">${s}</svg></div>` +
     `</div></section>`;
 }
 const histNote = ctx => (ctx.all ? "색 막대는 보통(3단계) 이상인 동에서 이 후보가 의심 후보였던 시간이에요(높이는 가장 높은 단계)."
@@ -1211,13 +1227,6 @@ function candNote(cands, top5, ctx) {
   const note = all ? `"평균 냄새 몫"은 냄새가 닿는 동 ${ctx.zs.length}곳마다 그 동 냄새(확산 계산) 가운데 이 후보에서 온 비율을 평균한 값이에요.${ctx.miss.length ? ` ${ctx.miss.map(q => q.name).join("·")}은 예보로는 냄새가 닿지만 확산 계산으로는 배출원 냄새가 닿지 않아 0으로 평균했어요(동을 누르면 까닭을 보여 줘요).` : ""} "후보로 꼽힌 동"은 이 후보가 그 동의 의심 후보 3곳(예측 냄새 몫 순서)에 든 동이에요. 동을 고르면 그 동의 의심 후보를 보여 줘요.`
     : `"예측 냄새 몫"은 그 시각 ${z.name} 냄새(확산 계산) 가운데 이 후보에서 온 비율이에요. 후보 순서도 이 몫이 큰 순서예요. 거리는 ${z.name} 가운데에서 잰 값이에요.`;
   return `${note}${top5.length > cands.length ? " 4·5위는 몫이 작아 의심 후보에 넣지 않았어요." : ""}${dyeNote(top5)}`;
-}
-function productCard(k, info) {
-  const f = info && info.factories;
-  return `<section class="card scard" aria-label="등록 공장 생산품">${shd("등록 공장 생산품", info ? `<button type="button" class="go" data-pkall>공개 자료 전체 보기 →</button>` : "")}<div class="sbody">` +
-    (!k ? `<div class="empty">냄새를 보낸 산업단지가 없어요.</div>`
-      : f && f.products.length ? `<div class="note">${escH(k.name)} 등록 공장 생산품 글에 많이 나온 말 · 공장 수</div><div class="chips">${f.products.map(([w, n]) => `<span>${escH(w)} <b>${n}</b></span>`).join("")}</div>`
-      : `<div class="empty">자료 없음</div>`) + `</div></section>`;
 }
 const inspectCard = () => `<section class="card scard" aria-label="과거 점검 이력">${shd("과거 점검 이력", `<span class="note">연결 전</span>`)}<div class="sbody"><div class="empty">구청 점검·인허가 자료가 아직 연결되지 않았어요.</div></div></section>`;
 // 「공개 자료 전체 보기」 창: 고른 산단의 공개 자료 집계 전부(생산품·업종·종별·용도지역·출처)
@@ -1275,6 +1284,7 @@ function moreNotes(cands, top5, ctx, c, k, info) {
     sec(`후보 ${LETTER[S.cand]}가 의심되던 시간`, c ? histNote(ctx) : "") +
     sec("대기배출시설", k && e && e.total ? GRADE_NOTE : "") +
     sec("서구청 정보공개 회신", g ? SEOGU_REPLY : "") +
+    sec("3D 지도", S.s3d ? `3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요. ${ctx.all ? "동은 위 「대상 동」에서 골라요." : "고른 동은 예측 단계 색으로 칠하고 진한 선으로 둘렀어요."} 2D 지도와 같은 자리를 보여 줘요.` : "") +
     sec("출처", PK ? `산업단지 공개 자료 ${PK.meta.sources.map(x => `${escH(x.label)}(${escH(x.asof)})`).join(" · ")}` : "") + `</details>`;
 }
 function renderSuspect() {
@@ -1298,18 +1308,16 @@ function renderSuspect() {
   const k = parks.find(x => x.name === S.park) || null, info = k && PK ? PK.parks[k.name] : null;
   const body = !reach ? (all ? `<section class="card scard"><div class="sbody"><div class="empty">이 시각에는 냄새가 닿는 동(2단계 이상)이 없어 역추적할 동이 없어요. 지도에 색이 칠해지는 동이 생기면 그 동들의 의심 후보를 보여 줘요.</div></div></section>` : noTrace(z, t, zs))
     : !traced ? noShare(all ? zs : [z], t, ok)
-    : candTable(cands, parks, ctx, top5) + parkCard(parks, cands, ctx) +
-      `<div class="srow">${histCard(c, ctx)}${productCard(k, info)}</div>` + inspectCard() + moreNotes(cands, top5, ctx, c, k, info);
+    : candTable(cands, parks, ctx, top5) + histCard(c, ctx) + parkCard(parks, cands, ctx) + inspectCard() + moreNotes(cands, top5, ctx, c, k, info);
   $("mainCard").innerHTML = `<div class="susgrid"><div class="suscol"><div class="sushead"><h1>의심 구역</h1>${zoneChips(t, zs)}</div>${body}</div>` +
     `<section class="smapbox" id="smapBox" aria-label="역추적 지도"><div class="smsvg" id="smapSvg"></div>` +
     `<div class="smzoom" role="group" aria-label="지도 확대·축소"><button type="button" data-szoom="in" aria-label="확대" title="확대">+</button><button type="button" data-szoom="out" aria-label="축소" title="축소">−</button>` +
       `<button type="button" data-sfit title="고른 동·전체에 다시 맞춰요"${S.s3d || SV ? "" : " hidden"}>맞춤</button></div>` +
-    `<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span>기준 ${when}</span><span class="tag ${isObs ? "obs" : ""}">${DIRNAME[t.dir]}풍 ${ws}m/s · ${isObs ? "실측" : "예보"}</span>` +
+    `<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span class="tag ${isObs ? "obs" : ""}">기준 ${b.live && cur.now ? "지금" : bare(cur.full)}</span><span class="tag ${isObs ? "obs" : ""}">${DIRNAME[t.dir]}풍 ${ws}m/s · ${isObs ? "실측" : "예보"}</span>` +
       `<span class="r">${all ? "" : `<button type="button" class="go" data-sall>← 전체 보기</button>`}${mapSeg()}<span class="note">구청 화면 전용</span></span>` +
-      (S.s3d ? `<span class="note sm3d">3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요. ${all ? "동은 위 「대상 동」에서 골라요. " : "고른 동은 예측 단계 색으로 칠했어요. "}2D 지도와 같은 자리를 보여 줘요.</span>` : "") + `</div>` +
+      `</div>` +
     `<div class="smcard"><span class="note">지도에서 고른 후보</span><b>${c ? `후보 ${LETTER[S.cand]} · ${candName(c)}` : "의심 후보 없음"}</b>` +
-      (c ? `<span class="note">${all ? "평균 " : ""}예측 냄새 몫 ${pctText(c.share)}${c.group === "dye" ? ` · 이 묶음은 신고 악취배출업소 ${c.n}곳의 가운데 위치예요` : c.group === "industry" ? ` · 이 묶음은 대기배출시설 염색·가공 사업장 ${c.n}곳의 가운데 위치예요` : ""}</span>` : "") +
-      `<details class="more leg"><summary>지도 보는 법</summary><p>회색 점은 염색산단 신고 악취배출업소와 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지예요.<br>점선은 후보와 동을 이은 표시예요(냄새가 지나간 길이 아니에요).<br>동 색은 예측 단계예요. 냄새가 닿는 동을 누르면 확대해요.<br>지도는 끌어서 옮기고, 휠이나 +·− 단추로 확대해요. 가려진 동 이름은 동에 마우스를 올리면 보여요.</p></details></div></section></div>`;
+      `<details class="more leg"><summary>지도 보는 법</summary><p>번호는 의심 후보 자리예요. 사업장 묶음은 묶인 업소들의 가운데에 찍었어요.<br>회색 점은 염색산단 신고 악취배출업소와 서대구산단 염색·가공 사업장 위치, 빗금은 산업단지예요.<br>점선은 후보와 동을 이은 표시예요(냄새가 지나간 길이 아니에요).<br>동 색은 예측 단계예요. 냄새가 닿는 동을 누르면 확대해요.<br>지도는 끌어서 옮기고, 휠이나 +·− 단추로 확대해요. 가려진 동 이름은 동에 마우스를 올리면 보여요.</p></details></div></section></div>`;
   SM = { all, z, t, cands, zs, parks };
   drawSusMap();
   M = { cols: b.cols, idx: b.i, live: b.live };
@@ -1445,8 +1453,19 @@ function simPart(rep) {
     ...(up.length ? [`높아진 동: ${up.map(z => `${z.name} ${z.b}→${z.a}단계`).join(", ")}`] : []),
     "배출량·바람을 바꿔 본 가정 계산이며 예보가 아닙니다. 확산은 예보와 같은 계산에 바꾼 배율을 곱해 더했습니다."];
   return { h: "시뮬레이션 (가정)", pts,
-    html: `<h4>동별 하루 중 가장 높은 단계 (변경 전 → 변경 후, 가정)</h4><div class="simchips">` +
-      d.dongs.map(z => `<span${z.a !== z.b ? ' class="chg"' : ""}><b>${escH(z.name)}</b>${z.a !== z.b ? `${chip(z.b)}→` : ""}${chip(z.a)}</span>`).join("") + `</div>` };
+    html: simImgs(d) };
+}
+// 시뮬레이션 저장 때 뜬 변경 전·후 지도 그림(2026-12-16 이건협 요청). 2D(평면)·3D 그림이 다 있으면 「2D | 3D」로 골라 보고(처음은 3D), 하나만 있으면 그것만.
+// 그림이 없는 예전 기록은 넣지 않는다
+function simImgs(d) {
+  const ok = u => /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(u || ""), pair = im => (im && ok(im.before) && ok(im.after) ? im : null);
+  const sets = [["2d", "2D", pair(d.img)], ["3d", "3D", pair(d.img3)]].filter(x => x[2]);
+  if (!sets.length) return "";
+  const at = d.imgAt ? ` · ${escH(d.imgAt)}` : "", on = sets.at(-1)[0];
+  const figs = ([k, , im]) => `<div class="simimgs" data-dim="${k}">` + [["before", "변경 전"], ["after", "변경 후"]].map(([w, t]) =>
+    `<figure><img src="${im[w]}" alt="${t} 냄새 확산 지도(${k === "3d" ? "3D" : "평면"}, 가정)"><figcaption>${t}${at} (가정)</figcaption></figure>`).join("") + `</div>`;
+  return `<div class="simwrap" data-d="${on}">` + (sets.length > 1 ? `<div class="seg simdim" role="group" aria-label="지도 그림 보기">` +
+    sets.map(([k, t]) => `<button type="button" data-simdim="${k}" aria-pressed="${k === on}">${t}</button>`).join("") + `</div>` : "") + sets.map(figs).join("") + `</div>`;
 }
 // 숨길에 접수된 제보의 처리 결과. status·reasons 는 서버가 주면 쓴다(backend/report.py, 이하영 님께 요청).
 // 없으면(지금 서버) 접수 건수와 반영 건수만 쓰고, 나머지는 "반영하지 않음"으로 묶는다
@@ -1679,17 +1698,27 @@ var SIMS = null;  // 저장한 시뮬레이션(SimStore.list). 리포트 탭을 
 S.simPick = null; S.simOpen = false;
 function simPicker() {
   const cur = (SIMS || []).find(r => String(r.id) === String(S.simPick));
-  const opt = (id, name, at) => `<button type="button" role="option" data-simpick="${escH(id)}" aria-selected="${String(S.simPick ?? "") === String(id)}"><span>${escH(name)}</span>${at ? `<small>${mdhm(at)} 저장</small>` : ""}</button>`;
-  const list = SIMS === null ? `<p class="note">불러오고 있어요.</p>` : !SIMS.length ? `<p class="note">저장한 시뮬레이션이 없어요. 시뮬레이션 화면에서 「시뮬레이션 저장」을 눌러 주세요.</p>` :
+  const opt = (id, name, at) => `<button type="button" role="option"${id === "" ? ' class="none"' : ""} data-simpick="${escH(id)}" aria-selected="${String(S.simPick ?? "") === String(id)}"><span class="sr" aria-hidden="true"></span><span>${escH(name)}</span>${String(S.simPick ?? "") === String(id) ? `<em class="sok">선택됨</em>` : ""}${at ? `<small>${mdhm(at)} 저장</small>` : ""}</button>`;
+  const list = SIMS === null ? `<p class="note">불러오고 있어요.</p>` : !SIMS.length ? `<p class="note">저장한 시뮬레이션이 없어요. 시뮬레이션 화면에서 「저장하기」를 눌러 주세요.</p>` :
     `<div class="simlist" role="listbox" aria-label="시뮬레이션 기록">${opt("", "선택 안 함")}${SIMS.map(r => opt(r.id, r.name, r.created_at)).join("")}</div>`;
   return `<div class="rsim" role="group" aria-labelledby="simLbl"><div class="rshead"><span id="simLbl">시뮬레이션 기록</span><b>${cur ? escH(cur.name) : "선택 안 함"}</b></div>` +
     `<p class="note">고르면 리포트 끝에 「시뮬레이션」 항목이 들어가요. 고르지 않으면 넣지 않아요.</p>` +
     `<button type="button" class="rzmapbtn" data-simopen aria-expanded="${!!S.simOpen}">${S.simOpen ? "목록 닫기" : "시뮬레이션 목록 선택"}</button>` + (S.simOpen ? list : "") + `</div>`;
 }
+// 리포트 「시뮬레이션 (가정)」 그림의 「2D | 3D」: 그 리포트 그림만 바꾼다(다시 그리면 처음인 3D 로 돌아간다)
+document.addEventListener("click", e => {
+  const b = e.target.closest("[data-simdim]"); if (!b) return;
+  const box = b.closest(".simwrap"); box.dataset.d = b.dataset.simdim;
+  box.querySelectorAll("[data-simdim]").forEach(x => x.setAttribute("aria-pressed", x === b));
+});
 document.addEventListener("click", e => {
   if (e.target.closest("[data-simopen]")) { S.simOpen = !S.simOpen; if (S.simOpen) { SIMS = null; SimStore.list().then(r => { SIMS = r; if (S.view === "weekly") render(); }); } render(); refocus("[data-simopen]"); return; }
   const b = e.target.closest("[data-simpick]"); if (!b) return;
-  S.simPick = b.dataset.simpick || null; S.simOpen = false; render(); refocus("[data-simopen]");
+  // 골라도 목록은 닫지 않는다: 고른 줄(채운 동그라미·연한 남색)과 위 제목 옆 이름으로 확인한다(2026-12-16 이건협 요청). 닫기는 「목록 닫기」
+  const top = (document.querySelector(".simlist") || {}).scrollTop || 0;  // 다시 그려도 보던 자리 그대로
+  S.simPick = b.dataset.simpick || null; render();
+  const l = document.querySelector(".simlist"); if (l) l.scrollTop = top;
+  refocus(`[data-simpick="${CSS.escape(b.dataset.simpick)}"]`);
 });
 function renderWeekly() {
   const b = base(), wk = false;  // 주간 리포트 화면은 쓰지 않는다(현황만, 2026-12-16)
@@ -1845,10 +1874,12 @@ let KZ = [], zSent = false;  // KZ: 요약 칸마다 [[동 id, 단계]…], zSen
 function sendZones(blink) {
   const zs = S.view === "live" && S.kpi != null ? KZ[S.kpi] || [] : [];
   // 의심 구역 3D 지도에서 고른 동(이때 zs 는 위에서 새로 만든 빈 배열이다). 카메라는 sendSus 가 2D 지도와 같은 자리로 옮기므로 깜빡이거나 맞추지 않는다
-  if (S.view === "suspect" && S3 && S3 !== "all" && SM) { zs.push([S3, lvOf(SM.t, S3)]); blink = false; }
+  // edge: 2D 역추적 지도처럼 고른 동을 진한 선으로 두른다(2026-12-16 이찬영 요청). 요약 칸에서 칠하는 동들은 단계 색 선 그대로다
+  let edge = false;
+  if (S.view === "suspect" && S3 && S3 !== "all" && SM) { zs.push([S3, lvOf(SM.t, S3)]); blink = false; edge = true; }
   if (!zs.length && !zSent) return;
   zSent = zs.length > 0;
-  $("map").contentWindow.postMessage({ type: "sumgil-zones", zones: zs.map(([id, lv]) => ({ id, lv })), blink }, location.origin);
+  $("map").contentWindow.postMessage({ type: "sumgil-zones", zones: zs.map(([id, lv]) => ({ id, lv })), blink, ...(edge ? { edge } : {}) }, location.origin);
 }
 $("kpis").addEventListener("click", e => {
   const b = e.target.closest("button.kpi");
