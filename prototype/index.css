@@ -279,7 +279,7 @@ body { display: flex; flex-direction: column; }
 .todo dd small { display: block; font-size: 14px; font-weight: 400; color: var(--sub); letter-spacing: 0; }
 /* 이렇게 하세요: 캐릭터 말풍선(결론 한마디) */
 .guide { display: flex; align-items: center; gap: 10px; margin: 2px 0 6px; }
-.guide img { flex: none; width: 108px; height: auto; margin: 0 -4px -6px -6px; position: relative; top: 20px; z-index: 1; }  /* 그림 둘레 빈 곳만큼 당기고, 아래 창문·마스크 머리글 줄의 빈 첫 칸까지 내려 둔다(칸 높이는 그대로) */
+.guide img { flex: none; width: 108px; height: auto; margin: 0 -4px -6px -6px; position: relative; z-index: 1; }  /* 그림 둘레 빈 곳만큼 당긴다. 아래에 시간대 칸이 없어져 더 내리지 않는다(내리면 아래 줄을 덮는다) */
 .guide p { position: relative; flex: 1; min-width: 0; margin: 14px 0 0; background: #e6f0f5; border-radius: 14px; padding: 10px 14px; font-size: 16px; font-weight: 700; line-height: 1.4; }
 .guide p::before { content: ""; position: absolute; left: -7px; top: 50%; margin-top: -7px; border: 7px solid transparent; border-right-color: #e6f0f5; border-left: 0; }
 .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
@@ -303,7 +303,7 @@ body { display: flex; flex-direction: column; }
 /* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) 안에 시간대 줄(.gsch). 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
 body.logged .guide { margin-bottom: 0; }
 .aitag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e8f0f3; color: #1e5a7a; font-size: 11px; font-weight: 700; vertical-align: 2px; }
-@media (max-height: 860px) { .guide img { width: 86px; top: 14px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
+@media (max-height: 860px) { .guide img { width: 86px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
 /* 제보·알림 */
 .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
 .acts .cnt { font-size: 14px; color: var(--sub); white-space: nowrap; }
