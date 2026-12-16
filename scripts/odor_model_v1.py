@@ -9,7 +9,7 @@
 
 범위: 서구 전체와 서쪽 다사읍, 북쪽 관문동까지 덮는 16km × 9.6km 직사각형(scripts/geo_local.py, 2026-12-13 넓힘).
   동 구역(예보 대상)은 행정동 22곳(서구 17 + 북구 하단 5, scripts/admdong_zones.py)이다. 넓힌 곳(다사읍 등)은 격자 단계만 계산한다.
-배출원 종류: 염색산단 공장 155곳 · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구산단(섬유 염색·가공 사업장 19곳) · 제3산단(면 배출).
+배출원 종류: 염색산단 신고 악취배출업소 70곳(서구청 정보공개 회신, 세기는 하루 조업시간에 비례) · 하수·폐수 처리 시설 · 방천리 매립장 · 상리 음식물 처리 시설 · 서대구산단(섬유 염색·가공 사업장 19곳) · 제3산단(면 배출).
   세기 1 = 염색산단 악취배출총량 실측값(대구시 2024 실태조사 25,180 OU·10³·m³/min, DYE_OER)이다.
   처리 시설은 부지경계선 복합악취 측정값 비율로, 다른 산단은 주민 지역 조사 비율로 그 값에 곱한다
   (2026-12-10, research/1210/1210_weight_levels_model_range_note.md). 처리 시설·다른 산단의 배출량 실측은 아직 없다.
@@ -151,6 +151,17 @@ def industry_points(park):
     return np.c_[G.to_local(p["lon"].values, p["lat"].values)]
 
 
+DYE_LABEL = ""  # 염색산단 배출원 설명(load_real_geo 가 채운다)
+
+
+def dye_shares(hours, n: int) -> list[float]:
+    """염색산단 공장마다의 세기 비율(합계 1). hours: 공장마다 신고 업소의 하루 조업시간(신고하지 않았으면 0), None 이면 모두 같게."""
+    if not hours or sum(hours) <= 0:
+        return [1.0 / n] * n
+    tot = float(sum(hours))
+    return [h / tot for h in hours]
+
+
 def load_real_geo():
     """실제 지리로 바꾼다: 공장 좌표 → 배출원, 법정동 경계 + 행정동 나눔선 → 동 구역(행정동), 서구·북구 경계 → 금호강 근사선.
 
@@ -162,7 +173,7 @@ def load_real_geo():
     - data/raw/boundary/damdan_bbox.json      : 산업단지 경계 — 서대구·제3산단은 면 배출원으로 넣는다
     로컬 좌표는 geo_local.py 의 범위 중심을 원점으로 한 횡메르카토르 투영(x=동쪽, y=북쪽, m)이다.
     """
-    global CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL, OTHER_PARKS, WATER, PARKS_OUT, WATER_OUT, PARK_SRC, FACILITIES, SEOGU, DEFAULT_ZONE
+    global DYE_LABEL, CENTER_LATLON, SOURCES, ZONES, PARK, RIVER, GEO_LABEL, OTHER_PARKS, WATER, PARKS_OUT, WATER_OUT, PARK_SRC, FACILITIES, SEOGU, DEFAULT_ZONE
     fp, bp = ROOT / "data" / "processed" / "factories_geo.csv", ROOT / "data" / "raw" / "boundary" / "emd_bbox.json"
     if not (fp.exists() and bp.exists()):
         return
@@ -174,9 +185,15 @@ def load_real_geo():
     to_local = G.geom_to_local  # 현장 중심 횡메르카토르(GRS80) 정식 투영
     pts = np.c_[G.to_local(f["lon"], f["lat"])]
 
-    # 배출원: 공장 155곳을 하나하나 배출원으로 둔다(가정: 공장마다 배출량 같음, 합계 1).
-    # 같은 주소에 공장이 여럿이면 같은 점에 여러 번 들어가 그만큼 세진다.
-    SOURCES = [(round(float(x), 1), round(float(y), 1), 1.0 / len(pts), GI["dye"]) for x, y in pts]
+    # 배출원: 서구청에 악취배출업소로 신고한 공장만 두고, 세기는 하루 조업시간에 비례한다(합계 1, 2026-12-16).
+    # 자리와 조업시간은 scripts/build_dye_weights.py 가 서구청 정보공개 회신(2026-12-01 기준)과 등록 공장을 맞춰 만든다.
+    # 그 표가 없으면 예전처럼 등록 공장 모두에 같은 세기를 둔다(가정).
+    wp = ROOT / "data" / "processed" / "dye_source_weights.csv"
+    hours = {int(r["순번"]): int(r["hours"]) for _, r in pd.read_csv(wp).iterrows()} if wp.exists() else None
+    share = dye_shares([hours.get(int(i), 0) for i in f["순번"]] if hours else None, len(pts))
+    SOURCES = [(round(float(x), 1), round(float(y), 1), s, GI["dye"]) for (x, y), s in zip(pts, share) if s > 0]
+    DYE_LABEL = (f"서구청 신고 악취배출업소 {len(SOURCES)}곳(정보공개 회신 2026-12-01 기준, 등록공장 주소 → 브이월드 좌표, 세기는 하루 조업시간에 비례)"
+                 if hours else f"한국산업단지공단 등록공장 {len(SOURCES)}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정")
 
     # 산단 밖 점 배출원(하수·폐수 처리 시설, 매립장, 음식물 처리 시설): 위치는 브이월드 장소·주소 검색,
     # 세기(weight)는 계산한 부지경계선 값이 실측 복합악취(boundary_ou)와 같아지게 맞춘 값이다(scripts/calibrate_facilities.py).
@@ -440,7 +457,7 @@ def build_city_real():
                            fill=0, dtype="float32")[::-1].astype(float)  # 행 0 = 남쪽으로 뒤집기
     for sx, sy, _, gi in SOURCES:
         if GROUPS[gi]["id"] != "industry":  # 면 배출원(다른 산단)은 건물 위에서 내뿜는다고 보고 비우지 않는다
-            H[(X - sx) ** 2 + (Y - sy) ** 2 < 12 ** 2] = 0  # 배출원 칸만 비운다(공장이 155곳이라 넓게 비우면 산단 건물이 사라짐)
+            H[(X - sx) ** 2 + (Y - sy) ** 2 < 12 ** 2] = 0  # 배출원 칸만 비운다(공장이 많아 넓게 비우면 산단 건물이 사라짐)
     BLDG_LABEL = (f"공개 데이터(국토교통부 GIS건물통합정보 {len(bldgs):,}동, 브이월드) · "
                   f"높이는 층수×층고 추정(층수 있는 건물 {n_floor / max(len(shapes), 1) * 100:.0f}%) · "
                   f"지하철역·지하상가 같은 지하 구조물 {n_under}곳은 뺌")
@@ -832,7 +849,7 @@ def main():
         "meta": {
             "label": " · ".join(filter(None, [
                 f"바람: 공개 데이터(기상청 {stn} 관측소, {tl_title})" if replay else "바람: 가상 예보",
-                f"염색산단 배출원: 공개 데이터(한국산업단지공단 등록공장 {n_by['dye']}곳 주소 → 브이월드 좌표, 공장마다 같은 세기 가정)" if PARK is not None else "",
+                f"염색산단 배출원: 공개 데이터({DYE_LABEL})" if PARK is not None else "",
                 ("산단 밖 배출원: 공개 데이터(브이월드 장소·주소 검색 — " + ", ".join(GROUPS[GI[e]]["label"] for e in sorted(extra)) +
                  ") · 서대구산단은 섬유 염색·가공 사업장 자리(대구시 대기배출시설 자료 2025년 7월), 제3산단은 산단 경계 안에 고르게 · 세기: 염색산단은 실측 악취배출총량(대구시 2024 실태조사 25,180 OU·10³·m³/min), 처리 시설은 부지경계선 복합악취 2015~2019년 측정 비율, "
                  "다른 산단은 주민 지역 조사 2012~2018년 비율로 그 값에 곱함 · 단계: 계산 농도 1·10·15·20 OU 기준(최소감지·악취방지법 배출허용기준)(공기층 높이는 대구시 2024 모델링 10배 영향 범위에 맞춤)") if PARK is not None else "",

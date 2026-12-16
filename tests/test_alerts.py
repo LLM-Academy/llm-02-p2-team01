@@ -51,10 +51,11 @@ class PlanAlertsTest(unittest.TestCase):
         self.assertEqual([m["kind"] for m in out], ["clear"])
         self.assertIn("환기", out[0]["text"])
 
-    def test_quiet_night_only_level_five(self):
+    def test_old_quiet_setting_is_ignored(self):
+        """없앤 야간 방해 금지(quiet: true)가 저장돼 있어도 밤에 고른 단계부터 알린다."""
         night = datetime(2026, 12, 9, 23, 7, tzinfo=KST)
-        self.assertEqual(al.plan_alerts(st(), Z, fc(night, [2, 2, 4]), night, [], NAMES), [])
-        self.assertEqual(len(al.plan_alerts(st(), Z, fc(night, [2, 2, 5]), night, [], NAMES)), 1)
+        self.assertEqual(len(al.plan_alerts(st(quiet=True), Z, fc(night, [2, 2, 4]), night, [], NAMES)), 1)
+        self.assertEqual(al.plan_alerts(st(quiet=True), Z, fc(night, [2, 2, 3]), night, [], NAMES), [])
 
     def test_daily_cap(self):
         sent = [{"zone_id": "x", "kind": "before", "sent_at": self.now - timedelta(hours=h)} for h in (1, 2, 3)]

@@ -205,6 +205,7 @@
   .ehead .cnt { color: var(--up); font-weight: 700; font-size: 13px; }
   .ehead .cnt.none { color: var(--faint); font-weight: 500; }
   .ehead .btns { margin-left: auto; }
+  .tlsrc { display: block; margin-top: 4px; font-size: 11px; line-height: 1.45; color: var(--sub); }
   .erow { display: grid; grid-template-columns: minmax(118px, 1.1fr) minmax(150px, 1.3fr) minmax(140px, 1.1fr) 64px; align-items: center; gap: 6px 14px; padding: 10px 8px; border-radius: 8px; }
   .erow + .erow { margin-top: 2px; }
   .erow.hd { padding: 4px 8px 6px; border-bottom: 1px solid var(--line); border-radius: 0; color: var(--sub); font-size: 12px; }
@@ -454,6 +455,7 @@
 </script>
 <script src="/data/data.js"></script>
 <script src="/data/sim.js"></script>
+<script src="/data/parks.js"></script>
 <script>
 const D = window.SUMGIL_DATA, S = window.SUMGIL_SIM;
 // ---- 계산 (화면과 tests/test_officer_sim.py 가 같이 쓴다) ----
@@ -516,10 +518,10 @@ function levelsOf(ou) {
 // (예보와 같은 계산: 잔잔한 시각은 직전 풍향의 0.5m/s 확산, backend/forecast.py snap).
 const CALM = 0.3, VENT_GRID = 250, POOL_R = 250, RISE_R = 60;
 const calmOf = t => t.ws < CALM;
-// 실제 배출원 자리: 염색산단 등록 공장(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
+// 실제 배출원 자리: 염색산단 신고 악취배출업소(data.js sources)과 처리 시설·매립장(점 배출원). 제3산단·서대구산단은 실제 자리가 없어(고르게 둔 가정) 넣지 않는다
 const VENT_SITES = SITES.map(s => (s.group === "dye" ? D.sources.map(([x, y]) => [x, y]) : s.kind === "point" ? [[s.x, s.y]] : []));
 // 피어오를 자리 [x, y, 단계]: 내뿜는 배출원(f[j] > 0)과 새 배출원 자리(adds = [[x, y]…]) 가운데 그 칸 단계(lv)가 2 이상인 곳.
-// 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
+// 붙어 있는 공장(염색산단 70곳)이 한 덩어리로 덮이지 않게 VENT_GRID(m) 칸마다 가장 짙은 한 곳만 남긴다
 function calmVents(lv, f, adds) {
   const best = new Map(), pick = ([x, y]) => {
     const c = Math.floor((x - GX0) / RES), r = Math.floor((y - GY0) / RES);
@@ -597,7 +599,12 @@ const SPEEDS = [[0.5, "아주 약한 바람"], [1, "약한 바람"], [2.5, "보�
 const ZONES = S.zones.map(id => D.zones.find(z => z.id === id));
 const MAX_ADD = 5;
 const emitOf = s => Math.round(s.weight * OER);
-const basisOf = s => s.group === "dye" ? "대구시 2024 실태조사 실측" : "가정";
+const DYE_SG = ((window.SUMGIL_PARKS || {}).parks || {})["염색산단"] && window.SUMGIL_PARKS.parks["염색산단"].seogu;  // 서구청 정보공개 회신(parks.js)
+// 염색산단 배출원은 서구청에 신고한 악취배출업소 자리다(이름에 수가 나온다). 전체 세기는 실측, 업소끼리 나누는 비율은 하루 조업시간(scripts/build_dye_weights.py)
+const basisOf = s => s.group === "dye" ? "대구시 2024 실태조사 실측 · 업소끼리는 하루 조업시간에 비례" : "가정";
+// 염색산단 조업 시간 근거: 서구청 정보공개 회신(2026-12, scripts/export_park_info.py 가 parks.js 에 센 수). 몇 시에 시작하는지는 받지 못해 시각은 바꾸지 않는다(2026-12-16 이찬영 요청)
+const DYE_HOURS = (g => g ? `<small class="tlsrc" title="서구청 정보공개 회신(${g.asof}): 대기·폐수배출업소 ${g.sites}곳 가운데 ${g.allday}곳이 24시간, ${g.partday}곳이 하루 8~20시간 조업해요. 몇 시에 시작하는지는 받지 못했어요.">서구청 신고 ${g.sites}곳: 24시간 ${g.allday}곳 · 8~20시간 ${g.partday}곳</small>` : "")(
+  DYE_SG);
 const disp = l => Math.max(1, l);
 const fmt = v => Math.round(v).toLocaleString("ko-KR");
 const zoneAt = (x, y) => { const r = Math.floor((y - GY0) / RES), c = Math.floor((x - GX0) / RES), z = r >= 0 && r < NY && c >= 0 && c < NX ? ZG[r * NX + c] : 255; return z === 255 ? null : z; };  // 그 자리 동 번호(ZONES), 동 밖이면 null
@@ -614,10 +621,10 @@ const VB = (() => {
   return { x0: w, y0: s, x1: w + span, y1: s + span, span };
 })();
 const addName = (n, i) => `${i + 1}. ${n.from != null ? SITES[n.from].label.split(" · ")[0] + " 옮긴 자리" : "새 배출원"}`;
-// 염색산단 둘레(지도 왼쪽 아래 작은 그림): 염색산단 등록 공장 자리(data.js sources)를 모두 담는 정사각형(둘레 300m 여유)
+// 염색산단 둘레(지도 왼쪽 아래 작은 그림): 염색산단 신고 악취배출업소 자리(data.js sources)를 모두 담는 정사각형(둘레 300m 여유)
 const DYE = { ...boxOf(D.sources, 300), title: "염색산단 둘레" };
-// 짧은 배출원 이름(지도 글자·바꾼 것 줄): "염색산단 등록 공장 155곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
-const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장) \d+곳$/, "").trim();
+// 짧은 배출원 이름(지도 글자·바꾼 것 줄): "염색산단 신고 악취배출업소 70곳" → "염색산단", "하수 처리 시설 1 · 비산7동" → "하수 처리 시설 1", "제3산단(…)" → "제3산단"
+const shortName = s => s.label.split(" · ")[0].split("(")[0].replace(/ \S+ (공장|사업장|악취배출업소) \d+곳$/, "").trim();
 // 뒤에 숫자(%, 시각)를 붙여 쓸 이름: 숫자로 끝나는 이름(하수 처리 시설 1)에는 가운뎃점을 넣어 '1 0%'가 '10%'로 읽히지 않게 한다
 const tagName = s => { const n = shortName(s); return /\d$/.test(n) ? `${n} ·` : n; };
 
@@ -693,7 +700,7 @@ function renderSites() {
   $("siteTbl").innerHTML = `<div class="erow hd" aria-hidden="true"><span>배출원 ${SITES.length}곳</span><span>조업 시간</span><span>조업 중 배출량</span><span></span></div>` +
     SITES.map((s, j) => { const o = SC.sites[j];
       return `<div class="erow${isDefault(o) ? "" : " changed"}" data-j="${j}" role="group" aria-label="${s.label}"><div class="nm">${s.label}<small>${fmt(emitOf(s))} 천 OU·m³/분 · ${basisOf(s)}</small></div>` +
-        `<div class="c-tl">${tlHtml("j", j, s.label)}</div>` +
+        `<div class="c-tl">${tlHtml("j", j, s.label)}${s.group === "dye" ? DYE_HOURS : ""}</div>` +
         `<div class="c-on">${amt("j", j, "on", o.on, `${s.label} 조업 중 배출량(%)`, false, PCT)}` +
         `<div class="c-off"${always(o) ? " hidden" : ""}><span class="lab">조업 밖</span>${amt("j", j, "off", o.off, `${s.label} 조업 밖 배출량(%)`, always(o), PCT)}</div></div>` +
         `<div class="mv">${s.kind === "point" ? `<button class="btn line small" data-move="${j}" aria-pressed="${!!picking && picking.from === j}">옮기기</button>` : '<span class="dash">넓은 구역</span>'}</div></div>`; }).join("");

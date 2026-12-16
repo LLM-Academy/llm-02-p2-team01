@@ -75,7 +75,7 @@ class OfficerPageTest(unittest.TestCase):
 
     def test_map_draws_the_points(self):
         self.assertIn("D.sources.concat(IND_PTS.map(q => [q.x, q.y])).forEach(", PAGE)
-        self.assertIn("회색 점은 염색산단 등록 공장과 서대구산단 염색·가공 사업장 위치,", PAGE)
+        self.assertIn("회색 점은 염색산단 신고 악취배출업소와 서대구산단 염색·가공 사업장 위치,", PAGE)
 
     def test_old_wrong_text_is_gone(self):
         """서대구산단은 점 자료가 있다. '공장 위치 점 자료가 없어'는 틀린 말이라 뺐다."""
