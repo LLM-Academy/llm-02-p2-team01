@@ -385,7 +385,10 @@ body[data-view="compare"] .left { background: var(--paper); }
 /* 접수 카드가 남은 높이를 다 쓰고, 아래 두 칸(내가 보낸 것 / 같은 동)이 그 높이를 채운다 */
 .rpform.done #rp { flex: 1 0 auto; }
 .dmain { flex: 1; display: flex; flex-direction: column; }
-.dtwo { flex: 1; display: grid; grid-template-columns: 1.2fr 1fr; gap: 12px; margin-top: 14px; min-height: 0; }
+/* 내가 보낸 것 아래에 같은 동 제보 현황을 쌓는다. 줄마다 한 줄: 길면 글자를 줄인다(resident.js oneLine). 직접 쓴 메모만 줄을 바꾼다 */
+.dmain :is(.dnrows dt, .dnrows dd, .dside b, .dside small, .pgsay, .dn-note, .dn-at, .dfc) { white-space: nowrap; }
+.dmain :is(.dside b, .dside small) { max-width: 100%; }
+.dtwo { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; margin-top: 14px; min-height: 0; }
 .dbox { border: 0; background: #f1f4f6; border-radius: 12px; padding: 12px 16px; display: flex; flex-direction: column; min-width: 0; }  /* 접수 화면 칸은 모두 같은 회색 둥근 칸(위 진행 안내 .pgsay 와 같은 바탕·모서리) */
 .dmain .pgsay { border-radius: 12px; }
 .dbox .dnrows > div, .dbox .dside > div { border-top-color: #e3e8eb; }  /* 회색 칸 위에서도 보이는 나눔 줄 */
@@ -1166,9 +1169,9 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   body[data-view="report"] .body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
   .rpmap { height: 400px; flex: none; order: -1; }  /* 좁은 화면: 지도를 먼저(위치를 찍고 나서 아래에서 적는다) */
   .rpform { overflow: visible; padding: 14px; }
-  /* 제보 완료: 두 칸을 위아래로 쌓고, 줄마다 한 줄에 들어가게 */
-  .dcard { padding: 16px 14px; } .dtwo { grid-template-columns: minmax(0, 1fr); } .dbox { padding: 12px 14px; }
-  .dnrows > div { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .dnrows dt { font-size: 13.5px; white-space: nowrap; } .dnrows dd b { font-size: 15px; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
+  /* 제보 완료: 좁은 화면 여백과 글자 크기 */
+  .dcard { padding: 16px 14px; } .dbox { padding: 12px 14px; }
+  .dnrows > div { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .dnrows dt { font-size: 13.5px; } .dnrows dd b { font-size: 15px; letter-spacing: -.02em; }
   .pgst b { font-size: 13px; letter-spacing: -.03em; white-space: nowrap; } .pgst small { font-size: 11.5px; letter-spacing: -.03em; white-space: nowrap; }
   .seg.c5 { grid-template-columns: repeat(3, 1fr); }
   .seg.c4 { grid-template-columns: repeat(2, 1fr); }
