@@ -38,7 +38,7 @@ class DeleteUiTest(unittest.TestCase):
         self.assertIn('<dialog class="confirm" id="delDlg"', PAGE)
         self.assertIn('data-dlg="cancel" autofocus>취소</button>', PAGE)  # 처음 초점은 취소
         self.assertIn("되돌릴 수 없어요", PAGE)
-        self.assertIn('officerApi(`/api/officer/reports/${encodeURIComponent(rid)}`, "DELETE")', PAGE)
+        self.assertIn('officerApi(`/api/officer/reports/${encodeURIComponent(id)}`, "DELETE")', PAGE)
 
 
 if __name__ == "__main__":

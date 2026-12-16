@@ -408,6 +408,8 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dppl i.on { background: var(--accent); }
 .dbox .dppl i:not(.on) { background: #fff; color: #b0b8c1; box-shadow: inset 0 0 0 1px #dde3e7; }  /* 회색 칸 위에서 아직 안 모인 자리는 흰 동그라미 */
 .dfc { margin-top: 6px; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; }
+.dbox .dside > div { align-items: center; text-align: center; } .dnow-fc .dfc { justify-content: center; } .dnow-fc .dfc > .lvbadge { padding: 8px 26px; font-size: 21px; } .dnow-fc .lvchg .lvbadge { padding: 6px 14px; font-size: 16px; }  /* 지금 예보 단계는 가운데 크게 */
+.nonow { flex: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 240px; color: var(--sub); text-align: center; } .nonow p { margin: 0; } .nonow b { color: var(--ink); font-size: 18px; }
 .dcard { background: var(--white); border: 1px solid var(--rule); border-radius: 10px; padding: clamp(14px, 2vh, 20px) clamp(18px, 2vw, 24px); }
 .dn-head { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 4px 0 14px; border-bottom: 1px solid var(--rule); text-align: center; }
 .dn-head h2 { margin: 4px 0 0; font-size: 23px; letter-spacing: -.02em; }
@@ -429,7 +431,6 @@ body[data-view="compare"] .left { background: var(--paper); }
 .dn-note { font-size: 13px; margin-top: 8px; }
 .lvbadge { display: inline-block; border-radius: 999px; padding: 3px 12px; font-size: 13px; font-weight: 800; white-space: nowrap; }
 .lvchg { display: inline-flex; align-items: center; gap: 6px; }
-.ptag { padding: 1px 9px; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font-size: 12px; font-weight: 700; }
 .dn-act { display: grid; grid-template-columns: 1.4fr 1fr 1fr; gap: 10px; }
 .dn-act .cta { min-height: 50px; padding: 10px 16px; font-size: 17px; }
 .dn-act .sub-btn { min-height: 50px; font-size: 15px; }
@@ -526,11 +527,11 @@ body[data-view="report"] .body { grid-template-columns: minmax(520px, 1.45fr) mi
 .rffoot { border-top: 1px solid var(--rule); padding-top: clamp(8px, 1.4vh, 13px); }
 /* 제보 확인 창: 문장이 한 줄에 들어가게 창 너비를 글 길이에 맞춘다(화면보다 길면 줄을 바꾼다) */
 /* 제보 확인 창: 제보 취소 확인 창(.askc)과 같은 카드. 캐릭터는 위 가운데, 받아 적은 문장은 회색 칸, 제보하기는 파란 단추 */
-.myask.askc.rpask { width: max-content; min-width: 400px; max-width: calc(100vw - 32px); }  /* 받아 적은 문장이 한 줄에 들어가게 창 폭을 문장에 맞춘다 */
+.myask.askc.rpask { width: max-content; min-width: min(400px, calc(100vw - 32px)); max-width: calc(100vw - 32px); }  /* 받아 적은 문장이 한 줄에 들어가게 창 폭을 문장에 맞춘다. 화면보다 길면 칸 안에서 줄을 바꾼다 */
 .rpask-char { display: block; width: 84px; height: auto; margin: -4px auto 10px; }
-.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; white-space: nowrap; }
+.askc .rpask-sum { margin: 14px 0 0; padding: 14px 16px; border-radius: 14px; background: #f2f4f6; color: var(--ink); font-size: 16px; line-height: 1.6; word-break: keep-all; overflow-wrap: anywhere; }
 .rpask-sum em { font-style: normal; font-weight: 700; }
-.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; white-space: nowrap; }  /* 고치는 제보 안내: 문장마다 한 줄씩 두 줄(<br>). 긴 줄이면 창이 그만큼 넓어진다 */
+.askc .rpask-redo { margin: 10px 0 0; font-size: 13.5px; color: var(--t5); font-weight: 600; word-break: keep-all; }  /* 고치는 제보 안내: 문장마다 한 줄씩(<br>) */
 .askc-btns .rpask-go { background: var(--accent); }
 .rfsum { margin: 0 0 8px; padding: 9px 13px; border-radius: 10px; background: var(--accent-soft); font-size: 14.5px; line-height: 1.5; }
 .rfsum em { font-style: normal; font-weight: 700; } .rfsum em.no { font-weight: 400; color: var(--faint); border-bottom: 1.5px dashed #b9c6cc; }
@@ -725,7 +726,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myhead h1 { margin: 0; font-size: 22px; letter-spacing: -.02em; }
 .mybar { position: sticky; top: calc(-1 * clamp(14px, 2.4vh, 28px)); z-index: 2; display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 12px; padding-top: 12px; background: var(--white); border-bottom: 1px solid var(--rule); }  /* 바깥 칸 위 여백만큼 올려 붙인다 */
 .mytools { display: flex; gap: 8px; flex: none; padding-bottom: 10px; }
-.mytools select, .mytools .sub-btn { height: 34px; border: 1px solid var(--rule); border-radius: 6px; background: var(--white); padding: 0 10px; font-size: 13px; font-weight: 600; width: auto; min-height: 0; }
+.mytools .alpick, .mytools .sub-btn { height: 38px; border: 1px solid var(--rule); border-radius: 10px; background: var(--white); padding: 0 10px; font-size: 13px; font-weight: 600; width: auto; min-height: 0; }
 /* 고르는 중: 거르기 줄 바로 아래에 고른 수와 만들기 단추 */
 .mypick { flex: 1 0 100%; display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; padding: 8px 8px 8px 16px; border-radius: 12px; background: #e8f3ff; font-size: 14px; }
 .mypick .mygo { flex: none; width: auto; min-height: 38px; padding: 0 16px; font-size: 14px; }
@@ -784,6 +785,7 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .myrow input { accent-color: #3182f6; width: 19px; height: 19px; }
 .mynew { background: #3182f6; }
 .myback:hover { text-decoration: underline; }
+#doc > .myback { display: inline-block; margin-bottom: 10px; }
 .docpaper { padding: 28px 32px 22px; }
 .doctable { width: 100%; border-collapse: collapse; margin-top: 8px; font-size: 14px; }
 .doctable th { text-align: left; font-size: 12px; font-weight: 600; color: var(--sub); padding: 10px 8px; border-bottom: 1px solid var(--rule); white-space: nowrap; }
@@ -803,8 +805,8 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
 .docgrid .docsub { margin: 4px 0 0; font-size: 13px; color: var(--faint); }
 .docrows { list-style: none; margin: 10px 0 0; padding: 0 6px 0 0; flex: 1 1 auto; min-height: 150px; contain: size; overflow-y: auto; scrollbar-width: thin; }  /* 기록이 많으면 오른쪽 민원 글 칸 높이에 맞춰 이 안에서만 스크롤. contain: size 라 줄 수가 카드 높이를 키우지 않는다 */
 .docrows li { display: grid; grid-template-columns: 80px minmax(0, 1fr) auto auto; gap: 10px; align-items: center; padding: 12px 4px; }
-/* 기록 한 건 빼기: 눈에 덜 띄는 회색 글자 단추 */
-.docdrop { border: 0; background: none; padding: 6px 8px; margin-right: -4px; border-radius: 8px; font: inherit; font-size: 13px; font-weight: 600; color: var(--faint); cursor: pointer; }
+/* 기록 한 건 빼기: 눈에 덜 띄는 회색 × 단추(마우스를 올리면 빨갛게, 이름은 aria-label·title) */
+.docdrop { display: inline-grid; place-items: center; width: 30px; height: 30px; border: 0; background: none; padding: 0; margin-right: -4px; border-radius: 8px; color: var(--faint); cursor: pointer; }
 .docdrop:hover { background: #f2f4f6; color: #f04452; }
 .docrows li + li { border-top: 1px solid #eef0f2; }
 .docwhen b, .docwhat b { display: block; font-size: 15px; font-weight: 800; }
@@ -993,8 +995,8 @@ body[data-view="mine"] .left, body[data-view="doc"] .left { background: var(--pa
    테두리 없는 흰 카드, 회색 바탕 고르기 칸에서 고른 것만 흰 알약으로 떠오른다 */
 body[data-view="alerts"] .body { grid-template-columns: 1fr 0; }
 body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padding: clamp(14px, 2.4vh, 28px) clamp(24px, 5vw, 96px); overflow-y: auto; }
-#al { --alb: #3182f6; --alb-soft: #e8f3ff; --altrack: #f2f4f6; --algray: #4e5968; --alfaint: #8b95a1;
-  display: block; width: 100%; max-width: 980px; margin: 0 auto; }
+#al, .mytools { --alb: #3182f6; --alb-soft: #e8f3ff; --altrack: #f2f4f6; --algray: #4e5968; --alfaint: #8b95a1; }
+#al { display: block; width: 100%; max-width: 980px; margin: 0 auto; }
 .alcard { padding: 22px 32px 18px; border-radius: 14px; }
 .alneed { max-width: 560px; margin: 40px auto 0; display: flex; flex-direction: column; gap: 14px; }
 .alneed h1, .alhead h1 { margin: 0; white-space: nowrap; font-size: 24px; font-weight: 800; letter-spacing: -.03em; }
@@ -1028,7 +1030,6 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alto2 { display: flex; align-items: center; justify-content: space-between; gap: 14px; min-height: 64px; padding: 10px 0; }
 .alto2 + .alto2 { border-top: 1px solid #eef0f2; }
 .alto2 > div { min-width: 0; } .alto2 b { display: block; font-size: 16px; }
-.albase { flex: none; padding: 4px 12px; border-radius: 99px; background: var(--alb-soft); color: var(--alb); font-size: 13px; font-weight: 700; }
 .aldemo { width: 100%; min-height: 48px; margin-top: 20px; border: 0; border-radius: 14px; background: var(--alb-soft); color: var(--alb); font: inherit; font-size: 16px; font-weight: 700; cursor: pointer; }
 .aldemo:hover { background: #d6e9ff; } .aldemo:disabled { opacity: .5; cursor: default; }
 /* 관심 동네: 제목 한 줄, 그 아래 장소 칩, + 장소 추가는 오른쪽 아래 */
@@ -1107,6 +1108,10 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
 .alhgrid button { flex: none; border: 0; background: none; border-radius: 10px; padding: 10px 12px; text-align: left; font: inherit; font-size: 15px; color: var(--ink); cursor: pointer; }
 .alhgrid button:hover, .alhgrid button:focus-visible { background: var(--altrack); outline: 0; }
 .alhgrid button.on { background: var(--alb-soft); color: var(--alb); font-weight: 700; }
+/* 제보 내역의 동·기간 칸(mine.js mySelect) */
+.mytools .alpick { width: 100%; padding: 0 22px 0 10px; letter-spacing: -.03em; background-color: var(--white); background-position: right 6px center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238b95a1' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); background-repeat: no-repeat; background-size: 14px; }
+.mytools .alhgrid { right: auto; min-width: max(100%, 172px); max-height: 300px; white-space: nowrap; }
+.mytools .alhgrid p { margin: 0; padding: 10px 12px 4px; font-size: 13px; font-weight: 800; color: var(--sub); }
 /* 저장 · 추가 단추 */
 .cta.alsm { width: auto; min-height: 46px; padding: 0 24px; font-size: 16px; font-weight: 700; border-radius: 14px; background: var(--alb); color: #fff; }
 .cta.alsm:hover { background: #1b64da; }
@@ -1140,7 +1145,7 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   /* 제보 내역: 거르기 한 줄, 그 아래 고르기 세 칸, 목록은 한 줄에 시각 · 동 · 단계와 냄새 · 상태 */
   .mycol { padding: 0 14px 20px; } .myhead { padding: 16px 0 2px; } .myhead h1 { font-size: 20px; white-space: nowrap; } .mymake { min-height: 36px; padding: 0 10px; font-size: 13px; }
   .mybar { top: 0; gap: 0; } .myfilter { flex: 1 0 100%; flex-wrap: nowrap; justify-content: space-between; gap: 0; border-bottom: 1px solid var(--rule); } .mytab { padding: 8px 0 10px; font-size: 13px; letter-spacing: -.03em; white-space: nowrap; }
-  .mytools { flex: 1 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; } .mytools select, .mytools .sub-btn { width: 100%; height: 38px; padding: 0 8px; white-space: nowrap; text-overflow: ellipsis; }
+  .mytools { flex: 1 0 100%; display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; padding: 10px 0; } .mytools .sub-btn { width: 100%; padding: 0 8px; white-space: nowrap; }
   .myopen { grid-template-columns: 38px 62px minmax(0, 1fr) auto; gap: 8px; padding: 13px 0; } .mychk { padding: 0 8px 0 0; }
   .mytime { font-size: 13.5px; } .myplace b { font-size: 13.5px; letter-spacing: -.04em; } .myplace small, .mykind b span, .mynew, .mychev { display: none; }
   .mykind { gap: 6px; font-size: 13.5px; } .mylv { width: 21px; height: 21px; } .myst { font-size: 12.5px; } .myst i { width: 7px; height: 7px; margin-right: 4px; }
@@ -1161,6 +1166,10 @@ body[data-view="alerts"] .left { background: var(--paper); border-right: 0; padd
   body[data-view="report"] .body { display: flex; flex-direction: column; gap: 12px; padding: 12px; }
   .rpmap { height: 400px; flex: none; order: -1; }  /* 좁은 화면: 지도를 먼저(위치를 찍고 나서 아래에서 적는다) */
   .rpform { overflow: visible; padding: 14px; }
+  /* 제보 완료: 두 칸을 위아래로 쌓고, 줄마다 한 줄에 들어가게 */
+  .dcard { padding: 16px 14px; } .dtwo { grid-template-columns: minmax(0, 1fr); } .dbox { padding: 12px 14px; }
+  .dnrows > div { grid-template-columns: 56px minmax(0, 1fr); gap: 8px; } .dnrows dt { font-size: 13.5px; white-space: nowrap; } .dnrows dd b { font-size: 15px; letter-spacing: -.02em; word-break: keep-all; overflow-wrap: anywhere; }
+  .pgst b { font-size: 13px; letter-spacing: -.03em; white-space: nowrap; } .pgst small { font-size: 11.5px; letter-spacing: -.03em; white-space: nowrap; }
   .seg.c5 { grid-template-columns: repeat(3, 1fr); }
   .seg.c4 { grid-template-columns: repeat(2, 1fr); }
   .otherrow:has(input) { grid-template-columns: minmax(0, 1fr); }

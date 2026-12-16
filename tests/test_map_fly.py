@@ -39,6 +39,13 @@ class HomeScheduleTest(unittest.TestCase):
         self.assertIn('const atHome = ACC.logged && state.meHow === "home" && !pickedDong();', src)
         self.assertIn("const plan = atHome ? (COACH || homePlan())", src)
 
+    def test_life_guide_says_something_different_per_level(self):
+        """킁이 말은 1~5단계마다 다르다. 마스크는 4단계부터만 말한다(backend/coach.py action_of)."""
+        says = re.findall(r'^    \["([^"]+)", "([^"]+)"\]', body("coachLine"), flags=re.M)
+        self.assertEqual((len(says), len({t for t, _ in says})), (5, 5))
+        self.assertEqual(["마스크" in t + s for t, s in says], [False, False, False, True, True])
+        self.assertNotIn("이렇게 하세요", HTML)
+
     def test_home_zone_falls_back_to_server_zone(self):
         """우리 집 좌표가 동 경계 틈에 걸려도 서버가 준 동 번호로 우리 집 동을 찾는다."""
         self.assertIn("const homeZone = h =>", HTML)

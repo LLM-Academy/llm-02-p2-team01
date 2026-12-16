@@ -289,12 +289,12 @@ def deliver(db, uid: str, kakao: bool, text: str) -> list[str]:
 def demo_text(name: str, rows: list[dict]) -> str:
     """시연 알림 글. 우리 동네 실제 예보 가운데 앞으로 6시간에서 가장 짙은 때를 옮긴다. rows: [{t(KST), risk}] 시각순."""
     if not rows:
-        return "[시연] 알림은 이렇게 와요. 실제 알림은 예보가 고른 단계를 넘을 때 보내 드려요."
+        return "알림은 이렇게 와요. 실제 알림은 예보가 고른 단계를 넘을 때 보내 드려요."
     top = max(rows, key=lambda r: r["risk"])
     if top["risk"] == 1:
-        return f"[시연 · {name}] 앞으로 6시간은 냄새가 거의 없을 것으로 예측돼요. 환기하기 좋아요."
+        return f"[{name}] 앞으로 6시간은 냄새가 거의 없을 것으로 예측돼요. 환기하기 좋아요."
     tail = "창문을 미리 닫아 두세요." if top["risk"] >= 3 else "냄새가 느껴지면 창문을 닫아 주세요."
-    return f"[시연 · {name}] {top['t'].hour}시쯤 {top['risk']}단계 {WORD[top['risk']]}으로 예측돼요. {tail}"
+    return f"[{name}] {top['t'].hour}시쯤 {top['risk']}단계 {WORD[top['risk']]}으로 예측돼요. {tail}"
 
 
 @router.post("/me/alerts/test")

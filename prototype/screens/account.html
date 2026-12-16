@@ -93,13 +93,13 @@
 </main>
 
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
-<script src="/auth.js?v=1222a"></script>
+<script src="/auth.js?v=1223a"></script>
 <script>
 const $ = (id) => document.getElementById(id);
 let sb;
 const MAIN = "/", LOGIN = "/screens/login.html";
 const EDIT = new URLSearchParams(location.search).has("edit");  // account.html?edit 이면 넘어가지 않고 주소를 바꿀 수 있다
-if (!EDIT) SUMGIL_NEXT.save();
+if (!EDIT) SUMGIL_NEXT.save(false);
 const nextPage = () => (!EDIT && SUMGIL_NEXT.get()) || MAIN;  // 로그인하러 온 화면(악취 제보 등)이 있으면 그 화면으로
 
 async function api(path, opts = {}) {

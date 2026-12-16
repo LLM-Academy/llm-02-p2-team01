@@ -6,7 +6,9 @@
 // 민원 첨부 자료 규칙: 사업장 이름과 의심 구역은 넣지 않는다. 숨길이 대신 신고하지 않는다.
 const DOC_KEY = "sumgil-doc";         // 민원 첨부 자료로 고른 기록 id
 const MY_PERIODS = [[7, "최근 7일"], [30, "최근 30일"], [90, "최근 90일"], [0, "전체"]];   // 0: 기간 없이 서버가 주는 최근 기록 전부(최근 50건)
-const MY = { days: 30, sel: null, news: null, filter: "all", zone: "", pick: new URLSearchParams(location.search).has("pick") };  // pick: 민원 첨부 자료에 넣을 기록을 고르는 중(체크 칸이 보인다)
+// 새로고침이면 처음부터(고르기 끔, 체크 없음). 첨부 자료 화면에서 뒤로 가기나 '← 제보 내역으로'로 왔을 때만 고른 기록을 되살린다
+const MY_RELOAD = (performance.getEntriesByType?.("navigation")[0] || {}).type === "reload";
+const MY = { days: 30, sel: null, news: null, filter: "all", zone: "", pick: !MY_RELOAD && new URLSearchParams(location.search).has("pick") };  // pick: 민원 첨부 자료에 넣을 기록을 고르는 중(체크 칸이 보인다)
 // 상태로 거르기. '전체'에는 취소한 제보도 넣고, 취소한 제보는 체크할 수 없어 민원 첨부 자료에는 들어가지 않는다
 const MY_FILTERS = [["all", "전체"], ["wait", "대기 중"], ["on", "반영됨"], ["off", "반영 안 됨"], ["canceled", "취소"]];  // 결과가 아직 바뀔 수 있는 대기 중을 앞에, 직접 취소한 제보는 맨 뒤에
 const myGroup = r => { const s = myGet(r).state; return s === "on" ? "on" : s === "canceled" ? "canceled" : s === "off" || s === "few" ? "off" : "wait"; };
@@ -27,7 +29,7 @@ const myCls = (st, i) => {
   if (i <= st.step) return "done";
   return i === (st.next ?? st.step + 1) && !["few", "off", "canceled"].includes(st.state) ? "now" : "later";
 };
-const myWait = (st, i) => i === PG.ADMIN ? "확인하고 있어요" : "이웃 제보를 기다려요";
+const myWait = (st, i) => i === PG.ADMIN ? "확인 중" : "기다리는 중";
 // 가로 단계(제보 완료 화면): 원과 선, 단계마다 시각
 function mySteps(r) {
   const st = myGet(r);
@@ -100,6 +102,23 @@ function myNeed(el, title) {
 
 // 고른 기록이 있는 동을 칠한 작은 지도(동 단위). 단계 색이 아니라 고른 동만 표시한다
 // 기록이 있는 동을 그린다. 고른 기록이 있는 동은 진하게, 기록만 있는 동은 테두리만. 동을 누르면 그 동 기록을 한꺼번에 고르거나 푼다
+// 동·기간 고르기: 휴대전화 기본 선택창 대신 알림 설정의 시각 칸과 같은 목록(.alpick·.alhgrid)이 칸 아래에 뜬다. items: [값, 글, 묶음 이름]
+const mySelect = (id, label, items, cur) => {
+  const now = items.find(([v]) => v === cur) || items[0];
+  return `<span class="alsel"><button type="button" class="alpick" id="${id}" aria-label="${label}: ${esc(now[1])}" aria-haspopup="listbox" aria-expanded="false">${esc(now[1])}</button><div class="alhgrid" role="listbox" aria-label="${label}" hidden>${items.map(([v, t, g], i) =>
+    `${g && g !== (items[i - 1] || [])[2] ? `<p>${g}</p>` : ""}<button type="button" role="option" data-v="${v}" class="${v === now[0] ? "on" : ""}" aria-selected="${v === now[0]}">${esc(t)}</button>`).join("")}</div></span>`;
+};
+function mySelectClose(but) { document.querySelectorAll(".mytools .alhgrid").forEach(b => { if (b !== but) { b.hidden = true; b.previousElementSibling.setAttribute("aria-expanded", "false"); } }); }
+function mySelectBind(id, pick) {
+  const btn = $(id); if (!btn) return;
+  const box = btn.nextElementSibling, opts = [...box.querySelectorAll("button")];
+  btn.onclick = () => { mySelectClose(box); box.hidden = !box.hidden; btn.setAttribute("aria-expanded", !box.hidden); if (!box.hidden) box.querySelector(".on").focus({ preventScroll: true }); };
+  box.onclick = e => { const b = e.target.closest("[data-v]"); if (b) { pick(b.dataset.v); $(id)?.focus(); } };
+  box.onkeydown = e => { const k = { ArrowDown: 1, ArrowUp: -1 }[e.key];
+    if (e.key === "Escape") { mySelectClose(); btn.focus(); }
+    else if (k) { e.preventDefault(); opts[(opts.indexOf(document.activeElement) + k + opts.length) % opts.length].focus(); } };
+}
+document.addEventListener("click", e => { if (!e.target.closest(".mytools .alsel")) mySelectClose(); });
 function renderMine() {
   const el = $("my");
   if (!el) return;
@@ -108,9 +127,9 @@ function renderMine() {
   el.classList.remove("need");
   const since = MY.days ? Date.now() - MY.days * 864e5 : 0;
   const all = myList().filter(r => r.at >= since), live = myLive(all);
-  // 체크 칸은 「민원 첨부 자료 만들기」를 눌러야 나온다. 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '다시 고르기'로 돌아오면
+  // 체크 칸은 「민원 첨부 자료 만들기」를 눌러야 나온다. 넣을 기록은 처음에는 비워 두고 주민이 고른다. 첨부 자료 화면에서 '← 제보 내역으로'로 돌아오면
   // 그때 고른 기록(DOC_KEY)과 기간을 되살려 한두 건만 빼거나 더할 수 있게 한다
-  if (!MY.sel) { const p = myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
+  if (!MY.sel) { if (MY_RELOAD) myPickUrl(); const p = MY_RELOAD ? null : myPick(); MY.sel = new Set(p ? p.ids : []); if (p && p.days != null) MY.days = p.days; }
   // 마지막으로 본 뒤 단계가 바뀐 기록은 이 화면을 보는 동안 "새 소식"으로 표시하고, 본 것으로 남긴다
   if (!MY.news) MY.news = new Set();
   PG.news(all).forEach(k => MY.news.add(k)); PG.markSeen(all); S.news = 0;
@@ -123,14 +142,12 @@ function renderMine() {
   if (MY.filter !== "all" && !count(MY.filter)) MY.filter = "all";
   const list = inZone.filter(r => myIn(r, MY.filter));
   // 동 고르기 칸: 이 기간에 제보한 예보 동만 구별로 묶어 보인다(옛 동 번호 제보는 '모든 동'에서만 보인다)
-  const opt = z => `<option value="${z}" ${z === MY.zone ? "selected" : ""}>${esc(zoneName(z))} (${zcnt[z]})</option>`;
-  const zoneOpts = GRPS.map(([p, g]) => [g, D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id])]).filter(([, zs]) => zs.length)
-    .map(([g, zs]) => `<optgroup label="${g}">${zs.map(d => opt(d.id)).join("")}</optgroup>`).join("");
+  const zoneItems = [["", "모든 동"], ...GRPS.flatMap(([p, g]) => D.zones.filter(d => d.id.startsWith(p) && zcnt[d.id]).map(d => [d.id, `${zoneName(d.id)} (${zcnt[d.id]})`, g]))];
   const shownLive = list.filter(r => r.status !== "canceled"), allOn = shownLive.length && shownLive.every(r => MY.sel.has(r.id));
   // 날짜별로 묶는다(최근 날짜가 위)
   const days = []; list.forEach(r => { const k = myDayKey(r.at), d = days[days.length - 1]; if (d && d.k === k) d.rows.push(r); else days.push({ k, rows: [r] }); });
   // 한 줄 = 표 한 행: 체크 · 시각 · 동·장소 · 냄새·세기 · 상태
-  const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : MY.sel.has(r.id) ? "on" : ""}">
+  const row = r => `<li class="myrow ${r.status === "canceled" ? "canceled" : (MY.pick && MY.sel.has(r.id)) ? "on" : ""}">
         ${MY.pick ? `<label class="mychk"><input type="checkbox" data-id="${r.id}" ${r.status === "canceled" ? "disabled" : MY.sel.has(r.id) ? "checked" : ""} aria-label="${myWhen(r.at)} 기록 첨부 자료에 넣기"></label>` : ""}
         <button class="myopen" data-open="${r.id}" aria-label="${myWhen(r.at)} ${esc(r.kind)} 자세히 보기">
           <b class="mytime num">${myTime(r.at)}</b>
@@ -148,8 +165,8 @@ function renderMine() {
       <div class="mybar">
         ${all.length ? `<div class="myfilter" role="group" aria-label="상태로 거르기">${MY_FILTERS.filter(([f]) => f === "all" || count(f)).map(([f, t]) => `<button class="mytab" data-f="${f}" aria-pressed="${MY.filter === f}">${t} <span>${count(f)}</span></button>`).join("")}</div>` : "<span></span>"}
         <div class="mytools">
-          ${all.length ? `<select id="myZone" aria-label="동"><option value="">모든 동</option>${zoneOpts}</select>` : ""}
-          <select id="myDays" aria-label="기간">${MY_PERIODS.map(([d, t]) => `<option value="${d}" ${d === MY.days ? "selected" : ""}>${t}</option>`).join("")}</select>
+          ${all.length ? mySelect("myZone", "동", zoneItems, MY.zone) : ""}
+          ${mySelect("myDays", "기간", MY_PERIODS, MY.days)}
           <button class="sub-btn" id="myAll" ${shownLive.length ? "" : "disabled"}>${allOn ? "선택 풀기" : "모두 고르기"}</button>
         </div>
         ${MY.pick ? `<div class="mypick" role="region" aria-label="민원 첨부 자료 만들기"><span>${picked.length ? `<b>${picked.length}건</b> 골랐어요` : "자료에 넣을 제보를 체크해 주세요"}</span>
@@ -158,9 +175,9 @@ function renderMine() {
       ${days.map(d => `<section class="myday"><h2 class="mydayh">${myDayName(d.rows[0].at)} <span>${d.rows.length}건</span></h2><ol class="mylist">${d.rows.map(row).join("")}</ol></section>`).join("")}
       ${empty}
     </div>`;
-  $("myDays").onchange = e => { MY.days = +e.target.value; renderMine(); };
-  if ($("myMake")) $("myMake").onclick = () => { MY.pick = !MY.pick; if (!MY.pick) MY.sel.clear(); renderMine(); };
-  $("myAll").onclick = () => { MY.pick = true; shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
+  mySelectBind("myDays", v => { MY.days = +v; renderMine(); });
+  if ($("myMake")) $("myMake").onclick = () => { MY.pick = !MY.pick; if (!MY.pick) MY.sel.clear(); myPickUrl(); renderMine(); };
+  $("myAll").onclick = () => { MY.pick = true; myPickUrl(); shownLive.forEach(r => allOn ? MY.sel.delete(r.id) : MY.sel.add(r.id)); renderMine(); };
   el.querySelectorAll("[data-f]").forEach(b => b.onclick = () => { MY.filter = b.dataset.f; renderMine(); });
   el.querySelectorAll("[data-id]").forEach(c => c.onchange = () => { c.checked ? MY.sel.add(c.dataset.id) : MY.sel.delete(c.dataset.id); renderMine(); });
   el.querySelectorAll("[data-open]").forEach(b => b.onclick = () => {
@@ -168,13 +185,17 @@ function renderMine() {
     if (!MY.pick || r.status === "canceled") return myOpen(r, b);
     MY.sel.has(r.id) ? MY.sel.delete(r.id) : MY.sel.add(r.id); renderMine();  // 고르는 중에는 줄을 눌러도 체크된다
   });
-  if ($("myZone")) $("myZone").onchange = e => { MY.zone = e.target.value; renderMine(); };
+  mySelectBind("myZone", v => { MY.zone = v; renderMine(); });
   if ($("myGo")) $("myGo").onclick = () => myDoc(picked.map(r => r.id), live.length);
 }
 const DOC_ICON = `<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 3H6a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V9z"/><path d="M14 3v6h6M12 12v6M9 15h6"/></svg>`;
 function myPick() { try { const p = JSON.parse(sessionStorage.getItem(DOC_KEY) || "null"); return p && Array.isArray(p.ids) ? p : null; } catch { return null; } }
+// 고르는 중인지를 주소(?pick)에 남긴다. 첨부 자료 화면에서 브라우저 뒤로 가기로 돌아와도 체크 칸이 다시 보인다
+// (주소에 없으면 고른 줄은 파랗게 남는데 체크 칸만 사라졌다)
+function myPickUrl() { const u = new URL(location.href); MY.pick ? u.searchParams.set("pick", "") : u.searchParams.delete("pick"); history.replaceState(history.state, "", u.pathname + u.search.replace("pick=", "pick") + u.hash); }
 function myDoc(ids, total) {
   sessionStorage.setItem(DOC_KEY, JSON.stringify({ ids, days: MY.days, total }));
+  myPickUrl();
   location.href = "/screens/report-doc.html";
 }
 
@@ -258,7 +279,7 @@ function renderDoc() {
   const pick = myPick();
   const all = myLive(myList()), rows = pick ? all.filter(r => pick.ids.includes(r.id)).sort((a, b) => b.at - a.at) : [];
   if (!rows.length) {
-    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로 돌아가기</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
+    el.innerHTML = `<a class="myback" href="/screens/myreports.html">← 제보 내역으로</a><div class="card mycard docpaper"><h1>고른 기록이 없어요</h1><p class="muted">제보 내역에서 기록을 골라 민원 첨부 자료를 만들어 주세요.</p></div>`;
     return;
   }
   const gus = [...new Set(rows.map(r => myGu(r.zone)))], dongs = [...new Set(rows.map(r => zoneName(r.zone)))];
@@ -285,14 +306,15 @@ function renderDoc() {
       "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]
     : [who, `${sameDay ? `${md(a0)}에` : `${md(a0)}부터 ${md(a1)}까지`} ${gus.length > 1 ? `${guTxt}에서 ` : ""}악취를 ${rows.length}번 기록했습니다.`, "",
       ...old.map(line), "", "기록을 첨부하니 확인해 주시고, 반복되면 원인을 살펴봐 주세요."]).join("\n");
-  el.innerHTML = `
+  // 돌아가기는 제목 위 왼쪽(빈 화면과 같은 자리). ?pick: 고른 기록을 그대로 둔 채 제보 내역의 고르기 상태로 돌아간다
+  el.innerHTML = `<a class="myback" href="/screens/myreports.html?pick">← 제보 내역으로</a>
     <header class="dochd"><div><h1>민원 첨부 자료</h1><p class="muted">아래 글과 파일을 민원 사이트에 그대로 옮기면 돼요.</p></div>
-      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요 · <a href="/screens/myreports.html?pick">다시 고르기</a></p></header>
+      <p class="dochd-r">제보 내역에서 <b class="num">${rows.length}건</b> 골랐어요</p></header>
     <div class="docgrid">
       <section class="card docfile"><h2>첨부 파일</h2><p class="docsub">기록 ${rows.length}건 · 저장해서 민원에 첨부해 주세요</p>
         <ul class="docrows">${rows.map(r => { const p = myParts(r.at); return `<li><span class="docwhen"><b>${docDay(r.at)}</b><small class="num">${p2(p.h)}:${p2(p.mi)}</small></span>
-          <span class="docwhat"><b>${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small>${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : "<span></span>"}
-          <button class="docdrop" type="button" data-drop="${r.id}" aria-label="${docDay(r.at)} ${p2(p.h)}:${p2(p.mi)} 기록 빼기">빼기</button></li>`; }).join("")}</ul>
+          <span class="docwhat"><b title="${esc(zoneName(r.zone))} · ${esc(r.kind)}">${esc(zoneName(r.zone))} · ${esc(r.kind)}</b><small title="${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}">${PLACE_TXT[r.place] || "실외"} · 바람 ${esc(myWind(r))}</small></span>${r.level ? docTag(r.level) : "<span></span>"}
+          <button class="docdrop" type="button" data-drop="${r.id}" aria-label="${docDay(r.at)} ${p2(p.h)}:${p2(p.mi)} 기록 빼기" title="빼기"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" aria-hidden="true"><path d="M6 6l12 12M18 6 6 18"/></svg></button></li>`; }).join("")}</ul>
         <p class="docfoot">위치는 동까지만 적어요. 바람은 기상청 예보예요.</p>
         <button class="cta docsave" id="docPdf">PDF로 저장</button></section>
       <section class="card doctext"><h2>민원 글</h2><p class="docsub">칸마다 복사해서 민원 사이트에 붙여 넣어 주세요</p>

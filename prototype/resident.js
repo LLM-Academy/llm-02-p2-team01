@@ -59,6 +59,10 @@ const key = t => `d${t.dir}_s${t.speed.toFixed(1)}_${t.period}_b1_t1`;
 // 동 단계는 서버 예보(/api/forecast: 센서 학습 모델·제보 반영이 들어간 1~5단계)를 쓴다. 첫 화면 지도·시간표와 같은 값.
 // 서버 예보를 아직 못 받았거나 그 시각이 없으면(지난 기록 다시 보기 등) 미리 계산한 확산 단계로 보여 준다
 let SRV = null;  // { 동 번호: { 시(KST): 단계 } }
+// 지금 예보를 받는 중("wait")이거나 못 받았으면("none") 비교·상세는 안내만 보여 준다. data.js 의 지난 기록(2026-11-08)을 "지금"으로 그리지 않는다
+let srvDone = false, noWind = false;
+const noNow = () => noWind ? "none" : S.live && (SRV || srvDone) ? "" : "wait";
+const noNowHtml = () => `<div class="card nonow" role="status">${noNow() === "wait" ? `<p>지금 예보를 불러오고 있어요…</p>` : `<b>자료 없음</b><p>지금 예보를 불러오지 못했어요.</p><button class="sub-btn" onclick="location.reload()">다시 불러오기</button>`}</div>`;
 const srvLevel = (zid, i) => S.live && SRV && SRV[zid] ? SRV[zid][S.timeline[i].hour] ?? null : null;
 const lvl = (zid, i) => { const v = srvLevel(zid, i);
   return v != null ? Math.min(5, Math.max(1, v)) : Math.min(5, Math.max(1, D.zoneLevels[key(S.timeline[i])][zid] ?? 1) + (reflectedAt(zid, i) ? 1 : 0)); };
@@ -87,7 +91,7 @@ const fmt = ([a, b]) => `${hourOf(a)}시~${(hourOf(b) + 1) % 24}시`;
 // 지도(index.html?embed)에는 이찬영 님 지도와 같은 약속(sumgil-view / sumgil-ready)으로 시각과 동네만 알려 준다
 const map = $("map");  // 동네별 비교 화면에는 3D 지도가 없다
 function syncMap(focus = false) {
-  if (!map) return;
+  if (!map || (!S.live && !noWind)) return;  // 지금 바람을 받기 전에는 지도를 지난 기록으로 돌려놓지 않는다(받으면 loadLive 가 알린다)
   const t = S.timeline[S.idx]; let view = "past", idx = S.idx;
   if (S.live) { const hasNow = S.timeline[0].kind === "obs"; view = t.kind === "obs" ? "now" : "next"; idx = t.kind === "obs" ? 0 : S.idx - (hasNow ? 1 : 0); }
   map.contentWindow.postMessage({ type: "sumgil-view", view, idx, zone: S.zone, focus, compact: S.view === "detail" }, location.origin);
@@ -129,10 +133,11 @@ async function loadForecast() {
     if (!r.ok) return;
     const d = await r.json();
     SRV = Object.fromEntries((d.zones || []).map(z => [z.zone_id, Object.fromEntries((z.hours || []).map(h => [+KST_HOUR.format(new Date(h.target_at)), h.risk]))]));
-    trimToServer(); render(); syncMap();
+    trimToServer();
   } catch { /* 확산 단계 그대로 */ }
+  finally { srvDone = true; render(); syncMap(); }
 }
-// 기상청 바람(wind.json)이 있으면 '지금 + 앞으로', 없으면 지난 밤 실측 바람으로 다시 본 기록
+// 기상청 바람(wind.json)으로 '지금 + 앞으로' 시간표를 만든다. 못 받으면 비교·상세는 '자료 없음'(noNow)
 async function loadLive() {
   try {
     const r = await fetch("/wind.json", { cache: "no-store", signal: AbortSignal.timeout(40000) });
@@ -142,8 +147,8 @@ async function loadLive() {
     if (first) S.idx = 0;
     S.idx = Math.min(S.idx, S.timeline.length - 1);
     trimToServer();
-  } catch { /* 지난 기록으로 보여 준다 */ }
-  render(); syncMap();
+  } catch { noWind = !S.live; }
+  render(); syncMap(S.view === "detail");
 }
 
 function render() {
@@ -175,8 +180,7 @@ function render() {
   const v = S.view;
   document.body.dataset.view = v;
   $("ptabs").querySelectorAll("a").forEach(a => { a.href = pageHref(a.dataset.view); a.setAttribute("aria-current", a.dataset.view === (v === "detail" ? "compare" : v) ? "page" : "false"); });  // 동네 상세는 동네별 비교 아래 화면이다
-  if (v === "compare") renderCompare();
-  if (v === "detail") renderDetail();
+  if (v === "compare" || v === "detail") noNow() ? $(v === "compare" ? "cmp" : "dt").innerHTML = noNowHtml() : v === "compare" ? renderCompare() : renderDetail();
   if (v === "history") renderHistory();
   if (v === "mine") renderMine();
   if (v === "doc") renderDoc();
@@ -677,7 +681,7 @@ function rpAsk(sum, redo) {
   d.className = "myask askc rpask"; d.setAttribute("aria-labelledby", "rpAskT");
   d.innerHTML = `<form method="dialog"><img class="rpask-char" src="/brand/mascot/detective-intro.png" alt="" width="458" height="430">
       <h3 id="rpAskT">${redo ? "이 내용으로 고칠까요?" : "이대로 제보할까요?"}</h3>
-      <p class="rpask-sum">${sum}</p>${redo ? `<p class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)를 이 내용으로 고쳐요.<br>냄새가 난 시각은 처음 그대로예요.</p>` : ""}
+      <p class="rpask-sum">${sum}</p>${redo ? `<p class="rpask-redo">${hhmm(redo.created)}에 보낸 같은 냄새 제보(${redo.level}단계)를 고쳐요.<br>냄새가 난 시각은 처음 그대로예요.</p>` : ""}
     <div class="askc-btns"><button class="askc-no" value="no">다시 고르기</button><button class="askc-yes rpask-go" value="yes" autofocus>${redo ? "고쳐서 보내기" : "제보하기"}</button></div></form>`;
   document.body.appendChild(d); d.showModal();
   return new Promise(ok => { d.onclose = () => { d.remove(); ok(d.returnValue === "yes"); }; });
@@ -783,11 +787,11 @@ async function submitReport() {
   // 내 제보의 진행 단계: 서버가 정한 상태(에이전트 판단 포함)를 내 제보 목록에서 다시 받는다
   let rec = null;
   try { S.mine = await SUMGIL_PROGRESS.mine(S.token); rec = S.mine.find(x => x.created === new Date(j.report.created_at).getTime()) || null; } catch { }
-  const before = j.before ?? lvl(R.zone, S.idx);
+  const before = j.before ?? (S.live ? lvl(R.zone, S.idx) : null);
   if (j.after != null && j.before != null && j.after !== j.before) { S.reflected = { zone: R.zone, from: S.idx }; loadForecast(); }  // 서버 예보가 바뀌었으니 다시 받는다
   const held = !!rec && SUMGIL_PROGRESS.mineState(rec).state === "hold";
   const addr = R.where === "home" ? HOME.addr : R.addr && !R.addr.endsWith("…") ? R.addr : "";  // 주소는 완료 화면에만 보여 주고 보내지 않는다
-  R.result = { before, after: j.after ?? lvl(R.zone, S.idx), count: j.people, newPerson: true, old: R.when > 30,
+  R.result = { before, after: j.after ?? (S.live ? lvl(R.zone, S.idx) : null), count: j.people, newPerson: true, old: R.when > 30,
     now: !!j.reflected && !held, held, addr, sent: clock(0), rec };
   S.mode = "done"; render();
   // 왼쪽 3D 지도의 제보 자리에 숨길 캐릭터가 나타난다(상황은 위에서 센 값 그대로). 여기서 쓰는 정확한 자리는 이 화면과 지도 사이에서만 오간다
@@ -811,7 +815,7 @@ function renderDone() {
     : reflectedAt(r.zone, nowIdx()) ? "이미 예보에 반영된 동네예요"
     : n < PG_MIN ? `${PG_MIN - n}명 더 모이면 반영돼요`
     : "관리자가 확인하고 있어요";
-  const fc = x.after !== x.before
+  const fc = lvNow == null ? `<b>자료 없음</b>` : x.after !== x.before
     ? `<span class="lvchg">${lvBadge(x.before)}<span class="muted">→</span>${lvBadge(x.after)}</span><small>제보 반영으로 앞으로 3시간 ${x.after > x.before ? "올렸어요" : "내렸어요"}</small>`
     : lvBadge(lvNow);
   const ago = x.old ? "" : ` (${r.time === x.sent ? "지금" : agoText(Math.round((Date.now() - r.at) / 60e3))})`;
@@ -827,7 +831,7 @@ function renderDone() {
             <div><dt>세기</dt><dd>${lvBadge(r.level)}</dd></div>
             <div><dt>시각</dt><dd><b>${r.time}${ago}</b></dd></div>
             <div><dt>느낀 곳</dt><dd><b>${PLACES.find(p => p[0] === r.place)[1]}</b></dd></div>
-            ${x.addr ? `<div><dt>위치</dt><dd><b>${esc(x.addr)} 근처</b></dd></div>` : ""}
+            ${x.addr ? `<div><dt>위치</dt><dd><b>${esc(x.addr.replace(/^대구 /, ""))} 근처</b></dd></div>` : ""}
             ${r.memo ? `<div><dt>메모</dt><dd><span class="memo-t">${esc(r.memo)}</span></dd></div>` : ""}
           </dl>
         </section>
@@ -836,7 +840,7 @@ function renderDone() {
             <div><span class="muted">30분 안 제보</span>
               <div class="dppl" role="img" aria-label="30분 안에 제보한 사람 ${n}명, ${PG_MIN}명이면 예보에 반영">${Array.from({ length: Math.max(PG_MIN, n) }, (_, i) => `<i class="${i < n ? "on" : ""}">${i + 1}</i>`).join("")}</div>
               <b>${cnt}</b>${x.held ? "<small>결과는 제보 내역에서 볼 수 있어요</small>" : x.newPerson || x.old ? "" : `<small>한 사람이 여러 번 보내도 1명으로 세요</small>`}</div>
-            <div><span class="muted">지금 예보 <span class="ptag">예측</span></span><div class="dfc">${fc}</div></div>
+            <div class="dnow-fc"><span class="muted">지금 예보</span><div class="dfc">${fc}</div></div>
           </div>
         </section>
       </div>

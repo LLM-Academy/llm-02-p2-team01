@@ -2,7 +2,7 @@
 //
 // 설정은 바꿀 때마다 서버(/api/me/alerts, alert_settings 표)에 바로 저장해 기기를 바꿔도 남는다(저장 단추 없음).
 // 보내기는 서버(backend/alerts.py)가 1시간마다 예보를 보고 한다. 받는 곳:
-//  - 기본: 웹은 브라우저 알림(이 기기를 웹 푸시로 등록한다, /sw.js), 앱은 앱 알림. 기기마다 한 번 등록한다.
+//  - 기기(켜고 끌 수 있다): 웹은 브라우저 알림(이 기기를 웹 푸시로 등록한다, /sw.js), 앱은 앱 알림. 기기마다 한 번 등록한다.
 //  - 더 고를 수 있는 것: 카카오톡. 카카오로 로그인한 계정만. "카카오톡 메시지" 동의를 받아 내 카카오톡(나와의 채팅)으로 보낸다.
 // 개인정보 규칙: 장소는 주소가 아니라 동 이름만 고른다. 건강 정보는 묻지 않고 단계로만 고른다.
 const AL_TIMES = { always: "하루 종일", day: "평일 낮 08~18시", night: "저녁·밤 18~08시" };  // 예전에 저장한 장소를 보여 줄 때만 쓴다
@@ -66,6 +66,7 @@ async function alAppLoad() {
 }
 // 이 기기를 알림 받을 곳으로 등록한다(앱 알림·웹 푸시). 허용을 안 하면 등록하지 않는다
 async function alPushOn() {
+  localStorage.removeItem("sumgil-push-off");
   if (AL_APP) {
     try {
       if (AL_LINK.app === "default") AL_LINK.app = alAppState(await alApp("requestPermissions"));
@@ -87,6 +88,12 @@ async function alPushOn() {
     AL_LINK.push = Math.max(1, AL_LINK.push); AL_LINK.here = true;
   } catch { toast("이 기기를 알림 받을 곳으로 등록하지 못했어요"); }
   renderAlerts();
+}
+// 이 기기에서 알림을 받지 않는다. 등록을 풀고(서버에 남은 줄은 다음에 보낼 때 지워진다), 직접 껐다고 적어 두어 저절로 다시 켜지지 않게 한다
+const alPushOff = () => localStorage.getItem("sumgil-push-off") === "1";
+async function alPushStop() {
+  localStorage.setItem("sumgil-push-off", "1"); AL_LINK.here = false;
+  await SUMGIL_MENU.forgetDevice(); toast("이 기기에서는 알림을 받지 않아요"); renderAlerts();
 }
 // 바꾼 설정을 바로 저장한다. 저장하는 사이 또 바꾸면 마지막 모습까지 이어서 저장하고, 못 했으면 저장된 모습으로 되돌린다
 async function alSave() {
@@ -111,11 +118,11 @@ async function alDemo() {
   if (AL_UI.demo) return;
   AL_UI.demo = true; $("alDemo").disabled = true;
   try {
-    if (!AL_LINK.here && alNotiState() !== "none") await alPushOn();
+    if (!AL_LINK.here && alNotiState() !== "none" && !alPushOff()) await alPushOn();
     const j = await fetch("/api/me/alerts/test", { method: "POST", headers: { Authorization: `Bearer ${S.token}` } }).then(r => r.ok ? r.json() : Promise.reject());
-    const here = (AL_LINK.here && j.sent.includes("push")) || await alLocal(j.title, j.text).catch(() => false), kakao = j.sent.includes("kakao");
+    const here = (AL_LINK.here && j.sent.includes("push")) || !alPushOff() && await alLocal(j.title, j.text).catch(() => false), kakao = j.sent.includes("kakao");
     const to = [here && "이 기기", kakao && "카카오톡"].filter(Boolean).join("와 ");
-    toast(!to ? (alNotiState() === "denied" ? "알림이 막혀 있어요. 알림을 허용한 뒤 다시 눌러 주세요" : "알림을 띄우지 못했어요. 알림 허용을 확인해 주세요")
+    toast(!to ? (alPushOff() ? `${AL_NOTI}이 꺼져 있어요. 켠 뒤 다시 눌러 주세요` : alNotiState() === "denied" ? "알림이 막혀 있어요. 알림을 허용한 뒤 다시 눌러 주세요" : "알림을 띄우지 못했어요. 알림 허용을 확인해 주세요")
       : `${to}에 알림을 보냈어요${AL.kakao && AL_LINK.kakao && !kakao ? ". 카카오톡에는 닿지 않았어요" : ""}`);
   } catch { toast("시연 알림을 보내지 못했어요. 잠시 뒤 다시 눌러 주세요"); }
   AL_UI.demo = false; renderAlerts();
@@ -224,7 +231,8 @@ function renderAlerts() {
   const chk = (key, v, t, s = "") => `<label class="alck"><input type="checkbox" data-ck="${key}" ${v ? "checked" : ""}><span>${t}${s ? `<small>${s}</small>` : ""}</span></label>`;
   // 켜고 끄는 스위치: 어디를 눌러도 지금과 반대로 바뀐다
   const sw = (id, on, label, off = false) => `<button type="button" class="alsw" id="${id}" role="switch" aria-checked="${on}" aria-label="${label}" ${off ? "disabled" : ""}><span>${on ? "켜짐" : "꺼짐"}</span><i></i></button>`;
-  const notiLine = noti === "granted" ? (AL_LINK.noPush ? `<span class="alwarn">앱 알림 연결을 준비하고 있어요. 지금은 카카오톡으로 받을 수 있어요</span>`
+  const pushOn = AL_LINK.here && noti === "granted";
+  const notiLine = alPushOff() ? "켜면 이 기기에서 알림을 받아요" : noti === "granted" ? (AL_LINK.noPush ? `<span class="alwarn">앱 알림 연결을 준비하고 있어요. 지금은 카카오톡으로 받을 수 있어요</span>`
       : AL_LINK.here ? `<span class="alok">이 기기에서 알림을 받아요</span>`
       : `<span class="alwarn">이 기기 등록 필요</span><button class="allink" id="alHere">등록하기</button>`)
     : noti === "default" ? `<span class="alwarn">알림 허용 필요</span><button class="allink" id="alAllow">허용하기</button>`
@@ -255,7 +263,7 @@ function renderAlerts() {
       </section>
       <section class="card alcard"><h2 class="alh">어떻게 받을까요</h2>
         <div class="alsec"><h3 class="alt">받는 곳</h3>
-          <div class="alto2"><div><b>${AL_NOTI}</b><small class="alnoti">${notiLine}</small></div><span class="albase">기본</span></div>
+          <div class="alto2"><div><b>${AL_NOTI}</b><small class="alnoti">${notiLine}</small></div>${sw("alPush", pushOn, AL_NOTI, !pushOn && (noti === "none" || noti === "denied" || AL_LINK.noPush))}</div>
           <div class="alto2"><div><b>카카오톡으로도 받기</b><small class="alnoti">${kakaoLine}</small></div>${sw("alKakao", kakaoOn, "카카오톡으로도 받기", !AL_LINK.kakao && !AL_LINK.kakaoUser)}</div></div>
         <div class="alsec"><h3 class="alt">알림 항목 설정</h3>
         ${chk("w:clear", AL.what.clear, "냄새 빠질 때 (환기)")}
@@ -267,7 +275,7 @@ function renderAlerts() {
     </div>`;
 
   const set = fn => { fn(); renderAlerts(); alSave(); };
-  $("alOn").onclick = () => { set(() => { AL.on = !AL.on; }); if (AL.on && !AL_LINK.here) alPushOn(); };  // 처음 켤 때 이 기기를 등록한다
+  $("alOn").onclick = () => { set(() => { AL.on = !AL.on; }); if (AL.on && !AL_LINK.here && !alPushOff()) alPushOn(); };  // 처음 켤 때 이 기기를 등록한다
   el.querySelectorAll("[data-ck]").forEach(b => b.onchange = () => set(() => {
     const k = b.dataset.ck;
     AL.what[k.slice(2)] = b.checked;
@@ -308,6 +316,7 @@ function renderAlerts() {
     });
     toast(AL_UI.edit ? "장소를 고쳤어요" : "장소를 추가했어요");
   };
+  $("alPush").onclick = () => pushOn ? alPushStop() : alPushOn();
   if ($("alAllow")) $("alAllow").onclick = alPushOn;
   if ($("alHere")) $("alHere").onclick = alPushOn;
   $("alDemo").onclick = alDemo;
