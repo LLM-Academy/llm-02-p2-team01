@@ -6,11 +6,11 @@
 - 의심 구역, 사업장 이력처럼 담당자만 볼 자료를 주는 API는 current_officer_id 로 막는다.
 """
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Header, HTTPException
 from fastapi.responses import FileResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 
 from backend.db import get_db
 from backend.residents import current_user_id
@@ -56,3 +56,69 @@ def usage(body: Usage, authorization: str | None = Header(None)):
     oid = current_officer_id(authorization)
     get_db().table("report_usage").insert({"officer_id": oid, "kind": body.kind}).execute()
     return {"ok": True}
+
+
+# ---- 시뮬레이션 기록: 구청 화면 「시뮬레이션」의 「저장하기」(screens/public-sim.html snapshot()).
+#      화면이 계산한 값을 그대로 남기는 기록이라, 크기와 범위만 막는다. 사업장 이름은 없다(배출원은 종류와 동 이름).
+Pct = Field(ge=0, le=1000)
+
+
+class SimWind(BaseModel):
+    mode: Literal["fixed", "fcst"]
+    dir: int | None = Field(None, ge=0, lt=360)
+    speed: float | None = Field(None, ge=0, le=60)
+
+
+class SimHours(BaseModel):  # 조업 시간
+    s: int = Field(ge=0, le=23)
+    e: int = Field(ge=1, le=24)
+
+
+class SimSite(SimHours):
+    label: str = Field(max_length=60)
+    on: float = Pct
+    off: float = Pct
+
+
+class SimAdd(SimHours):  # 새로 놓아 본 배출원(지도 좌표 m, 천 OU·m³/분)
+    x: float
+    y: float
+    emit: float = Field(ge=0, le=1e6)
+    dong: str = Field(max_length=20)
+
+
+class SimHour(BaseModel):
+    hour: int = Field(ge=0, le=23)
+    dir: int = Field(ge=0, lt=360)
+    speed: float = Field(ge=0, le=60)
+
+
+Levels = list[Annotated[int, Field(ge=1, le=5)]]
+
+
+class SimZone(BaseModel):
+    id: str = Field(max_length=20)
+    name: str = Field(max_length=20)
+    before: Levels = Field(max_length=48)
+    after: Levels = Field(max_length=48)
+
+
+class SimRun(BaseModel):
+    wind: SimWind
+    sites: list[SimSite] = Field(max_length=20)
+    adds: list[SimAdd] = Field(max_length=5)
+    hours: list[SimHour] = Field(min_length=1, max_length=48)
+    zones: list[SimZone] = Field(min_length=1, max_length=60)
+
+
+@router.post("/sims")
+def save_sim(body: SimRun, authorization: str | None = Header(None)):
+    """시뮬레이션 하나를 기록에 남긴다. 리포트가 나중에 읽어 쓴다."""
+    oid = current_officer_id(authorization)
+    d = body.model_dump()
+    row = get_db().table("sim_runs").insert({
+        "officer_id": oid, "wind": d["wind"],
+        "scenario": {"sites": d["sites"], "adds": d["adds"]},
+        "result": {"hours": d["hours"], "zones": d["zones"]},
+    }).execute().data[0]
+    return {"ok": True, "id": row["id"]}

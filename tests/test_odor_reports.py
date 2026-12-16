@@ -306,6 +306,29 @@ class OdorReportsTest(unittest.TestCase):
         self.assertEqual(client.post("/api/admin/officers/active", json={"login_id": "seogu_env_09", "active": False}).status_code, 401)
         self.assertEqual(client.post("/api/officer/usage", json={"kind": "make"}).status_code, 401)
         self.assertEqual(client.post("/api/officer/usage", json={"kind": "x"}).status_code, 422)
+
+    def test_officer_saves_a_sim_run(self):
+        """시뮬레이션 「저장하기」: 담당자만 남길 수 있고, 범위를 벗어난 값은 받지 않는다. 바람 · 바꾼 것 · 결과를 나눠 sim_runs 표에 넣는다."""
+        from unittest.mock import MagicMock, patch
+        from backend import officers
+        run = {"wind": {"mode": "fixed", "dir": 45, "speed": 1},
+               "sites": [{"label": "염색산단 등록 공장 155곳", "s": 0, "e": 24, "on": 50, "off": 0}],
+               "adds": [{"x": 10, "y": 20, "emit": 1000, "s": 8, "e": 20, "dong": "비산7동"}],
+               "hours": [{"hour": 11, "dir": 45, "speed": 1}],
+               "zones": [{"id": "27170510", "name": "비산7동", "before": [2], "after": [1]}]}
+        client = TestClient(server.app)
+        self.assertEqual(client.post("/api/officer/sims", json=run).status_code, 401)
+        db = MagicMock()
+        db.table.return_value.insert.return_value.execute.return_value.data = [{"id": 7}]
+        with patch.object(officers, "current_officer_id", return_value="o"), patch.object(officers, "get_db", return_value=db):
+            for bad in ({**run, "zones": [{**run["zones"][0], "after": [6]}]}, {**run, "adds": run["adds"] * 6}, {**run, "wind": {"mode": "x"}}, {**run, "hours": []}):
+                self.assertEqual(client.post("/api/officer/sims", json=bad).status_code, 422)
+            db.table.assert_not_called()
+            self.assertEqual(client.post("/api/officer/sims", json=run).json(), {"ok": True, "id": 7})
+        db.table.assert_called_once_with("sim_runs")
+        row = db.table.return_value.insert.call_args.args[0]
+        self.assertEqual(set(row), {"officer_id", "wind", "scenario", "result"})
+        self.assertEqual((row["officer_id"], row["scenario"]["sites"][0]["on"], row["result"]["zones"][0]["after"]), ("o", 50, [1]))
         self.assertEqual(client.post("/api/admin/officers", json={"login_id": "A!", "password": "a" * 12}).status_code, 422)
         self.assertEqual(client.post("/api/admin/officers", json={"login_id": "seogu_env_09", "password": "short"}).status_code, 422)
 
