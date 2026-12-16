@@ -827,6 +827,29 @@ function zSurf(x, y) {
   const c = Math.floor(u), r = Math.floor(v), fu = u - c, fv = v - r, h = (rr, cc) => vterr[rr * NX + cc];
   return ((h(r, c) * (1 - fu) + h(r, c + 1) * fu) * (1 - fv) + (h(r + 1, c) * (1 - fu) + h(r + 1, c + 1) * fu) * fv) * EXAG;
 }
+// 바닥 모양(꼭짓점 xs·ys, 닫힌 고리로 본다) 밑 그물 겉면의 가장 낮은 높이(1.3배). 꼭짓점과, 긴 변은 20m마다 더 읽는다.
+// 건물 밑동을 여기까지 내려 비탈 내리막 쪽이 뜨지 않게 한다(가운데 한 칸 높이만 보면 비탈의 큰 건물 1%가 떠 보였다, 2026-12-16).
+function zLowUnder(xs, ys) {
+  let lo = Infinity;
+  for (let j = 0, n = xs.length; j < n; j++) {
+    const ax = xs[j], ay = ys[j], bx = xs[(j + 1) % n], by = ys[(j + 1) % n], k = Math.max(1, Math.ceil(Math.hypot(bx - ax, by - ay) / 20));
+    for (let s = 0; s < k; s++) lo = Math.min(lo, zSurf(ax + (bx - ax) * s / k, ay + (by - ay) * s / k));
+  }
+  return lo;
+}
+// 땅 위에 까는 선(선분 쌍): 변을 20m마다 나눠 그물 겉면에서 lift(m) 띄운다. 꼭짓점만 곧게 이으면 긴 변이 언덕 밑으로 들어간다.
+// 계산 범위 가장자리를 따라가는 변(범위에서 잘린 자리)은 실제 경계가 아니라 긋지 않는다.
+function drapeSegs(ring, lift) {
+  const pts = [], cut = (a, b) => (a[0] === b[0] && (a[0] <= X0 || a[0] >= X1)) || (a[1] === b[1] && (a[1] <= Y0 || a[1] >= Y1));
+  for (let i = 1; i < ring.length; i++) {
+    const a = ring[i - 1], b = ring[i]; if (cut(a, b)) continue;
+    const k = Math.max(1, Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 20));
+    for (let s = 0; s < k; s++) for (const t of [s / k, (s + 1) / k]) {
+      const x = a[0] + (b[0] - a[0]) * t, y = a[1] + (b[1] - a[1]) * t; pts.push(new THREE.Vector3(x, zSurf(x, y) + lift, -y));
+    }
+  }
+  return new THREE.BufferGeometry().setFromPoints(pts);
+}
 const brPts = [];  // [x, y, 다리 윗면 높이, 반너비] — 길 이름표를 다리 위로 올릴 때 쓴다
 const deckLift = (x, y) => {  // 이 자리가 다리 위면 땅(zAt)에서 다리 윗면까지 높이, 아니면 0
   let top = -Infinity;
@@ -1060,7 +1083,11 @@ const m4 = new THREE.Matrix4();
 const YAX = new THREE.Vector3(0, 1, 0);
 bl.forEach(([x, y, w, d, h, k, a], i) => {
   // a: 지도에서 건물 긴 변의 방향(라디안, 동쪽 기준 반시계). 화면은 z = -y 라 Y축 +a 회전과 같다.
-  m4.compose(new THREE.Vector3(x, zAt(x, y) - 1, -y), new THREE.Quaternion().setFromAxisAngle(YAX, a || 0), new THREE.Vector3(w, h * 1.4 + 1, d));
+  // 밑동은 상자 바닥(네 변) 밑 땅 중 가장 낮은 곳보다 2m 아래(비탈에서 뜨지 않게), 지붕은 전처럼 가운데 땅 + 높이
+  const c = Math.cos(a || 0), s = Math.sin(a || 0), xs = [], ys = [];
+  for (const [p, q] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) { xs.push(x + p * w / 2 * c - q * d / 2 * s); ys.push(y + p * w / 2 * s + q * d / 2 * c); }
+  const top = zAt(x, y) + h * 1.4, y0 = Math.min(zAt(x, y) - 1, zLowUnder(xs, ys) - 2);
+  m4.compose(new THREE.Vector3(x, y0, -y), new THREE.Quaternion().setFromAxisAngle(YAX, a || 0), new THREE.Vector3(w, top - y0, d));
   bMesh.setMatrixAt(i, m4); bMesh.setColorAt(i, BASE[k]);
 });
 bMesh.castShadow = bMesh.receiveShadow = true; scene.add(bMesh);
@@ -1110,10 +1137,13 @@ async function loadFootprints() {
       const hr = dv.getUint16(info + i * 4, true) / 10; if (hr > 0) h = hr;
       bWall[i] = USE_WALL[dv.getUint8(info + i * 4 + 2)] || null;
     }
-    const z = zAt(bl[i][0], bl[i][1]), y0 = z - 4, y1 = z + h * 1.4, ring = [], top = v + n * 2;
+    const z = zAt(bl[i][0], bl[i][1]), y1 = z + h * 1.4, ring = [], top = v + n * 2, fx = [], fy = [];
     fRange[i] = v; fRoof[i] = top;
-    for (let j = 0; j < n; j++, o += 4) {
-      const x = dv.getInt16(o, true) / U + CX, y = dv.getInt16(o + 2, true) / U + CY;
+    for (let j = 0; j < n; j++, o += 4) { fx.push(dv.getInt16(o, true) / U + CX); fy.push(dv.getInt16(o + 2, true) / U + CY); }
+    // 밑동: 바닥 모양 밑 땅 중 가장 낮은 곳보다 2m 아래(비탈 내리막 쪽이 뜨지 않게). 평지면 전처럼 가운데 땅 − 4m
+    const y0 = n ? Math.min(z - 4, zLowUnder(fx, fy) - 2) : z - 4;
+    for (let j = 0; j < n; j++) {
+      const x = fx[j], y = fy[j];
       ring.push(new THREE.Vector2(x, y));
       P.set([x, y0, -y, x, y1, -y], (v + j * 2) * 3);  // 벽: 꼭짓점마다 바닥·처마 한 쌍
       P.set([x, y1, -y], (top + j) * 3);               // 지붕: 색을 따로 칠하려고 꼭짓점을 따로 둔다
@@ -1748,8 +1778,7 @@ if (D.parks && D.parks.length) {
   // 산업단지 공식 경계: 염색산단은 진하게, 다른 산단은 옅게. 이름표는 단지별로 가장 큰 조각에 하나만.
   const named = new Set();
   [...D.parks].sort((a, b) => b.area - a.area).forEach(pk => {
-    const pp = pk.poly.map(([x, y]) => new THREE.Vector3(x, zAt(x, y) + 3, -y));
-    scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pp),
+    scene.add(new THREE.LineSegments(drapeSegs(pk.poly, 3),  // 땅 겉면을 따라 긋고, 계산 범위에서 잘린 변은 긋지 않는다
       new THREE.LineBasicMaterial({ color: pk.dye ? 0x6b6f76 : 0x9aa0a8, transparent: true, opacity: pk.dye ? 0.7 : 0.45 })));
     if (!named.has(pk.name)) {
       named.add(pk.name);
@@ -1760,8 +1789,7 @@ if (D.parks && D.parks.length) {
 } else if (D.park) {
   const cx = D.park.reduce((a, p) => a + p[0], 0) / D.park.length, cy = D.park.reduce((a, p) => a + p[1], 0) / D.park.length;
   addLabel("염색산단 (산업 구역)", cx, cy, 70, "plabel");
-  const pp = D.park.map(([x, y]) => new THREE.Vector3(x, zAt(x, y) + 3, -y));
-  scene.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pp), new THREE.LineBasicMaterial({ color: 0x6b6f76, transparent: true, opacity: 0.6 })));
+  scene.add(new THREE.LineSegments(drapeSegs(D.park, 3), new THREE.LineBasicMaterial({ color: 0x6b6f76, transparent: true, opacity: 0.6 })));
 } else addLabel("염색산단 (산업 구역)", -450, 900, 70, "plabel");
 // 계산 범위 밖 산단(scripts/export_outer.py, outer_parks.json): 서비스 지역 밖이어도 산단 기호를 놓는다. 냄새 계산에는 넣지 않은 곳이다
 fetch("data/outer_parks.json" + SUMGIL_V).then(r => (r.ok ? r.json() : [])).then(list => {

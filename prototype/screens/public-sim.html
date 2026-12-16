@@ -42,6 +42,9 @@
     그래서 두 지도는 지금 시각(예보 바람은 맨 앞)만 보여 준다. 배출원 표는 왼쪽 「산단 3곳」, 오른쪽 「처리 시설·매립장 3곳」이고 하수·폐수 처리 시설 3곳은 한 줄로 묶어 함께 바꾼다.
     표의 줄에는 짧은 이름만 적고(배출량·근거·조업 시간 근거 같은 작은 글은 뺐다) 표 제목의 수는 줄 수다. 예보 바람 글은 「출처: 기상청」만 남긴다.
     「저장하기」로 시뮬레이션 기록에 남긴다. 넓은 화면에서는 스크롤 없이 한 화면에 담는다.
+  - 2026-12-16 이건협 요청: 「저장하기」를 누르면 바꾼 것으로 이름을 자동으로 지어 두고(고칠 수 있다) 저장한다. 저장한 것은 왼쪽 메뉴 「시뮬레이션 기록」
+    (윤가언 님 screens/public-sims.html)에서 보고, 리포트 작성의 「시뮬레이션 기록」에서 골라 리포트에 넣는다(/simstore.js). 서버에는 POST /api/officer/sims 로 보내고,
+    이름·지도 그림(리포트용)은 이 브라우저에도 둔다. 왼쪽 메뉴 「리포트」·「시뮬레이션」은 밑 목록을 펼치고 한쪽을 펼치면 다른 쪽은 접는다.
   - 2026-12-16 윤가언 요청으로 그 뒤 바뀐 것: 「2D | 3D」는 변경 후 지도 안 오른쪽 위에, 「저장하기」는 제목 줄 오른쪽에 둔다. 지도 왼쪽 아래 「염색산단 둘레」 작은 그림과 「처음 보기」 단추는 뺐다.
     새 배출원 자리는 변경 후 지도(3D·2D 모두)를 눌러 고른다. 칸 제목은 「바람 변경」「배출량 변경」이다. 지도가 정사각형에 가깝게 커지도록 아래 카드를 낮췄고(풍향·풍속을 나란히),
     바람 글(출처·잔잔한 시각 안내)은 카드 높이를 바꾸지 않는 자리(칸 제목 옆·화면 제목 줄)에 둬 「직접 고르기 | 예보 바람」을 바꿔도 지도 크기가 그대로다.
@@ -139,8 +142,16 @@
   /* 제목 줄: 제목 · 자리 고르기 안내 · 잔잔한 시각 안내 · (오른쪽 끝) 저장 결과 글과 「저장하기」 */
   .titlerow .pickbar { flex: 1 1 auto; margin: 0; }
   .titlerow .note { margin: 0; }
+  /* 저장 알림: 「저장하기」 바로 왼쪽에 1.5초 떴다가 사라진다. 단추를 누를 때 뜨던 다른 글은 두지 않는다(2026-12-16 윤가언 요청) */
+  .toast { display: flex; align-items: center; gap: 6px; margin: 0 0 0 auto; font-size: 13px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .2s; }
+  /* 저장되면 동그라미와 체크가 그려진다(2026-12-16 윤가언 확인: 체크 표시 후보 3). 움직임을 줄인 설정이면 바로 보인다 */
+  .toast svg { display: block; flex: none; }
+  .toast circle { fill: none; stroke: #2e4878; stroke-width: 2.4; stroke-dasharray: 76; stroke-dashoffset: 76; animation: ckdraw .35s ease-out forwards; }
+  .toast path { fill: none; stroke: #2e4878; stroke-width: 2.8; stroke-dasharray: 20; stroke-dashoffset: 20; animation: ckdraw .25s .3s ease-out forwards; }
+  @keyframes ckdraw { to { stroke-dashoffset: 0; } }
+  @media (prefers-reduced-motion: reduce) { .toast circle, .toast path { animation: none; stroke-dashoffset: 0; } }
+  .toast.on { opacity: 1; }
   .titlerow #calmNote { flex: 1 1 0; min-width: 0; }
-  .titlerow #saveNote { margin-left: auto; }
   /* 「2D | 3D」: 변경 후 지도 안 오른쪽 위(2026-12-16 윤가언 요청). 두 지도를 함께 바꾼다 */
   #viewTab { position: absolute; right: 8px; top: 8px; z-index: 3; box-shadow: 0 1px 4px rgba(0,0,0,.25); }
   .mapstack { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 12px; }
@@ -294,6 +305,32 @@
     .erow .nm { grid-area: nm; } .erow .mv { grid-area: mv; } .erow .c-tl { grid-area: tl; } .erow .c-on { grid-area: on; }
     .erow.hd { display: none; }
   }
+  /* 왼쪽 메뉴 소목록 · 시뮬레이션 기록 · 저장 창(2026-12-16 이건협 요청) */
+  .tabnav .tchev { float: right; padding-left: 8px; font-size: 15px; line-height: 1.2; opacity: .8; transition: transform .2s; }
+  .tabnav a[aria-expanded="true"] .tchev { transform: rotate(90deg); opacity: 1; }
+  .rsubnav[hidden] { display: none !important; }
+  .top .tabnav .seg .rsubnav a { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; text-decoration: none; }
+  .top .tabnav .seg .rsubnav a::before { content: "- "; }
+  .top .tabnav .seg .rsubnav a:hover { background: rgba(255, 255, 255, .08); color: #fff; text-decoration: none; }
+  @media (max-width: 1024px) { .top .tabnav .seg .rsubnav a { color: var(--sub); } }
+  @media (prefers-reduced-motion: reduce) { .tabnav .tchev { transition: none; } }
+  .rsubnav { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .2); }
+  .top .tabnav .seg .rsubnav button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; }
+  .top .tabnav .seg .rsubnav button::before { content: "- "; }
+  .top .tabnav .seg .rsubnav button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .top .tabnav .seg .rsubnav a[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  .top .tabnav .seg .rsubnav button[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  @media (max-width: 1024px) { .tabnav .tchev { display: none; } .rsubnav { flex-direction: row; margin: 0; padding: 0; border: 0; } .top .tabnav .seg .rsubnav button { color: var(--sub); } .top .tabnav .seg .rsubnav button[aria-current="page"], .top .tabnav .seg .rsubnav a[aria-current="page"] { background: var(--chip); color: var(--ink); } }
+  /* 시뮬레이션 실행 | 기록: 고른 쪽 칸만 보인다 */
+  #saveDlg { width: min(520px, calc(100vw - 32px)); padding: 20px 22px; border: 1px solid var(--line); border-radius: 4px; box-shadow: 0 12px 40px rgba(27,36,48,.25); }
+  #saveDlg::backdrop { background: rgba(27,36,48,.4); }
+  #saveDlg h2 { margin: 0 0 14px; font-size: 17px; }
+  #saveDlg label { display: block; font-size: 13px; font-weight: 700; margin-bottom: 6px; }
+  #saveDlg input { width: 100%; padding: 9px 10px; border: 1px solid #c3ccd6; border-radius: 3px; font-size: 14px; }
+  #saveDlg input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  #saveDlg .btns { justify-content: flex-end; margin-top: 14px; }
+  #saveDlg .btn { padding: 8px 18px; }
+  #saveDlg .btn:not(.line) { background: var(--navy); }
 </style>
 <link rel="stylesheet" href="/officer.css">  <!-- 넓은 화면의 왼쪽 남색 메뉴. <style> 뒤에 둔다 -->
 </head>
@@ -304,11 +341,11 @@
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs">
       <span class="tgroup"><a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a><span class="tsep" aria-hidden="true"></span><a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a></span>
-      <span class="mgroup"><a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
-        <span class="sub"><a href="/screens/public.html?view=weekly">리포트 작성</a><a href="/screens/public.html?view=weekly">리포트 기록</a></span></span>
+      <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트<span class="tchev" aria-hidden="true">▸</span></a>
+      <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><a href="/screens/public.html?view=weekly&amp;rsub=make">리포트 작성</a><a href="/screens/public.html?view=weekly&amp;rsub=list">리포트 목록</a></span>
     </div>
-    <span class="mgroup"><a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션</a>
-      <span class="sub"><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span></span>
+    <a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
+    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><a href="/screens/public-sim.html" aria-current="page">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>
@@ -317,7 +354,7 @@
 <main>
   <!-- 제목 줄 오른쪽 끝: 지금 화면의 시뮬레이션을 시뮬레이션 기록에 남긴다(2026-12-16 윤가언 요청) -->
   <div class="titlerow"><h1>시뮬레이션</h1><p class="pickbar" id="pickNote" role="status" hidden></p><p class="note" id="calmNote" hidden></p>
-    <p class="note" id="saveNote" role="status"></p><button class="btn" id="saveBtn">저장하기</button></div>
+    <p class="toast" id="toast" role="status" aria-live="polite"></p><button class="btn" id="saveBtn">저장하기</button></div>
 
   <!-- 변경 전(왼쪽)·변경 후(오른쪽) 지도를 나란히 둔다(2026-12-16 윤가언 요청). 처음은 둘 다 3D 이고 한쪽을 움직이면 다른 쪽도 같이 움직인다.
        변경 후 지도 안 오른쪽 위 「2D | 3D」는 두 지도를 함께 바꾼다 -->
@@ -350,10 +387,22 @@
 
 </main>
 
+<!-- 시뮬레이션 저장: 이름은 바꾼 것으로 자동으로 지어 두고, 담당자가 고칠 수 있다 -->
+<dialog id="saveDlg" aria-labelledby="saveDlgT">
+  <form method="dialog" id="saveForm">
+    <h2 id="saveDlgT">시뮬레이션 저장</h2>
+    <label for="saveName">이름</label>
+    <input id="saveName" maxlength="80" autocomplete="off" required>
+    <p class="note">바꾼 배출원·바람·동별 단계로 자동으로 지었어요. 고쳐도 돼요.</p>
+    <div class="btns"><button class="btn line" value="cancel" formnovalidate>취소</button><button class="btn" value="ok" id="saveOk">저장</button></div>
+  </form>
+</dialog>
+
 <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/simstore.js"></script>
 <script>
-// 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다(public.html 과 같다)
-(async () => {
+// 구청 담당자로 로그인하지 않았으면 로그인 화면으로 보낸다(public.html 과 같다). 시뮬레이션 기록(SimStore)도 이 로그인 토큰을 쓴다
+const OFFICER_READY = (async () => {
   try {
     const c = await (await fetch("/api/config")).json();
     const sb = supabase.createClient(c.supabaseUrl, c.publishableKey, { auth: { storageKey: "sumgil-officer" } });
@@ -365,6 +414,7 @@
     document.getElementById("logout").onclick = async () => { await sb.auth.signOut(); location.replace("/screens/login.html?officer"); };
   } catch { location.replace("/screens/login.html?officer"); }
 })();
+SimStore.setToken(async () => { await OFFICER_READY; return window.officerToken ? (await window.officerToken()) || null : null; });
 </script>
 <script src="/data/data.js"></script>
 <script src="/data/sim.js"></script>
@@ -783,18 +833,79 @@ const snapshot = () => ({
   hours: HOURS.map(t => ({ hour: t.hour, dir: t.dir, speed: t.ws })),
   zones: ZONES.map((z, i) => ({ id: z.id, name: z.name, before: BEFORE.map(r => disp(r.zl[i])), after: AFTER.map(r => disp(r.zl[i])) })),
 });
-$("saveBtn").onclick = async () => {
-  if (!HOURS.length) return;
-  const b = $("saveBtn"), note = $("saveNote");
-  clearTimeout(tm); compute();  // 방금 바꾼 값까지 계산한 뒤 보낸다
-  b.disabled = true; note.textContent = "저장하고 있어요.";
+// 저장하기(2026-12-16 이건협 요청): 바꾼 것으로 이름을 자동으로 지어 두고 담당자가 고쳐 저장한다. 서버에는 위 snapshot() 을 그대로 보내고,
+// 이름과 리포트에 넣을 값(simSnap)은 시뮬레이션 기록(/simstore.js)에 남긴다. 모두 가정이다
+const windName = () => (W.mode === "fcst" && live ? "예보 바람" : `${DIRNAME[W.dir]}풍 ${W.speed}m/s`);
+// 동마다 보는 시각 가운데 가장 높은 단계(변경 전 · 변경 후)
+const peakOf = (R, i) => Math.max(1, ...R.map(r => disp(r.zl[i])));
+function changedSites() {
+  const out = [];
+  SITES.forEach((s, j) => { const o = SC.sites[j]; if (!isDefault(o)) out.push({ s, o }); });
+  return out;
+}
+function autoName() {
+  const ch = changedSites().map(({ s, o }) => `${shortName(s)} ${o.on}%`).concat(SC.adds.map((n, i) => `새 배출원(${dongAt(n.x, n.y)})`));
+  const what = ch.length ? ch.slice(0, 2).join(", ") + (ch.length > 2 ? ` 외 ${ch.length - 2}곳` : "") : "배출원 그대로";
+  let dn = 0, up = 0;
+  ZONES.forEach((_, i) => { const b = peakOf(BEFORE, i), a = peakOf(AFTER, i); if (a < b) dn++; else if (a > b) up++; });
+  const dong = [dn ? `낮아진 동 ${dn}곳` : "", up ? `높아진 동 ${up}곳` : ""].filter(Boolean).join(", ");
+  return [windName(), what, dong].filter(Boolean).join(" · ").slice(0, 80);
+}
+// 리포트에 넣을 지도 그림(2026-12-16 이건협 요청): 지금 보는 시각의 변경 전·후 평면 지도(2D, 동 이름표 포함)를 작은 JPEG(가로 640px)로 뜬다.
+// 3D 그림은 이름표가 따로 떠 있어 그대로 뜰 수 없어 평면 지도를 쓴다. 서버로 보내는 snapshot() 에는 넣지 않는다
+function mapImgs() {
+  const t = HOURS[sel];
   try {
-    const r = await fetch("/api/officer/sims", { method: "POST", headers: { "Content-Type": "application/json", Authorization: `Bearer ${await window.officerToken()}` }, body: JSON.stringify(snapshot()) });
-    if (!r.ok) throw new Error(r.status);
-    note.textContent = "시뮬레이션 기록에 저장했어요.";
-  } catch { note.textContent = "저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."; }
-  b.disabled = false;
+    return Object.fromEntries(MAPS.map(m => {
+      const R = resOf(m), cf = calmOf(t) ? calmFrame(R, t, m.mode === "after" ? SC : null) : null, cv = document.createElement("canvas");
+      drawMap({ mode: m.mode, cv }, R, t, cf);
+      const o = document.createElement("canvas"); o.width = 640; o.height = Math.round(640 * cv.height / cv.width);
+      const g = o.getContext("2d"); g.fillStyle = "#fff"; g.fillRect(0, 0, o.width, o.height); g.drawImage(cv, 0, 0, o.width, o.height);
+      return [m.mode, o.toDataURL("image/jpeg", 0.75)];
+    }));
+  } catch { return null; }
+}
+// 같은 시각의 3D 그림(변경 전·후). 2D 로 보고 있었으면 잠깐 3D 로 바꿔 뜨고 되돌린다. 3D 를 못 열었으면 null(리포트에는 2D 만 나온다)
+async function map3dImgs() {
+  if (v3err || !MAPS.every(m => m.v3 && m.v3.snap)) return null;
+  const was = view;
+  try {
+    if (was !== "3d") setView("3d");
+    await new Promise(r => setTimeout(r, was !== "3d" ? 900 : 50));  // 바뀐 색이 다 들어올 때까지
+    const out = {};
+    for (const m of MAPS) { const u = await m.v3.snap(640); if (!u) return null; out[m.mode] = u; }
+    return out;
+  } catch { return null; } finally { if (was !== "3d") setView(was); }
+}
+// 리포트에 넣을 값(public.html simPart 가 읽는다): 바람, 배출원을 어떻게 바꿨는지, 동마다 가장 높은 단계(전 → 후), 변경 전·후 지도 그림, 다시 열 때 쓸 입력값
+function simSnap() {
+  const f = live && live.timeline;
+  const wind = W.mode === "fcst" && f ? { mode: "fcst", text: `기상청 예보 바람(${f[0].label} ~ ${f.at(-1).label})` }
+    : { mode: "fixed", dir: W.dir, speed: W.speed, text: `${DIRNAME[W.dir]}풍 ${W.speed} m/s(직접 고름, 하루 내내 같은 바람)` };
+  const sources = changedSites().map(({ s, o }) => `${shortName(s)}: 조업 ${hrsText(o)} · 조업 중 배출량 ${o.on}%${always(o) ? "" : ` · 조업 밖 ${o.off}%`}`)
+    .concat(SC.adds.map((n, i) => `${addName(n, i)}: ${dongAt(n.x, n.y)} · 배출량 ${n.emit} 천 OU·m³/분 · 조업 ${hrsText(n)}`));
+  return { v: 1, wind, sources, hours: HOURS.length,
+    dongs: ZONES.map((z, i) => ({ id: z.id, name: z.name, gu: z.gu, b: peakOf(BEFORE, i), a: peakOf(AFTER, i) })),
+    img: mapImgs(), imgAt: HOURS[sel] ? HOURS[sel].full : "",
+    input: { w: { mode: W.mode, dir: W.dir, speed: W.speed }, sc: JSON.parse(JSON.stringify(SC)) } };
+}
+const CHECK = '<svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><circle cx="13" cy="13" r="11.5"></circle><path d="M7.5 13.5l3.8 3.8 7.2-7.6"></path></svg>';
+const toast = (t, ok) => { const el = $("toast"); el.innerHTML = (ok ? CHECK : "") + t; el.classList.add("on"); clearTimeout(toast.tm); toast.tm = setTimeout(() => { el.classList.remove("on"); el.textContent = ""; }, 1500); };
+$("saveBtn").onclick = () => {
+  if (!HOURS.length) return toast("계산이 끝난 뒤에 저장할 수 있어요.");
+  clearTimeout(tm); compute();  // 방금 바꾼 값까지 계산한 뒤 이름을 짓는다
+  $("saveName").value = autoName(); $("saveDlg").showModal(); $("saveName").select();
 };
+$("saveDlg").addEventListener("close", async () => {
+  if ($("saveDlg").returnValue !== "ok") return;
+  const name = $("saveName").value.trim() || autoName();
+  $("saveBtn").disabled = true;
+  const data = simSnap(); data.img3 = await map3dImgs();  // 변경 전·후 3D 그림(리포트에서 2D | 3D 로 골라 본다)
+  const rec = await SimStore.save(name, data, snapshot());
+  $("saveBtn").disabled = false;
+  // 단추 옆에 1.5초(윤가언 님 체크 표시). 서버에 못 보냈으면 이 브라우저에만 남았다고 알린다
+  if (!rec) toast("저장하지 못했어요. 잠시 뒤 다시 눌러 주세요."); else if (rec.sid != null) toast("저장했어요", true); else toast("이 브라우저에만 저장했어요");
+});
 
 // 평면 지도(3D 를 못 열었을 때). cf: 잔잔한 시각이면 고인 색 그림(잔잔할 때 그림 calmFrame). 동 이름표 단계(R.zl)는 그대로다
 function drawMap(m, R, t, cf) {
@@ -923,6 +1034,16 @@ async function loadLive() {
   if (W.mode === "fixed") sel = nowHour();
   ready = true; renderWind(); compute(); drawAll();
 }
+// 왼쪽 메뉴 「리포트」·「시뮬레이션」: 바로 옮겨 가지 않고 밑의 목록을 펼친다. 한쪽을 펼치면 다른 쪽은 접는다(2026-12-16 이건협 요청).
+// 「- 리포트 작성」·「- 리포트 목록」을 누르면 구청 화면의 리포트 탭으로 간다. 「시뮬레이션」 목록은 처음에 펼쳐 둔다(지금 화면). 좁은 화면 메뉴도 닫지 않는다
+(() => {
+  const nav = [["리포트", "rsubnav"], ["시뮬레이션", "ssubnav"]].map(([n, id]) => ({ a: document.querySelector(`.tabnav a[aria-label="${n}"]`), sub: $(id), id }));
+  const open = id => nav.forEach(x => { const on = x.id === id; x.sub.hidden = !on; x.a.setAttribute("aria-expanded", on); });
+  nav.forEach(x => { x.a.setAttribute("aria-controls", x.id);
+    x.a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(x.sub.hidden ? x.id : x.id === "rsubnav" ? "ssubnav" : null); }); });  // 리포트를 접으면 지금 화면(시뮬레이션) 목록이 돌아온다
+  open("ssubnav");
+})();
+
 renderSites(); renderAdds(); renderWind();
 open3d();
 loadLive();

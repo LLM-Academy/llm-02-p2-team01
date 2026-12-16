@@ -73,6 +73,22 @@
   td:first-child, td:nth-child(2) { white-space: nowrap; }
   tbody tr:nth-child(even) { background: #f8fafb; }
   #msg { margin: 0; padding: 16px 18px; font-size: 14px; }
+  /* 왼쪽 메뉴 「리포트」·「시뮬레이션」 밑 목록을 눌러 펼친다(public-sim.html 과 같다, 2026-12-16 이건협 요청) */
+  .tabnav .tchev { float: right; padding-left: 8px; font-size: 15px; line-height: 1.2; opacity: .8; transition: transform .2s; }
+  .tabnav a[aria-expanded="true"] .tchev { transform: rotate(90deg); opacity: 1; }
+  .rsubnav[hidden] { display: none !important; }
+  .top .tabnav .seg .rsubnav a { display: block; width: 100%; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; text-decoration: none; }
+  .top .tabnav .seg .rsubnav a::before { content: "- "; }
+  .top .tabnav .seg .rsubnav a:hover { background: rgba(255, 255, 255, .08); color: #fff; text-decoration: none; }
+  @media (max-width: 1024px) { .top .tabnav .seg .rsubnav a { color: var(--sub); } }
+  @media (prefers-reduced-motion: reduce) { .tabnav .tchev { transition: none; } }
+  .rsubnav { display: flex; flex-direction: column; gap: 2px; margin: 4px 0 6px 16px; padding-left: 8px; border-left: 1px solid rgba(255, 255, 255, .2); }
+  .top .tabnav .seg .rsubnav button { display: block; width: 100%; border: 0; background: none; text-align: left; padding: 6px 10px; border-radius: 3px; color: #c9d3e3; font-size: 12px; font-weight: 500; }
+  .top .tabnav .seg .rsubnav button::before { content: "- "; }
+  .top .tabnav .seg .rsubnav button:hover { background: rgba(255, 255, 255, .08); color: #fff; }
+  .top .tabnav .seg .rsubnav a[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  .top .tabnav .seg .rsubnav button[aria-current="page"] { background: rgba(255, 255, 255, .14); color: #fff; font-weight: 700; box-shadow: none; }
+  @media (max-width: 1024px) { .tabnav .tchev { display: none; } .rsubnav { flex-direction: row; margin: 0; padding: 0; border: 0; } .top .tabnav .seg .rsubnav button { color: var(--sub); } .top .tabnav .seg .rsubnav button[aria-current="page"], .top .tabnav .seg .rsubnav a[aria-current="page"] { background: var(--chip); color: var(--ink); } }
 </style>
 <link rel="stylesheet" href="/officer.css">  <!-- 넓은 화면의 왼쪽 남색 메뉴. <style> 뒤에 둔다 -->
 </head>
@@ -83,11 +99,11 @@
   <nav class="tabnav" aria-label="화면 고르기"><button type="button" class="menubtn" id="menuBtn" aria-expanded="false" aria-controls="tabMenu" aria-label="화면 메뉴"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button><div class="seg" id="tabMenu">
     <div class="tabs">
       <span class="tgroup"><a href="/screens/public.html?view=live" aria-label="실시간 악취 현황">실시간 악취 현황</a><span class="tsep" aria-hidden="true"></span><a href="/screens/public.html?view=suspect" aria-label="의심 구역">의심 구역</a></span>
-      <span class="mgroup"><a href="/screens/public.html?view=weekly" aria-label="리포트">리포트</a>
-        <span class="sub"><a href="/screens/public.html?view=weekly">리포트 작성</a><a href="/screens/public.html?view=weekly">리포트 기록</a></span></span>
+      <a href="/screens/public.html?view=weekly" aria-label="리포트">리포트<span class="tchev" aria-hidden="true">▸</span></a>
+      <span class="rsubnav" id="rsubnav" role="group" aria-label="리포트 메뉴" hidden><a href="/screens/public.html?view=weekly&amp;rsub=make">리포트 작성</a><a href="/screens/public.html?view=weekly&amp;rsub=list">리포트 목록</a></span>
     </div>
-    <span class="mgroup"><a href="/screens/public-sim.html" aria-current="page" aria-label="시뮬레이션">시뮬레이션</a>
-      <span class="sub"><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html">시뮬레이션 기록</a></span></span>
+    <a href="/screens/public-sim.html" aria-label="시뮬레이션">시뮬레이션<span class="tchev" aria-hidden="true">▸</span></a>
+    <span class="rsubnav" id="ssubnav" role="group" aria-label="시뮬레이션 메뉴"><a href="/screens/public-sim.html">시뮬레이션 실행</a><a href="/screens/public-sims.html" aria-current="page">시뮬레이션 기록</a></span>
   </div></nav>
   <div class="right">
     <button class="link" id="logout">로그아웃</button>
@@ -155,6 +171,16 @@ const rowHtml = r => `<tr><td>${esc(when(r.created_at))}</td><td>${esc(windText(
   nav.addEventListener("click", e => { if (e.target.closest("#tabMenu button, #tabMenu a") && nav.classList.contains("open")) { set(false); setTimeout(() => btn.focus()); } });
   document.addEventListener("click", e => { if (!nav.contains(e.target)) set(false); });
   document.addEventListener("keydown", e => { if (e.key === "Escape" && nav.classList.contains("open")) { set(false); btn.focus(); } });
+})();
+</script>
+<script>
+// 왼쪽 메뉴 「리포트」·「시뮬레이션」: 바로 옮겨 가지 않고 밑 목록을 펼친다. 한쪽을 펼치면 다른 쪽은 접는다(public-sim.html 과 같다, 2026-12-16 이건협 요청)
+(() => {
+  const nav = [["리포트", "rsubnav"], ["시뮬레이션", "ssubnav"]].map(([n, id]) => ({ a: document.querySelector(`.tabnav a[aria-label="${n}"]`), sub: document.getElementById(id), id }));
+  const open = id => nav.forEach(x => { const on = x.id === id; x.sub.hidden = !on; x.a.setAttribute("aria-expanded", on); });
+  nav.forEach(x => { x.a.setAttribute("aria-controls", x.id);
+    x.a.addEventListener("click", e => { e.preventDefault(); e.stopPropagation(); open(x.sub.hidden ? x.id : x.id === "rsubnav" ? "ssubnav" : null); }); });
+  open("ssubnav");
 })();
 </script>
 </body>
