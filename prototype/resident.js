@@ -244,7 +244,7 @@ const FAC = [
   ...(D.facilities || []).map(f => ({ g: f.group, pt: [f.x, f.y] })),
 ];
 const gLabel = g => (D.meta.groups.find(x => x.id === g) || { label: g }).label;
-const FAC_SHORT = { dye: "염색산단", industry: "다른 산단", water: "하수 처리장", food: "음식물 처리장", landfill: "매립장" };
+const FAC_SHORT = { dye: "염색산단", industry: "서대구·제3산단", water: "하수 처리장", food: "음식물 처리장", landfill: "매립장" };
 const FAC_NEAR = 4000;  // 동 가운데에서 4km 안
 function nearFac(zid) {
   const z = D.zones.find(o => o.id === zid), [cx, cy] = z.labelAt || z.poly[0], by = {};
