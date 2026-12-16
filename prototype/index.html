@@ -2403,24 +2403,22 @@ function renderSchedule() {
   const good = ranges(lvls.map((l, i) => l <= 1 && i >= NOW && i <= E ? i : -1).filter(i => i >= 0));
   const lv1 = lvls.map(l => Math.max(l, 1)), worst = lv1.indexOf(Math.max(...lv1.slice(NOW, E + 1)), NOW);
   const todoTitle = document.getElementById("todoTitle"); todoTitle.hidden = false;
-  // 생활 안내: 로그인 전에는 지금 보는 동, 로그인하면 우리 집 동. 모양과 기준(backend/coach.py action_of)은 같다
-  // 로그인 전에 예보 자료가 없으면(서버가 꺼진 시험판) 아래 예전 안내로 보여 준다
-  const zp = !ACC.logged && zonePlan(state.zone, `${zoneOf(state.zone).name} 생활 안내`);
-  if (ACC.logged || zp.schedule.length) {
-    const plan = ACC.logged ? (COACH || homePlan()) : zp;
-    // 지금 할 일 한 줄 + 할 일이 같은 시간끼리 묶은 줄(말풍선 안). 행동은 서버가 단계로 정한 값 그대로다
-    const sc = plan.schedule.filter(x => Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${KST_H.format(new Date(x.at))}시`;
+  // 생활 안내: 위 요약 칸이 보고 있는 곳의 동 예보로 만든다(우리 집을 보고 있으면 생활 코치 답, 내 위치·찍은 곳·고른 동이면 그 동).
+  // 모양과 기준(backend/coach.py action_of)은 같다. 예보 자료가 없으면(서버가 꺼진 시험판) 아래 예전 안내로 보여 준다
+  const atHome = ACC.logged && state.meHow === "home" && !pickedDong();
+  const zp = !atHome && zonePlan(state.zone);
+  if (atHome || zp.schedule.length) {
+    const plan = atHome ? (COACH || homePlan()) : zp;
+    // 말풍선은 같은 말을 두 번 하지 않는다: 굵은 줄 = 지금 할 일, 작은 줄 = 그때 함께 할 일, 아래 줄 = 앞으로 바뀌는 때(시각 + 할 일)
+    // 냄새가 어떤지·언제까지인지는 위 요약 칸이 말한다. 행동은 서버가 단계로 정한 값 그대로다
+    const sc = plan.schedule.filter(x => Date.now() - new Date(x.at) < 3600e3).slice(0, 12), hr = x => `${+KST_H.format(new Date(x.at))}시`;  // 01시 → 1시
     const groups = []; sc.forEach(h => { const g = groups[groups.length - 1]; if (g && g[0].window === h.window) g.push(h); else groups.push([h]); });
-    // 시간대 한 줄: 시각 + 할 일 한 구절. 창문을 닫는 때(4단계 이상)는 마스크·외출 안내가 늘 함께라 한 구절로 묶는다
     const WIN = { "창문 닫기": "창문 닫기", "짧게 환기": "짧게 환기", "환기하기 좋음": "창문 열기" };
-    const line = g => { const h = g[0], shut = h.window === "창문 닫기", open = h.window === "환기하기 좋음";
-      const todo = shut && h.mask ? "창문 닫고 외출 땐 마스크" : WIN[h.window] || esc(h.window);
-      return `<span class="gsl${shut ? " w" : open ? " g" : ""}"><b>${hr(h)}${g.length > 1 ? ` ~ ${hr(g[g.length - 1])}` : ""}</b><span>${todo}</span></span>`; };
-    const ai = plan.message && plan.message.ai && groups.length === 1 ? plan.message.tip || "" : "";  // AI가 쓴 앞으로의 전망(tip) 한 문장. 지금 할 일(now)은 굵은 한 줄과, 할 일이 바뀌는 날의 전망은 아래 시간대 줄과 겹쳐 뺀다
-    todoTitle.innerHTML = esc(plan.title || "우리 집 생활 안내") + (ai ? ' <span class="aitag">AI 생활 코치</span>' : "");
-    // 로그인 전 '캐릭터 안내'와 같은 틀: 캐릭터가 지금 할 일을 말하고, 그 밑에 시간대별 안내가 온다
-    const w0 = sc[0] ? sc[0].window : "", shut0 = w0 === "창문 닫기", one = coachLine(sc);
-    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${shut0 ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p>${esc(one.text)}${ai ? `<span class="ai">${esc(ai)}</span>` : ""}${groups.length ? `<span class="gsch">${groups.slice(0, 3).map(line).join("")}</span>` : ""}</p></section>`;
+    const line = g => { const w = g[0].window, cls = w === "창문 닫기" ? " w" : w === "환기하기 좋음" ? " g" : "";
+      return `<span class="gsl${cls}"><b>${hr(g[0])}부터</b><span>${WIN[w] || esc(w)}</span></span>`; };
+    todoTitle.textContent = "생활 안내";  // 어디인지는 위 요약 칸에 있어 제목에 장소를 쓰지 않는다
+    const w0 = sc[0] ? sc[0].window : "", one = coachLine(w0, groups.length > 1), next = groups.slice(1, 3);
+    document.getElementById("todo").innerHTML = `<section class="guide${one.bad ? " bad" : ""}"><img src="/brand/mascot/guide/${w0 === "창문 닫기" ? "blow" : w0 === "짧게 환기" ? "idle" : "wave"}.webp" alt="" width="108"><p>${esc(one.text)}${one.sub ? `<span class="ai">${esc(one.sub)}</span>` : ""}${next.length ? `<span class="gsch">${next.map(line).join("")}</span>` : ""}</p></section>`;
     renderActs();
   } else {
   todoTitle.innerHTML = "이렇게 하세요";
@@ -2860,26 +2858,24 @@ function useAgent(d) {
     update(); sayMine();
   }
 }
-// 생활 코치 말풍선 굵은 한 줄: 지금 할 일만 쓴다. 언제 바뀌는지는 바로 아래 시간대 줄에 있어 시각을 다시 쓰지 않는다
-// 앞으로 창문을 닫을 때가 있으면 붉은 말풍선으로 알린다
-function coachLine(sc) {
-  if (!sc.length) return { text: "예보를 불러오고 있어요.", bad: false };
-  const shut = x => x.window === "창문 닫기";
-  if (shut(sc[0])) return { text: "지금은 창문을 닫아 두세요", bad: true };
-  if (sc.some(shut)) return { text: "창문을 닫아야 할 때가 있어요", bad: true };
-  if (sc[0].window === "짧게 환기") return { text: "지금은 짧게만 환기해 주세요", bad: false };
-  return { text: "지금 창문 열고 환기하기 좋아요", bad: false };
+// 생활 코치 말풍선 굵은 줄과 작은 줄: 지금 할 일과 그때 함께 할 일. 앞으로 바뀌는 때는 말풍선 아래 줄이 따로 말한다
+// 지금 창문을 닫아야 하면 붉은 말풍선. 앞으로 바뀌는 날에는 '평소대로' 같은 하루 전체 안내를 붙이지 않는다
+function coachLine(w, changes) {
+  if (!w) return { text: "예보를 불러오고 있어요.", sub: "", bad: false };
+  if (w === "창문 닫기") return { text: "창문을 닫아 두세요", sub: "공기청정기를 켜고, 외출할 땐 마스크를 써 주세요", bad: true };
+  if (w === "짧게 환기") return { text: "환기는 짧게만 해 주세요", sub: "냄새가 느껴지면 창문을 닫아 주세요", bad: false };
+  return { text: "창문을 열어 두셔도 괜찮아요", sub: changes ? "" : "빨래 널기도 괜찮고, 외출도 평소대로 하세요", bad: false };
 }
 // 생활 코치의 답이 없을 때(받는 중, 실패, 예보 지역 밖의 집) 예보로 만드는 시간표. 행동 기준은 backend/coach.py action_of 와 같다
-function zonePlan(id, title) {
+function zonePlan(id) {
   const hs = (AI && AI[id] && AI[id].hours) || [];
-  return { title,
+  return {
     schedule: hs.map(h => ({ at: h.target_at, window: h.risk >= 4 ? "창문 닫기" : h.risk === 3 ? "짧게 환기" : "환기하기 좋음",
       outing: h.risk >= 4 ? "가능하면 더 낮은 시간에" : "평소대로", mask: h.risk >= 4 })) };
 }
 function homePlan() {
   const hz = homeZone(ACC.home), id = hz ? hz.id : state.zone;
-  return zonePlan(id, hz ? "" : `${zoneOf(id).name} 생활 안내`);
+  return zonePlan(id);
 }
 // 생활 코치 에이전트: 진짜 로그인 + 우리 집이 있을 때만. 건강 정보는 보내지 않는다
 async function loadCoach() {

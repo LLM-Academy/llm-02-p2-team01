@@ -285,7 +285,7 @@ body { display: flex; flex-direction: column; }
 .guide p small { display: block; font-size: 13px; font-weight: 400; color: var(--sub); }
 .guide p .ai { display: block; margin-top: 4px; font-size: 14px; font-weight: 400; line-height: 1.45; }  /* 생활 코치 AI 글: 좁은 화면에서도 보인다 */
 .guide p .gsch { display: flex; flex-direction: column; gap: 3px; margin-top: 8px; padding-top: 8px; border-top: 1px solid rgba(22,32,42,.1); }  /* 시간대 줄: 시각 + 할 일 */
-.guide p .gsl { display: grid; grid-template-columns: 6.2em minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.35; }  /* 할 일이 길면 시각 오른쪽 칸 안에서 줄을 바꾼다 */
+.guide p .gsl { display: grid; grid-template-columns: 4.6em minmax(0, 1fr); align-items: baseline; gap: 8px; font-size: 14px; font-weight: 600; line-height: 1.35; }  /* 할 일이 길면 시각 오른쪽 칸 안에서 줄을 바꾼다 */
 .guide p .gsl b { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .guide p .gsl.w b { color: #b5483a; } .guide p .gsl.g b { color: #2e8b62; }
 .guide.bad p { background: #fbeeea; } .guide.bad p::before { border-right-color: #fbeeea; }
@@ -302,7 +302,6 @@ body { display: flex; flex-direction: column; }
 @media (prefers-reduced-motion: reduce) { .guide img { animation: none; } }
 /* 생활 코치(우리 집 생활 안내): 캐릭터 말풍선(.guide) 안에 시간대 줄(.gsch). 로그인 전 안내와 같은 색(닫기 붉은색 · 환기 초록색) */
 body.logged .guide { margin-bottom: 0; }
-.aitag { display: inline-block; margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #e8f0f3; color: #1e5a7a; font-size: 11px; font-weight: 700; vertical-align: 2px; }
 @media (max-height: 860px) { .guide img { width: 86px; } .guide p { padding: 7px 12px; font-size: 15px; margin-top: 10px; } .tile { padding: 6px 6px 7px; } }
 /* 제보·알림 */
 .acts { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
