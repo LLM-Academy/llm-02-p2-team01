@@ -6,9 +6,10 @@
   동 설명 칸이나 동 상세 화면의 「의심 구역에서 역추적 보기」로 오면 그 동이 바로 열린다.
 - 전체일 때 후보·산단 몫은 냄새가 닿는 동마다의 예측 냄새 몫(backend/suspects.json)을 평균한 값이다. 새 점수를 만들지 않는다.
   동 하나를 고르면 의심 후보는 전처럼 그 동의 모델 몫 상위 3곳이다(test_officer_trace.py).
-- 배치: 왼쪽은 카드(의심되는 산업단지 · 의심되는 사업장 / 대기배출시설 종별 · 후보가 의심되던 시간 / 의심 후보 목록 /
+- 배치(2026-12-16 이찬영 요청): 왼쪽은 카드(의심 후보 목록 / 의심되는 산업단지 / 대기배출시설 종별 · 후보가 의심되던 시간 /
   등록 공장 생산품 · 과거 점검 이력), 오른쪽은 화면 높이를 다 쓰는 역추적 지도다.
-- 「의심되는 사업장」(예전 「냄새 몫 TOP 5」)의 4·5위는 의심 후보가 아니다(누를 수 없고 회색).
+- 의심 후보 목록은 예측 냄새 몫 5위까지 보인다(예전 「의심되는 사업장」 막대를 합쳤다). 4·5위는 의심 후보가 아니다(누를 수 없고 회색).
+- 전체 지도는 냄새가 닿는 동과 후보에 맞춘다. 닿는 동이 없으면 대상 동 전체다.
   카드 이름과 역추적 지도 2D ↔ 3D 는 test_officer_suspect_map3d.py 가 본다.
 - 예보(센서 동은 센서로 학습한 모델)로는 냄새가 닿지만 확산 계산으로는 그 시각 배출원 냄새가 닿지 않는 동은 후보·산단 몫이 없다.
   그 동을 고르면 빈 카드 대신 까닭과 배출원을 짚을 수 있는 동 단추를 한 카드로 보여 주고, 전체일 때는 평균에 0으로 든 동을 적는다(2026-12-15 이찬영 요청).
@@ -64,9 +65,10 @@ class DefaultAllTest(unittest.TestCase):
 
 
 class ZoomTest(unittest.TestCase):
-    def test_extent_is_all_zones_or_the_chosen_zone(self):
+    def test_extent_is_reached_zones_or_the_chosen_zone(self):
         b = body("drawSusMap")
-        self.assertIn("(all ? D.zones.flatMap(q => [q.poly, ...(q.more || [])]) : [z.poly, ...(z.more || [])])", b)
+        self.assertIn("const fitZ = all ? (SM.zs.length ? SM.zs : D.zones) : [z];", b)  # 전체는 냄새가 닿는 동, 없으면 대상 동 전체
+        self.assertIn("fitZ.flatMap(q => [q.poly, ...(q.more || [])])", b)
         self.assertIn("concat(cands, all ? [] : [centerOf(z)])", b)  # 후보와 동 가운데가 모두 들어오게
 
     def test_moves_view_when_zone_changes(self):
@@ -83,8 +85,8 @@ class ZoomTest(unittest.TestCase):
 class LayoutTest(unittest.TestCase):
     def test_card_order_follows_mock(self):
         b = body("renderSuspect")
-        order = ["parkCard(parks, cands, ctx)", "top5Card(top5, ctx)", "gradeCard(k, info)", "histCard(c, ctx)",
-                 "candTable(cands, parks, ctx)", "productCard(k, info)", "inspectCard()"]
+        # 2026-12-16 이찬영 요청: 의심되던 시간을 산업단지 위로, 등록 공장 생산품은 산업단지 칸 안으로
+        order = ["candTable(cands, parks, ctx, top5)", "histCard(c, ctx)", "parkCard(parks, cands, ctx)", "inspectCard()", "moreNotes("]
         idx = [b.index(x) for x in order]
         self.assertEqual(idx, sorted(idx))
 
@@ -92,32 +94,35 @@ class LayoutTest(unittest.TestCase):
         self.assertIn('document.body.classList.toggle("sus", S.view === "suspect");', PAGE)
         self.assertIn("body.sus .titlerow { display: none; }", PAGE)
         self.assertIn('<div class="sushead"><h1>의심 구역</h1>', body("renderSuspect"))
-        self.assertIn('<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span>기준 ${when}</span>', body("renderSuspect"))
+        # 기준 시각은 바람 칩과 같은 칩이고, 지금이면 「기준 지금」만 쓴다(2026-12-16 이찬영 요청)
+        self.assertIn('<div class="smbar"><b>역추적 지도</b>${TAG.pred}<span class="tag ${isObs ? "obs" : ""}">기준 ${b.live && cur.now ? "지금" : bare(cur.full)}</span><span class="tag ${isObs ? "obs" : ""}">', body("renderSuspect"))
 
     def test_candidates_are_not_confirmed_causes(self):
         self.assertIn('<span class="warn">원인을 확정한 것이 아니에요. 점검 참고 자료예요.</span>', body("candTable"))
 
     def test_top5_only_three_are_candidates(self):
-        b = body("top5Card")
-        self.assertIn('return i < 3 ? `<button type="button" class="t5row" data-cand="${i}"', b)
-        self.assertIn('`<div class="t5row dim"><b>${i + 1}위</b>', b)  # 4·5위는 누를 수 없다
-        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", b)
+        b = body("candTable")
+        self.assertIn("more = top5.slice(cands.length)", b)
+        self.assertIn('cands.map((x, i) => `<tr class="row ${i === S.cand ? "sel" : ""}" data-cand="${i}">', b)
+        self.assertIn('more.map((x, j) => `<tr class="dim"><td>', b)  # 4·5위는 누를 수 없다(data-cand 가 없다)
+        self.assertNotIn('<tr class="dim" data-cand', b)
+        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", body("candNote"))  # 설명은 탭 맨 아래 「자세히」 안
+        self.assertNotIn("function top5Card", PAGE)  # 예전 「의심되는 사업장」 막대는 표에 합쳤다
         r = body("renderSuspect")
         self.assertIn("all ? suspectsAll(t, zs, 5) : suspects(t, z, 5)", r)
         self.assertIn("all ? suspectsAll(t, zs) : suspects(t, z)", r)  # 후보는 3곳
 
-    def test_grade_colors_are_not_odor_colors(self):
-        m = re.search(r"const EMG_C = \[(.*?)\];", PAGE)
-        odor = {c.lower() for c in re.findall(r"--l\d: (#[0-9a-fA-F]{6})", LEVELS)}
-        self.assertTrue(odor)
-        for c in re.findall(r"#[0-9a-fA-F]{6}", m.group(1)):
-            self.assertNotIn(c.lower(), odor)
+    def test_grade_card_removed(self):
+        # 「대기배출시설 종별」 카드는 산업단지 칸의 대기배출시설 수(1~3종)와 「공개 자료 전체 보기」 창의 종별 표와 겹쳐 뺐다(2026-12-16 이찬영 요청)
+        self.assertNotIn("function gradeCard", PAGE)
+        self.assertNotIn("EMG_C", PAGE)
+        self.assertIn('<table class="grades" aria-label="대기배출시설 종별 사업장 수">', body("parkFull"))  # 종별 표는 창에 남는다
 
     def test_public_data_window(self):
         self.assertIn('<dialog class="confirm pkdlg" id="pkDlg" aria-labelledby="pkH">', PAGE)
         self.assertIn('$("pkBody").innerHTML = parkFull(k, info); dlg.showModal();', PAGE)
         self.assertIn("출처: ${PK.meta.sources.map(", body("parkFull"))
-        self.assertIn("산업단지 공개 자료 출처: ${PK.meta.sources.map(", body("renderSuspect"))  # 카드 숫자의 출처는 탭 안에도 적는다
+        self.assertIn('sec("출처", PK ? `산업단지 공개 자료 ${PK.meta.sources.map(', body("moreNotes"))  # 카드 숫자의 출처는 탭 맨 아래 「자세히」에도 적는다
 
 
 class NoShareTest(unittest.TestCase):
@@ -136,7 +141,7 @@ class NoShareTest(unittest.TestCase):
         self.assertIn("센서 자료 출처: 대구광역시 서구청 대기정보시스템", b)  # 센서 자료를 쓴 결과에는 출처를 적는다
 
     def test_all_mode_note_names_zero_dongs(self):
-        self.assertIn('${ctx.miss.length ? ` ${ctx.miss.map(q => q.name).join("·")}은 예보로는 냄새가 닿지만 확산 계산으로는 배출원 냄새가 닿지 않아 0으로 평균했어요', body("candTable"))
+        self.assertIn('${ctx.miss.length ? ` ${ctx.miss.map(q => q.name).join("·")}은 예보로는 냄새가 닿지만 확산 계산으로는 배출원 냄새가 닿지 않아 0으로 평균했어요', body("candNote"))
 
 
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")

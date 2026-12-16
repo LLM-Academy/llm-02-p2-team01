@@ -140,18 +140,18 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const cols = [0, 1, 2, 3, 4, 5].map(l => (l ? hexRGB(css(`--l${l}`)) : [0, 0, 0]));
   const LC = cols.map(([r, g, b]) => new THREE.Color().setRGB(r / 255, g / 255, b / 255, THREE.SRGBColorSpace));
 
-  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표와 가정 표시, 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
+  // 왼쪽 위: 바꾸기 전·바꾼 뒤 표(「가정」 표시는 2026-12-16 윤가언 요청으로 뺐고 오른쪽 아래 글에 남는다), 그 아래 나침반(바람 화살표와 풍속). 왼쪽 아래: inset 작은 그림(자리는 화면 CSS 가 정한다)
   host.innerHTML = `<canvas role="img" aria-label="${label || "고른 시각의 냄새 확산 모양(3D, 가정)"}"></canvas><div class="lab3"></div>` +
-    `<p class="ov3"><span class="t"></span> <span class="tag virt">가정</span></p>` +
+    `<p class="ov3"><span class="t"></span></p>` +
     `<svg class="cmp3" viewBox="-40 -40 80 100" aria-hidden="true"><circle r="36"></circle><g class="n"><text y="-24">N</text></g>` +
     `<g class="arr"><line y1="20" y2="-14"></line><path d="M0,-27 L8,-12 L-8,-12 Z"></path></g><text class="calm" y="5" display="none">잔잔</text>` +
     `<rect x="-27" y="42" width="54" height="17" rx="8.5"></rect><text class="ws" y="51"></text></svg>` +
     (inset ? `<div class="in3" aria-hidden="true"><canvas></canvas><span>${inset.title || ""}</span></div>` : "") +
-    `<button type="button" class="home3">처음 보기</button><p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;
+    `<p class="sc3">땅 높이 1.3배 · 건물은 상자 · 가정</p>`;  // 「처음 보기」 단추는 뺐다(2026-12-16 윤가언 요청)
   const canvas = host.querySelector("canvas"), labLayer = host.querySelector(".lab3"), ov3 = host.querySelector(".ov3"), ovText = host.querySelector(".ov3 .t");
   const arr = host.querySelector(".cmp3 .arr"), nMark = host.querySelector(".cmp3 .n"), calmMark = host.querySelector(".cmp3 .calm"), wsMark = host.querySelector(".cmp3 .ws");
   const cmpEl = host.querySelector(".cmp3"), inBox = host.querySelector(".in3"), inCv = inBox ? inBox.querySelector("canvas") : null;
-  const scEl = host.querySelector(".sc3"), homeEl = host.querySelector(".home3");
+  const scEl = host.querySelector(".sc3");
 
   // ---- 장면
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });  // WebGL 이 없으면 여기서 오류가 나고, 화면이 평면으로 되돌린다
@@ -319,10 +319,10 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const areas = zones.map(z => z.area || 0);
   let marks = [], order = Z.map((_, i) => i), selZ = null, RESV = [];
   const pv = new THREE.Vector3();
-  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 작은 그림, 아래쪽 설명 글과 「처음 보기」(가운데 좌표와 크기, 둘레 3px 여유)
+  // 동 이름표가 피할 자리: 왼쪽 위 표·나침반, 작은 그림, 아래쪽 설명 글(가운데 좌표와 크기, 둘레 3px 여유)
   function reserve() {
     const hb = host.getBoundingClientRect();
-    RESV = [ov3, cmpEl, inBox, scEl, homeEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
+    RESV = [ov3, cmpEl, inBox, scEl].filter(Boolean).map(el => { const b = el.getBoundingClientRect();
       return { x: b.left - hb.left + b.width / 2, y: b.top - hb.top + b.height / 2, w: b.width + 6, h: b.height + 6 }; }).filter(b => b.w > 6);
   }
   function placeLabels() {
@@ -533,7 +533,6 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
     const hit = ray.intersectObject(ground, false)[0];
     return hit ? { x: hit.point.x, y: -hit.point.z } : null;
   }
-  host.querySelector(".home3").onclick = home;
   fit(); home();
   vP.copy(camera.position); vT.copy(controls.target);  // 처음 자리는 알리지 않는다(두 지도가 같은 처음 보기로 시작한다)
 

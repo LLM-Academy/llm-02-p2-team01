@@ -2133,7 +2133,7 @@ function mapFrame(key, i, RZ) {
 // 단계 숫자(g)는 그대로 두고 그림에만 쓴다(ventPaint). 센서 동에서 정한 자리(fitModel)와 겹치면 더 짙은 쪽.
 function calmVents(g) {
   const lv = new Map((g.rise || []).map(([p, m]) => [p, m]));
-  const best = new Map();  // 붙어 있는 공장(염색산단 155곳)이 한 덩어리로 덮이지 않게 VENT_GRID 칸마다 가장 짙은 한 곳만
+  const best = new Map();  // 붙어 있는 공장(염색산단 70곳)이 한 덩어리로 덮이지 않게 VENT_GRID 칸마다 가장 짙은 한 곳만
   VENTS.forEach(v => {
     const m = g[cellOf(v[0], v[1])], k = `${Math.floor(v[0] / VENT_GRID)},${Math.floor(v[1] / VENT_GRID)}`;
     if (m >= 2 && m > (best.get(k)?.[1] || 0)) best.set(k, [v, m]);
@@ -3114,10 +3114,17 @@ if (EMBED) {
   // 구청 실시간 악취 현황(screens/public.html)의 요약 칸: {type:"sumgil-zones", zones:[{id, lv}], blink} 이면 그 동들을 동별 단계 색으로 칠한다.
   // blink 이면 4번 깜빡인 뒤 은은하게 남고, 동들이 모두 보이게 카메라를 옮긴다. zones 가 비면 걷는다.
   // 단계는 바깥 화면이 준 값(서버 예보) 그대로 쓴다. 이 지도는 값을 새로 만들지 않는다
-  let zoneObj = [], zoneTimer = null, zoneFocus = null;
+  // edge 이면(구청 의심 구역에서 고른 동) 경계를 단계 색 얇은 선 대신 2D 역추적 지도와 같은 진한 굵은 선(#1b2430, 화면 2.5px)으로 두른다.
+  // 굵은 선(Line2)은 이때만 처음 불러온다. 주민 화면은 이 신호를 보내지 않는다
+  let zoneObj = [], zoneTimer = null, zoneFocus = null, zoneTok = 0, fatLib = null;
+  const fatMats = new Set(), fatSize = () => fatMats.forEach(m => m.resolution.set(stage.clientWidth, stage.clientHeight));
+  new ResizeObserver(fatSize).observe(stage);
+  const loadFat = () => fatLib ||= Promise.all(["Line2", "LineMaterial", "LineGeometry"].map(n => import(`three/addons/lines/${n}.js`)))
+    .then(([a, b, c]) => ({ Line2: a.Line2, LineMaterial: b.LineMaterial, LineGeometry: c.LineGeometry }));
   addEventListener("message", e => {
     if (e.origin !== location.origin || !e.data || e.data.type !== "sumgil-zones") return;
-    zoneObj.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); }); zoneObj = []; clearInterval(zoneTimer);
+    zoneObj.forEach(m => { scene.remove(m); m.geometry.dispose(); m.material.dispose(); fatMats.delete(m.material); }); zoneObj = []; clearInterval(zoneTimer);
+    const tok = ++zoneTok, edge = !!e.data.edge;
     if (facFocus && facFocus === zoneFocus) facFocus = null;
     zoneFocus = null;
     const list = (e.data.zones || []).map(q => ({ z: D.zones.find(z => z.id === q.id), lv: q.lv })).filter(q => q.z && q.z.poly && q.lv >= 1 && q.lv <= 5);
@@ -3131,7 +3138,16 @@ if (EMBED) {
       const fill = new THREE.Mesh(new THREE.ShapeGeometry([outer, ...(z.more || []).map(r => new THREE.Shape(r.map(V2)))]),
         new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .5, depthTest: false, depthWrite: false, side: THREE.DoubleSide }));
       fill.rotation.x = -Math.PI / 2; fill.position.y = h; fill.renderOrder = 10; scene.add(fill); zoneObj.push(fill); fills.push(fill);
-      rings.forEach(r => {  // 경계선은 깜빡이지 않고 단계 색 그대로 남긴다
+      if (edge) loadFat().then(({ Line2, LineMaterial, LineGeometry }) => {
+        if (tok !== zoneTok) return;  // 그 사이에 다른 동을 골랐다
+        rings.forEach(r => {
+          const g = new LineGeometry(); g.setPositions([...r, r[0]].flatMap(([x, y]) => [x, h, -y]));
+          const m = new LineMaterial({ color: 0x1b2430, linewidth: 2.5, transparent: true, depthTest: false });
+          fatMats.add(m); fatSize();
+          const line = new Line2(g, m); line.computeLineDistances(); line.renderOrder = 12; scene.add(line); zoneObj.push(line);
+        });
+      }).catch(() => null);  // 굵은 선을 못 불러오면 칠한 색만 남는다
+      else rings.forEach(r => {  // 경계선은 깜빡이지 않고 단계 색 그대로 남긴다
         const line = new THREE.LineLoop(new THREE.BufferGeometry().setFromPoints(r.map(([x, y]) => new THREE.Vector3(x, h, -y))),
           new THREE.LineBasicMaterial({ color: col, transparent: true, depthTest: false }));
         line.renderOrder = 11; scene.add(line); zoneObj.push(line);

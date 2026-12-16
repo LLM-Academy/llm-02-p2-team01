@@ -11,7 +11,7 @@
 - 3D 지도는 값을 새로 만들지 않는다. 동을 고르면 그 동을 예측 단계 색으로 칠한다(sumgil-zones, 동 id 와 단계만).
   의심 구역 3D 를 본 뒤 다른 탭으로 가면 그 탭들이 쓰는 처음 화면으로 돌려놓고 후보 번호를 걷는다(home: true).
   의심 구역 3D 를 보는 동안에는 배출원 쪽이 어두워지지 않게 '고른 동만 밝게'를 걷는다(undim).
-- 카드 이름: 「의심되는 산업단지」(예전 「냄새가 온 산업단지」), 「의심되는 사업장」(예전 「냄새 몫 TOP 5」).
+- 카드 이름: 「의심되는 산업단지」(예전 「냄새가 온 산업단지」). 「의심되는 사업장」(예전 「냄새 몫 TOP 5」)은 2026-12-16 「의심 후보 목록」에 합쳤다.
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -69,10 +69,20 @@ class ToggleTest(unittest.TestCase):
         self.assertIn('document.body.classList.toggle("s3d", S.view === "suspect" && S.s3d);', body("render"))
 
     def test_note_says_what_3d_shows(self):
-        b = body("renderSuspect")
-        self.assertIn('(S.s3d ? `<span class="note sm3d">3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요.', b)
-        self.assertIn("2D 지도와 같은 자리를 보여 줘요.</span>` : \"\")", b)
-        self.assertIn('${all ? "동은 위 「대상 동」에서 골라요. " : "고른 동은 예측 단계 색으로 칠했어요. "}', b)
+        # 3D 안내는 지도 위 띠가 아니라 탭 맨 아래 「자세히」에 둔다(2026-12-16 이찬영 요청)
+        b = body("moreNotes")
+        self.assertIn('sec("3D 지도", S.s3d ? `3D 지도는 예측 냄새 흐름이고, 번호는 의심 후보 자리예요.', b)
+        self.assertIn('${ctx.all ? "동은 위 「대상 동」에서 골라요." : "고른 동은 예측 단계 색으로 칠하고 진한 선으로 둘렀어요."} 2D 지도와 같은 자리를 보여 줘요.', b)
+        self.assertNotIn("3D 지도는 예측 냄새 흐름", body("renderSuspect"))
+
+    def test_chosen_dong_gets_a_dark_thick_edge_in_3d(self):
+        # 2D 역추적 지도처럼 고른 동은 진한 선(#1b2430)으로 두른다. 요약 칸에서 칠하는 동은 단계 색 선 그대로다
+        i = MAP.index('e.data.type !== "sumgil-zones"')
+        blk = MAP[i:MAP.index("\n  });", i)]
+        self.assertIn("const tok = ++zoneTok, edge = !!e.data.edge;", blk)
+        self.assertIn('new LineMaterial({ color: 0x1b2430, linewidth: 2.5, transparent: true, depthTest: false })', blk)
+        self.assertIn("if (tok !== zoneTok) return;", blk)  # 그 사이에 다른 동을 고르면 늦게 온 선을 그리지 않는다
+        self.assertIn('import(`three/addons/lines/${n}.js`)', MAP)  # 굵은 선은 이때만 불러온다
 
 
 class OverlapTest(unittest.TestCase):
@@ -149,8 +159,11 @@ def view(zone, **more):
     return {**VIEW, "zone": zone, **more}
 
 
-def zones(zs, blink):
-    return {"type": "sumgil-zones", "zones": [{"id": i, "lv": lv} for i, lv in zs], "blink": blink}
+def zones(zs, blink, edge=False):
+    m = {"type": "sumgil-zones", "zones": [{"id": i, "lv": lv} for i, lv in zs], "blink": blink}
+    if edge:
+        m["edge"] = True  # 의심 구역에서 고른 동은 2D 지도처럼 진한 선으로 두른다
+    return m
 
 
 def sus(cam=False):
@@ -181,9 +194,9 @@ class MessageTest(unittest.TestCase):
 
     def test_3d_zone_is_painted_in_level_colour_and_moved_once(self):
         o = self.out["dong"]
-        self.assertEqual(o["now"], [view("B", undim=True), sus(), zones([("B", 3)], False)])
-        self.assertEqual(o["later"], [sus(cam=True), zones([("B", 3)], False)])  # 새로 골랐을 때만 카메라를 옮긴다
-        self.assertEqual(self.out["again"], {"now": [view("B", undim=True), sus(), zones([("B", 3)], False)], "later": []})  # 다시 그릴 때는 사람이 옮겨 둔 자리 그대로
+        self.assertEqual(o["now"], [view("B", undim=True), sus(), zones([("B", 3)], False, edge=True)])
+        self.assertEqual(o["later"], [sus(cam=True), zones([("B", 3)], False, edge=True)])  # 새로 골랐을 때만 카메라를 옮긴다
+        self.assertEqual(self.out["again"], {"now": [view("B", undim=True), sus(), zones([("B", 3)], False, edge=True)], "later": []})  # 다시 그릴 때는 사람이 옮겨 둔 자리 그대로
 
     def test_back_to_all_clears_paint_and_moves(self):
         o = self.out["backAll"]
@@ -192,7 +205,7 @@ class MessageTest(unittest.TestCase):
 
     def test_to_2d_leaves_the_hidden_map_alone(self):
         self.assertEqual(self.out["to2d"], {"now": [view("B")], "later": []})
-        self.assertEqual(self.out["dong2"]["later"], [sus(cam=True), zones([("B", 3)], False)])
+        self.assertEqual(self.out["dong2"]["later"], [sus(cam=True), zones([("B", 3)], False, edge=True)])
 
     def test_leaving_the_tab_restores_the_shared_map(self):
         o = self.out["toLive"]  # 3D 를 보다가 다른 탭으로: 처음 화면으로 돌리고 후보 번호를 걷는다
@@ -214,7 +227,7 @@ class MapSideTest(unittest.TestCase):
         b = body("syncMap")
         self.assertIn('const msg = { type: "sumgil-view", view, idx, zone: S.zone, compact: true, wx: true };', b)
         self.assertEqual(re.findall(r"msg\.(\w+) =", b), ["undim", "home"])
-        self.assertIn('if (S.view === "suspect" && S3 && S3 !== "all" && SM) { zs.push([S3, lvOf(SM.t, S3)]); blink = false; }', PAGE)
+        self.assertIn('if (S.view === "suspect" && S3 && S3 !== "all" && SM) { zs.push([S3, lvOf(SM.t, S3)]); blink = false; edge = true; }', PAGE)
 
     def test_map_handles_undim_and_home(self):
         i = MAP.index('e.data.type !== "sumgil-view"')
@@ -315,15 +328,16 @@ class PanZoomTest(unittest.TestCase):
 class NameTest(unittest.TestCase):
     def test_card_names(self):
         self.assertEqual(PAGE.count('aria-label="의심되는 산업단지">${shd("의심되는 산업단지",'), 2)
-        self.assertIn('aria-label="의심되는 사업장">${shd("의심되는 사업장",', body("top5Card"))
+        self.assertIn('aria-label="의심 후보 목록">${shd(`의심 후보 목록 ${TAG.pred}`,', body("candTable"))
+        self.assertNotIn('aria-label="의심되는 사업장"', PAGE)  # 2026-12-16 의심 후보 목록에 합쳤다
         self.assertIn("「의심되는 산업단지」 칸에서 공개 자료로 볼 수 있어요.", body("candTable"))
         self.assertNotIn("냄새가 온 산업단지", PAGE)
         self.assertNotIn('"냄새 몫 TOP 5"', PAGE)
 
     def test_rows_below_third_are_still_not_candidates(self):
-        b = body("top5Card")
-        self.assertIn('<div class="t5row dim"><b>${i + 1}위</b>', b)  # 누를 수 없는 회색 줄
-        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", b)
+        b = body("candTable")
+        self.assertIn('<tr class="dim"><td><i class="rank" style="background:#d5dbe1" aria-hidden="true"></i>${cands.length + j + 1}위</td>', b)  # 누를 수 없는 회색 줄
+        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", body("candNote"))
 
 
 if __name__ == "__main__":
