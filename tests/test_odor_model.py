@@ -164,6 +164,33 @@ class FacilityWeightTest(unittest.TestCase):
         self.assertTrue((self.ex["weight"] > 0).all())
 
 
+class FacilityLocationTest(unittest.TestCase):
+    """하수·폐수 처리 시설 점은 실제 처리장 부지 가운데에 둔다.
+
+    전에는 장소 검색 점(북부하수처리장축구장 등)을 그대로 써서 북부 점이 서대구로 위에, 달서천·공동폐수 점이 부지 가장자리에 놓였다
+    (부지 가운데에서 243·180·103m, 2026-12-16 고침).
+    부지: 브이월드 도시계획시설(LT_C_UPISUQ158)과 연속지적도(비산동 2053-3), data/raw/boundary/1216_sewage_plant_sites.json.
+    """
+
+    def test_water_points_inside_plant_sites(self):
+        import pandas as pd
+        import shapely.geometry as sg
+        sites = json.loads((ROOT / "data" / "raw" / "boundary" / "1216_sewage_plant_sites.json").read_text(encoding="utf-8"))
+        poly = {f["properties"]["site"]: sg.shape(f["geometry"]) for f in sites["features"]}
+        ex = pd.read_csv(ROOT / "data" / "processed" / "odor_sources_extra.csv")
+        water = ex[ex["group"] == "water"]
+        self.assertEqual(len(water), 3)
+        for site, key in (("달서천", "달서천"), ("북부", "북부"), ("공동폐수", "공동폐수")):
+            row = water[water["name"].str.contains(key)]
+            self.assertEqual(len(row), 1, key)
+            pt = sg.Point(float(row["lon"].iloc[0]), float(row["lat"].iloc[0]))
+            self.assertTrue(poly[site].contains(pt), f"{key} 점이 처리장 부지 밖에 있어요")
+            # 가장자리가 아니라 부지 가운데(무게중심에서 20m 안, 계산 칸 40m의 절반)에 둔다
+            x, y = G.to_local(pt.x, pt.y)
+            mid = G.geom_to_local(poly[site]).centroid
+            self.assertLess(mid.distance(sg.Point(float(x), float(y))), 20, f"{key} 점이 부지 가운데에서 벗어났어요")
+
+
 class IndustryWeightTest(unittest.TestCase):
     def test_other_complexes_are_far_weaker_than_dye_complex(self):
         # 서대구산단 0.08은 가정값이다. 주민 지역 조사(이명숙 외 2021)의 세 비율 범위 안에 있어야 한다.
