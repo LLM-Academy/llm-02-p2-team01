@@ -1186,15 +1186,15 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mptiles .mpact { background: var(--white); border-color: #e3e8eb; }
 /* 내 포인트: 위 진한 머리, 아래 흰 바탕(탭 · 내역/받는 법 · 맨 아래 한 줄) */
 .mpcard.mpwal { display: flex; flex-direction: column; min-height: 0; padding: 0; overflow: hidden; }
-.mphead { flex: none; padding: 18px 24px 16px; background: linear-gradient(135deg, #1e5a7a, #2c7a9c); color: #fff; }
+.mphead { flex: none; padding: 18px 24px 16px; background: linear-gradient(155deg, #d8ebf7 0%, #e4eefb 100%); color: var(--ink); }  /* 출석 체크 카드(하늘색)와 어울리는 옅은 파랑 */
 .mphtop { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 14px; }
-.mphtop b { font-size: 14px; color: rgba(255,255,255,.9); }
+.mphtop b { font-size: 14px; color: #4e5968; }
 .mpwal .mpbig { margin: 2px 0 0; font-size: 28px; line-height: 1.15; }
-.mpwal .mpbig small { font-size: 18px; color: #fff; margin-left: 1px; }
+.mpwal .mpbig small { font-size: 18px; color: var(--ink); margin-left: 1px; }
 .mpchips button span { margin-left: 2px; font-weight: 800; }  /* 출석·제보 칩에 붙은 모은 포인트 */
-.mpcoupon { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: #fff; color: var(--accent); font-size: 14px; font-weight: 800; display: inline-grid; place-items: center; white-space: nowrap; text-decoration: none; }
-.mpcoupon:disabled { color: #1e4a62; font-weight: 700; cursor: default; }
-a.mpcoupon:hover { background: #eaf4f8; }
+.mpcoupon { flex: none; height: 40px; padding: 0 18px; border: 0; border-radius: 999px; background: #1b64da; color: #fff; font-size: 14px; font-weight: 800; display: inline-grid; place-items: center; white-space: nowrap; text-decoration: none; }
+.mpcoupon:disabled { color: #fff; font-weight: 700; cursor: default; }
+a.mpcoupon:hover { background: #1554b8; }
 .mpwal .mpside { flex: 1; padding: 18px 22px 0; }
 .mpfoot { flex: none; display: flex; justify-content: space-between; gap: 10px; margin: 12px 22px 18px; background: #f4f6f6; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--sub); white-space: nowrap; }
 .mpcol { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
@@ -1208,13 +1208,13 @@ a.mpcoupon:hover { background: #eaf4f8; }
 .mpmon small { margin: 0 !important; }
 .mpmon button { width: 26px; height: 26px; border: 1px solid var(--rule); border-radius: 7px; background: var(--white); color: var(--sub); font-size: 16px; line-height: 1; }
 .mpmon button:disabled { opacity: .35; cursor: default; }
-.mpbar { height: 10px; background: rgba(255,255,255,.25); border-radius: 99px; overflow: hidden; }
+.mpbar { height: 10px; background: #fff; border-radius: 99px; overflow: hidden; }
 .mpbar.sm { flex: 1; height: 6px; }
-.mpbar i { display: block; height: 100%; background: #fff; border-radius: 99px; }
+.mpbar i { display: block; height: 100%; background: #1b64da; border-radius: 99px; }
 /* 내 포인트 카드 배치: 위 숫자·막대 / 가운데 흰 칸(줄마다 가는 선) / 아래 단추. 색은 청록 그대로 */
-.mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: rgba(255,255,255,.8); }  /* 포인트 교환 막대 아래: 남은 포인트 · 목표 */
-.mpbarl b { color: #fff; font-weight: 800; }
-.mpbarl .mpfail { color: rgba(255,255,255,.8); } .mpbarl .mpretry { color: #fff; }
+.mpbarl { display: flex; justify-content: space-between; gap: 10px; margin-top: 8px; font-size: 13px; color: #1b64da; }  /* 포인트 교환 막대 아래: 남은 포인트 · 목표 */
+.mpbarl b { color: #1b64da; font-weight: 800; } .mpbarl > span + span { color: #4e5968; }
+.mpbarl .mpfail { color: #4e5968; } .mpbarl .mpretry { color: #1b64da; }
 /* 마이페이지에서 계정·알림·포인트를 못 받았을 때: "불러오지 못했어요 · 다시 시도" */
 .mpfail { color: var(--sub); font-weight: 600; white-space: nowrap; }
 .mpretry { border: 0; background: none; padding: 0; font: inherit; font-weight: 700; color: var(--accent); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
