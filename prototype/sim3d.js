@@ -232,7 +232,11 @@ export function createSim3D(host, { D, zones, sites, css, inset, label }) {
   const bCell = new Int32Array(NB), bKind = new Array(NB), m4 = new THREE.Matrix4(), q4 = new THREE.Quaternion(), YAX = new THREE.Vector3(0, 1, 0);
   const at3 = new THREE.Vector3(), sc3 = new THREE.Vector3(), tmp = new THREE.Color();
   bl.forEach(([x, y, w, d, h, k, a], i) => {
-    m4.compose(at3.set(x, zAt(x, y) - 2, -y), q4.setFromAxisAngle(YAX, a || 0), sc3.set(w, h * BLD_K + 1, d));  // 비탈에서 뜨지 않게 2m 묻는다
+    // 밑동은 상자 바닥(네 모서리) 밑 땅 중 가장 낮은 곳보다 2m 아래(비탈에서 뜨지 않게), 지붕은 가운데 땅 + 높이 + 1m(전과 같음)
+    const c = Math.cos(a || 0), s = Math.sin(a || 0); let lo = zAt(x, y);
+    for (const [p, q] of [[1, 1], [-1, 1], [-1, -1], [1, -1]]) lo = Math.min(lo, zAt(x + p * w / 2 * c - q * d / 2 * s, y + p * w / 2 * s + q * d / 2 * c));
+    const y0 = lo - 2, top = zAt(x, y) - 1 + h * BLD_K;
+    m4.compose(at3.set(x, y0, -y), q4.setFromAxisAngle(YAX, a || 0), sc3.set(w, top - y0, d));
     bMesh.setMatrixAt(i, m4); bMesh.setColorAt(i, BASE[k] || BASE.house); bCell[i] = cellAt(G, x, y); bKind[i] = k;
   });
   scene.add(bMesh);
