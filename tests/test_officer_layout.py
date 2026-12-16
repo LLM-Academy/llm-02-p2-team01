@@ -101,7 +101,7 @@ class LiveFitsOneScreenTest(unittest.TestCase):
         self.assertIn('<span class="r"><span class="now">${tip}</span></span></div>` + chart(t, isNow, l, fut, ls, tip);', detail)  # 현재 값은 그래프 칸 오른쪽 위에 고정
         self.assertIn("<h2>악취 원인 추정</h2>", detail)
         self.assertNotIn('class="tag', detail)  # 제목 옆 「예측」 표시는 두지 않는다
-        index = (Path(__file__).resolve().parents[1] / "prototype" / "index.html").read_text(encoding="utf-8")
+        index = (Path(__file__).resolve().parents[1] / "prototype" / "index.css").read_text(encoding="utf-8")
         self.assertIn("body.embed.compact .wxCard { display: none !important; } body.embed.compact .wxBtn { pointer-events: none; }", index)  # 작은 칸 지도에서는 바람 창이 열리지 않는다
         self.assertIn('PASTFC = Object.fromEntries(zs.map(z => [z.zone_id, byHour(z.past)]));', detail)  # 지난 시간은 서버가 그때 낸 예보. 지어내지 않는다
         self.assertIn("main { height: 100dvh; padding-bottom: 20px; grid-template-rows: auto auto auto minmax(0, 1fr); }", detail)

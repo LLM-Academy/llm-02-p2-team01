@@ -131,12 +131,12 @@ def level_of(model: dict | None, diff_lv: int, x: list[float]) -> int:
 
 PAST_H = 6        # 시간별 예보 그래프는 지금 앞뒤 6시간을 보여 준다. 지난 6시간은 그때 낸 예보(가장 늦게 낸 것)다
 CALM = 0.3        # m/s. 이보다 약하면 고요(보퍼트 풍력 0)라 냄새가 흘러가지 않고 그 자리에 머문다고 본다
-SENSOR_HIT = 3    # 센서 동이 이 단계 이상(10 OU, 냄새 의심)일 때만 바람 아래쪽으로 잇는다. 지도(prototype/index.html SENSOR_HIT)와 같다
+SENSOR_HIT = 3    # 센서 동이 이 단계 이상(10 OU, 냄새 의심)일 때만 바람 아래쪽으로 잇는다. 지도(prototype/stem.js SENSOR_HIT)와 같다
 X0 = 250.0        # m. 냄새가 잡힌 센서 둘레의 기준 거리
 
 
 # 바람이 한 시간 안에 좌우로 흔들리는 크기(m/s)와 쏠림이 이어지는 시간(초): [풍속 칸, σv, 시간]. AWS 846 1분 자료로 잰 값
-# (data/processed/wind_meander.json, scripts/measure_wind_meander.py). 지도 index.html MEANDER 와 같다
+# (data/processed/wind_meander.json, scripts/measure_wind_meander.py). 지도 prototype/stem.js MEANDER 와 같다
 MEANDER = {"day": [[0.5, 0.31, 165], [1.0, 0.7, 159], [2.5, 1.25, 104], [5.0, 1.3, 90]], "night": [[0.5, 0.23, 140], [1.0, 0.46, 161], [2.5, 0.95, 162], [5.0, 0.98, 59]]}
 
 

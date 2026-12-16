@@ -847,7 +847,7 @@ def main():
             "realGeo": PARK is not None,
             "realTerrain": TERRAIN_LABEL.startswith("공개"),
             "emitNight": EMIT_NIGHT,
-            # 밤에 공기가 넘지 못하는 땅 높이(m). 화면 줄기(index.html hillOpen)와 서버 예보(forecast.py carry)가 같은 높이를 쓴다
+            # 밤에 공기가 넘지 못하는 땅 높이(m). 화면 줄기(stem.js hillOpen)와 서버 예보(forecast.py carry)가 같은 높이를 쓴다
             "climb": {str(s): round(floor_height(Z) + climb_height(s, "night"), 1) for s in THETA_GRAD},
             "realBuildings": BLDG_LABEL.startswith("공개"),
             "defaultZone": DEFAULT_ZONE or ZONES[0]["id"],

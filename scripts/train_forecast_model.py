@@ -137,7 +137,7 @@ def damp_tables(data: dict, keys: list[str], nearby: list[dict]) -> tuple[dict, 
 
 def ridges(data: dict, zones: list[dict]) -> dict:
     """{센서 동: {동: 땅 높이 m}}: 센서에서 그 동까지 곧게 갈 때 넘어야 하는 가장 높은 땅(점이 여럿이면 가장 낮은 길).
-    밤에 공기가 못 넘는 높이(data.js meta.climb)보다 높으면 서버가 냄새를 잇지 않는다(backend/forecast.py predict, 지도 index.html hillOpen 과 같다)."""
+    밤에 공기가 못 넘는 높이(data.js meta.climb)보다 높으면 서버가 냄새를 잇지 않는다(backend/forecast.py predict, 지도 stem.js hillOpen 과 같다)."""
     from backend.forecast import sensor_points
     x0, y0, nx, ny, res = grid_of(data["meta"])
     Z = np.array(data["terrain"], float).reshape(ny, nx)

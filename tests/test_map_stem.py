@@ -1,9 +1,8 @@
-"""첫 화면 지도의 냄새 줄기가 예측 모델 몫 1순위 배출원에서 시작하는지 본다(prototype/index.html stemFrom, prototype/data/stems.js).
+"""첫 화면 지도의 냄새 줄기가 예측 모델 몫 1순위 배출원에서 시작하는지 본다(prototype/stem.js, prototype/data/stems.js).
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
 import json
-import re
 import shutil
 import subprocess
 import unittest
@@ -11,18 +10,13 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 DATA = ROOT / "prototype" / "data"
-HTML = (ROOT / "prototype" / "index.html").read_text(encoding="utf-8")
+STEM = ROOT / "prototype" / "stem.js"
 NODE = shutil.which("node")
 
 
 def load(name):
     t = (DATA / name).read_text(encoding="utf-8")
     return json.loads(t[t.index("{"):t.rindex("}") + 1])
-
-
-def func(name):
-    i = HTML.index(f"function {name}(")
-    return HTML[i:HTML.index("\n}\n", i) + 3]
 
 
 class StemDataTest(unittest.TestCase):
@@ -52,11 +46,12 @@ class StemDataTest(unittest.TestCase):
 
 @unittest.skipUnless(NODE, "node 가 없어 계산 확인을 건너뛴다")
 class StemFromTest(unittest.TestCase):
-    def run_js(self, expr):
-        consts = re.search(r"const CARRY_CALM = .*", HTML).group(0) + "\n" + HTML[HTML.index("const MEANDER = "):HTML.index("// a 에서 b 까지")]
-        js = (consts + "\nconst window = { SUMGIL_STEMS: { points: [[0, 3000], [0, -500], [0, 800]], rank: { k: { A: [0, 2], B: [1, 2], C: [1] } } } }, VENTS = [[0, 400]];\n" +
-              func("hillOpen") + func("carryDecay") + re.search(r"const carryVal = .*", HTML).group(0) + "\n" + func("upwindVent") + func("stemFrom") + f"console.log(JSON.stringify({expr}))")
-        return json.loads(subprocess.run([NODE, "-e", js], capture_output=True, text=True, check=True).stdout)
+    def run_js(self, expr, d="{ meta: {} }"):
+        js = (f"import {{ createStem, carryVal }} from {json.dumps(STEM.as_uri())};\n"
+              "globalThis.window = { SUMGIL_STEMS: { points: [[0, 3000], [0, -500], [0, 800]], rank: { k: { A: [0, 2], B: [1, 2], C: [1] } } } };\n"
+              f"const {{ hillOpen, stemFrom }} = createStem({{ D: {d}, cellOf: x => Math.floor(x / 40), VENTS: [[0, 400]] }});\n"
+              f"console.log(JSON.stringify({expr}))")
+        return json.loads(subprocess.run([NODE, "--input-type=module", "-e", js], capture_output=True, text=True, check=True).stdout)
 
     def test_starts_at_top_share(self):
         """북풍(센서는 원점): 더 가까운 배출원이 있어도 몫 1순위에서 시작한다. 밤 배출 배율이 붙은 조건 이름도 읽는다."""
@@ -80,8 +75,8 @@ class StemFromTest(unittest.TestCase):
 
     def test_hill_blocks_at_night_only(self):
         """밤 약한 바람은 사이에 높은 산이 있으면 잇지 않는다. 낮이나 센 바람은 넘는다."""
-        setup = "(() => { globalThis.D = { meta: { res: 40, climb: { '1.0': 60 } }, terrain: [30, 90, 30] }; globalThis.cellOf = x => Math.floor(x / 40); return "
-        self.assertEqual(self.run_js(setup + "[hillOpen([0, 0], [110, 0], 1, true), hillOpen([0, 0], [110, 0], 1, false), hillOpen([0, 0], [110, 0], 5, true), hillOpen([0, 0], [30, 0], 1, true)]; })()"),
+        ridge = "{ meta: { res: 40, climb: { '1.0': 60 } }, terrain: [30, 90, 30] }"
+        self.assertEqual(self.run_js("[hillOpen([0, 0], [110, 0], 1, true), hillOpen([0, 0], [110, 0], 1, false), hillOpen([0, 0], [110, 0], 5, true), hillOpen([0, 0], [30, 0], 1, true)]", ridge),
                          [False, True, True, True])
 
 
