@@ -11,7 +11,7 @@
 - 3D 지도는 값을 새로 만들지 않는다. 동을 고르면 그 동을 예측 단계 색으로 칠한다(sumgil-zones, 동 id 와 단계만).
   의심 구역 3D 를 본 뒤 다른 탭으로 가면 그 탭들이 쓰는 처음 화면으로 돌려놓고 후보 번호를 걷는다(home: true).
   의심 구역 3D 를 보는 동안에는 배출원 쪽이 어두워지지 않게 '고른 동만 밝게'를 걷는다(undim).
-- 카드 이름: 「의심되는 산업단지」(예전 「냄새가 온 산업단지」), 「의심되는 사업장」(예전 「냄새 몫 TOP 5」).
+- 카드 이름: 「의심되는 산업단지」(예전 「냄새가 온 산업단지」). 「의심되는 사업장」(예전 「냄새 몫 TOP 5」)은 2026-12-16 「의심 후보 목록」에 합쳤다.
 
 실행: .venv/bin/python -m unittest discover -s tests
 """
@@ -315,15 +315,16 @@ class PanZoomTest(unittest.TestCase):
 class NameTest(unittest.TestCase):
     def test_card_names(self):
         self.assertEqual(PAGE.count('aria-label="의심되는 산업단지">${shd("의심되는 산업단지",'), 2)
-        self.assertIn('aria-label="의심되는 사업장">${shd("의심되는 사업장",', body("top5Card"))
+        self.assertIn('aria-label="의심 후보 목록">${shd(`의심 후보 목록 ${TAG.pred}`,', body("candTable"))
+        self.assertNotIn('aria-label="의심되는 사업장"', PAGE)  # 2026-12-16 의심 후보 목록에 합쳤다
         self.assertIn("「의심되는 산업단지」 칸에서 공개 자료로 볼 수 있어요.", body("candTable"))
         self.assertNotIn("냄새가 온 산업단지", PAGE)
         self.assertNotIn('"냄새 몫 TOP 5"', PAGE)
 
     def test_rows_below_third_are_still_not_candidates(self):
-        b = body("top5Card")
-        self.assertIn('<div class="t5row dim"><b>${i + 1}위</b>', b)  # 누를 수 없는 회색 줄
-        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", b)
+        b = body("candTable")
+        self.assertIn('<tr class="dim"><td><i class="rank" style="background:#d5dbe1" aria-hidden="true"></i>${cands.length + j + 1}위</td>', b)  # 누를 수 없는 회색 줄
+        self.assertIn("4·5위는 몫이 작아 의심 후보에 넣지 않았어요.", body("candNote"))
 
 
 if __name__ == "__main__":
