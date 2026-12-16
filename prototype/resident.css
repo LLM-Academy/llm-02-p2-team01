@@ -1195,6 +1195,11 @@ body[data-view="mypage"] .left { background: var(--paper); border-right: 0; padd
 .mpcoupon:disabled { color: #1e4a62; font-weight: 700; cursor: default; }
 a.mpcoupon:hover { background: #eaf4f8; }
 .mpwal .mpside { flex: 1; padding: 18px 22px 0; }
+.mpsplit3 { list-style: none; margin: 14px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, 1fr); background: rgba(255,255,255,.12); border-radius: 12px; }  /* 적립 나눔 세 칸 */
+.mpsplit3 li { padding: 9px 14px; display: flex; flex-direction: column; gap: 2px; }
+.mpsplit3 li + li { border-left: 1px solid rgba(255,255,255,.18); }
+.mpsplit3 small { font-size: 12px; color: rgba(255,255,255,.75); }
+.mpsplit3 b { font-size: 16px; color: #fff; }
 .mpfoot { flex: none; display: flex; justify-content: space-between; gap: 10px; margin: 12px 22px 18px; background: #f4f6f6; border-radius: 10px; padding: 10px 14px; font-size: 13px; color: var(--sub); white-space: nowrap; }
 .mpcol { display: flex; flex-direction: column; gap: 16px; min-height: 0; }
 .mpcard { background: var(--white); border: 1px solid var(--rule); border-radius: 14px; padding: 18px 22px; }
@@ -1467,5 +1472,6 @@ table.tt td.on { color: #b42318; }
   .mpmiles { margin-top: 8px; } .mpmiles div { padding: 6px 10px; }
   .mptiles { margin-top: 10px; } .mptiles > div { padding: 8px 12px; }
   .mpcard.mpme { padding: 12px 18px; }
+  .mpsplit3 { margin-top: 10px; } .mpsplit3 li { padding: 6px 12px; }
   .mphead { padding: 16px 22px 14px; } .mpwal .mpbig { margin-bottom: 10px; }
 }

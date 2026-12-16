@@ -105,8 +105,8 @@ function mpWallet(real, mon) {
   return `<section class="mpcard mpwal" aria-label="내 포인트"><div class="mphead">
     <div class="mphtop"><div><b>내 포인트</b><div class="mpbig num">${pt.total.toLocaleString("ko-KR")}<small>P</small></div></div>${coupon}</div>
     <div class="mpbar"><i style="width:${Math.min(100, pt.total / MP_COUPON * 100)}%"></i></div>
-    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span>
-      ${real ? `<span class="num">출석 ${mpP((pt.att || 0) + (pt.bonus || 0))} · 제보 ${mpP(pt.report || 0)} · 30일 내 소멸 ${mpP(pt.expiring || 0)}</span>` : ""}</div></div>
+    <div class="mpbarl"><span>${!real ? (MP.err.pts ? mpFail : "불러오는 중…") : left ? `쿠폰까지 <b class="num">${mpP(left)}</b> 남았어요` : "쿠폰으로 바꿀 수 있어요"}</span><span class="num">${mpP(MP_COUPON)}</span></div>
+    <ul class="mpsplit3">${[["출석 적립", (pt.att || 0) + (pt.bonus || 0)], ["제보 적립", pt.report || 0], ["30일 내 소멸", pt.expiring || 0]].map(([k, v]) => `<li><small>${k}</small><b class="num">${real ? mpP(v) : "-"}</b></li>`).join("")}</ul></div>
     ${mpSide(real)}
     <p class="mpfoot"><span>${S.mine ? `이번 달 제보 ${mon.n}건 중 ${mon.on}건 반영` : "이번 달 제보 …"} (월 최대 ${MP_MONTH_MAX}P)</span><span>유효기간 1년</span></p></section>`;
 }
