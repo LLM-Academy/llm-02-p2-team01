@@ -219,12 +219,6 @@ function ranked(grp) {
   return D.zones.filter(z => z.id.startsWith(grp)).map(z => ({ z, l: lvl(z.id, S.idx), l3: lvl(z.id, j) }))
     .sort((a, b) => b.l - a.l || b.l3 - a.l3 || a.z.name.localeCompare(b.z.name, "ko"));
 }
-// 동네 상세의 순위: 지금 단계가 더 높은 동 수 + 1. 같은 단계 동은 같은 순위로 센다(이름 순서로 순위가 갈리지 않게).
-// 같은 단계 동이 더 있으면 "공동 N번째", 모든 동이 같은 단계면 순위가 뜻이 없어 "다른 동과 비슷해요"라고 쓴다
-function rankOf(zid) {
-  const list = ranked(grpOf(zid)), me = list.find(o => o.z.id === zid);
-  return { pos: 1 + list.filter(o => o.l > me.l).length, total: list.length, tie: list.filter(o => o.l === me.l).length > 1, flat: list.every(o => o.l === me.l) };
-}
 function windLine() {
   const t = S.timeline[S.idx], ws = t.ws ?? (t.obs && t.obs.ws) ?? t.speed;
   return `${DIR[t.dir]}풍 초속 ${ws}m <span class="src">${S.live ? "예보" : "실측"}</span>. 냄새가 ${DIR[(t.dir + 180) % 360]}쪽으로 퍼지는 바람이에요.`;
@@ -420,7 +414,7 @@ function flowSvg(id, x, n) {
 }
 /* ---------- 동네 상세 페이지 ---------- */
 function renderDetail() {
-  const zid = S.zone, x = info(zid), r = rankOf(zid), n = S.timeline.length, me = S.logged && zid === HOME.zone, grp = grpOf(zid);
+  const zid = S.zone, x = info(zid), n = S.timeline.length, me = S.logged && zid === HOME.zone, grp = grpOf(zid);
   const fut = x.lv.map((v, i) => i >= S.idx ? v : -1);
   const bad = ranges(fut.map((v, i) => v >= 4 ? i : -1).filter(i => i >= 0));
   const upAt = bad.length ? bad[0][0] : -1;  // 고른 시각 뒤 처음 4단계 이상이 되는 때
@@ -462,7 +456,7 @@ function renderDetail() {
       <section class="card dsum">
         <span class="dlv" style="background:${F[x.l]};color:${x.l >= 4 ? "#fff" : "var(--ink)"}">${x.l}</span>
         <div class="dsumt"><small>${at() === "지금" ? `지금 ${hourOf(S.idx)}시` : `${at()} 예측`} · <b style="color:${T[x.l]}">${WORD[x.l]}</b></small><p>${head}</p></div>
-        <div class="drank"><small>${grpName(grp)} ${r.total}개 동 가운데</small><b>${r.flat ? "다른 동과 비슷해요" : `${r.tie ? "공동 " : ""}${r.pos}번째로 짙어요`}</b></div>
+        <div class="drank"><small>30분 안 제보</small><b><i class="${cnt ? "on" : ""}" aria-hidden="true"></i>${cnt}명</b>${reflected ? `<small class="on">예보에 반영됐어요</small>` : ""}</div>
       </section>
       <section class="card dgraph">
         <h2>시간대별 예보 <small>점을 누르면 그 시각으로 바뀌어요</small></h2>
@@ -490,8 +484,7 @@ function renderDetail() {
           <p class="dwind"><svg viewBox="0 0 52 52" aria-hidden="true"><g transform="rotate(${to} 26 26)"><path d="M26 8 L35 26 H29 V44 H23 V26 H17 Z" fill="var(--accent)"/></g></svg><b>${DIR[t.dir]}풍 초속 ${ws}m</b> ${S.live ? "예보" : "실측"} · ${DIR[to]}쪽으로 퍼져요</p></div>
         ${fl.length ? `<div class="dflist">${fl.map(o => `<button class="dfrow" data-fac="${o.g}" aria-pressed="${S.fac === o.g}" title="${gLabel(o.g)} 지도에서 보기"><span class="dfpin" aria-hidden="true">${PIN}</span><b>${FAC_SHORT[o.g] || gLabel(o.g)}</b><small>${o.where}</small><i><u style="width:${o.v}%"></u></i><em class="num">${o.v ? `${o.v}%` : "—"}</em></button>`).join("")}</div>
           <p class="fac-h">${showV ? "%는 지금 냄새 비중이에요 · " : ""}시설을 누르면 지도에 보여요</p>`
-          : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}
-        <div class="repline"><i class="${cnt ? "on" : ""}"></i>30분 안 제보<b>${cnt}명${reflected ? " · 예보에 반영됐어요" : ""}</b></div></section>
+          : `<p class="muted">4km 안에 냄새를 낼 수 있는 시설이 없어요.</p>`}</section>
     </div></div>`;
   const el = $("dt");
   bindStep(el);
