@@ -16,6 +16,21 @@ window.sumgilAuth = function () {
   }).catch(e => { window.__sumgilSb = null; throw e; }));
 };
 
+// 로그인한 뒤 돌아갈 화면: 악취 제보처럼 /screens/ 안의 주민 화면에서 로그인하러 왔으면 그 화면을 이 탭에 적어 둔다.
+// 카카오에서 돌아올 때(다른 사이트에서 옴)는 적어 둔 값을 그대로 쓰고, 첫 화면 등에서 왔으면 지운다
+window.SUMGIL_NEXT = {
+  save() {
+    if (!document.referrer.startsWith(location.origin + "/")) return;
+    const u = new URL(document.referrer);
+    if (/^\/screens\/(login|account)\.html/.test(u.pathname)) return;
+    try {
+      if (/^\/screens\/(?!admin|public|address_detail)/.test(u.pathname)) sessionStorage.setItem("sumgil-next", u.pathname + u.search);
+      else sessionStorage.removeItem("sumgil-next");
+    } catch { }
+  },
+  get() { try { const n = sessionStorage.getItem("sumgil-next") || ""; return n.startsWith("/screens/") ? n : null; } catch { return null; } },
+};
+
 // 내 정보(/api/me). 서버가 잠깐 늦거나 끊기면 로그아웃된 것처럼 보이지 않게 세 번까지 다시 부른다
 window.sumgilMe = async function (token) {
   for (const wait of [1000, 3000, 0]) {
