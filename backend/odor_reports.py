@@ -29,7 +29,7 @@ WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 3  # NEED: 같�
 OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."
-HOLD_AGAIN = False  # 시연 동안 끔(2026-12-17). 시연이 끝나면 True 로 되돌린다: 같은 계정이 30분 안에 다시 낸 제보를 보류하는 규칙
+HOLD = False  # 시연 동안 끔(2026-12-17). 시연이 끝나면 True 로 되돌린다: 끄면 30분 안 재제보·AI 무응답·판단 어려움·자료 불일치도 사람 수에 넣고, 냄새와 상관없는 장난 글만 거른다
 AGAIN = "같은 계정이 30분 안에 다시 제보해 숨길이 확인하고 있어요."
 
 
@@ -165,7 +165,7 @@ def submit(body: Report, authorization: str | None = Header(None)):
     db.table("report_details").upsert({"report_id": saved["id"], **detail}).execute()
     if body.lat is not None and body.lon is not None:
         db.table("reports").update({"spot_lat": round(body.lat, 3), "spot_lon": round(body.lon, 3)}).eq("id", saved["id"]).execute()
-    if saved["created_at"] == saved["updated_at"]:  # 새 제보만 확인한다(같은 냄새를 다시 누르면 세기만 바뀐다)
+    if saved["created_at"] == saved["updated_at"] or (not HOLD and saved.get("status") in ("held", "filtered")):  # 새 제보만 확인한다(같은 냄새를 다시 누르면 세기만 바뀐다)
         mine = (db.table("reports").select("id,zone_id,created_at,status").eq("user_id", uid)
                 .gt("created_at", (now - timedelta(hours=24)).isoformat()).execute().data)
         at = now - timedelta(minutes=body.minutes_ago)  # 신고한 냄새가 난 시각의 자료로 본다
@@ -174,8 +174,10 @@ def submit(body: Report, authorization: str | None = Header(None)):
         sources = report_check.wind_sources(body.zone_id, row and row.get("wind_dir"), row and row.get("wind_speed"), at)
         f = report_check.facts(body, row, [m for m in mine if m["status"] != "canceled"], now, sensor, sources)  # 취소한 제보는 여러 동 제보로 세지 않는다
         # 30분 안에 다시 낸 제보는 어차피 보류라 AI를 부르지 않는다(한 계정이 하루 100번 한도를 다 쓰지 못하게)
-        c = ({"status": "held", "verdict": None, "reason": AGAIN, "reason_code": None} if HOLD_AGAIN and again(mine, saved["id"], now)
+        c = ({"status": "held", "verdict": None, "reason": AGAIN, "reason_code": None} if HOLD and again(mine, saved["id"], now)
              else report_check.check(f))
+        if not HOLD and c["reason_code"] != "unrelated":
+            c = {**c, "status": "pending", "reason_code": None}
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
         (db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
                                      "ai_facts": evidence, **({"handle_note": AGAIN} if c["reason"] == AGAIN else {})})

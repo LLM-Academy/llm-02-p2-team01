@@ -257,7 +257,7 @@ class OdorReportsTest(unittest.TestCase):
         self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(5), "status": "canceled"}], 9, now))  # 한 번 취소하고 다시 낸 제보
         self.assertTrue(rep.again([{"id": i, "created_at": at(i), "status": "canceled"} for i in (7, 8)], 9, now))  # 취소를 되풀이하면 다시 낸 것이다
 
-    @unittest.mock.patch.object(rep, "HOLD_AGAIN", True)
+    @unittest.mock.patch.object(rep, "HOLD", True)
     def test_repeat_report_does_not_call_ai(self):
         """30분 안에 다시 낸 제보는 AI를 부르지 않고 보류한다. 처음 낸 제보는 AI가 본다."""
         from datetime import datetime
@@ -276,6 +276,26 @@ class OdorReportsTest(unittest.TestCase):
                     patch.object(rep, "auto_handle", return_value={"people": 1, "target": 2, "status": want}):
                 self.assertEqual(TestClient(server.app).post("/api/reports", json={"zone_id": "z", "smell": "food", "strength": 2}).status_code, 200)
             self.assertEqual(ai.call_count, calls)
+            self.assertEqual(db.table.return_value.update.call_args.args[0]["status"], want)
+
+    @unittest.mock.patch.object(rep, "HOLD", False)
+    def test_demo_does_not_hold(self):
+        """시연 동안에는 AI 무응답·판단 어려움·자료 불일치도 사람 수에 넣고 장난 글만 거른다. 전에 보류된 제보도 다시 누르면 풀린다."""
+        from datetime import datetime
+        from unittest.mock import MagicMock, patch
+        at = datetime.now(rep.wind.KST).isoformat()
+        for updated, status, code, want in ((at, "held", None, "pending"), (at, "filtered", "data_mismatch", "pending"),
+                                            (at, "filtered", "unrelated", "filtered"), ("later", "held", None, "pending")):
+            db = MagicMock()
+            db.rpc.return_value.execute.return_value.data = {"id": 9, "created_at": at, "updated_at": updated, "smell": "food", "status": "held",
+                                                             "strength": 5, "forecast_risk": 1, "occurred_at": at}
+            db.table.return_value.select.return_value.eq.return_value.gt.return_value.execute.return_value.data = [
+                {"id": i, "zone_id": "z", "created_at": at, "status": "pending"} for i in (8, 9)]
+            with patch.object(rep, "get_db", return_value=db), patch.object(rep, "current_user_id", return_value="a"), \
+                    patch.object(rep, "window_rows", return_value=[]), patch.object(rep.report_check, "sensor_at", return_value=None), \
+                    patch.object(rep.report_check, "check", return_value={"verdict": None, "reason": "r", "status": status, "reason_code": code}), \
+                    patch.object(rep, "auto_handle", return_value={"people": 1, "target": 5, "status": "pending"}):
+                self.assertEqual(TestClient(server.app).post("/api/reports", json={"zone_id": "z", "smell": "food", "strength": 5}).status_code, 200)
             self.assertEqual(db.table.return_value.update.call_args.args[0]["status"], want)
 
     def test_reapply_keeps_applied_reports_for_two_hours(self):
