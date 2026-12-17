@@ -1,5 +1,6 @@
 import sys
 import unittest
+import unittest.mock
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
@@ -256,6 +257,7 @@ class OdorReportsTest(unittest.TestCase):
         self.assertFalse(rep.again([{"id": 9, "created_at": at(0)}, {"id": 8, "created_at": at(5), "status": "canceled"}], 9, now))  # 한 번 취소하고 다시 낸 제보
         self.assertTrue(rep.again([{"id": i, "created_at": at(i), "status": "canceled"} for i in (7, 8)], 9, now))  # 취소를 되풀이하면 다시 낸 것이다
 
+    @unittest.mock.patch.object(rep, "HOLD_AGAIN", True)
     def test_repeat_report_does_not_call_ai(self):
         """30분 안에 다시 낸 제보는 AI를 부르지 않고 보류한다. 처음 낸 제보는 AI가 본다."""
         from datetime import datetime
