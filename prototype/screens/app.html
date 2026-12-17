@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="theme-color" content="#ffffff">
+<title>숨길 앱 내려받기</title>
+<meta name="description" content="냄새가 오기 전에 먼저 알려 주는 우리 동네 악취 예보. 안드로이드 · 아이폰">
+<meta property="og:title" content="숨길 앱 내려받기">
+<meta property="og:description" content="냄새가 오기 전에 먼저 알려 주는 우리 동네 악취 예보">
+<meta property="og:image" content="https://soomgil-daegu.vercel.app/brand/app-icon-512.png">
+<link rel="icon" href="/brand/detective-icon.png">
+<link rel="apple-touch-icon" href="/brand/apple-touch-icon.png">
+<link rel="manifest" href="/manifest.json">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable.min.css">
+<!-- 앱 내려받기. 짧은 주소는 /app (backend/server.py), 설치 파일은 prototype/soomgil.apk (mobile/ 에서 빌드한 것) -->
+<style>
+  :root { --accent: #1e5a7a; --soft: #e8f0f3; --ink: #16202a; --sub: #56626d; --line: #dce3e3; }
+  * { box-sizing: border-box; }
+  body { margin: 0; min-height: 100vh; padding: 28px 16px 40px; display: flex; flex-direction: column; align-items: center; background: var(--soft); color: var(--ink);
+    font-family: "Pretendard Variable", Pretendard, system-ui, sans-serif; line-height: 1.5; word-break: keep-all; -webkit-font-smoothing: antialiased; }
+  .logo img { display: block; height: 64px; width: auto; }
+  .card { width: 100%; max-width: 760px; margin-top: 20px; padding: 28px 24px; background: #fff; border-radius: 20px; text-align: center; }
+  .icon { width: 96px; height: 96px; border-radius: 22px; border: 1px solid var(--line); }
+  h1 { margin: 12px 0 4px; font-size: 26px; font-weight: 800; }
+  .sub { margin: 0; color: var(--sub); }
+  .split { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 24px; text-align: left; }
+  .os { padding: 20px 18px; border: 1px solid var(--line); border-radius: 16px; }
+  h2 { margin: 0; font-size: 19px; font-weight: 800; }
+  small { display: block; color: var(--sub); font-size: 14px; font-weight: 500; }
+  .get { display: block; margin-top: 14px; padding: 14px 8px; border-radius: 12px; background: var(--accent); color: #fff; font-size: 17px; font-weight: 700; text-align: center; text-decoration: none; }
+  .get:hover { background: #17465f; }
+  :focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+  ol { margin: 12px 0 0; padding: 0; list-style: none; counter-reset: s; }
+  li { position: relative; padding: 10px 0 10px 38px; counter-increment: s; }
+  li + li { border-top: 1px solid var(--line); }
+  li::before { content: counter(s); position: absolute; left: 0; top: 10px; width: 26px; height: 26px; border-radius: 50%; background: var(--soft); color: var(--accent); font-weight: 800; font-size: 14px; display: grid; place-items: center; }
+  li a { color: var(--accent); font-weight: 700; overflow-wrap: anywhere; }
+  .done { margin: 18px 0 0; color: var(--sub); }
+  @media (max-width: 560px) { .card { padding: 24px 16px; } .split { grid-template-columns: 1fr; } }
+</style>
+</head>
+<body>
+  <a class="logo" href="/"><img src="/brand/logo-soomgil.webp" alt="숨길 첫 화면으로"></a>
+  <main class="card">
+    <img class="icon" src="/brand/app-icon-192.png" alt="">
+    <h1>숨길 앱</h1>
+    <p class="sub">냄새가 오기 전에 먼저 알려 주는 우리 동네 악취 예보</p>
+    <div class="split">
+      <section class="os" aria-labelledby="osAndroid">
+        <h2 id="osAndroid">갤럭시 <small>안드로이드 8.1 이상 · 약 3.6MB</small></h2>
+        <a class="get" href="/soomgil.apk" download="soomgil.apk">앱 내려받기</a>
+        <ol>
+          <li>위 <b>앱 내려받기</b>를 눌러 파일을 받아요</li>
+          <li>받은 <b>soomgil.apk</b>를 열어요<small>'출처를 알 수 없는 앱 설치'를 물으면 허용해 주세요. 플레이스토어 밖에서 받은 앱이라 물어봐요.</small></li>
+          <li><b>설치</b>를 누르면 숨길 아이콘이 생겨요</li>
+        </ol>
+      </section>
+      <section class="os" aria-labelledby="osIphone">
+        <h2 id="osIphone">아이폰 <small>사파리에서 홈 화면에 추가</small></h2>
+        <ol>
+          <li><b>사파리</b>로 <a href="/">soomgil-daegu.vercel.app</a>을 열어요</li>
+          <li><b>공유 버튼</b>(네모에 위 화살표)을 눌러요</li>
+          <li><b>홈 화면에 추가</b>를 눌러요</li>
+        </ol>
+      </section>
+    </div>
+    <p class="done">설치하면 주소창 없이 앱처럼 열려요</p>
+  </main>
+</body>
+</html>

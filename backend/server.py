@@ -2,11 +2,13 @@
 
 내 컴퓨터에서 실행: python -X utf8 -m uvicorn backend.server:app --reload  → http://localhost:8000
 """
+import mimetypes
 from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
 from fastapi import FastAPI, Request, Response
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.admins import router as admins
@@ -24,6 +26,7 @@ from scripts import live_server as wind
 
 ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(ROOT / ".env")
+mimetypes.add_type("application/vnd.android.package-archive", ".apk")  # 서버 컴퓨터에 따라 .apk 종류를 몰라서 글자 파일로 보낸다
 
 app = FastAPI(title="숨길")
 
@@ -57,6 +60,12 @@ def wind_json(response: Response):
 @app.get("/api/zones")
 def zones():
     return get_db().table("zones").select("id, name, gu, service").eq("active", True).order("id").execute().data  # 옛 법정동 줄은 빼고. service=false 는 예보 보기만 하는 이웃 동
+
+
+@app.get("/app")
+def app_download():
+    """앱 내려받기 화면의 짧은 주소. 설치 파일은 prototype/soomgil.apk → /soomgil.apk"""
+    return FileResponse(ROOT / "prototype" / "screens" / "app.html")
 
 
 app.mount("/brand", StaticFiles(directory=ROOT / "brand"))  # 로고·캐릭터는 brand/ 한 곳에만 둔다
