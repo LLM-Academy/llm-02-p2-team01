@@ -280,12 +280,12 @@ class OdorReportsTest(unittest.TestCase):
 
     @unittest.mock.patch.object(rep, "HOLD", False)
     def test_demo_does_not_hold(self):
-        """시연 동안에는 AI 무응답·판단 어려움·자료 불일치도 사람 수에 넣고 장난 글만 거른다. 전에 보류된 제보도 다시 누르면 풀린다."""
+        """시연 동안에는 모든 제보를 신뢰 가능으로 사람 수에 넣고, AI가 통과시킨 것이 아니면 이유에 적는다. 전에 보류된 제보도 다시 누르면 풀린다."""
         from datetime import datetime
         from unittest.mock import MagicMock, patch
         at = datetime.now(rep.wind.KST).isoformat()
-        for updated, status, code, want in ((at, "held", None, "pending"), (at, "filtered", "data_mismatch", "pending"),
-                                            (at, "filtered", "unrelated", "filtered"), ("later", "held", None, "pending")):
+        for updated, verdict, status, code in ((at, None, "held", None), (at, "unsure", "held", None),
+                                               (at, "suspect", "filtered", "unrelated"), ("later", None, "held", None)):
             db = MagicMock()
             db.rpc.return_value.execute.return_value.data = {"id": 9, "created_at": at, "updated_at": updated, "smell": "food", "status": "held",
                                                              "strength": 5, "forecast_risk": 1, "occurred_at": at}
@@ -293,10 +293,12 @@ class OdorReportsTest(unittest.TestCase):
                 {"id": i, "zone_id": "z", "created_at": at, "status": "pending"} for i in (8, 9)]
             with patch.object(rep, "get_db", return_value=db), patch.object(rep, "current_user_id", return_value="a"), \
                     patch.object(rep, "window_rows", return_value=[]), patch.object(rep.report_check, "sensor_at", return_value=None), \
-                    patch.object(rep.report_check, "check", return_value={"verdict": None, "reason": "r", "status": status, "reason_code": code}), \
+                    patch.object(rep.report_check, "check", return_value={"verdict": verdict, "reason": "r", "status": status, "reason_code": code}), \
                     patch.object(rep, "auto_handle", return_value={"people": 1, "target": 5, "status": "pending"}):
                 self.assertEqual(TestClient(server.app).post("/api/reports", json={"zone_id": "z", "smell": "food", "strength": 5}).status_code, 200)
-            self.assertEqual(db.table.return_value.update.call_args.args[0]["status"], want)
+            up = db.table.return_value.update.call_args.args[0]
+            self.assertEqual((up["status"], up["ai_verdict"], up["reason_code"]), ("pending", "ok", None))
+            self.assertIn("시연 설정", up["ai_reason"])
 
     def test_reapply_keeps_applied_reports_for_two_hours(self):
         from unittest.mock import MagicMock, patch

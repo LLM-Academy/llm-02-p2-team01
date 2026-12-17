@@ -29,7 +29,7 @@ WINDOW, AHEAD, NEED = timedelta(minutes=30), timedelta(hours=2), 3  # NEED: 같�
 OPEN = ("pending", "held", "filtered")  # 관리자가 처리하거나 주민이 취소할 수 있는 상태
 COUNTED = ("pending", "applied")        # 사람 수에 넣는 상태
 NO_FORECAST = "그 시간 예보가 없어 자동으로 반영하지 못했어요."
-HOLD = False  # 시연 동안 끔(2026-12-17). 시연이 끝나면 True 로 되돌린다: 끄면 30분 안 재제보·AI 무응답·판단 어려움·자료 불일치도 사람 수에 넣고, 냄새와 상관없는 장난 글만 거른다
+HOLD = False  # 시연 동안 끔(2026-12-17). 시연이 끝나면 True 로 되돌린다: 끄면 모든 제보를 신뢰 가능(ok)으로 사람 수에 넣는다. AI가 통과시킨 것이 아니면 이유 글에 그렇게 적는다
 AGAIN = "같은 계정이 30분 안에 다시 제보해 숨길이 확인하고 있어요."
 
 
@@ -175,9 +175,10 @@ def submit(body: Report, authorization: str | None = Header(None)):
         f = report_check.facts(body, row, [m for m in mine if m["status"] != "canceled"], now, sensor, sources)  # 취소한 제보는 여러 동 제보로 세지 않는다
         # 30분 안에 다시 낸 제보는 어차피 보류라 AI를 부르지 않는다(한 계정이 하루 100번 한도를 다 쓰지 못하게)
         c = ({"status": "held", "verdict": None, "reason": AGAIN, "reason_code": None} if HOLD and again(mine, saved["id"], now)
-             else report_check.check(f))
-        if not HOLD and c["reason_code"] != "unrelated":
-            c = {**c, "status": "pending", "reason_code": None}
+             else report_check.check(f, fallback=not HOLD))
+        if not HOLD and c["verdict"] != "ok":
+            c = {"status": "pending", "verdict": "ok", "reason_code": None,
+                 "reason": "시연 설정으로 통과했어요. " + (f"AI 의견: {c['reason']}" if c["verdict"] else "AI는 답하지 못했어요.")}
         evidence = {k: f[k] for k in ("sensor", "wind", "upwind_sources_percent", "forecast_level_now", "data_support")}  # 관리자 화면 처리 단계용
         (db.table("reports").update({"status": c["status"], "ai_verdict": c["verdict"], "ai_reason": c["reason"], "reason_code": c["reason_code"],
                                      "ai_facts": evidence, **({"handle_note": AGAIN} if c["reason"] == AGAIN else {})})

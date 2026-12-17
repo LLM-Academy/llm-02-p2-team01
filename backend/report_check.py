@@ -127,14 +127,14 @@ def facts(body, forecast_row: dict | None, mine: list[dict], now: datetime, sens
             "recent_reports_24h": len(mine), "recent_zones_1h": len({r["zone_id"] for r in last_hour})}
 
 
-def check(data: dict) -> dict:
+def check(data: dict, fallback: bool = False) -> dict:
     """{"verdict", "reason", "status", "reason_code"}. LLM 이 답하지 못하면 verdict 없이 held. reason_code 는 걸러 낼 때만 있다."""
     allowed = {str(v) for v in data.values() if isinstance(v, (int, float)) and not isinstance(v, bool)} | {"1", "3", "24", "30"}
     allowed |= {str(v) for _, v in data.get("upwind_sources_percent") or []}
     allowed |= set(re.findall(r"\d+(?:\.\d+)?", data.get("wind") or ""))
     a = ask_json(TASK, data, lambda a: a["verdict"] in VERDICT_STATUS and text_ok(a["reason"], allowed) and len(a["reason"]) <= 300
                  and (a["verdict"] != "suspect" or a.get("reason_code") in AI_REASONS),
-                 fallback=False)  # 제보는 첫 모델만 판단한다(예비 gpt-oss-20b 는 시험에서 장난 제보를 ok 로 봤다). 한도를 다 쓰면 보류해 관리자가 본다
+                 fallback=fallback)  # 평소 제보는 첫 모델만 판단한다(예비 gpt-oss-20b 는 시험에서 장난 제보를 ok 로 봤다). 한도를 다 쓰면 보류해 관리자가 본다
     if not a:
         return {"verdict": None, "reason": "제보 확인 에이전트가 답하지 못해 관리자 확인이 필요해요.", "status": "held", "reason_code": None}
     if data.get("data_support") == WIND_ONLY and (a["verdict"] == "ok" or a.get("reason_code") == "data_mismatch"):
