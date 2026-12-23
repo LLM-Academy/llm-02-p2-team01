@@ -7,7 +7,7 @@ from datetime import datetime
 from pathlib import Path
 
 from dotenv import load_dotenv
-from fastapi import FastAPI, Request, Response
+from fastapi import FastAPI, Response
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -29,16 +29,8 @@ load_dotenv(ROOT / ".env")
 mimetypes.add_type("application/vnd.android.package-archive", ".apk")  # 서버 컴퓨터에 따라 .apk 종류를 몰라서 글자 파일로 보낸다
 
 app = FastAPI(title="숨길")
-
-
-@app.middleware("http")
-async def no_cache_screens(request: Request, call_next):
-    """화면 파일(html·js·css·자료)은 브라우저가 쓰기 전에 바뀌었는지 서버에 묻게 한다(no-cache). 바뀌지 않았으면 304 라 다시 받지 않는다.
-    이게 없으면 배포 뒤에도 브라우저가 예전 js 를 써서 화면이 어긋났다. API 와 따로 정한 응답(Cache-Control 이 이미 있는 것)은 건드리지 않는다."""
-    response = await call_next(request)
-    if not request.url.path.startswith("/api/") and "cache-control" not in response.headers:
-        response.headers["Cache-Control"] = "no-cache"
-    return response
+# 미들웨어(@app.middleware)를 두지 않는다. 있으면 Vercel이 화면·지도 자료를 CDN에 올리지 않고 매번 서버(함수)로 보내
+# 무료 한도(Fast Origin Transfer 10GB)를 다 써서 2026-12-23 사이트가 멈췄다. CDN 파일은 Vercel이 max-age=0, must-revalidate 로 보내 배포 뒤 예전 js 를 쓰지 않는다.
 app.include_router(residents)
 app.include_router(officers)
 app.include_router(odor_reports)
